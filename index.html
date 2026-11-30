@@ -2258,7 +2258,7 @@ details.wkTool #wkToolSw .swb{height:38px}
       <div class="panel-h">출고장 재고 (CFE) · 오늘 출고 확정 <span class="r hint" id="yardInfo"></span></div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)">
         <b>출고일</b><input type="date" id="yardDay" style="height:34px" onchange="renderYard()">
-        <label class="hint" style="padding:0;margin-left:8px">CFE 상미기한 <input type="number" id="yardShelf" min="1" style="width:60px;height:30px" onchange="setYardShelf(this.value)"> 일</label>
+        <span class="hint" style="padding:0;margin-left:8px" title="완제품의 제조일자 = 원두 로스팅일 — 원두와 같은 상미기한을 씁니다 (제조 당일이 1일째). 일수는 로스팅 › 상미기한 [기준 변경]에서 바꿉니다">CFE 상미기한 <b id="yardShelf"></b> (원두와 같음)</span>
         <span style="flex:1"></span>
         <button class="btn" style="height:36px" onclick="yardBackfill()" title="073 적용 이전에 [출고 완료] 처리한 건을 포장일 기준으로 불러와 출고장 재고에 반영합니다">포장일로 불러오기</button>
         <button class="btn primary" style="height:36px;font-weight:800" onclick="yardDispatch()">오늘 출고 확정</button></div>
@@ -5402,7 +5402,7 @@ async function initDB(){
       DB.products.filter(p=>p.ica && p.label_id).forEach(p=>{ p.label_id = null; save("products", p); if (p.id in planLabel) delete planLabel[p.id]; });
       DB.products.filter(p=>isCostcoProd(p) && p.pack_type !== PACK_FULL && !p.ica).forEach(p=>{ p.pack_type = PACK_FULL; p.label_id = null; save("products", p); if (p.id in planLabel) delete planLabel[p.id]; });
       const np = syncAllPack(); if (np) renderBase(); } } catch(e){ console.warn(e); } }, 2600);
-  setTimeout(()=>{ try { snLinkSoon(); } catch(_){ errQuiet(_); } }, 2500);
+  setTimeout(()=>{ try { snLinkSoon(); yardShelfSync(); } catch(_){ errQuiet(_); } }, 2500);
   setTimeout(()=>{ try { if (can("base")) { const r = syncMatCodes(); const c = offBeanCleanup({ quiet:true }); if (r.fixed || r.made || r.dropped || c.prods || c.mats) { logAudit("부자재 코드 자동 동기화", `코드 ${r.fixed} · 풀패키지 ${r.made} · 라벨 제거 ${r.dropped}`, ""); renderBase(); } } } catch(e){ console.warn(e); } }, 2200);
 }
 
@@ -8561,6 +8561,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "CFE 완제품 상미기한 — 원두와 같게", "완제품의 제조일자는 원두 로스팅일과 같으므로 상미기한도 원두와 같은 일수 · 같은 세는 법을 씁니다 (제조 당일이 1일째 — 11월 27일 제조 · 5일이면 12월 1일까지, 12월 2일부터 초과). 출고 › 출고장 재고의 완제품 일수 칸은 없앴습니다 — 일수는 로스팅 › 상미기한 [기준 변경] 하나로 바꿉니다. 분쇄 일련번호 창 · 출고장 재고 · 마감 · 위쪽 알림 · 출고 확정이 모두 같은 날 끊깁니다."],
   ["2026-11-30", "재고 실사 — [엑셀 양식]에 날짜 가로형 시트 추가", "재고 실사 › [엑셀 양식]으로 받는 파일에 「CFE 완제품(날짜 가로형)」 시트가 추가됐습니다 — 품목코드 · 품목명 · 실재고 · 최근 6일의 날짜 칸 · 기타. 배치번호 없이 제조일자별 수량만 적어 [엑셀 올리기]로 그대로 올릴 수 있습니다. 날짜 칸의 제목은 바꾸거나 더 넣어도 됩니다. CFE 는 두 시트 중 하나만 쓰십시오."],
   ["2026-11-30", "입고된 배치가 지시에 자동으로 연결", "생산계획을 붙여넣을 때 아직 입고 전이던 배치는 지시에 일련번호만 남아, 입고된 뒤에도 현장 카드에 「제조일자 없음 · 배치 —」로 보였습니다. 이제 같은 원두에서 그 일련번호의 배치가 입고되면 카드에 바로 제조일자 · 배치 · 배치 중량이 보이고, 지시에도 배치가 적혀 완료 때 그 배치에서 원두를 뺍니다 (관리자 계정이 열려 있을 때 자동 저장 · 이미 입고돼 있던 것은 화면을 열면 연결)."],
   ["2026-11-30", "엑셀 붙여넣기 저장 — 한 번에", "생산계획 엑셀 붙여넣기 · MMS 배치 붙여넣기의 [저장]이 한 줄씩 차례로 서버를 오가던 것을 한 번에 보내도록 바꿨습니다. 작업지시는 표 전체를 서버에 한 번에 만들고(100_orders_bulk.sql 실행 후 · 실행 전에도 전보다 빠릅니다), 배치 재고는 여섯 줄씩 동시에 저장하며, 저장한 줄은 끝에 한 번에 다시 받습니다. 줄 순서(지시 번호 · 순서)는 그대로입니다."],
@@ -11165,7 +11166,7 @@ function gsnCands(pid, d, skipRows){
   /* ★ 2026-11-23 (Lee "전부 미지정인데 · 그냥 없다고만 떠") — 출고장에 일련번호가 있는 묶음이 하나도 없을 때(실사용 첫 주 · 재고를 실사 수량으로만 넣은 경우)
        → 마지막 수단으로 최근 생산 기록의 일련번호를 쓴다. 출고장이 아는 번호(묶음이 있었던 번호)는 빼고, 상미기한(설정이 없으면 14일) 안의 생산만.
          남은 수량은 알 수 없어 생산 수량까지만 — 표와 안내에 "생산 기록 · 재고 미확인" 으로 표시한다 */
-  { const known = new Set(YARD_LOTS.filter(l=>l.product_id === pid).map(l=>String(l.serial||"").trim()).filter(Boolean)), L = yardShelfDays() || 14;
+  { const known = new Set(YARD_LOTS.filter(l=>l.product_id === pid).map(l=>String(l.serial||"").trim()).filter(Boolean)), L = Math.max(0, (yardShelfDays() || 14) - 1);
     DB.logs.filter(l=>l.product_id === pid && logLive(l) && Number(l.qty_ea) > 0 && String(l.serial||"").trim()).forEach(l=>{ const sn = String(l.serial).trim(); if (known.has(sn) || (m.has(sn) && !m.get(sn).log)) return;
       const o = DB.orders.find(x=>x.log_id === l.id), mfg = (o && mfgDateOf(o)) || l.work_date || ""; if (mfg && Math.floor((new Date(d) - new Date(mfg))/86400000) > L) return;
       if (o && o.status === "출고완료" && YARD_OK === true && YARD_LOTS.some(y=>y.order_id === o.id)) return;
@@ -26259,19 +26260,26 @@ const yardQty = pid => YARD_LOTS.filter(l=>l.product_id===pid).reduce((t,l)=>t+N
 const yardLotsOf = pid => YARD_LOTS.filter(l=>l.product_id===pid && Number(l.left_qty) > 0).sort((a,b)=>String(a.mfg_date||"9").localeCompare(String(b.mfg_date||"9")) || String(a.at).localeCompare(String(b.at)));
 const yardOutQty = (pid, d) => YARD_OUTS.filter(x=>x.product_id===pid && x.out_date===d && x.kind==="dispatch" && !x.cancelled_at).reduce((t,x)=>t+Number(x.qty||0),0);
 const yardInQty = (pid, d) => YARD_LOTS.filter(l=>l.product_id===pid && l.in_date===d && l.src==="ship").reduce((t,l)=>t+Number(l.qty||0),0);
-const yardShelfDays = () => Math.max(1, Math.round(Number(SETTINGS["cfe.shelf_days"]) || 0)) || null;
-function setYardShelf(v){ const n = Math.round(numOf(v)); if (!(n > 0)) return; saveSetting("cfe.shelf_days", n); renderYard(); try { renderCount(); } catch(_){ errQuiet(_); } }
+/* ★ 2026-11-30 CFE 완제품의 상미기한 = 원두(MMS)와 같다 (Lee "mms랑 같은 원리야 · 제조일자 즉 mms 로스팅 날짜랑 동일해서 상미기한이 동일")
+   전: 출고장 재고 화면에 완제품만의 일수 칸(cfe.shelf_days)이 따로 있었고, 세는 법도 달랐다 (제조 다음 날부터) — 칸에 2 가 들어 있으면 11-27 제조분이 11-30 에 "상미 초과"
+   이제: 원두 상미기한 일수(로스팅 › 상미기한 [기준 변경] · 기본 5일) 하나만 쓴다 · 제조 당일이 1일째 — 11-27 제조 · 5일이면 12-1 까지 출고 · 사용, 12-2 부터 초과
+   서버(출고 확정에서 초과 묶음 제외 — 088)는 cfe.shelf_days 를 "제조일 + 그 일수 < 출고일이면 초과" 로 읽는다 → 그 값에 (일수 − 1)을 맞춰 넣어 두면 화면과 같은 날 끊긴다 (yardShelfSync) */
+const yardShelfDays = () => shelfLife();
+const yardLeftOf = (mfg, d) => mfg ? shelfLife() - 1 - Math.floor((new Date(d || today()) - new Date(mfg))/86400000) : null;      // 남은 날 — 0 = 오늘까지 · 음수 = 초과
+function setYardShelf(){ }
+function yardShelfSync(){ try { if (!sb || (typeof can === "function" && !can("base") && !can("plan"))) return; const want = Math.max(1, shelfLife() - 1);
+    if (Math.round(Number(SETTINGS["cfe.shelf_days"]) || 0) !== want) { SETTINGS["cfe.shelf_days"] = want; saveSetting("cfe.shelf_days", want); } } catch(_){ errQuiet(_); } }
 function yardAge(d){ if (!d) return null; return Math.floor((new Date(today()) - new Date(d))/86400000); }
 function yardShelfTag(d){ const a = yardAge(d); if (a == null) return ""; const L = yardShelfDays(); if (!L) return `<span class="hint" style="padding:0;font-size:10.5px">제조 ${a}일째</span>`;
-  const left = L - a; return `<span class="tag ${left<0?"bad":left===0?"due":left<=Math.max(2,Math.round(L*0.2))?"warn":"ok"}" style="font-size:10.5px"${left===0?' title="오늘 출고하지 않으면 내일부터 출고 불가"':""}>${left<0?`상미 초과 ${-left}일`:left===0?"⚠ 금일 출고 필요":`D-${left}`}</span>`; }
+  const left = L - 1 - a; return `<span class="tag ${left<0?"bad":left===0?"due":left<=Math.max(2,Math.round(L*0.2))?"warn":"ok"}" style="font-size:10.5px"${left===0?' title="오늘 출고하지 않으면 내일부터 출고 불가"':""}>${left<0?`상미 초과 ${-left}일`:left===0?"⚠ 금일 출고 필요":`D-${left}`}</span>`; }
 /* ★ 2026-11-19 CFE 완제품도 원두(MMS)와 같이 — 오늘까지만 출고 가능한 묶음(due) · 상미 초과 묶음(bad) */
 /* ★ 2026-11-19 상미기한이 지난 묶음은 출고 확정에서 빠진다 (서버 088) — d 일자 기준 · 코스트코 품목 · 제조일자 모르는 묶음은 보지 않는다 */
 const yardLotFree = l => isCostcoProd(prodById(l.product_id)) || /코스트코/.test(String(l.product_name||""));
 function yardLotExpired(l, d){ const L = yardShelfDays(); if (!L || !l.mfg_date || yardLotFree(l)) return false;
-  return Math.floor((new Date(d || today()) - new Date(l.mfg_date))/86400000) > L; }
+  return yardLeftOf(l.mfg_date, d) < 0; }
 const yardExpQty = (pid, d) => YARD_LOTS.filter(l=>l.product_id===pid && Number(l.left_qty) > 0 && yardLotExpired(l, d)).reduce((t,l)=>t+Number(l.left_qty||0),0);
 function yardShelfLots(kind){ const L = yardShelfDays(); if (!L) return [];
-  return YARD_LOTS.filter(l=>Number(l.left_qty) > 0 && l.mfg_date && !yardLotFree(l)).filter(l=>{ const left = L - yardAge(l.mfg_date); return kind === "due" ? left === 0 : left < 0; })
+  return YARD_LOTS.filter(l=>Number(l.left_qty) > 0 && l.mfg_date && !yardLotFree(l)).filter(l=>{ const left = L - 1 - yardAge(l.mfg_date); return kind === "due" ? left === 0 : left < 0; })
     .sort((a,b)=>String(a.mfg_date).localeCompare(String(b.mfg_date)) || String(a.product_name||"").localeCompare(String(b.product_name||""))); }
 const yardLotName = l => l.product_name || prodById(l.product_id)?.name || "";
 function yardNoteHTML(fold){
@@ -26303,7 +26311,7 @@ var YARD_EDIT = {};
 function renderYard(){
   if (!$("yardTbl")) return;
   const d = $("yardDay")?.value || today(); if ($("yardDay") && !$("yardDay").value) $("yardDay").value = d;
-  if ($("yardShelf") && document.activeElement !== $("yardShelf")) $("yardShelf").value = yardShelfDays() || "";
+  if ($("yardShelf")) $("yardShelf").textContent = `${yardShelfDays()}일`;
   if (YARD_OK === "missing") { $("yardTbl").innerHTML = `<tbody><tr><td class="c bad" style="padding:16px">서버에 073 SQL 을 실행해야 출고장 재고를 사용할 수 있습니다</td></tr></tbody>`; return; }
   try { const yn = yardNoteHTML(); if ($("yardNote")) $("yardNote").innerHTML = yn ? `<div class="beanNote" style="margin-top:12px">${yn}</div>` : ""; } catch(_){ errQuiet(_); }
   const rows = yardRows(d);
@@ -28651,7 +28659,7 @@ async function editShelfCfg(){
   if (!(warn >= 0 && warn < life)) return toast(`0 ~ ${life-1} 사이의 숫자로 입력하십시오`);
   if (life === c.life && warn === c.warn) return;
   const val = { life, warn }; SETTINGS[SHELF_KEY] = val; renderAll();
-  const r = await saveSetting(SHELF_KEY, val);
+  const r = await saveSetting(SHELF_KEY, val); try { SETTINGS[SHELF_KEY] = val; yardShelfSync(); } catch(_){ errQuiet(_); }
   if (r && r.ok === false) toast("저장 실패 — " + (r.message || "서버")); else { try { logAudit("상미기한 기준 변경", `${c.life}일 · 임박 ${c.warn}일 → ${life}일 · 임박 ${warn}일`, ""); } catch(_){ errQuiet(_); } toast(`상미기한 ${life}일 · 임박 ${warn}일 이하로 저장했습니다`); }
 }
 const CLOSE_ITEMS_KEY = "close_items", CLOSE_LOG_KEY = "close_log";
