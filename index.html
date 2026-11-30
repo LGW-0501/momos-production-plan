@@ -3207,17 +3207,12 @@ details.wkTool #wkToolSw .swb{height:38px}
 <!-- ══════ 품질관리 (PQC) ══════ -->
 <section class="screen" id="s-pqc">
   <div class="cond">
-    <label>일자</label><input type="date" id="qDate">
-    <label>구분</label><select id="qType"></select>
-    <label>품목</label><select id="qProd" style="min-width:220px"></select>
-    <label>공정</label><select id="qMach"></select>
-    <label>수량</label><input type="number" id="qQty" style="width:70px" min="0" value="1">
-    <label>내용</label><input type="text" id="qNote" style="width:190px" placeholder="이물질 종류·상황">
-    <label>조치</label><input type="text" id="qAct" style="width:160px" placeholder="조치 내용">
-    <label>담당</label><select id="qWorker"></select>
-    <button class="btn primary" onclick="addPqc()">등록</button>
+    <button class="btn" id="qRepackBtn" onclick="pqcRepackDlg()" title="검수 대기 · 출고 대기인 생산분을 골라 재포장으로 적습니다 — 적는 즉시 검수 화면에 재검수 건으로 뜹니다">재포장 등록</button>
+    <button class="btn primary" id="qAddBtn" onclick="pqcAddDlg()" style="order:-1" title="생산 지시를 골라 이물 · 부적합을 적습니다 — 품목 · 설비 · 일련번호는 지시에서 자동으로 들어갑니다">+ 부적합 등록</button>
+    <span class="hint" style="padding:0">생산 지시를 고르고 종류 · 수량만 적습니다 (품목 · 설비 · 일련번호 자동)</span>
     <span style="margin-left:auto"></span>
     <button class="btn" onclick="csvPqc()">엑셀 다운로드</button>
+    <span style="display:none"><input type="date" id="qDate"><select id="qType"></select><select id="qProd"></select><select id="qMach"></select><input type="number" id="qQty" value="1"><input type="text" id="qNote"><input type="text" id="qAct"><select id="qWorker"></select></span>
   </div>
   <div class="body">
     <h2 class="page">품질관리<small id="asof-pqc"></small></h2>
@@ -8560,6 +8555,8 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "품질관리 — 재포장을 적으면 바로 검수로", "품질관리에서 재포장을 적으면 그 수량이 바로 검수 화면에 재검수 건으로 뜹니다. 부적합 목록의 줄마다 [재포장] 버튼(그 줄의 생산분), 위쪽의 [재포장 등록] 버튼(생산분을 골라 여러 건 한 번에) 두 곳에서 적습니다. 검수 대기 · 출고 대기인 생산분만 되고, 일부 수량만 적으면 그 수량만 떼어 보냅니다. 이력에는 반려 → 재포장 → 재검수로 남고 재포장 봉투는 전과 같이 봉투 로스로 기록됩니다."],
+  ["2026-11-30", "품질관리 — [+ 부적합 등록] 창", "품질관리 화면 위쪽에 여덟 칸이던 등록 줄을 [+ 부적합 등록] 버튼 하나로 바꿨습니다. 창에서 최근 7일의 생산 지시를 찾아 고르면(품목 · 일련번호 · 설비 · 날짜로 검색) 품목 · 설비 · 일련번호가 자동으로 들어가고, 종류와 수량만 적습니다. 여러 지시를 한 번에 적을 수 있고, 지시가 없는 것은 품목만 골라 적습니다. 기록만 남으며 생산 수량 · 재고는 바뀌지 않습니다."],
   ["2026-11-30", "품질관리 — 부적합 목록 하나로 · 확인 처리 · 그래프는 접어 둠", "현장에서 적은 부적합(생산 완료 때 · 작업 중 [부적합 등록]) · 이물질 · X-ray · 검수/출고 반려가 품질관리 화면 맨 위의 「부적합 목록」 한 표에 시간순으로 모입니다. 줄마다 [확인]을 누르면 누가 언제 봤는지 남고, 품질관리 탭의 숫자(미확인 건수)가 줄어듭니다. 위쪽 단추로 미확인 · 오늘 · 이번 주 · 전체 / 구분별로 골라 봅니다. 그래프와 집계 표는 [통계 보기]를 눌렀을 때만 그려 화면이 빨리 열립니다. 생산 완료 창의 부적합 종류 기본값은 「이물」입니다. 현장 작업의 입력 방식은 그대로입니다."],
   ["2026-11-30", "라벨작업 — 라벨 부착 봉투 보관 칸", "라벨을 붙이고 남은 봉투가 얼마나 보관 중인지 라벨작업 화면 위쪽에 표로 보입니다 (전에는 그날 「남습니다」 알림만 품목마다 떴습니다). 보관 수량 = 붙인 장수 − 생산에 쓴 장수이고, 실물과 다르면 [보정]으로 맞추거나 [보관 수량 적기]로 전부터 있던 것을 적습니다. 다음 날 라벨 작업은 보관분을 먼저 쓰고 모자라는 만큼만 지시합니다 (필요 20장 · 보관 5장 → 15장분). 현장 카드는 라벨 재고가 0 이어도 보관분이 있으면 막지 않습니다."],
   ["2026-11-30", "CFE 완제품 상미기한 — 원두와 같게", "완제품의 제조일자는 원두 로스팅일과 같으므로 상미기한도 원두와 같은 일수 · 같은 세는 법을 씁니다 (제조 당일이 1일째 — 11월 27일 제조 · 5일이면 12월 1일까지, 12월 2일부터 초과). 출고 › 출고장 재고의 완제품 일수 칸은 없앴습니다 — 일수는 로스팅 › 상미기한 [기준 변경] 하나로 바꿉니다. 분쇄 일련번호 창 · 출고장 재고 · 마감 · 위쪽 알림 · 출고 확정이 모두 같은 날 끊깁니다."],
@@ -18197,6 +18194,94 @@ async function addPqc(){
   renderPqc(); renderDash(); renderCal(); toast("품질기록 등록 완료");
 }
 
+/* ══ ★ 2026-11-30 품질관리에서 이물 · 부적합 적기 — 칸 여덟 개 대신 [+ 부적합 등록] 창 (Lee "이물에 관해 추가하는 방식도 이게 문제가 되는거 같아 불편해" → 품목 찾기가 힘듦 · 칸이 너무 많음 · 어느 생산분인지 연결이 안 됨)
+   · 최근 7일의 생산 지시를 찾아 고른다 (품목 · 일련번호 · 설비 · 날짜로 검색) → 품목 · 설비 · 일련번호 · 날짜는 지시에서 · 종류는 위에서 한 번 · 수량만 적는다 · 여러 지시를 한 번에도 된다
+   · 지시가 없는 것은 맨 아래 「지시 없이」 품목을 고른다
+   · 기록만 남긴다 — 생산 수량 · 원두 · 완제품 재고는 바뀌지 않는다 (재고에서 빼야 하면 현장의 [부적합 등록] · 검수 반려)
+   · 메모는 "[품질관리] 지시번호 · 일련번호 …" — 현장 등록("작업지시 …")과 섞이지 않게 (생산 완료 때 부적합을 이중으로 세지 않는다) ══ */
+let PQN_TYPE = "이물", PQN_NOTE = "";
+async function pqcAddDlg(){
+  if (!(await requireUser())) return;
+  const T = today(), from = dayAfter(-7), stT = { "대기":"대기", "생산중":"생산중" };
+  const ords = DB.orders.filter(o=>o.work_date >= from && o.work_date <= T && !/^\[반려 삭제/.test(String(o.note||""))).sort((a,b)=>String(b.work_date).localeCompare(String(a.work_date)) || (Number(a.priority)||0) - (Number(b.priority)||0));
+  const items = ords.map(o=>{ const p = prodById(o.product_id), nm = p?.name || o.product_name || "";
+      return { id:"o:" + o.id, o, name:nm, tags:` <span class="tag" style="font-size:10.5px">${o.work_date === T ? "오늘" : o.work_date.slice(5)}</span>${o.serial ? ` <span class="tag warn" style="font-size:10.5px">${xh(o.serial)}</span>` : ""}`,
+        sub:`${o.machine || "설비 미정"} · ${o.status}${Number(o.qty_done) > 0 ? ` · 생산 ${fmt(o.qty_done)}개` : ` · 계획 ${fmt(o.qty_plan)}개`}`, text:[nm, o.serial, o.machine, o.work_date, o.order_no, p?.bean, p?.code].join(" ").toLowerCase() }; })
+    .concat(pickProdItems().map(it=>({ ...it, id:"p:" + it.id, tags:` <span class="tag" style="font-size:10.5px">지시 없이</span>` })));
+  PQN_NOTE = "";
+  const got = await pickDlg({ title:"부적합 등록 — 생산 지시 고르기", ph:"품목 · 일련번호 · 설비 · 날짜(11-30)로 찾기", hint:"최근 7일의 생산 지시 · 맨 아래는 지시 없이 품목만 · 기록만 남고 재고는 바뀌지 않습니다",
+    fields:[{ k:"qty", ph:"수량", req:true }], items,
+    top:`<label style="font-weight:700">종류 <select id="pqnType" style="height:34px;margin-left:4px" onchange="PQN_TYPE=this.value">${NG_TYPES.map(x=>`<option value="${xh(x)}"${x === PQN_TYPE ? " selected" : ""}>${xh(ngLabel(x))}</option>`).join("")}</select></label>
+         <label style="font-weight:700;flex:1;display:flex;align-items:center;gap:6px;min-width:200px">내용 <input type="text" id="pqnNote" style="flex:1;height:34px" placeholder="이물 종류 · 상황 (선택)" oninput="PQN_NOTE=this.value"></label>` });
+  if (!got || !got.length) return;
+  const busy = setBusy(`등록 중… (${got.length}건)`); let ok = 0; const fail = [], ids = [], days = new Set();
+  try { for (const x of got) { const it = x.item, o = it.o || null, qty = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))) || 0; if (!(qty > 0)) continue;
+      const pid = o ? o.product_id : String(x.id).slice(2), d = o ? o.work_date : T, extra = String(PQN_NOTE||"").trim();
+      const note = o ? `[품질관리] ${o.order_no}${o.serial ? ` · 일련번호 ${o.serial}` : ""}${extra ? ` · ${extra}` : ""}` : `[품질관리] 지시 없이${extra ? ` · ${extra}` : ""}`;
+      const r = await mesAddPqcManual({ date:d, type:PQN_TYPE, product_id:pid, machine:o?.machine || null, qty, note, action:"", worker:CURRENT_USER || "", idem:`pqn-${uid()}` });
+      if (!r || !r.ok) { fail.push(`${it.name} (${r?.message || "등록하지 못함"})`); continue; }
+      ok++; if (r.pqc_id) ids.push(r.pqc_id); days.add(d); }
+    if (sb) { try { await Promise.all(ids.map(id=>pullWhere("pqc", "id", id))); if (!ids.length && ok) await pullPqcDay(null, [...days]); } catch(_){ errQuiet(_); } }
+  } finally { busy(); }
+  renderPqc(); try { renderDash(); renderCal(); } catch(_){ errQuiet(_); }
+  toast(fail.length ? `${ok}건 등록 · ${fail.length}건 실패 — ${fail[0]}` : `부적합 ${ok}건을 등록했습니다`);
+}
+
+/* ══ ★ 2026-11-30 품질관리에서 재포장 → 바로 검수로 (Lee "해당 품목을 다시 재포장 할 수 있잖아 · 그런것도 품질관리에서 작성하면 검수로 넘어오는 방식으로" → 바로 검수 대기로 · 목록의 줄과 위쪽 버튼 둘 다)
+   새 서버 기능 없이 지금 있는 흐름을 이어 부른다: ① 반려(검수 대기 건은 검수 반려 · 출고 대기 건은 출고 반려 — 일부만이면 그 수량만 떼어 낸다) → ② 조치 "재포장"으로 재검수 요청
+   → 검수 화면에 재검수 건으로 뜨고, 이력에는 반려 → 재포장 → 재검수가 그대로 남는다 · 재포장에 쓴 봉투는 전과 같이 봉투 로스로
+   · 검수 대기(생산완료) · 출고 대기(검수완료) 건만 — 아직 생산 전이거나 이미 출고 완료한 건은 안 된다 (출고 완료분은 출고장 재고에서 먼저 되돌려야 한다) ══ */
+const pqcRepackOk = o => !!o && (o.status === "생산완료" || o.status === "검수완료") && Number(o.qty_done) > 0;
+async function pqcRepackDo(o, qty, why){
+  const tot = Number(o.qty_done)||0, n = Math.max(1, Math.min(tot, Math.round(Number(qty)||0))), reason = `[품질관리] 재포장${why ? ` — ${why}` : ""}`;
+  let r, tid = o.id, whole = false;
+  if (o.status === "검수완료") { r = await mesRejectShip({ order_id:o.id, qty:n, reason, idem:`pqr-s-${o.id}-${uid()}` }); if (r && r.ok) tid = r.target_id || o.id; }
+  /* 검수 대기 건은 떼어 내지 않는다 — 아직 검수 전이라 재포장한 것까지 한 번에 검수하면 된다 (부분 반려는 나머지를 검수 완료로 넘겨 버린다) */
+  else { whole = n < tot; r = await mesRejectQcCurrent({ order_id:o.id, reason:`${reason}${whole ? ` (${fmt(tot)}개 중 ${fmt(n)}개)` : ""}`, idem:`pqr-c-${o.id}-${uid()}` }); }
+  if (!r || !r.ok) return { ok:false, message:r?.message || "반려 처리를 하지 못했습니다" };
+  if (sb) { try { await Promise.all([ pullOrder(tid), pullOrder(o.id), pullWhere("qc_rejections", "order_id", tid), pullWhere("order_events", "order_id", tid) ]); } catch(_){ errQuiet(_); } }
+  const r2 = await mesResubmitQc({ order_id:tid, note:`재포장${whole ? ` ${fmt(n)}개` : ""}${why ? ` — ${why}` : ""} (품질관리 등록)`, qty:whole ? tot : n, rest_action:null, merged_batch:null, idem:`pqr-r-${tid}-${uid()}` });
+  if (!r2 || !r2.ok) return { ok:false, half:true, message:`반려까지만 됐습니다 — 현장 작업의 재작업 카드에서 [재검수 요청]을 눌러 주십시오 (${r2?.message || "재검수 요청 실패"})` };
+  if (sb) { try { await Promise.all([ pullOrder(tid), pullWhere("qc_rejections", "order_id", tid), pullWhere("order_events", "order_id", tid) ]); } catch(_){ errQuiet(_); } }
+  let bl = 0; try { if (!r2.replayed) bl = await bagLossOnRepack(ordById(tid) || o, n); } catch(_){ errQuiet(_); }
+  logAudit("재포장 → 재검수 (품질관리)", o.order_no || "", `${o.product_name || ""} ${fmt(n)}개${o.serial ? ` · ${o.serial}` : ""}${why ? ` · ${why}` : ""}`);
+  return { ok:true, qty:n, target:tid, bag:bl };
+}
+async function pqcRepack(rowId){
+  if (!(await requireUser())) return; if (!canPqcAct()) return toast("재포장 등록은 검수 · 관리자 계정만 할 수 있습니다");
+  const x = pqcRowsAll().find(r=>r.id === rowId), o = x && x.o; if (!x || !o) return toast("이 줄은 생산 지시와 연결되어 있지 않습니다 — [재포장 등록]에서 지시를 고르십시오");
+  if (!pqcRepackOk(o)) return ask(`${x.name}${o.serial ? ` · ${o.serial}` : ""}\n\n지금 상태(${o.status})에서는 재포장으로 보낼 수 없습니다.\n검수 대기 · 출고 대기인 생산분만 됩니다${o.status === "출고완료" ? " — 이미 출고 완료한 건은 출고장 재고에서 먼저 되돌려야 합니다" : ""}.`, { title:"재포장", yes:"확인", only:true });
+  const tot = Number(o.qty_done)||0, def = Math.min(tot, Math.max(1, x.qty || 1));
+  const qv = await askNum("재포장 수량", `${xh(x.name)}${o.serial ? ` · ${xh(o.serial)}` : ""} · ${o.status === "검수완료" ? "출고 대기" : "검수 대기"} ${fmt(tot)}개<br>재포장할 수량 — 적는 즉시 검수 화면에 재검수 건으로 뜹니다`, def, { unit:"개", max:tot, quick:[ { t:`모두 ${fmt(tot)}`, set:tot }, { t:"+1", add:1 }, { t:"+5", add:5 } ] });
+  if (qv === null) return; const n = Math.max(1, Math.min(tot, Math.round(Number(qv)||0)));
+  const busy = setBusy("재포장 등록 중…"); let r; try { r = await pqcRepackDo(o, n, `${x.type}${x.kind === "pqc" && x.q.note && !/^(작업지시|\[품질관리\])/.test(x.q.note) ? ` · ${x.q.note}` : ""}`); } finally { busy(); }
+  if (r.ok && x.unseen) { const all = { ...(SETTINGS[PQA_KEY] || {}) }; all[x.id] = { by:CURRENT_USER || "", at:nowISO() }; SETTINGS[PQA_KEY] = all; saveSetting(PQA_KEY, all); }
+  renderPqc(); try { quickRender(); } catch(_){ errQuiet(_); }
+  if (!r.ok) return ask(r.message, { title:r.half ? "재포장 — 일부만 처리" : "재포장 — 처리하지 못했습니다", yes:"확인", only:true });
+  toast(`${x.name} ${fmt(r.qty)}개 — 재포장으로 적었습니다 · 검수 화면에 재검수 건으로 뜹니다${r.bag ? ` · 봉투 ${fmt(r.bag)}장 로스 기록` : ""}`);
+}
+async function pqcRepackDlg(){
+  if (!(await requireUser())) return; if (!canPqcAct()) return toast("재포장 등록은 검수 · 관리자 계정만 할 수 있습니다");
+  const T = today(), from = dayAfter(-14);
+  const ords = DB.orders.filter(o=>pqcRepackOk(o) && o.work_date >= from && !/^\[반려 삭제/.test(String(o.note||""))).sort((a,b)=>String(b.work_date).localeCompare(String(a.work_date)) || (Number(a.priority)||0) - (Number(b.priority)||0));
+  if (!ords.length) return ask("재포장으로 보낼 수 있는 생산분이 없습니다.\n\n검수 대기 · 출고 대기인 생산분(최근 14일)만 됩니다.", { title:"재포장 등록", yes:"확인", only:true });
+  PQN_NOTE = "";
+  const got = await pickDlg({ title:"재포장 등록 — 생산분 고르기", ph:"품목 · 일련번호 · 설비 · 날짜로 찾기", hint:"검수 대기 · 출고 대기인 생산분 · 재포장할 수량을 적으면 바로 검수 화면에 재검수 건으로 뜹니다", fields:[{ k:"qty", ph:"재포장 수량", req:true }],
+    items: ords.map(o=>{ const nm = prodById(o.product_id)?.name || o.product_name || "";
+      return { id:o.id, o, name:nm, tags:` <span class="tag" style="font-size:10.5px">${o.work_date === T ? "오늘" : o.work_date.slice(5)}</span>${o.serial ? ` <span class="tag warn" style="font-size:10.5px">${xh(o.serial)}</span>` : ""} <span class="tag ${o.status === "검수완료" ? "ok" : ""}" style="font-size:10.5px">${o.status === "검수완료" ? "출고 대기" : "검수 대기"}</span>`,
+        sub:`${o.machine || "설비 미정"} · 생산 ${fmt(o.qty_done)}개`, text:[nm, o.serial, o.machine, o.work_date, o.order_no].join(" ").toLowerCase() }; }),
+    top:`<label style="font-weight:700;flex:1;display:flex;align-items:center;gap:6px;min-width:200px">사유 <input type="text" id="pqnNote" style="flex:1;height:34px" placeholder="재포장 사유 (예: 실링 불량 · 이물)" oninput="PQN_NOTE=this.value"></label>` });
+  if (!got || !got.length) return;
+  const busy = setBusy(`재포장 등록 중… (${got.length}건)`); let ok = 0, sum = 0; const fail = [];
+  try { for (const x of got) { const o = ordById(x.id), n = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))) || 0; if (!o || !(n > 0)) continue;
+      if (!pqcRepackOk(o)) { fail.push(`${x.item.name} — 상태가 바뀌었습니다 (${o.status})`); continue; }
+      const r = await pqcRepackDo(o, n, String(PQN_NOTE||"").trim()); if (r.ok) { ok++; sum += r.qty; } else fail.push(`${x.item.name} — ${r.message}`); } }
+  finally { busy(); }
+  renderPqc(); try { quickRender(); } catch(_){ errQuiet(_); }
+  if (fail.length) return ask(`${ok ? `${ok}건(${fmt(sum)}개)은 검수로 보냈습니다.\n\n` : ""}처리하지 못한 것:\n${fail.map(f=>`· ${f}`).join("\n")}`, { title:"재포장 등록", yes:"확인", only:true });
+  toast(`재포장 ${ok}건 · ${fmt(sum)}개 — 검수 화면에 재검수 건으로 뜹니다`);
+}
+
 /* ★ 2026-10-18 — 지우지 않고 취소합니다 (취소자·시각·사유가 남습니다) */
 async function delPqc(id){
   if (!(await requireUser())) return;
@@ -18350,11 +18435,11 @@ function rejResult(r){
 const PQA_KEY = "pqc_ack"; let PQA_START = "2026-11-30";
 let PQC_FILTER = "new", PQC_KIND = "", PQC_STAT_OPEN = false, PQC_PICKED = false;
 const pqaOf = id => (SETTINGS[PQA_KEY] || {})[id] || null;
-function pqcSrcOf(q){ const n = String(q.note||""); return /완료 시 등록/.test(n) ? "생산 완료" : /생산 중 등록/.test(n) ? "작업 중 등록" : /^\[?반려/.test(n) || /반려/.test(n) ? "반려분" : (q.order_id || /^작업지시 /.test(n)) ? "현장" : "직접 등록"; }
+function pqcSrcOf(q){ const n = String(q.note||""); return /^\[품질관리\]/.test(n) ? "품질관리" : /완료 시 등록/.test(n) ? "생산 완료" : /생산 중 등록/.test(n) ? "작업 중 등록" : /^\[?반려/.test(n) || /반려/.test(n) ? "반려분" : (q.order_id || /^작업지시 /.test(n)) ? "현장" : "직접 등록"; }
 function pqcRowsAll(){ const out = [];
-  DB.pqc.forEach(q=>{ const o = q.order_id ? ordById(q.order_id) : (()=>{ const m = String(q.note||"").match(/^작업지시 (\S+)/); return m ? DB.orders.find(x=>x.order_no === m[1]) : null; })();
+  DB.pqc.forEach(q=>{ const o = q.order_id ? ordById(q.order_id) : (()=>{ const m = String(q.note||"").match(/^(?:작업지시|\[품질관리\]) (\S+)/); return m ? DB.orders.find(x=>x.order_no === m[1]) : null; })();
     const hold = Number(q.hold_kg) > 0 && !q.hold_back_at, acted = !!String(q.action||"").trim();
-    out.push({ id:"q:" + q.id, kind:"pqc", q, at:q.created_at || (q.date + "T00:00:00"), date:q.date, type:q.type || "기타", foreign:isForeignNg(q), src:pqcSrcOf(q), name:prodById(q.product_id)?.name || q.product_name || "—",
+    out.push({ id:"q:" + q.id, kind:"pqc", q, o, at:q.created_at || (q.date + "T00:00:00"), date:q.date, type:q.type || "기타", foreign:isForeignNg(q), src:pqcSrcOf(q), name:prodById(q.product_id)?.name || q.product_name || "—",
       serial:o?.serial || "", qty:Number(q.qty)||0, note:q.note || "", who:q.worker || "", live:pqcLive(q), acted, hold }); });
   DB.qc_rejections.forEach(r=>{ const o = ordById(r.order_id), p = prodById(o?.product_id);
     out.push({ id:"r:" + r.id, kind:"rej", r, o, at:r.created_at || "", date:String(r.created_at||"").slice(0,10), type:r.stage === "ship" ? "출고 반려" : "검수 반려", foreign:false, src:r.stage === "ship" ? "출고" : "검수",
@@ -18397,7 +18482,7 @@ function renderPqcList(){
       const seen = x.ack ? `<span class="tag ok">확인</span><br><span class="hint" style="padding:0;font-size:11px">${xh(x.ack.by || "—")} ${dtFull(x.ack.at)}</span>`
         : x.unseen ? `<button class="btn primary qAck" onclick="pqcAck('${x.id}')">확인</button>` : x.acted ? `<span class="tag ok">조치됨</span>` : `<span class="hint" style="padding:0">—</span>`;
       const btns = x.kind === "pqc"
-        ? `${x.live && act && x.hold ? `<button class="btn primary" onclick="xrayRelease('${q.id}')">선별 완료 · 원두 환원</button> ` : ""}${x.live && act ? `<button class="btn" onclick="pqcAct('${q.id}')">${q.action ? "조치 수정" : "조치 등록"}</button> ` : ""}${(q.action_hist||[]).length ? `<button class="btn" onclick="pqcHist('${q.id}')">이력</button> ` : ""}${x.live ? (act ? `<button class="btn danger" onclick="delPqc('${q.id}')">취소</button>` : "") : `<span class="tag">취소</span>`}`
+        ? `${x.live && act && x.hold ? `<button class="btn primary" onclick="xrayRelease('${q.id}')">선별 완료 · 원두 환원</button> ` : ""}${x.live && act && pqcRepackOk(x.o) ? `<button class="btn qRepack" onclick="pqcRepack('${x.id}')" title="이 생산분을 재포장으로 적고 바로 검수(재검수)로 보냅니다">재포장</button> ` : ""}${x.live && act ? `<button class="btn" onclick="pqcAct('${q.id}')">${q.action ? "조치 수정" : "조치 등록"}</button> ` : ""}${(q.action_hist||[]).length ? `<button class="btn" onclick="pqcHist('${q.id}')">이력</button> ` : ""}${x.live ? (act ? `<button class="btn danger" onclick="delPqc('${q.id}')">취소</button>` : "") : `<span class="tag">취소</span>`}`
         : (x.o ? `<button class="btn" onclick="showQcHistory('${x.o.id}')">이력</button>` : "");
       return `<tr data-pq="${x.id}"${x.live ? "" : ' style="opacity:.5"'}${x.unseen ? ' class="qNew" style="background:color-mix(in srgb, var(--bad) 9%, transparent)"' : ""}><td class="c" style="font-size:12px;white-space:nowrap">${x.unseen ? '<b class="bad">●</b> ' : ""}${String(x.at).length > 10 ? dtFull(x.at) : x.date}</td>
         <td class="c"><span class="tag ${x.kind === "rej" ? "" : x.foreign ? "bad" : "warn"}">${xh(x.type)}</span></td><td class="c"><span class="hint" style="padding:0">${x.src}</span></td>
