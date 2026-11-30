@@ -2066,14 +2066,14 @@ details.wkTool #wkToolSw .swb{height:38px}
 <div class="gnb">
   <div class="menu" id="favList" style="display:none"></div>
   <nav class="menu" id="menu">
-    <button data-s="home" data-r="admin,lead,floor,qc" class="monly"><span class="ico">⌂</span><span class="lb">오늘 요약</span></button>
+    <button data-s="home" data-r="admin,lead,floor,qc,ship" class="monly"><span class="ico">⌂</span><span class="lb">오늘 요약</span></button>
     <button data-s="dash" data-r="admin" class="on"><span class="ico">▦</span><span class="lb">대시보드</span></button>
-    <div class="grp" data-r="admin" data-t="현장"></div>
+    <div class="grp" data-r="admin,ship" data-t="현장"></div>
     <button data-s="work" data-r="admin,floor"><span class="ico">▶</span><span class="lb">현장 작업</span></button>
     <button data-s="qc" data-r="admin,qc"><span class="ico">☑</span><span class="lb">검수</span></button>
-    <button data-s="ship" data-r="admin,qc"><span class="ico">▷</span><span class="lb">출고</span></button>
-    <button data-s="count" data-r="admin,lead,floor,qc"><span class="ico">⊞</span><span class="lb">재고 실사</span></button>
-    <button data-s="close" data-r="admin,lead,floor,qc"><span class="ico">☾</span><span class="lb">마감</span></button>
+    <button data-s="ship" data-r="admin,qc,ship"><span class="ico">▷</span><span class="lb">출고</span></button>
+    <button data-s="count" data-r="admin,lead,floor,qc,ship"><span class="ico">⊞</span><span class="lb">재고 실사</span></button>
+    <button data-s="close" data-r="admin,lead,floor,qc,ship"><span class="ico">☾</span><span class="lb">마감</span></button>
     <div class="grp" data-r="admin,qc,floor" data-t="생산 관리"></div>
     <button data-s="plan" data-r="admin"><span class="ico">▤</span><span class="lb">생산계획</span></button>
     <button data-s="order" data-r="admin"><span class="ico">≡</span><span class="lb">작업지시</span></button>
@@ -2094,9 +2094,9 @@ details.wkTool #wkToolSw .swb{height:38px}
     <button data-s="capa" data-r="admin,lead"><span class="ico">◔</span><span class="lb">생산분석</span></button>
     <button data-s="cal" data-r="admin"><span class="ico">▩</span><span class="lb">캘린더</span></button>
     <button data-s="base" data-r="admin"><span class="ico">◇</span><span class="lb">기준정보</span></button>
-    <div class="grp" data-r="admin,qc,floor,lead" data-t="기타"></div>
+    <div class="grp" data-r="admin,qc,floor,lead,ship" data-t="기타"></div>
     <button data-s="ready" data-r="admin,lead"><span class="ico">✔</span><span class="lb">시작 전 점검</span></button>
-    <button data-s="help" data-r="admin,lead,floor,qc"><span class="ico">✎</span><span class="lb">문의</span></button>
+    <button data-s="help" data-r="admin,lead,floor,qc,ship"><span class="ico">✎</span><span class="lb">문의</span></button>
     <button data-s="approve" data-r="admin,lead,floor,qc"><span class="ico">☑</span><span class="lb">결재</span></button>
   </nav>
   <div class="menu gnbOut" id="gnbTools">
@@ -8555,6 +8555,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "출고팀 계정", "로그인 계정 종류에 「출고팀」이 생겼습니다 (기준정보 › ③ 부자재 · 설비 · 사람 › 작업자의 권한 칸에서 고릅니다). 출고팀 계정은 메뉴에 오늘 요약 · 출고 · 재고 실사 · 마감 · 문의만 보이고, 출고 완료 · 출고 반려 · 출고장 재고 · 출고팀 마감 · CFE 완제품 재고 실사를 할 수 있습니다 (재고 실사는 CFE 완제품만 보입니다). 서버에 101_role_ship.sql 을 한 번 실행해야 출고팀 계정의 저장이 됩니다."],
   ["2026-11-30", "분쇄 일련번호 — 번호 없는 재고에 실물 번호 적기", "분쇄 일련번호 창에서 「제조11-27」처럼 일련번호가 없는 재고 줄에 [실물 일련번호 적기] 칸이 생겼습니다. 수량과 함께 실물 번호를 적으면 그 번호로 기록됩니다 (비우면 전처럼 「제조11-27」). 분쇄 기록만 바뀌고 출고장 재고의 묶음은 그대로입니다."],
   ["2026-11-30", "품질관리 — 재포장을 적으면 바로 검수로", "품질관리에서 재포장을 적으면 그 수량이 바로 검수 화면에 재검수 건으로 뜹니다. 부적합 목록의 줄마다 [재포장] 버튼(그 줄의 생산분), 위쪽의 [재포장 등록] 버튼(생산분을 골라 여러 건 한 번에) 두 곳에서 적습니다. 검수 대기 · 출고 대기인 생산분만 되고, 일부 수량만 적으면 그 수량만 떼어 보냅니다. 이력에는 반려 → 재포장 → 재검수로 남고 재포장 봉투는 전과 같이 봉투 로스로 기록됩니다."],
   ["2026-11-30", "품질관리 — [+ 부적합 등록] 창", "품질관리 화면 위쪽에 여덟 칸이던 등록 줄을 [+ 부적합 등록] 버튼 하나로 바꿨습니다. 창에서 최근 7일의 생산 지시를 찾아 고르면(품목 · 일련번호 · 설비 · 날짜로 검색) 품목 · 설비 · 일련번호가 자동으로 들어가고, 종류와 수량만 적습니다. 여러 지시를 한 번에 적을 수 있고, 지시가 없는 것은 품목만 골라 적습니다. 기록만 남으며 생산 수량 · 재고는 바뀌지 않습니다."],
@@ -28481,7 +28482,7 @@ async function cntDraftClear(){
   if (!(await ask(`${k} 에 입력한 내용 ${n}개를 삭제합니다.\n(장부와 이미 반영한 기록은 유지 · 다른 일자의 입력도 유지)`, { title:"이 일자 입력 초기화", yes:"초기화" }))) return;
   e.mat = {}; e.cfe = {}; cntSaveAll(all); try { localStorage.removeItem(CNT_DRAFT_KEY); } catch(_){ errQuiet(_); }
   renderCount(); toast(`${k} 입력을 초기화했습니다 (장부는 변동 없음)`); }
-function setCntType(t){ cntType = t; renderCount(); }
+function setCntType(t){ cntType = ROLE === "ship" ? "cfe" : t; renderCount(); }
 function setCntKind(k){ cntKind = k; renderCount(); }
 function cntRows(){
   const D = cntDraft(), q = ($("cntFind")?.value || "").trim();
@@ -28504,9 +28505,10 @@ var CNT_FLOW = true;
 function renderCount(){
   if ($("cntDay") && !$("cntDay").value) { $("cntDay").value = today(); $("cntDay").max = today(); }
   if (!$("cntSheet")) return;
+  const shipOnly = ROLE === "ship"; if (shipOnly && cntType !== "cfe") cntType = "cfe";              /* ★ 2026-11-30 출고팀 계정은 CFE 완제품만 센다 */
   const rows = cntRows(), ent = rows.filter(r=>r.act != null), diffs = ent.filter(r=>r.act !== r.app || r.mfgDiff);
-  $("cntTypeBtn").innerHTML = [["mat","부자재 · 라벨"],["cfe","CFE 완제품"]].map(([v,t])=>`<button class="btn ${cntType===v?"primary":""}" onclick="setCntType('${v}')">${t}</button>`).join(" ")
-    + ` <button class="btn" onclick="beanCountGo()" title="원두는 봉지(배치)마다 세어 적습니다 — 로스팅 › 수불 표에서 원두를 골라 [배치별 실측]">원두 (MMS) →</button>`;
+  $("cntTypeBtn").innerHTML = (shipOnly ? [["cfe","CFE 완제품"]] : [["mat","부자재 · 라벨"],["cfe","CFE 완제품"]]).map(([v,t])=>`<button class="btn ${cntType===v?"primary":""}" onclick="setCntType('${v}')">${t}</button>`).join(" ")
+    + (shipOnly ? "" : ` <button class="btn" onclick="beanCountGo()" title="원두는 봉지(배치)마다 세어 적습니다 — 로스팅 › 수불 표에서 원두를 골라 [배치별 실측]">원두 (MMS) →</button>`);
   const kinds = {}; DB.materials.forEach(M=>{ kinds[M.kind]=(kinds[M.kind]||0)+1; });
   $("cntKindBtn").innerHTML = cntType === "mat" ? [["","전체"],...MAT_KINDS.filter(k=>kinds[k]).map(k=>[k,`${k} ${kinds[k]}`])].map(([v,t])=>`<button class="btn ${cntKind===v?"primary":""}" style="height:28px;padding:0 9px;font-size:12px" onclick="setCntKind('${v}')">${t}</button>`).join(" ") : "";
   $("cntTitle").innerHTML = cntType === "cfe" ? `CFE 완제품 (EA) — 출고장 재고 <span class="r"><button class="btn ${CNT_FLOW?"primary":""}" style="height:30px" onclick="CNT_FLOW=!CNT_FLOW;renderCount()" title="실사 일자의 출고장 입고 · 당일 출고 예정(생산계획)을 기준으로, 출고 예정을 차감한 예상 잔여 재고를 계산">${CNT_FLOW?"✓ ":""}잔여 재고 계산 (출고 예정 차감)</button></span>` : `부자재 · 라벨${cntKind?` — ${cntKind}`:""}`;
@@ -28917,7 +28919,7 @@ const CLOSE_TEAM_DEFAULT = {
 const closeTeams = () => CLOSE_TEAMS.filter(t=>!t.opt || !!SETTINGS[CLOSE_SHIP_KEY]);
 let closeTab = "";
 function closeTeam(){ const ts = closeTeams();
-  if (!closeTab) { try { closeTab = localStorage.getItem("momos.closeTab") || ""; } catch(_){ errQuiet(_); } if (!closeTab) closeTab = loginRole() === "qc" ? "qc" : "floor"; }
+  if (!closeTab) { try { closeTab = localStorage.getItem("momos.closeTab") || ""; } catch(_){ errQuiet(_); } if (!closeTab) closeTab = (ROLE === "ship" || loginRole() === "ship") ? "ship" : loginRole() === "qc" ? "qc" : "floor"; }
   if (!ts.some(t=>t.id === closeTab)) closeTab = ts[0].id; return closeTab; }
 function setCloseTab(t){ closeTab = t; try { localStorage.setItem("momos.closeTab", t); } catch(_){ errQuiet(_); } renderClose(); }
 function closeItems(team){ team = team || closeTeam();
@@ -28947,7 +28949,7 @@ async function saveCloseRec(d, rec){
 }
 function closeItemText(it){ return it.t || CLOSE_AUTO[it.auto]?.t || ""; }
 /* 이 역할이 들어갈 수 있는 화면인가 (현장 계정은 메뉴에 있는 화면만) */
-const screenOk = sc => { if (!isFloor()) return true; const b = document.querySelector(`#menu button[data-s="${sc}"]`); return !b || !b.dataset.r || b.dataset.r.split(",").includes("floor"); };
+const screenOk = sc => { if (!menuOnly()) return true; const b = document.querySelector(`#menu button[data-s="${sc}"]`); return !b || !b.dataset.r || b.dataset.r.split(",").includes(ROLE); };
 function renderClose(){
   if (!$("closeList")) return;
   if ($("closeDate") && !$("closeDate").value) $("closeDate").value = today();
@@ -29099,8 +29101,13 @@ function csvOrder(){
 /* ══════════════════════════════════════════════════════════════
    ⑰ 역할 — 보는 사람에 맞는 메뉴만 보여준다
    ══════════════════════════════════════════════════════════════ */
-const ROLES = { admin:"관리자", lead:"현장 관리자", floor:"현장 작업자", qc:"검수·출고" };
-const HOME  = { admin:"dash", lead:"order", floor:"work", qc:"qc" };
+/* ★ 2026-11-30 출고팀 계정 (Lee "출고팀 인원도 만들어야겠다" → 계정 종류를 새로 · 출고 완료/반려 · 출고장 재고 · 출고팀 마감 · CFE 완제품 재고 실사 · 필요한 화면만 보이기)
+   · 고칠 수 있는 것: 출고(ship) · 재고(stock — 재고 실사는 CFE 완제품만 화면에 보인다)   · 메뉴: 오늘 요약 · 출고 · 재고 실사 · 마감 · 문의 다섯 개만
+   · 서버: 101_role_ship.sql 이 기본 권한을 넣는다 (실행 전에는 출고팀 계정으로 저장이 거절된다) · 권한은 기준정보 › 권한설정에서 다른 역할처럼 켜고 끌 수 있다 */
+const ROLES = { admin:"관리자", lead:"현장 관리자", floor:"현장 작업자", qc:"검수·출고", ship:"출고팀" };
+const HOME  = { admin:"dash", lead:"order", floor:"work", qc:"qc", ship:"ship" };
+const MENU_ONLY = { floor:1, ship:1 };                         // 자기 화면만 보이는 역할
+const menuOnly = () => { try { return !!MENU_ONLY[ROLE]; } catch(_) { return false; } };
 
 /* 누가 무엇을 "고칠 수 있는지"만 정한다 — 보는 것은 전원 전체 공개 */
 /* 기본 권한표 — 기준정보 > 권한설정 에서 바꿀 수 있고, 바꾼 값은 DB.perms 에 저장된다.
@@ -29111,12 +29118,14 @@ const CAP_DEFAULT = {
   lead:  { plan:1, work:1,             pqc:1, base:1, stock:1,          log:1        },
   floor: { plan:1, work:1,             pqc:1,                           log:1        },   // 2026-11-16 — 서버 기본값과 같게: 현장 작업자도 작업지시·생산실적 수정 가능 (Lee) · 막으려면 기준정보 › 권한설정에서 해제
   qc:    {          work:1, qc:1, ship:1, pqc:1                                        },   // 2026-11-01 — 검수에서 생산 완료까지
+  ship:  {                        ship:1,              stock:1                         },   // 2026-11-30 — 출고팀: 출고 · 출고장 재고 · CFE 실사
 };
 const CAP = {
   get admin(){ return CAP_DEFAULT.admin; },          // 관리자는 고정
   get lead(){ return capOf("lead"); },
   get floor(){ return capOf("floor"); },
   get qc(){ return capOf("qc"); },
+  get ship(){ return capOf("ship"); },
 };
 /* 저장된 값이 있으면 그걸, 없으면 기본값을 쓴다 */
 function capOf(role){
@@ -29223,7 +29232,7 @@ function applyRoleLock(){
   document.querySelectorAll("[data-t][data-id][data-k]").forEach(el=>{ el.disabled = !can("base"); });
   // 메뉴 — 전부 보이되, 내가 쓸 수 있는 화면만 또렷하게
   /* 현장 작업자 계정은 자기 화면만 보인다 (메뉴 22개 → 6개) — 나머지 역할은 전부 보이되 쓸 수 있는 것만 또렷하게 */
-  const onlyMine = el => isFloor() && el.dataset.r && !el.dataset.r.split(",").includes("floor");
+  const onlyMine = el => menuOnly() && el.dataset.r && !el.dataset.r.split(",").includes(ROLE);
   document.querySelectorAll("#menu button[data-s]").forEach(el=>{
     el.style.display = onlyMine(el) ? "none" : "";
     el.classList.toggle("mine", isMine(el.dataset.s));
