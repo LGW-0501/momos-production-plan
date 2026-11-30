@@ -8555,6 +8555,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "분쇄 일련번호 — 번호 없는 재고에 실물 번호 적기", "분쇄 일련번호 창에서 「제조11-27」처럼 일련번호가 없는 재고 줄에 [실물 일련번호 적기] 칸이 생겼습니다. 수량과 함께 실물 번호를 적으면 그 번호로 기록됩니다 (비우면 전처럼 「제조11-27」). 분쇄 기록만 바뀌고 출고장 재고의 묶음은 그대로입니다."],
   ["2026-11-30", "품질관리 — 재포장을 적으면 바로 검수로", "품질관리에서 재포장을 적으면 그 수량이 바로 검수 화면에 재검수 건으로 뜹니다. 부적합 목록의 줄마다 [재포장] 버튼(그 줄의 생산분), 위쪽의 [재포장 등록] 버튼(생산분을 골라 여러 건 한 번에) 두 곳에서 적습니다. 검수 대기 · 출고 대기인 생산분만 되고, 일부 수량만 적으면 그 수량만 떼어 보냅니다. 이력에는 반려 → 재포장 → 재검수로 남고 재포장 봉투는 전과 같이 봉투 로스로 기록됩니다."],
   ["2026-11-30", "품질관리 — [+ 부적합 등록] 창", "품질관리 화면 위쪽에 여덟 칸이던 등록 줄을 [+ 부적합 등록] 버튼 하나로 바꿨습니다. 창에서 최근 7일의 생산 지시를 찾아 고르면(품목 · 일련번호 · 설비 · 날짜로 검색) 품목 · 설비 · 일련번호가 자동으로 들어가고, 종류와 수량만 적습니다. 여러 지시를 한 번에 적을 수 있고, 지시가 없는 것은 품목만 골라 적습니다. 기록만 남으며 생산 수량 · 재고는 바뀌지 않습니다."],
   ["2026-11-30", "품질관리 — 부적합 목록 하나로 · 확인 처리 · 그래프는 접어 둠", "현장에서 적은 부적합(생산 완료 때 · 작업 중 [부적합 등록]) · 이물질 · X-ray · 검수/출고 반려가 품질관리 화면 맨 위의 「부적합 목록」 한 표에 시간순으로 모입니다. 줄마다 [확인]을 누르면 누가 언제 봤는지 남고, 품질관리 탭의 숫자(미확인 건수)가 줄어듭니다. 위쪽 단추로 미확인 · 오늘 · 이번 주 · 전체 / 구분별로 골라 봅니다. 그래프와 집계 표는 [통계 보기]를 눌렀을 때만 그려 화면이 빨리 열립니다. 생산 완료 창의 부적합 종류 기본값은 「이물」입니다. 현장 작업의 입력 방식은 그대로입니다."],
@@ -11242,6 +11243,9 @@ async function grindSnEdit(grind, pid, round){
   if (YARD_OK !== true) { try { await loadYard(); } catch(_){ errQuiet(_); } }
   const p = prodById(pid), need = Math.round(rows.reduce((t,r)=>t+Number(r.qty||0), 0)), cands = gsnCands(pid, d, rows), cur = gsnSum(rows);
   const val = {}; cur.forEach(x=>{ val[x.sn] = x.qty; });
+  /* ★ 2026-11-30 일련번호가 없는 재고 줄 — 고르면서 실물 번호를 손으로 적는다 (Lee "일련번호 설정이 안되어있잖아 그거는 선택하면 수기로 변경 가능할 수 있게해줘")
+     줄마다 [실물 일련번호 적기] 칸 — 적으면 그 줄의 수량이 "제조11-27" 대신 적은 번호로 기록된다 · 비우면 전과 같다 · 분쇄 기록만 바뀌고 출고장 재고의 묶음은 그대로 */
+  const alias = {};
   const extra = cur.filter(x=>!cands.some(c=>c.sn === x.sn)).map(x=>x.sn);          // 출고장 목록에 없는(직접 적은) 번호
   const got = await new Promise(res=>{
     const ov = document.createElement("div"); ov.id = "gsnDlg";
@@ -11252,9 +11256,9 @@ async function grindSnEdit(grind, pid, round){
         <div style="padding:18px 20px 8px"><div style="font-size:18px;font-weight:800">분쇄 일련번호 — 가져올 완제품</div>
           <div class="hint" style="padding:6px 0 0">${xh(p?.name || rows[0].product_name || "")} · ${xh(grind)}${round != null ? ` · ${xh(round || "차수 없음")}` : ""} · 분쇄 <b>${fmt(need)}개</b> — 이 홀빈 완제품의 일련번호입니다 — 출고장 재고와 출고 전 생산분, 제조일이 오래된 것부터. 재고는 여기서 빼지 않습니다 — 기록 · 추적용입니다.</div></div>
         <div style="overflow:auto;flex:1 1 auto;padding:0 12px"><table style="width:100%"><thead><tr><th>일련번호</th><th>제조일</th><th title="출고장 재고 + 출고 전 생산분">재고</th><th title="같은 날 다른 분쇄 줄이 이미 잡은 수량">다른 분쇄</th><th>남는</th><th>이 줄 수량</th></tr></thead><tbody>
-          ${cands.map(c=>`<tr><td class="c"><b style="font-size:15px">${xh(c.sn)}</b>${c.expired ? ` <span class="tag bad" style="font-size:10.5px">상미 초과</span>` : ""}${c.pre ? ` <span class="tag warn" style="font-size:10.5px" title="생산 완료 · 검수 완료 상태로, 아직 출고 완료 전인 생산분입니다">출고 전</span>` : ""}${c.nosn ? ` <span class="tag" style="font-size:10.5px" title="출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분)">일련번호 없는 재고</span>` : ""}${c.log ? ` <span class="tag" style="font-size:10.5px" title="출고장 재고에 일련번호가 없어 최근 생산 기록에서 가져온 번호입니다 — 남은 수량은 확인되지 않았습니다 (생산 수량 표시)">생산 기록 · 재고 미확인</span>` : ""}</td><td class="c">${c.mfg || "—"}</td><td>${fmt(c.left)}</td><td>${c.used ? fmt(c.used) : ""}</td><td><b class="${c.free <= 0 ? "bad" : ""}">${fmt(c.free)}</b></td>
+          ${cands.map(c=>`<tr><td class="c"><b style="font-size:15px">${xh(c.sn)}</b>${c.expired ? ` <span class="tag bad" style="font-size:10.5px">상미 초과</span>` : ""}${c.pre ? ` <span class="tag warn" style="font-size:10.5px" title="생산 완료 · 검수 완료 상태로, 아직 출고 완료 전인 생산분입니다">출고 전</span>` : ""}${c.nosn ? ` <span class="tag" style="font-size:10.5px" title="출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분)">일련번호 없는 재고</span><br><input type="text" class="gsnAl" data-sn="${xh(c.sn)}" value="${xh(alias[c.sn] || "")}" placeholder="실물 일련번호 적기" title="실물의 일련번호를 알면 적으십시오 — 이 줄의 수량이 적은 번호로 기록됩니다 (비우면 ${xh(c.sn)} 그대로)" style="width:150px;height:32px;margin-top:4px;text-align:center" inputmode="numeric">` : ""}${c.log ? ` <span class="tag" style="font-size:10.5px" title="출고장 재고에 일련번호가 없어 최근 생산 기록에서 가져온 번호입니다 — 남은 수량은 확인되지 않았습니다 (생산 수량 표시)">생산 기록 · 재고 미확인</span>` : ""}</td><td class="c">${c.mfg || "—"}</td><td>${fmt(c.left)}</td><td>${c.used ? fmt(c.used) : ""}</td><td><b class="${c.free <= 0 ? "bad" : ""}">${fmt(c.free)}</b></td>
             <td class="c"><input type="number" class="num gsnQ" data-sn="${xh(c.sn)}" min="0" value="${val[c.sn] || ""}" style="width:84px;height:34px" inputmode="numeric"></td></tr>`).join("") || `<tr><td colspan="6" class="c hint" style="padding:16px">이 홀빈 완제품의 일련번호가 있는 재고가 없습니다 — 아래에 직접 입력하십시오</td></tr>`}
-          ${cands.some(c=>c.nosn) ? `<tr><td colspan="6" class="l hint" style="padding:8px 12px;white-space:normal">"제조○○-○○" · "번호없음" 은 출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분) — 그대로 쓸 수 있습니다. 실물의 일련번호를 알면 아래 [목록에 없는 번호]에 적으십시오.</td></tr>` : ""}
+          ${cands.some(c=>c.nosn) ? `<tr><td colspan="6" class="l hint" style="padding:8px 12px;white-space:normal">"제조○○-○○" · "번호없음" 은 출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분) — 그대로 쓸 수 있습니다. 실물의 일련번호를 알면 그 줄의 <b>[실물 일련번호 적기]</b> 칸에 적으십시오 — 그 번호로 기록됩니다.</td></tr>` : ""}
           ${extra.map(sn=>`<tr><td class="c"><b style="font-size:15px">${xh(sn)}</b> <span class="tag" style="font-size:10.5px">직접 입력</span></td><td class="c">—</td><td></td><td></td><td></td>
             <td class="c"><input type="number" class="num gsnQ" data-sn="${xh(sn)}" min="0" value="${val[sn] || ""}" style="width:84px;height:34px" inputmode="numeric"></td></tr>`).join("")}
         </tbody></table></div>
@@ -11269,6 +11273,7 @@ async function grindSnEdit(grind, pid, round){
       ov.querySelectorAll(".gsnQ").forEach(el=>el.oninput = () => { const n = Math.max(0, Math.round(numOf(el.value)||0)); if (n > 0) val[el.dataset.sn] = n; else delete val[el.dataset.sn];
         const t2 = Object.values(val).reduce((t,v)=>t + (Math.round(Number(v))||0), 0), l2 = need - t2, T = ov.querySelector("#gsnTot");
         T.textContent = `지정 ${fmt(t2)} / 분쇄 ${fmt(need)}개${l2 > 0 ? ` · ${fmt(l2)}개 미지정` : l2 < 0 ? ` · ${fmt(-l2)}개 초과` : " · 맞음"}`; T.style.color = l2 < 0 ? "var(--bad)" : l2 > 0 ? "var(--warn)" : "var(--ok)"; });
+      ov.querySelectorAll(".gsnAl").forEach(el=>el.oninput = () => { const v = String(el.value||"").trim(); if (v) alias[el.dataset.sn] = v; else delete alias[el.dataset.sn]; });
       ov.querySelector("#gsnAdd").onclick = () => { const sn = String(ov.querySelector("#gsnNew").value||"").trim(), n = Math.max(0, Math.round(numOf(ov.querySelector("#gsnNewQ").value)||0));
         if (!sn) return toast("일련번호를 적으십시오"); if (!(n > 0)) return toast("수량을 적으십시오");
         if (!cands.some(c=>c.sn === sn) && !extra.includes(sn)) extra.push(sn); val[sn] = n; draw(); };      // ★ 2026-11-27 이미 있는 번호면 더하지 않고 그 수량으로 바꾼다
@@ -11276,7 +11281,8 @@ async function grindSnEdit(grind, pid, round){
         toast(s2.list.length ? (s2.lack > 0 ? `출고장 재고가 모자라 ${fmt(s2.lack)}개는 지정하지 못했습니다` : "오래된 일련번호부터 채웠습니다") : "출고장에 쓸 수 있는 재고가 없습니다 — 직접 입력하십시오"); };
       ov.querySelector("#gsnClr").onclick = () => { Object.keys(val).forEach(k=>delete val[k]); draw(); };
       ov.querySelector("#gsnNo").onclick = () => done(null);
-      ov.querySelector("#gsnOk").onclick = () => { const list = [...cands.map(c=>c.sn), ...extra].filter(sn=>val[sn] > 0).map(sn=>({ sn, qty:Math.round(val[sn]) })), tot2 = list.reduce((t,x)=>t+x.qty, 0);
+      ov.querySelector("#gsnOk").onclick = () => { const mm = new Map(); [...cands.map(c=>c.sn), ...extra].filter(sn=>val[sn] > 0).forEach(sn=>{ const k = String(alias[sn] || "").trim() || sn; mm.set(k, (mm.get(k)||0) + Math.round(val[sn])); });      // 적은 실물 번호가 있으면 그 번호로 (같은 번호끼리는 합친다)
+        const list = [...mm].map(([sn, qty])=>({ sn, qty })), tot2 = list.reduce((t,x)=>t+x.qty, 0);
         if (tot2 > need) return toast(`분쇄 수량 ${fmt(need)}개보다 ${fmt(tot2 - need)}개 많습니다 — 수량을 줄이십시오`);
         done(list); };
     };
