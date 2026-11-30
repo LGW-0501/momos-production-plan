@@ -5440,7 +5440,8 @@ async function rpc(name, params, localFn, opt = {}){
           return MES_ERR(isNetErr(m) ? "network" : "server", m);
         }
         /* 지시 한 건을 바꾼 처리는 그 줄을 바로 다시 받아 둔다 (실시간 누락 대비) */
-        if (data && data.ok !== false && params && params.p_order_id) { try { await Promise.all([ pullOrder(params.p_order_id), pullWhere("order_events", "order_id", params.p_order_id) ]); } catch(_){ errQuiet(_); } }
+        if (data && data.ok !== false && params && params.p_order_id) { if (BULK_FAST) bulkPull("orders", params.p_order_id);      /* ★ 2026-11-30 일괄 저장 중에는 끝에 한 번에 받는다 */
+          else { try { await Promise.all([ pullOrder(params.p_order_id), pullWhere("order_events", "order_id", params.p_order_id) ]); } catch(_){ errQuiet(_); } } }
         /* ★ 2026-11-22 품질 기록(부적합)을 만드는 처리 — 그 날짜의 기록을 바로 받아 온다 (반려 폐기 · 재검수 나머지 처리 · 반려분 삭제) */
         if (data && data.ok !== false && params && params.p_order_id && PQC_RPC.includes(name)) { try { await pullPqcDay(ordById(params.p_order_id)); } catch(_){ errQuiet(_); } }
         return data;
@@ -8557,6 +8558,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "엑셀 붙여넣기 저장 — 한 번에", "생산계획 엑셀 붙여넣기 · MMS 배치 붙여넣기의 [저장]이 한 줄씩 차례로 서버를 오가던 것을 한 번에 보내도록 바꿨습니다. 작업지시는 표 전체를 서버에 한 번에 만들고(100_orders_bulk.sql 실행 후 · 실행 전에도 전보다 빠릅니다), 배치 재고는 여섯 줄씩 동시에 저장하며, 저장한 줄은 끝에 한 번에 다시 받습니다. 줄 순서(지시 번호 · 순서)는 그대로입니다."],
   ["2026-11-30", "원두를 종료하면 그 품목(CFE)도 같이 사용중지", "기준정보 › 원두에서 [종료]를 누르면 그 원두의 품목이 전부 같이 사용중지됩니다. 전에는 완제품 재고 숫자가 0 인 품목만 사용중지해서, 재고 숫자가 남은 품목은 품목 탭에 「사용중」으로 계속 남았습니다. 재고가 남은 품목이 있으면 어떤 품목인지 알려 줍니다 (재고 · 이력은 그대로 · 품목 탭의 [사용중지]에서 다시 사용으로 바꿀 수 있음). 이미 종료된 원두에 남아 있는 품목은 원두 탭 위쪽의 [종료 원두의 품목 N개 사용중지] 버튼으로 한 번에 정리합니다. [사용 재개]를 누르면 전처럼 품목도 같이 돌아옵니다."],
   ["2026-11-30", "시점 복원 — 자동 저장은 하루 두 번만 (05시 · 13시)", "큰 작업(일괄 입고 · 전체 입고/취소 · 지시 일자 이동 · 미생산 지시 취소 · 일괄 생산 완료 · 일자별 초기화 등) 전마다 앱이 저절로 시점을 저장하던 것을 껐습니다. 자동 저장은 매일 오전 5시와 오후 1시 두 번뿐입니다 (서버 099_snapshot_twice.sql 실행 후 · 실행 전에는 05시 한 번). 손으로 누르는 [지금 저장]은 그대로 쓸 수 있습니다. 보관은 전과 같이 14일입니다."],
   ["2026-11-30", "로그인 — 실패 사유를 그대로 표시", "로그인이 안 될 때 무엇 때문이든 「아이디 또는 비밀번호를 확인하십시오」만 떴습니다. 이제 사유를 구분해 보여 줍니다 — 아이디·비밀번호 불일치 / 인터넷 끊김 / 서버에 연결 못 함 / 시도가 많아 잠시 막힘 / 서버가 요청을 받지 않음(일시 중지 · 사용량 한도) / 로그인은 됐지만 MES 사용자 등록이 없거나 사용중지된 계정. 괄호 안에 서버가 준 원문도 같이 나옵니다."],
@@ -20557,6 +20559,22 @@ async function pullWhere(t, col, val){
   } catch(_){ errQuiet(_); }
 }
 const pullOrder = id => pullWhere("orders", "id", id);
+/* ★ 2026-11-30 엑셀 붙여넣기 저장을 한 번에 (Lee "엑셀 붙여넣기 넣을때 인식이 너무 느려 한번에 빡 하는 방법 없어?")
+   전: 한 줄씩 차례로 — 지시 한 건마다 서버를 다섯 번 오갔다 (만들기 · 수량/일련번호 넣기 · 그 줄 다시 받기 두 번 · 한 번 더 받기). 60건이면 300번
+   이제: ① 새 지시는 서버에 한 번에 보낸다 (add_orders_bulk — 100_orders_bulk.sql · 없으면 만들기만 차례로, 나머지는 동시에)
+        ② 줄마다 다시 받지 않고 모아 두었다가 끝에 한 번에 받는다  ③ 배치 재고 · 이미 있는 지시 고치기는 여섯 줄씩 동시에 */
+let BULK_FAST = null, BULK_NO_RPC = false;
+function bulkPull(t, id){ if (!sb || id == null) return Promise.resolve();
+  if (BULK_FAST) { (BULK_FAST[t] || (BULK_FAST[t] = new Set())).add(id); return Promise.resolve(); }
+  return pullWhere(t, "id", id); }
+async function bulkPullFlush(F){ if (!sb || !F) return; const jobs = [];
+  const inPull = (t, col, ids) => { for (let i = 0; i < ids.length; i += 60) jobs.push((async c=>{ try { const { data, error } = await sb.from(tb(t)).select("*").in(col, c);
+      if (!error && Array.isArray(data)) data.forEach(r=>{ try { rtApply(t, "UPDATE", r, null); } catch(_){ errQuiet(_); } }); } catch(_){ errQuiet(_); } })(ids.slice(i, i + 60))); };
+  Object.keys(F).forEach(t=>{ const ids = [...F[t]]; if (!ids.length) return; inPull(t, "id", ids); if (t === "orders") inPull("order_events", "order_id", ids); });
+  await Promise.all(jobs); }
+async function poolRun(list, n, fn){ const out = new Array(list.length); let i = 0;
+  await Promise.all(Array.from({ length:Math.max(1, Math.min(n, list.length)) }, async()=>{ while (i < list.length) { const k = i++; try { out[k] = await fn(list[k], k); } catch(e){ out[k] = { ok:false, message:String(e?.message || e) }; } } }));
+  return out; }
 /* ★ 2026-11-22 부적합이 품질관리로 안 넘어오던 것 (Lee "작업 후 x-ray에 부적합이 떴는데 품질관리로 안 넘어가")
    서버에는 기록되는데, 화면은 실시간 알림이 올 때까지 품질관리에 안 보였다 (알림이 늦거나 끊기면 새로고침 전까지 안 보임).
    부적합을 만드는 처리(생산 중 부적합 등록 · 생산 완료 · 품질관리 수기 등록 · 반려 폐기/재검수) 뒤에 그 날짜의 품질 기록을 바로 받아 온다 */
@@ -27677,29 +27695,53 @@ const BULK_DEFS = {
     plan(v){ const R = bulkPlanRow(v); if (R.err) return { kind:"new", note:"" };
       const st = R.items.map(it=>{ const o = this.findOrd(R, it); return !o ? ["new", `${specLabel(it.g)} 새 지시`] : Math.round(Number(o.qty_plan)||0) === it.qty ? ["same", `${specLabel(it.g)} 그대로`] : ["upd", `${specLabel(it.g)} ${fmt(o.qty_plan)} → ${fmt(it.qty)}개`]; });
       return { kind: st.some(x=>x[0] === "new") ? "new" : st.some(x=>x[0] === "upd") ? "upd" : "same", note: st.every(x=>x[0] === "new") ? "새 지시" : `이미 있는 지시 — ${st.map(x=>x[1]).join(" · ")}` }; },
-    async save(v){ const R = bulkPlanRow(v), d = BULK_ORD_DAY(); if (R.err) return { ok:false, message:R.err };
-      const m = R.mms, done = [], fail = []; let nUpd = 0, nSame = 0, nNew = 0;
-      for (const it of R.items) {
-        const exo = this.findOrd(R, it);
-        if (exo) { if (Math.round(Number(exo.qty_plan)||0) === it.qty) { nSame++; done.push(it); continue; }
-          const pt = { qty_plan:it.qty }; if (m) { const need = needKg(it.p, it.qty); pt.batch_plan = `${batchLabel(m)} ${fmt(Math.round(Math.min(need || Number(m.stock_kg), Number(m.stock_kg))*100)/100)}kg`; }
-          const ur = await mesEditOrder({ order_id:exo.id, patch:pt, idem:`opu-${exo.id}-${uid()}` });
-          if (sb) { try { await pullOrder(exo.id); } catch(_){ errQuiet(_); } }
-          if (ur && ur.ok === false) fail.push(`${it.p.name} — 이미 있는 지시의 수량을 바꾸지 못함 (${ur.message||""})`); else { nUpd++; done.push(it); }
-          continue; }
-        nNew++;
-        const mc = v.machine || planMachineOf(it.p.id, d);                    // 설비 칸이 비면 생산계획의 설비 배정을 따른다
-        const r = await mesAddOrder({ date:d, product_id:it.p.id, idem:`op-${d}-${uid()}` }); if (!r || !r.ok) { fail.push(`${it.p.name} (${r?.message || "지시를 만들지 못함"})`); continue; }
-        const patch = { qty_plan:it.qty }; if (R.channel) patch.channel = R.channel; if (R.note) patch.note = R.note;
-        if (mc) Object.assign(patch, machPatch(mc));
-        if (m) { const need = needKg(it.p, it.qty), text = `${batchLabel(m)} ${fmt(Math.round(Math.min(need || Number(m.stock_kg), Number(m.stock_kg))*100)/100)}kg`, bp = batchParts(text)[0];
-          patch.batch_plan = text; patch.serial = bp?.short || batchShort(m); patch.serial_full = bp?.full || batchFull(m); }
-        else if (R.serial) patch.serial = R.serial;
-        const er = await mesEditOrder({ order_id:r.order_id, patch, idem:`ope-${r.order_id}-${uid()}` });
-        if (sb && r.order_id) { try { await pullOrder(r.order_id); } catch(_){ errQuiet(_); } }
-        if (er && er.ok === false) fail.push(`${it.p.name} — 지시는 만들었지만 수량 · 일련번호를 넣지 못함 (${er.message||""})`); else done.push(it);
-      }
-      return fail.length ? { ok:false, message:`${done.length ? `${done.map(x=>`${specLabel(x.g)} ${x.qty}`).join(" · ")} 는 만들었고, ` : ""}실패: ${fail.join(" · ")} — 만든 지시는 목록에서 확인하십시오` } : { ok:true, same: !nNew && !nUpd, upd: !nNew && nUpd > 0 }; } },
+    async save(v){ return (await this.saveAll([v]))[0]; },
+    /* ★ 2026-11-30 표 전체를 한 번에 — 줄 순서 그대로 (위 줄부터 지시 번호 · 순서가 매겨진다) */
+    async saveAll(vals){
+      const d = BULK_ORD_DAY(), out = vals.map(()=>null), st = vals.map(()=>({ done:[], fail:[], nUpd:0, nSame:0, nNew:0 })), edits = [], news = [];
+      vals.forEach((v, ri)=>{ const R = bulkPlanRow(v), S = st[ri]; if (R.err) { out[ri] = { ok:false, message:R.err }; return; }
+        const m = R.mms, sn = m ? batchShort(m) : R.serial;
+        R.items.forEach(it=>{
+          const bpText = m ? `${batchLabel(m)} ${fmt(Math.round(Math.min(needKg(it.p, it.qty) || Number(m.stock_kg), Number(m.stock_kg))*100)/100)}kg` : "";
+          const exo = this.findOrd(R, it);
+          if (exo) { if (Math.round(Number(exo.qty_plan)||0) === it.qty) { S.nSame++; S.done.push(it); return; }
+            const pt = { qty_plan:it.qty }; if (m) pt.batch_plan = bpText;
+            edits.push({ ri, it, id:exo.id, pt }); return; }
+          const key = sn ? `${it.p.id}|${sn}|${R.channel || ordShipCh({ product_id:it.p.id }) || ""}` : "";
+          const mc = v.machine || planMachineOf(it.p.id, d);                    // 설비 칸이 비면 생산계획의 설비 배정을 따른다
+          const patch = { qty_plan:it.qty }; if (R.channel) patch.channel = R.channel; if (R.note) patch.note = R.note;
+          if (mc) Object.assign(patch, machPatch(mc));
+          if (m) { const bp = batchParts(bpText)[0]; patch.batch_plan = bpText; patch.serial = bp?.short || batchShort(m); patch.serial_full = bp?.full || batchFull(m); }
+          else if (R.serial) patch.serial = R.serial;
+          const prev = key ? news.find(n=>n.key === key) : null;                // 같은 표 안에 같은 지시가 또 있으면 뒤에 적은 값으로 (전에도 뒤 줄이 앞 줄을 고쳤다)
+          if (prev) { prev.patch = patch; prev.rows.push({ ri, it }); S.nUpd++; return; }
+          S.nNew++; news.push({ key, product_id:it.p.id, patch, rows:[{ ri, it }] }); }); });
+      const mark = (n, ok, msg) => n.rows.forEach(x=>{ ok ? st[x.ri].done.push(x.it) : st[x.ri].fail.push(msg(x.it)); });
+      /* ① 이미 있는 지시의 수량 고치기 — 여섯 건씩 동시에 */
+      await poolRun(edits, 6, async x=>{ const ur = await mesEditOrder({ order_id:x.id, patch:x.pt, idem:`opu-${x.id}-${uid()}` });
+        if (!BULK_FAST && sb) { try { await pullOrder(x.id); } catch(_){ errQuiet(_); } }
+        if (!ur || ur.ok === false) st[x.ri].fail.push(`${x.it.p.name} — 이미 있는 지시의 수량을 바꾸지 못함 (${ur?.message||""})`); else { st[x.ri].nUpd++; st[x.ri].done.push(x.it); } });
+      /* ② 새 지시 — 서버에 한 번에 (40건씩) */
+      let rest = news;
+      if (sb && !BULK_NO_RPC && news.length) { rest = [];
+        for (let i = 0; i < news.length; i += 40) { const chunk = news.slice(i, i + 40);
+          if (BULK_NO_RPC) { rest.push(...chunk); continue; }
+          const r = await rpc("add_orders_bulk", { p_date:d, p_items:chunk.map(n=>({ product_id:n.product_id, patch:n.patch })), p_idempotency:`opb-${d}-${uid()}` }, ()=>MES_ERR("local", ""), { quiet:true });
+          if (!r || r.ok === false || !Array.isArray(r.rows)) {
+            if (/add_orders_bulk|schema cache|does not exist|could not find/i.test(r?.message || "")) { BULK_NO_RPC = true; rest.push(...chunk); continue; }   // 서버에 100_orders_bulk.sql 이 아직 없다 → 아래 방식으로
+            chunk.forEach(n=>mark(n, false, it=>`${it.p.name} (${r?.message || "지시를 만들지 못함"})`)); continue; }
+          chunk.forEach((n, k)=>{ const x = r.rows[k] || {}; if (x.order_id) bulkPull("orders", x.order_id);
+            if (x.ok) mark(n, true); else mark(n, false, it=> x.made ? `${it.p.name} — 지시는 만들었지만 수량 · 일련번호를 넣지 못함 (${x.message||""})` : `${it.p.name} (${x.message || "지시를 만들지 못함"})`); }); } }
+      /* ③ 서버에 한 번에 보내는 기능이 없을 때 — 만들기는 줄 순서대로 차례로(번호 · 순서 유지), 수량 · 일련번호 넣기는 기다리지 않고 동시에 */
+      if (rest.length) { const tails = [];
+        for (const n of rest) {
+          const r = await mesAddOrder({ date:d, product_id:n.product_id, idem:`op-${d}-${uid()}` }); if (!r || !r.ok) { mark(n, false, it=>`${it.p.name} (${r?.message || "지시를 만들지 못함"})`); continue; }
+          tails.push((async()=>{ const er = await mesEditOrder({ order_id:r.order_id, patch:n.patch, idem:`ope-${r.order_id}-${uid()}` });
+            if (!BULK_FAST && sb && r.order_id) { try { await pullOrder(r.order_id); } catch(_){ errQuiet(_); } }
+            if (er && er.ok === false) mark(n, false, it=>`${it.p.name} — 지시는 만들었지만 수량 · 일련번호를 넣지 못함 (${er.message||""})`); else mark(n, true); })()); }
+        await Promise.all(tails); }
+      return vals.map((v, ri)=>{ if (out[ri]) return out[ri]; const S = st[ri];
+        return S.fail.length ? { ok:false, message:`${S.done.length ? `${S.done.map(x=>`${specLabel(x.g)} ${x.qty}`).join(" · ")} 는 만들었고, ` : ""}실패: ${S.fail.join(" · ")} — 만든 지시는 목록에서 확인하십시오` } : { ok:true, same: !S.nNew && !S.nUpd, upd: !S.nNew && S.nUpd > 0 }; }); } },
   mms: { title:"MMS 배치 일괄 입력 (로스팅 입고)", table:"mms", tab:"mms",
     hint:"이전 원두 일괄 등록 — 엑셀 재고표(날짜 · 원두 · 순번 · kg)를 복사해 표에 그대로 붙여넣으면 칸에 맞춰 들어갑니다 (날짜 \"11월 19일\" · 빈 칸 · 빈 줄 가능) · 원두(\"쇼콜라\" 와 같이 줄여 입력 가능) · 로스팅일 · 당일 순번 · kg · 로스팅일 대신 \"당일 순번\" 항목에 현장번호(2801 = 28일 1번) 또는 전체번호(26102801)를 입력해도 됩니다 · 이미 있는 배치(같은 날짜 · 같은 번호)는 재고 kg 을 적은 값으로 바꿉니다 (같으면 건너뜀)",
     cols:[ { k:"bean", l:"원두", w:220, req:true, list:"beanDL" }, { k:"roast_date", l:"로스팅일", w:130, date:true }, { k:"batch", l:"당일 순번 (또는 2801)", w:120, req:true }, { k:"kg", l:"재고(kg)", w:90, num:true, req:true } ],
@@ -27718,6 +27760,7 @@ const BULK_DEFS = {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(v.roast_date||"")) return "로스팅일 없음"; if (!(Number(v.batch) > 0)) return "배치 번호 없음"; if (!(Number(v.kg) > 0)) return "kg 없음";
       /* ★ 2026-11-27 이미 있는 배치 · 위 행과 같은 배치도 막지 않는다 — 그 값으로 바꾼다 (plan · save) */
       return ""; },
+    par:true, key(v){ return `${String(v.bean||"").trim()}|${v.roast_date}|${Number(v.batch)}`; },      /* ★ 2026-11-30 여섯 줄씩 동시에 저장 */
     find(v){ return DB.mms.find(m=>m.bean===String(v.bean||"").trim() && m.roast_date===v.roast_date && Number(m.batch)===Number(v.batch)) || null; },
     plan(v){ const m = this.find(v); if (!m) return { kind:"new", note:"새 배치" };
       return Math.abs(Number(m.stock_kg||0) - Number(v.kg)) < .005 ? { kind:"same", note:`이미 있는 배치 — 재고 ${fmt(m.stock_kg)}kg 그대로` } : { kind:"upd", note:`이미 있는 배치 — 재고 ${fmt(m.stock_kg)} → ${fmt(Number(v.kg))}kg` }; },
@@ -27725,9 +27768,9 @@ const BULK_DEFS = {
       const ex = this.find(v);
       if (ex) { if (Math.abs(Number(ex.stock_kg||0) - Number(v.kg)) < .005) return { ok:true, same:true };
         const rc = await mesCountStock({ mms_id:ex.id, counted:Number(v.kg), date:today(), note:`배치 재고 붙여넣기 (${batchFull(ex)})`, idem:`bkc-${ex.id}-${uid()}` });
-        if (rc && rc.ok && sb) { try { await pullWhere("mms", "id", ex.id); } catch(_){ errQuiet(_); } }
+        if (rc && rc.ok && sb) { try { await bulkPull("mms", ex.id); } catch(_){ errQuiet(_); } }
         return rc && rc.ok ? { ok:true, upd:true } : { ok:false, message:rc?.message||"재고를 바꾸지 못함" }; }
-      const r = await mesAddMms({ bean:v.bean.trim(), roast_date:v.roast_date, batch:Number(v.batch), kg:Number(v.kg)||0, idem:`bkm-${uid()}` }); if (r && r.ok && sb && r.mms_id) { try { await pullWhere("mms", "id", r.mms_id); } catch(_){ errQuiet(_); } }      /* ★ 2026-11-23 저장하면 배치 재고 표에 바로 보이게 */
+      const r = await mesAddMms({ bean:v.bean.trim(), roast_date:v.roast_date, batch:Number(v.batch), kg:Number(v.kg)||0, idem:`bkm-${uid()}` }); if (r && r.ok && sb && r.mms_id) { try { await bulkPull("mms", r.mms_id); } catch(_){ errQuiet(_); } }      /* ★ 2026-11-23 저장하면 배치 재고 표에 바로 보이게 */
       return r && r.ok ? { ok:true } : { ok:false, message:r?.message||"생성하지 못함" }; } },
 };
 const bulkTitle = def => typeof def.title === "function" ? def.title() : def.title;
@@ -27848,8 +27891,20 @@ async function bulkSave(){
       (bad.length ? `\n\n오류가 있는 ${bad.length}건은 제외됩니다 (표에 적색 표시):\n${bad.slice(0,8).map(c=>`· ${c.r.tr.cells[0].textContent}번 행 — ${c.err}`).join("\n")}${bad.length>8?`\n… 외 ${bad.length-8}건`:""}` : ""),
       { title:"저장", yes: def.plan ? `${nNew + nUpd}건 저장` : `${good.length}건 저장` }))) return;
   const okRows = [], fails = []; let doneNew = 0, doneUpd = 0, doneSame = 0;
-  for (const c of good) {
-    const res = await def.save(c.r.v);
+  /* ★ 2026-11-30 한 줄씩 차례로 → 한 번에 (작업지시는 saveAll · 배치 재고는 여섯 줄씩 동시에 · 다시 받기는 끝에 한 번) */
+  const busy = setBusy(`저장 중… (${good.length}줄)`), F = BULK_FAST = sb ? {} : null; let results = [];
+  try {
+    if (def.saveAll) results = await def.saveAll(good.map(c=>c.r.v));
+    else if (def.par && sb) { const seen = new Set(), first = [], later = [];                 // 같은 것을 가리키는 줄이 또 있으면 그 줄은 뒤에 차례로 (뒤에 적은 값이 남게)
+      good.forEach((c, i)=>{ const k = def.key ? def.key(c.r.v) : String(i); (seen.has(k) ? later : first).push(i); seen.add(k); });
+      const r1 = await poolRun(first, 6, i=>def.save(good[i].r.v)); first.forEach((i, k)=>{ results[i] = r1[k]; });
+      if (later.length) { BULK_FAST = null; try { await bulkPullFlush(F); } catch(_){ errQuiet(_); } Object.keys(F).forEach(k=>delete F[k]); BULK_FAST = F;
+        for (const i of later) { try { results[i] = await def.save(good[i].r.v); } catch(e){ results[i] = { ok:false, message:String(e?.message || e) }; } } } }
+    else results = await poolRun(good, 1, c=>def.save(c.r.v));
+  } catch(e){ console.warn(e); }
+  finally { BULK_FAST = null; try { await bulkPullFlush(F); } catch(_){ errQuiet(_); } busy(); }
+  for (let gi = 0; gi < good.length; gi++) { const c = good[gi];
+    const res = results[gi] || { ok:false, message:"저장 결과를 받지 못함 — 목록에서 확인하십시오" };
     if (res && res.ok) { c.r.tr.className = "ok"; c.r.tr.querySelector(".why").innerHTML = `<span class="ok">${res.same ? "바뀐 칸 없음" : res.upd ? "변경됨" : "저장됨"}</span>`; okRows.push(c.r); c.r.isNew = !res.same && !res.upd; res.same ? doneSame++ : res.upd ? doneUpd++ : doneNew++; }
     else { c.r.tr.className = "bad"; c.r.tr.querySelector(".why").textContent = res?.message || "실패"; fails.push({ r:c.r, m:res?.message || "실패" }); }
   }
