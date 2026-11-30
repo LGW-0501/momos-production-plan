@@ -4932,7 +4932,9 @@ function mfgDateOf(o){
   const m = t.match(/(\d{4}-\d{2}-\d{2})/);
   if (m) return m[1];
   const c = String(o?.batch_plan||"").match(/(\d{8})/);
-  return c ? `20${c[1].slice(0,2)}-${c[1].slice(2,4)}-${c[1].slice(4,6)}` : "";
+  if (c) return `20${c[1].slice(0,2)}-${c[1].slice(2,4)}-${c[1].slice(4,6)}`;
+  const sm = typeof ordSerialMms === "function" ? ordSerialMms(o) : null;      /* ★ 2026-11-30 일련번호만 있는 지시 — 입고된 배치의 로스팅일 */
+  return sm ? sm.roast_date : "";
 }
 /* ★ 2026-11-15 — 한글표시사항의 중요한 값(컬러 · 품목보고번호 · 원산지)이 없으면 현장 카드에 빨갛게 보이고 작업을 막는다
    (Lee "색상 품목보고번호 이런 중요한 거 없으면 빨간색으로 표시 되게끔 · 작업이 안되게끔") — 기준정보 › 원두에서 채우면 바로 풀린다 */
@@ -5400,6 +5402,7 @@ async function initDB(){
       DB.products.filter(p=>p.ica && p.label_id).forEach(p=>{ p.label_id = null; save("products", p); if (p.id in planLabel) delete planLabel[p.id]; });
       DB.products.filter(p=>isCostcoProd(p) && p.pack_type !== PACK_FULL && !p.ica).forEach(p=>{ p.pack_type = PACK_FULL; p.label_id = null; save("products", p); if (p.id in planLabel) delete planLabel[p.id]; });
       const np = syncAllPack(); if (np) renderBase(); } } catch(e){ console.warn(e); } }, 2600);
+  setTimeout(()=>{ try { snLinkSoon(); } catch(_){ errQuiet(_); } }, 2500);
   setTimeout(()=>{ try { if (can("base")) { const r = syncMatCodes(); const c = offBeanCleanup({ quiet:true }); if (r.fixed || r.made || r.dropped || c.prods || c.mats) { logAudit("부자재 코드 자동 동기화", `코드 ${r.fixed} · 풀패키지 ${r.made} · 라벨 제거 ${r.dropped}`, ""); renderBase(); } } } catch(e){ console.warn(e); } }, 2200);
 }
 
@@ -8558,6 +8561,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "입고된 배치가 지시에 자동으로 연결", "생산계획을 붙여넣을 때 아직 입고 전이던 배치는 지시에 일련번호만 남아, 입고된 뒤에도 현장 카드에 「제조일자 없음 · 배치 —」로 보였습니다. 이제 같은 원두에서 그 일련번호의 배치가 입고되면 카드에 바로 제조일자 · 배치 · 배치 중량이 보이고, 지시에도 배치가 적혀 완료 때 그 배치에서 원두를 뺍니다 (관리자 계정이 열려 있을 때 자동 저장 · 이미 입고돼 있던 것은 화면을 열면 연결)."],
   ["2026-11-30", "엑셀 붙여넣기 저장 — 한 번에", "생산계획 엑셀 붙여넣기 · MMS 배치 붙여넣기의 [저장]이 한 줄씩 차례로 서버를 오가던 것을 한 번에 보내도록 바꿨습니다. 작업지시는 표 전체를 서버에 한 번에 만들고(100_orders_bulk.sql 실행 후 · 실행 전에도 전보다 빠릅니다), 배치 재고는 여섯 줄씩 동시에 저장하며, 저장한 줄은 끝에 한 번에 다시 받습니다. 줄 순서(지시 번호 · 순서)는 그대로입니다."],
   ["2026-11-30", "원두를 종료하면 그 품목(CFE)도 같이 사용중지", "기준정보 › 원두에서 [종료]를 누르면 그 원두의 품목이 전부 같이 사용중지됩니다. 전에는 완제품 재고 숫자가 0 인 품목만 사용중지해서, 재고 숫자가 남은 품목은 품목 탭에 「사용중」으로 계속 남았습니다. 재고가 남은 품목이 있으면 어떤 품목인지 알려 줍니다 (재고 · 이력은 그대로 · 품목 탭의 [사용중지]에서 다시 사용으로 바꿀 수 있음). 이미 종료된 원두에 남아 있는 품목은 원두 탭 위쪽의 [종료 원두의 품목 N개 사용중지] 버튼으로 한 번에 정리합니다. [사용 재개]를 누르면 전처럼 품목도 같이 돌아옵니다."],
   ["2026-11-30", "시점 복원 — 자동 저장은 하루 두 번만 (05시 · 13시)", "큰 작업(일괄 입고 · 전체 입고/취소 · 지시 일자 이동 · 미생산 지시 취소 · 일괄 생산 완료 · 일자별 초기화 등) 전마다 앱이 저절로 시점을 저장하던 것을 껐습니다. 자동 저장은 매일 오전 5시와 오후 1시 두 번뿐입니다 (서버 099_snapshot_twice.sql 실행 후 · 실행 전에는 05시 한 번). 손으로 누르는 [지금 저장]은 그대로 쓸 수 있습니다. 보관은 전과 같이 14일입니다."],
@@ -20548,6 +20552,7 @@ function rtApply(t, ev, row, old){
   if (cur) Object.assign(cur, row);       // 같은 객체를 고쳐 쓴다 — 다른 곳이 잡고 있는 참조도 함께 바뀐다
   else DB[t].push(row);
   try { notifyChange(t, prev, cur || row, ev); } catch(e){ console.warn("알림", e); }
+  if (t === "mms" && !prev) { try { snLinkSoon(); } catch(_){ errQuiet(_); } }      /* ★ 2026-11-30 새 배치가 들어오면 일련번호만 있던 지시에 이어 준다 */
 }
 /* ★ 처리 직후 그 줄을 서버에서 다시 받는다 — 실시간이 늦거나 끊겨도 화면이 서버와 같게
      (현장에서 [생산 완료]를 눌렀는데 카드가 "생산중" 으로 남던 문제) */
@@ -24048,8 +24053,35 @@ async function resumeWork(id, quiet){
    그 원두의 남은 배치를 오래된 순으로 보여 주고 고르면 배치·일련번호가 같이 바뀐다 · 원두는 생산 완료 때 고른 배치부터 차감된다
    목록에 없는 번호는 [직접 적기] — 일련번호만 바꾼다 · 대기·생산중 지시만 (서버 063) */
 /* 지시에 적힌 배치 → MMS 배치 (원두 · 전체번호로 찾음) */
+/* ★ 2026-11-30 일련번호만 적힌 지시 ↔ 나중에 입고된 배치 (Lee "원두 입고 되었는데 제조일자 없다고 뜨네")
+   생산계획을 붙여넣을 때 그 배치가 아직 입고 전이면 지시에는 일련번호(3002)만 남고 배치는 비어 있었다 — 입고된 뒤에도 이어 주는 것이 없어 제조일자 없음 · 배치 — 로 남았다
+   이제: 같은 원두에서 현장번호가 그 일련번호와 같은 배치(작업일 이전 · 35일 안 · 가장 최근)를 찾아 ① 화면에는 바로 그 배치로 보이고 ② 지시에도 배치를 적어 둔다 (완료 때 그 배치에서 원두를 뺌) */
+function ordSerialMms(o){
+  if (!o || batchParts(o.batch_plan)[0]) return null;
+  const sn = String(o.serial||"").trim(); if (!/^\d{4}$/.test(sn)) return null;
+  const bean = prodById(o.product_id)?.bean; if (!bean) return null;
+  const wd = o.work_date || today(); let best = null;
+  for (const m of DB.mms) { if (m.bean !== bean || !m.roast_date || m.roast_date > wd || batchShort(m) !== sn) continue; if (!best || m.roast_date > best.roast_date) best = m; }
+  if (!best) return null;
+  return (new Date(wd) - new Date(best.roast_date)) / 864e5 <= 35 ? best : null;
+}
+const SNLINK_TRIED = new Set(); let SNLINK_T = null, SNLINK_BUSY = false;
+function snLinkSoon(){ clearTimeout(SNLINK_T); SNLINK_T = setTimeout(()=>{ linkSerialOrders().catch(errQuiet); }, 700); }
+async function linkSerialOrders(){
+  if (SNLINK_BUSY || BULK_FAST || (typeof can === "function" && !can("plan"))) return 0;
+  const jobs = DB.orders.filter(o=>["대기","생산중"].includes(o.status)).map(o=>({ o, m:ordSerialMms(o) })).filter(x=>x.m && !SNLINK_TRIED.has(x.o.id + "|" + x.m.id));
+  if (!jobs.length) return 0; SNLINK_BUSY = true; let n = 0;
+  try { await poolRun(jobs, 6, async ({ o, m })=>{ SNLINK_TRIED.add(o.id + "|" + m.id);
+      const p = prodById(o.product_id), need = p ? needKg(p, ordPlan(o)) : 0;
+      const text = `${batchLabel(m)} ${fmt(Math.round(Math.min(need || Number(m.stock_kg), Number(m.stock_kg))*100)/100)}kg`, bp = batchParts(text)[0];
+      const r = await mesEditOrder({ order_id:o.id, patch:{ batch_plan:text, serial_full:bp?.full || batchFull(m) }, idem:`lnk-${o.id}-${m.id}` });
+      if (r && r.ok !== false) n++; });
+  } finally { SNLINK_BUSY = false; }
+  if (n) { logAudit("지시 ↔ 입고 배치 연결", `${n}건`, "일련번호만 있던 지시에 입고된 배치를 적음"); try { quickRender(); } catch(_){ errQuiet(_); } }
+  return n;
+}
 function ordBatchMms(o){
-  const bp = batchParts(o?.batch_plan)[0]; if (!bp) return null;
+  const bp = batchParts(o?.batch_plan)[0]; if (!bp) return ordSerialMms(o);
   const bean = prodById(o.product_id)?.bean;
   /* ★ 2026-11-16 — 품목의 원두를 알면 그 원두의 배치만. 아직 입고 전이면 null (다른 원두의 같은 번호 배치로 계산하지 않는다) */
   const hit = DB.mms.find(m=>(!bean || m.bean===bean) && batchFull(m)===bp.full);
@@ -25911,7 +25943,7 @@ function renderWork(){
       <div class="meta">${pct}% ${o.qty_ng?` · <span class="bad">부적합 ${fmt(o.qty_ng)}</span>`:""}${o.note?` · <span class="warn">${o.note}</span>`:""}</div>
       <div class="wspec">
         <div><span>${isFloor()?"원두 배치":"배치"}</span>${(()=>{ const ps = batchParts(o.batch_plan);
-          if (!ps.length) return `<b>${o.batch_plan || (isFloor()?"관리자 지정":"—")}</b>`;
+          if (!ps.length) { const sm = ordSerialMms(o); if (sm) return `<b>${batchLabel(sm)}</b>`; return `<b>${o.batch_plan || (isFloor()?"관리자 지정":"—")}</b>`; }
           if (ps.length === 1) return `<b>${ps[0].text}</b>`;
           return `<b class="bad">배치 ${ps.length}개 혼재</b>`;
         })()}</div>
