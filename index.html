@@ -3222,15 +3222,17 @@ details.wkTool #wkToolSw .swb{height:38px}
   <div class="body">
     <h2 class="page">품질관리<small id="asof-pqc"></small></h2>
     <div class="cards" id="qCards"></div>
-    <div class="panel" id="qOpenWrap" style="border:2px solid var(--bad)">
-      <div class="panel-h" style="color:var(--bad)" id="qOpenHead">⚠ 부적합 — 조치 대기</div>
-      <div class="hint">현장에서 등록한 부적합(생산 중 · 완료 시 · 반려 영역)이 이 목록에 표시됩니다 — <b>[조치 등록]</b>으로 조치 · 원인 · 재발방지 대책을 등록하면 아래 상세에 이력으로 기록됩니다 (최근 60일)</div>
-      <div class="panel-b"><table id="qOpen"></table></div>
+    <div class="panel" id="qListWrap">
+      <div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">부적합 목록 <span id="qListSum"></span></div>
+      <div class="hint">현장에서 적은 부적합(생산 완료 때 · 작업 중 [부적합 등록]) · 이물질 · X-ray · 검수/출고 반려가 한 표에 시간순으로 모입니다 — <b>[확인]</b>을 누르면 누가 언제 봤는지 남고 탭의 숫자가 줄어듭니다 · 조치 · 원인 · 재발방지는 <b>[조치 등록]</b></div>
+      <div id="qListBar" style="display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 10px"></div>
+      <div class="panel-b"><table id="qList"></table></div>
+      <div class="hint" id="qListMore"></div>
     </div>
-    <div class="panel">
-      <div class="panel-h">검수 · 출고 반려 → 재작업 이력 <span class="r hint">반려 사유 · 반려자 → 조치(재포장 등) · 조치자 → 결과 · 최근 100건</span></div>
-      <div class="panel-b"><table id="qRej"></table></div>
+    <div class="panel" id="qStatFold" style="cursor:pointer" onclick="pqcStatToggle()">
+      <div class="panel-h" style="margin:0"><span id="qStatArrow">▸</span> 통계 보기 <span class="r hint">일별 추이 · 주별 · 구분별 · 월별 — 누를 때만 그립니다</span></div>
     </div>
+    <div id="qStatBody" style="display:none">
     <div class="cols2">
       <div class="panel"><div class="panel-h">일별 발생 추이 (최근 30일)</div>
         <div style="padding:10px;height:220px"><canvas id="chPqcDay"></canvas></div></div>
@@ -3241,9 +3243,6 @@ details.wkTool #wkToolSw .swb{height:38px}
       <div class="panel"><div class="panel-h">구분별 발생</div><div class="panel-b"><table id="qByType"></table></div></div>
       <div class="panel"><div class="panel-h">월별 집계</div><div class="panel-b"><table id="qByMonth"></table></div></div>
     </div>
-    <div class="panel">
-      <div class="panel-h">품질기록 상세 <span class="r hint">최근 80건</span></div>
-      <div class="panel-b"><table id="qTbl"></table></div>
     </div>
   </div>
 </section>
@@ -8561,6 +8560,8 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "품질관리 — 부적합 목록 하나로 · 확인 처리 · 그래프는 접어 둠", "현장에서 적은 부적합(생산 완료 때 · 작업 중 [부적합 등록]) · 이물질 · X-ray · 검수/출고 반려가 품질관리 화면 맨 위의 「부적합 목록」 한 표에 시간순으로 모입니다. 줄마다 [확인]을 누르면 누가 언제 봤는지 남고, 품질관리 탭의 숫자(미확인 건수)가 줄어듭니다. 위쪽 단추로 미확인 · 오늘 · 이번 주 · 전체 / 구분별로 골라 봅니다. 그래프와 집계 표는 [통계 보기]를 눌렀을 때만 그려 화면이 빨리 열립니다. 생산 완료 창의 부적합 종류 기본값은 「이물」입니다. 현장 작업의 입력 방식은 그대로입니다."],
+  ["2026-11-30", "라벨작업 — 라벨 부착 봉투 보관 칸", "라벨을 붙이고 남은 봉투가 얼마나 보관 중인지 라벨작업 화면 위쪽에 표로 보입니다 (전에는 그날 「남습니다」 알림만 품목마다 떴습니다). 보관 수량 = 붙인 장수 − 생산에 쓴 장수이고, 실물과 다르면 [보정]으로 맞추거나 [보관 수량 적기]로 전부터 있던 것을 적습니다. 다음 날 라벨 작업은 보관분을 먼저 쓰고 모자라는 만큼만 지시합니다 (필요 20장 · 보관 5장 → 15장분). 현장 카드는 라벨 재고가 0 이어도 보관분이 있으면 막지 않습니다."],
   ["2026-11-30", "CFE 완제품 상미기한 — 원두와 같게", "완제품의 제조일자는 원두 로스팅일과 같으므로 상미기한도 원두와 같은 일수 · 같은 세는 법을 씁니다 (제조 당일이 1일째 — 11월 27일 제조 · 5일이면 12월 1일까지, 12월 2일부터 초과). 출고 › 출고장 재고의 완제품 일수 칸은 없앴습니다 — 일수는 로스팅 › 상미기한 [기준 변경] 하나로 바꿉니다. 분쇄 일련번호 창 · 출고장 재고 · 마감 · 위쪽 알림 · 출고 확정이 모두 같은 날 끊깁니다."],
   ["2026-11-30", "재고 실사 — [엑셀 양식]에 날짜 가로형 시트 추가", "재고 실사 › [엑셀 양식]으로 받는 파일에 「CFE 완제품(날짜 가로형)」 시트가 추가됐습니다 — 품목코드 · 품목명 · 실재고 · 최근 6일의 날짜 칸 · 기타. 배치번호 없이 제조일자별 수량만 적어 [엑셀 올리기]로 그대로 올릴 수 있습니다. 날짜 칸의 제목은 바꾸거나 더 넣어도 됩니다. CFE 는 두 시트 중 하나만 쓰십시오."],
   ["2026-11-30", "입고된 배치가 지시에 자동으로 연결", "생산계획을 붙여넣을 때 아직 입고 전이던 배치는 지시에 일련번호만 남아, 입고된 뒤에도 현장 카드에 「제조일자 없음 · 배치 —」로 보였습니다. 이제 같은 원두에서 그 일련번호의 배치가 입고되면 카드에 바로 제조일자 · 배치 · 배치 중량이 보이고, 지시에도 배치가 적혀 완료 때 그 배치에서 원두를 뺍니다 (관리자 계정이 열려 있을 때 자동 저장 · 이미 입고돼 있던 것은 화면을 열면 연결)."],
@@ -11971,8 +11972,7 @@ function renderMtLink(){
 /* ★ 2026-11-13 왼쪽 메뉴 [품질관리] 에 조치 대기 건수 — 현장에서 등록한 부적합이 넘어온 것을 바로 알 수 있게 */
 function pqcBadge(){
   const b = document.querySelector('#menu button[data-s="pqc"]'); if (!b) return;
-  const lim = dayAfter(-60);
-  const n = PQCL().filter(q=>(!String(q.action||"").trim() || (Number(q.hold_kg) > 0 && !q.hold_back_at)) && String(q.date||"") >= lim).length;
+  const n = typeof pqcUnseen === "function" ? pqcUnseen().length : 0;                 /* ★ 2026-11-30 미확인 건수 (확인도 조치도 안 된 것) */
   let el = b.querySelector(".badge");
   if (!n) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("span"); el.className = "badge"; b.appendChild(el); }
@@ -12197,6 +12197,60 @@ async function mtUnskip(d, key){
   if (lastPlanRows) await syncMatTasks(lastPlanRows, d);
   renderMt(); toast("복원했습니다 — 라벨 작업이 다시 생성됩니다");
 }
+/* ══ ★ 2026-11-30 라벨 부착 봉투 보관 (Lee "부착하고 남은 봉투를 보관하는 그 칸이 보였으면 · 그러면 우리가 얼마나 보관 중인지 알지 않을까?")
+   라벨은 묶음(25장)으로 붙이는데 생산은 20개 — 5장이 남는다. 전에는 그날 "남습니다" 알림만 뜨고 어디에도 쌓이지 않았다
+   · 보관 수량 = 기준 수량 + 그 뒤 붙인 장수(완료한 라벨 작업) − 그 뒤 생산에 쓴 장수(그 품목 · 그 라벨 지시의 양품 + 부적합)   품목 × 라벨마다
+   · 실물과 다르면 [보정] — 적은 숫자가 지금 수량이 되도록 기준을 다시 잡는다 (공용 설정 label_keep · 처음 기준은 2026-11-29 0장)
+   · 다음 라벨 작업은 보관분을 먼저 쓴다 — 필요 20장 · 보관 5장이면 15장분만 지시 (전날까지 남은 것 기준 · 모두 보관분으로 되면 그 품목 작업은 안 생긴다)
+   · 현장 카드: 라벨 재고가 0 이어도 보관분이 있으면 「라벨 미입고」로 막지 않는다 ══ */
+const LK_KEY = "label_keep", LK_START = "2026-11-29";
+const lkBase = (pid, mid) => { const v = (SETTINGS[LK_KEY] || {})[`${pid}|${mid}`]; return v && v.date ? { qty:Number(v.qty)||0, date:String(v.date), set:true, by:v.by||"", at:v.at||"" } : { qty:0, date:LK_START, set:false }; };
+function lkSum(pid, mid, after, before){ let att = 0, used = 0;
+  DB.material_tasks.forEach(t=>{ if (t.product_id !== pid || t.material_id !== mid || t.status !== "작업완료" || (t.task_type || "label") !== "label" || !(t.date > after) || (before && !(t.date < before))) return; att += Number(t.done_qty)||0; });
+  DB.orders.forEach(o=>{ if (o.product_id !== pid || !(o.work_date > after) || (before && !(o.work_date < before)) || /^\[반려 삭제/.test(String(o.note||""))) return; if (ordLabel(o) !== mid) return;
+    used += Math.max(Number(o.qty_done)||0, Number(o.progress_qty)||0) + (Number(o.qty_ng)||0); });
+  return { att, used }; }
+let LK_MEMO = { t:0, m:{} };
+function lkStock(pid, mid){ const now = Date.now(); if (now - LK_MEMO.t > 400) LK_MEMO = { t:now, m:{} }; const k = pid + "|" + mid; if (k in LK_MEMO.m) return LK_MEMO.m[k];
+  const b = lkBase(pid, mid), x = lkSum(pid, mid, b.date); return (LK_MEMO.m[k] = Math.round(b.qty + x.att - x.used)); }
+/* d 날의 라벨 작업을 잡을 때 쓸 수 있는 보관분 — 그 전날까지 붙인 것 − 쓴 것 */
+function lkCarry(pid, mid, d){ const b = lkBase(pid, mid); if (!(d > b.date)) return 0; const x = lkSum(pid, mid, b.date, d); return Math.max(0, Math.round(b.qty + x.att - x.used)); }
+function lkRows(){ const T = today(), keys = new Set(Object.keys(SETTINGS[LK_KEY] || {}));
+  DB.material_tasks.forEach(t=>{ if (t.status === "작업완료" && (t.task_type || "label") === "label" && t.product_id && t.material_id && t.date > LK_START) keys.add(`${t.product_id}|${t.material_id}`); });
+  return [...keys].map(k=>{ const [pid, mid] = k.split("|"), p = prodById(pid), M = matById(mid); if (!p || !M) return null;
+    const stock = lkStock(pid, mid), b = lkBase(pid, mid);
+    const todo = DB.orders.filter(o=>o.product_id === pid && o.work_date === T && ["대기","생산중"].includes(o.status) && ordLabel(o) === mid).reduce((t,o)=>t + Math.max(0, Math.round(Number(o.qty_plan||0) - Math.max(Number(o.qty_done)||0, Number(o.progress_qty)||0))), 0);
+    return { pid, mid, p, M, stock, todo, after:stock - todo, base:b }; }).filter(Boolean).map(r=>({ ...r, raw:r.stock, stock:Math.max(0, r.stock), after:Math.max(0, r.stock) - r.todo })).filter(r=>r.stock > 0 || r.base.set).sort((a,b)=>prodCodeCmp(a.p, b.p)); }
+function lkSave(pid, mid, n){ const T = today(), y = addDaysStr(T, -1), x = lkSum(pid, mid, y);            // 적은 숫자 = 지금 수량 → 오늘 붙인 것 · 쓴 것을 되돌려 "어제 끝" 기준으로 적어 둔다
+  const all = { ...(SETTINGS[LK_KEY] || {}) }; all[`${pid}|${mid}`] = { qty:Math.round(n - x.att + x.used), date:y, by:CURRENT_USER||"", at:nowISO() };
+  SETTINGS[LK_KEY] = all; LK_MEMO = { t:0, m:{} }; return saveSetting(LK_KEY, all); }
+async function lkFix(pid, mid){
+  if (!(await requireUser())) return; if (!(can("plan") || can("work"))) return toast("보관 수량은 계획 · 현장 권한이 있는 계정만 고칠 수 있습니다");
+  const p = prodById(pid), M = matById(mid); if (!p || !M) return; const cur = lkStock(pid, mid);
+  const a = await askText(`${p.name}\n라벨 부착 봉투 — 지금 실제로 보관 중인 장수를 적으십시오.\n\n계산된 수량: ${fmt(cur)}장 (붙인 장수 − 생산에 쓴 장수)`, String(Math.max(0, cur)), "라벨 부착 봉투 보관 — 보정");
+  if (a == null) return; const n = Math.round(Number(String(a).replace(/[^\d.\-]/g, ""))); if (!(n >= 0)) return toast("0 이상의 숫자로 적으십시오");
+  if (n === cur) return; await lkSave(pid, mid, n); logAudit("라벨 부착 봉투 보관 보정", p.name, `${fmt(cur)} → ${fmt(n)}장`);
+  renderMt(); try { quickRender(); } catch(_){ errQuiet(_); } toast(`${p.name} — 보관 ${fmt(n)}장으로 맞췄습니다`); }
+async function lkAdd(){
+  if (!(await requireUser())) return; if (!(can("plan") || can("work"))) return toast("보관 수량은 계획 · 현장 권한이 있는 계정만 적을 수 있습니다");
+  const got = await pickDlg({ title:"라벨 부착 봉투 보관 — 수량 적기", ph:"품목명 · 코드 · 원두로 찾기", hint:"라벨을 붙이는 품목만 · 지금 실제로 보관 중인 장수", fields:[{ k:"qty", ph:"보관 장수", req:true }],
+    items: pickProdItems(p=>packState(p) !== "풀패키지" && !!labelOf(p), p=>{ const L = labelOf(p), n = L ? lkStock(p.id, L.id) : 0; return n ? ` <span class="tag" style="font-size:10.5px">지금 ${fmt(n)}장</span>` : ""; }) });
+  if (!got || !got.length) return; let k = 0;
+  for (const x of got) { const p = prodById(x.id), L = p && labelOf(p), n = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))); if (!L || !(n >= 0)) continue;
+    const cur = lkStock(p.id, L.id); await lkSave(p.id, L.id, n); logAudit("라벨 부착 봉투 보관 보정", p.name, `${fmt(cur)} → ${fmt(n)}장`); k++; }
+  renderMt(); try { quickRender(); } catch(_){ errQuiet(_); } toast(`${k}품목의 보관 수량을 적었습니다`); }
+function lkPanelHTML(){ const rows = lkRows(), edit = can("plan") || can("work"), sum = rows.reduce((t,r)=>t + Math.max(0, r.stock), 0), aft = rows.reduce((t,r)=>t + Math.max(0, r.after), 0);
+  const btn = edit ? `<button class="btn" id="lkAddBtn" onclick="lkAdd()" title="계산에 없는 보관분(전부터 있던 것)을 품목을 골라 적습니다">보관 수량 적기</button>` : "";
+  if (!rows.length) return `<div class="panel" id="lkPanel"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">라벨 부착 봉투 보관 <span class="tag ok">보관 중인 것 없음</span><span style="flex:1"></span>${btn}</div></div>`;
+  return `<div class="panel" id="lkPanel"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">라벨 부착 봉투 보관
+      <span class="tag">${rows.length}품목</span> <span class="tag warn">지금 ${fmt(sum)}장</span> <span class="tag">오늘 생산 뒤 ${fmt(aft)}장</span><span style="flex:1"></span>${btn}</div>
+    <div class="hint" style="padding:0 0 8px">붙인 장수 − 생산에 쓴 장수로 계산합니다 · 다음 라벨 작업은 보관분을 먼저 쓰고 모자라는 만큼만 지시합니다 · 실물과 다르면 [보정]</div>
+    <div style="overflow-x:auto"><table class="wkgT" id="lkTbl" style="width:100%"><thead><tr><th class="l">품목</th><th style="width:110px">지금 보관</th><th style="width:120px">오늘 남은 생산</th><th style="width:130px">오늘 생산 뒤</th><th style="width:150px">기준</th>${edit ? '<th style="width:70px"></th>' : ""}</tr></thead>
+    <tbody>${rows.map(r=>`<tr data-lk="${r.pid}"><td class="l"><b>${xh(r.p.name)}</b>${r.M.name && r.M.name !== r.p.name ? `<br><span class="hint" style="padding:0;font-size:11px">${xh(r.M.name)}</span>` : ""}</td>
+      <td class="c"><b class="${r.stock < 0 ? "bad" : ""}" style="font-size:15px">${fmt(r.stock)}</b>장</td><td class="c">${r.todo ? `${fmt(r.todo)}개` : "—"}</td>
+      <td class="c">${r.after < 0 ? `<b>0</b>장 <span class="hint" style="padding:0;font-size:11px">· 다 씀</span>` : `<b>${fmt(r.after)}</b>장`}</td>
+      <td class="c"><span class="hint" style="padding:0;font-size:11px">${r.base.set ? `${String(r.base.at || r.base.date).slice(5,10)} 보정${r.base.by ? ` · ${xh(r.base.by)}` : ""}` : "자동 계산"}</span></td>
+      ${edit ? `<td class="c"><button class="btn lkFix" onclick="lkFix('${r.pid}','${r.mid}')">보정</button></td>` : ""}</tr>`).join("")}</tbody></table></div></div>`; }
 function mtRowsFrom(rows, d){
   const out = [], skip = mtSkip(d);
   (rows||[]).forEach(r=>{
@@ -12205,11 +12259,13 @@ function mtRowsFrom(rows, d){
       if (!x.M) return;
       if (!MT_AUTO_KINDS.includes(x.M.kind)) return;     // 기본은 라벨만 자동 생성
       if (skip[`${d}|${r.p.id}|${x.M.id}`]) return;       // 안 하기로 지운 것
+      const keep = lkCarry(r.p.id, x.M.id, d), net = Math.max(0, x.need - keep);      /* ★ 2026-11-30 보관 중인 라벨 부착 봉투를 먼저 쓴다 */
+      if (keep > 0 && net <= 0) return;                    // 보관분으로 다 된다 — 붙일 것이 없다
       out.push({ product_id:r.p.id, product_name:r.p.name, spec_g:r.p.spec_g,
         material_id:x.M.id, material_name:x.M.name, kind:x.M.kind,
         pack_qty:x.pack, unit:x.unit, plan_ea:r.ea, need_qty:x.need,
-        order_qty: roundLabelQty(r.p, x.need, x.pack),
-        mix: mixText(r.p, r.ea) });
+        order_qty: roundLabelQty(r.p, net, x.pack),
+        mix: mixText(r.p, r.ea) + (keep > 0 ? ` · 보관 ${keep}${x.unit||"장"} 먼저 사용` : "") });
     });
   });
   return out;
@@ -12609,18 +12665,8 @@ function renderMt(){
     </div>`;
   })();
 
-  /* 계획이 줄었는데 이미 붙여 놓은 경우 — 재고를 멋대로 되돌리지 않고 알려만 준다 */
-  const over = list.filter(t=>t.status==="작업완료" && Number(t.done_qty||0) > Number(t.need_qty||0));
-  if ($("mtDiff")) $("mtDiff").innerHTML = over.length
-    ? over.map(t=>{ const n = Math.round((Number(t.done_qty) - Number(t.need_qty))*100)/100;
-        return `<div class="guide" style="margin:0 0 10px;border-left-color:var(--bad)">
-          <b>${t.product_name}</b> — 생산계획이 감소했으나 라벨은 이미 부착되었습니다.<br>
-          라벨 작업완료 <b>${fmt(t.done_qty)}${t.unit}</b> · 생산 예정 <b>${fmt(t.need_qty)}${t.unit}</b> ·
-          차이 <b class="bad">+${fmt(n)}${t.unit}</b><br>
-          <b>라벨 부착 봉투 ${fmt(n)}${t.unit} 가 남습니다</b> — 보관 위치를 확인하십시오.
-          재고는 복원하지 않았습니다 (이미 사용한 라벨이므로).
-        </div>`; }).join("")
-    : "";
+  /* ★ 2026-11-30 "남습니다" 알림을 품목마다 한 칸씩 띄우던 것 → 보관 칸 하나로 (얼마나 보관 중인지 · 오늘 생산 뒤 얼마 남는지) */
+  if ($("mtDiff")) $("mtDiff").innerHTML = lkPanelHTML();
 
   // ── 전체 표 ──
   const mtList = sorted("mtTbl", list);
@@ -18170,7 +18216,7 @@ function renderPqc(){
   /* 현장 계정 — 등록 칸·그래프·집계는 숨기고, 조치 대기 · 반려 이력 · 상세만 (등록은 현장 작업 카드의 [부적합 등록]으로) */
   (()=>{ const sec = $("s-pqc"); if (!sec) return; const f = isFloor();
     const c = sec.querySelector(".cond"); if (c) c.style.display = f ? "none" : "";
-    sec.querySelectorAll(".body > .cols2").forEach(e=>e.style.display = f ? "none" : "");
+    ["qStatFold","qStatBody"].forEach(id=>{ const e = $(id); if (e) e.style.display = f ? "none" : (id === "qStatBody" ? (PQC_STAT_OPEN ? "" : "none") : ""); });
     const cards = $("qCards"); if (cards) cards.style.display = f ? "none" : ""; })();
   if (!$("qDate").value) $("qDate").value = today();
   if (!$("qType").options.length) $("qType").innerHTML = PQC_TYPES.map(t=>`<option>${t}</option>`).join("");
@@ -18195,7 +18241,12 @@ function renderPqc(){
     <div class="card"><div class="lb">이번 달</div>
       <div class="vl">${fmt(fSum(thisMon))} <small>건 / 전체 ${fmt(sum(thisMon))}건</small></div></div>
     <div class="card"><div class="lb">이달 발생률 (생산 대비)</div>
-      <div class="vl">${monEA?fmt(sum(thisMon)/monEA*100):0}<small>% · 생산 ${fmt(monEA)}EA</small></div></div>`;
+      <div class="vl">${monEA?fmt(sum(thisMon)/monEA*100):0}<small>% · 생산 ${fmt(monEA)}EA</small></div></div>
+    <div class="card ${pqcUnseen().length?'red':'green'}" id="qCardNew"><div class="lb">미확인</div>
+      <div class="vl">${fmt(pqcUnseen().length)} <small>건</small></div></div>`;
+  renderPqcList(); pqcBadge();
+  if ($("qStatArrow")) $("qStatArrow").textContent = PQC_STAT_OPEN ? "▾" : "▸";
+  if (!PQC_STAT_OPEN) return;                     /* ★ 2026-11-30 그래프 · 집계 표는 [통계 보기]를 펼쳤을 때만 그린다 (여는 속도) */
 
   const days = [...Array(30)].map((_,i)=>dayAfter(-29+i));
   const byDay = {}; PQCL().forEach(q=>{ byDay[q.date]=(byDay[q.date]||0)+Number(q.qty||0); });
@@ -18231,18 +18282,6 @@ function renderPqc(){
         <td>${fmt(byM[m].all)}</td><td>${ea?fmt(ea):"—"}</td>
         <td>${ea?fmt(byM[m].all/ea*100)+"%":"—"}</td></tr>`; }));
 
-  renderPqcWork();
-  const rows = [...DB.pqc].sort((a,b)=>String(b.date+(b.created_at||"")).localeCompare(String(a.date+(a.created_at||"")))).slice(0,80);
-  tbl("qTbl", ["일자","구분","품목","공정","수량","내용","조치","담당",""],
-    rows.map(q=>{ const p=prodById(q.product_id); const X = !pqcLive(q);
-      return `<tr${X?' style="opacity:.5"':""}><td class="c">${q.date}</td>
-        <td class="c"><span class="tag ${isForeignNg(q)?"bad":"warn"}">${q.type}</span></td>
-        <td class="l">${p?p.name:"—"}</td><td class="c">${q.machine||"—"}</td>
-        <td><b>${fmt(q.qty)}</b></td><td class="l">${q.note||"—"}${pqcHoldHTML(q)}</td><td class="l" style="font-size:12px">${q.action ? `<b>${pqcActText(q)}</b>${q.action_cause?`<br>원인: ${q.action_cause}`:""}${q.action_note?`<br>${q.action_note}`:""}${q.action_by?`<br><span class="hint" style="padding:0">${q.action_by} ${dtFull(q.action_at)}</span>`:""}` : `<span class="bad">조치 전</span>`}</td>
-        <td class="c">${q.worker||"—"}</td>
-        <td class="c" style="white-space:nowrap">${pqcLive(q) && canPqcAct() && Number(q.hold_kg) > 0 && !q.hold_back_at ? `<button class="btn primary" onclick="xrayRelease('${q.id}')">선별 완료 · 원두 환원</button> ` : ""}${pqcLive(q) && canPqcAct() ? `<button class="btn ${q.action?"":"primary"}" onclick="pqcAct('${q.id}')">${q.action?"조치 수정":"조치 등록"}</button> ` : ""}${(q.action_hist||[]).length?`<button class="btn" onclick="pqcHist('${q.id}')">이력</button> `:""}${pqcLive(q)
-          ? `<button class="btn danger" onclick="delPqc('${q.id}')">취소</button>`
-          : `<span class="tag">취소</span>`}</td></tr>`; }));
 }
 /* ══ 부적합 조치 · 반려 재작업 이력 — 품질관리 (048) — Lee 2026-10-29 ══
    "부적합을 했으면 품질관리에서 부적합에 대한 작업을 해야 하는 거 아니야? 그래야 이력이 남지 — 부적합 조치 내용이 없잖아"
@@ -18302,6 +18341,70 @@ function rejResult(r){
   if (o.status === "출고완료") return `<span class="tag ok">출고 완료</span>`;
   if (o.status === "검수완료") return `<span class="tag ok">검수 통과</span>${o.qc_by?`<br><span class="hint" style="padding:0;font-size:11px">${o.qc_by} ${dtFull(o.qc_at)}</span>`:""}`;
   return `<span class="tag">${o.status}</span>`;
+}
+/* ══ ★ 2026-11-30 품질관리 — 부적합 목록 하나로 · 확인 처리 · 그래프는 접어 둠
+   (Lee "여기 화면 느린데 · 부적합 나오면 사람들이 인지 못할 수도 있으니깐 여기에 행 추가하는게 필요해 보인다" → 현장에서 적고 품질관리에 자동 표시 · 탭 숫자 + 미확인/확인 · 목록 먼저, 그래프는 접어 두기)
+   전: 조치 대기(없으면 숨김) · 반려 이력 · 그래프 2 · 집계 표 2 · 상세 80건을 열 때마다 전부 그렸다
+   이제: ① 품질기록(생산 완료 때 · 작업 중 등록 · 직접 등록)과 검수/출고 반려를 한 표에 시간순으로  ② 줄마다 [확인] — 누가 언제 봤는지 (공용 설정 pqc_ack · 최근 90일분만 보관)
+        ③ 탭 숫자 = 미확인 건수 (2026-11-30 이후 생긴 것 중 확인도 조치도 안 된 것)  ④ 그래프 · 집계 표는 [통계 보기]를 눌렀을 때만 ══ */
+const PQA_KEY = "pqc_ack"; let PQA_START = "2026-11-30";
+let PQC_FILTER = "new", PQC_KIND = "", PQC_STAT_OPEN = false, PQC_PICKED = false;
+const pqaOf = id => (SETTINGS[PQA_KEY] || {})[id] || null;
+function pqcSrcOf(q){ const n = String(q.note||""); return /완료 시 등록/.test(n) ? "생산 완료" : /생산 중 등록/.test(n) ? "작업 중 등록" : /^\[?반려/.test(n) || /반려/.test(n) ? "반려분" : (q.order_id || /^작업지시 /.test(n)) ? "현장" : "직접 등록"; }
+function pqcRowsAll(){ const out = [];
+  DB.pqc.forEach(q=>{ const o = q.order_id ? ordById(q.order_id) : (()=>{ const m = String(q.note||"").match(/^작업지시 (\S+)/); return m ? DB.orders.find(x=>x.order_no === m[1]) : null; })();
+    const hold = Number(q.hold_kg) > 0 && !q.hold_back_at, acted = !!String(q.action||"").trim();
+    out.push({ id:"q:" + q.id, kind:"pqc", q, at:q.created_at || (q.date + "T00:00:00"), date:q.date, type:q.type || "기타", foreign:isForeignNg(q), src:pqcSrcOf(q), name:prodById(q.product_id)?.name || q.product_name || "—",
+      serial:o?.serial || "", qty:Number(q.qty)||0, note:q.note || "", who:q.worker || "", live:pqcLive(q), acted, hold }); });
+  DB.qc_rejections.forEach(r=>{ const o = ordById(r.order_id), p = prodById(o?.product_id);
+    out.push({ id:"r:" + r.id, kind:"rej", r, o, at:r.created_at || "", date:String(r.created_at||"").slice(0,10), type:r.stage === "ship" ? "출고 반려" : "검수 반려", foreign:false, src:r.stage === "ship" ? "출고" : "검수",
+      name:p?.name || o?.product_name || "—", serial:o?.serial || "", qty:Number(r.qty_affected)||0, note:r.reason_note || "(사유 없음)", who:r.created_by_name || "", live:true, acted:!!r.resolved, hold:false }); });
+  out.forEach(x=>{ x.ack = pqaOf(x.id); x.unseen = x.live && !x.ack && !x.acted && String(x.date||"") >= PQA_START; });
+  return out.sort((a,b)=>String(b.at).localeCompare(String(a.at))); }
+const pqcUnseen = () => pqcRowsAll().filter(x=>x.unseen);
+async function pqcAck(id){
+  if (!(await requireUser())) return;
+  const all = { ...(SETTINGS[PQA_KEY] || {}) }; if (all[id]) return; all[id] = { by:CURRENT_USER || "", at:nowISO() };
+  const lim = dayAfter(-90); Object.keys(all).forEach(k=>{ if (String(all[k].at||"").slice(0,10) < lim) delete all[k]; });
+  SETTINGS[PQA_KEY] = all; saveSetting(PQA_KEY, all);
+  const x = pqcRowsAll().find(r=>r.id === id); logAudit("부적합 확인", x ? x.name : "", x ? `${x.type} ${fmt(x.qty)}개 · ${x.src}` : id);
+  renderPqcList(); pqcBadge(); if ($("qCardNew")) $("qCardNew").querySelector(".vl").innerHTML = `${fmt(pqcUnseen().length)} <small>건</small>`; }
+async function pqcAckAll(){
+  const un = pqcUnseen(); if (!un.length) return; if (!(await requireUser())) return;
+  if (!(await ask(`미확인 ${un.length}건을 모두 확인 처리합니다.\n\n${un.slice(0,10).map(x=>`· ${x.type} — ${x.name} ${fmt(x.qty)}개`).join("\n")}${un.length > 10 ? `\n… 외 ${un.length - 10}건` : ""}`, { title:"부적합 — 모두 확인", yes:"모두 확인" }))) return;
+  const all = { ...(SETTINGS[PQA_KEY] || {}) }, at = nowISO(); un.forEach(x=>{ all[x.id] = { by:CURRENT_USER || "", at }; });
+  SETTINGS[PQA_KEY] = all; saveSetting(PQA_KEY, all); logAudit("부적합 확인", `${un.length}건`, "모두 확인"); renderPqc(); }
+function pqcSetFilter(f, k){ if (f != null) { PQC_FILTER = f; PQC_PICKED = true; } if (k != null) PQC_KIND = PQC_KIND === k ? "" : k; renderPqcList(); }
+function pqcStatToggle(){ PQC_STAT_OPEN = !PQC_STAT_OPEN; if ($("qStatBody")) $("qStatBody").style.display = PQC_STAT_OPEN ? "" : "none"; renderPqc(); }
+function renderPqcList(){
+  if (!$("qList")) return;
+  const all = pqcRowsAll(), un = all.filter(x=>x.unseen), T = today(), wk = weekKey(T);
+  const F = (PQC_FILTER === "new" && !un.length && !PQC_PICKED) ? "week" : PQC_FILTER;      // 미확인이 없으면 이번 주를 보여 준다 (직접 고른 것이 아니면)
+  const kinds = [["foreign","이물질 · X-ray"],["etc","그 밖의 부적합"],["qc","검수 반려"],["ship","출고 반려"]];
+  const kindOk = x => !PQC_KIND || (PQC_KIND === "foreign" ? x.kind === "pqc" && x.foreign : PQC_KIND === "etc" ? x.kind === "pqc" && !x.foreign : PQC_KIND === "qc" ? x.type === "검수 반려" : x.type === "출고 반려");
+  const inF = x => F === "new" ? x.unseen : F === "today" ? x.date === T : F === "week" ? weekKey(x.date) === wk : true;
+  const list = all.filter(x=>inF(x) && kindOk(x) && (x.live || F === "all")), show = list.slice(0, 150);
+  const chip = (on, txt, fn) => `<button class="btn${on ? " primary" : ""}" style="height:30px;border-radius:999px;padding:0 12px;font-size:12.5px" onclick="${fn}">${txt}</button>`;
+  $("qListBar").innerHTML = [["new",`미확인 ${un.length}`],["today","오늘"],["week","이번 주"],["all","전체"]].map(([k,t])=>chip(F === k, t, `pqcSetFilter('${k}')`)).join("") +
+    `<span style="width:12px"></span>` + kinds.map(([k,t])=>chip(PQC_KIND === k, t, `pqcSetFilter(null,'${k}')`)).join("") +
+    (un.length > 1 ? `<span style="flex:1"></span><button class="btn" id="qAckAll" style="height:30px" onclick="pqcAckAll()">미확인 모두 확인</button>` : "");
+  $("qListSum").innerHTML = un.length ? `<span class="tag bad">미확인 ${un.length}건</span>` : `<span class="tag ok">미확인 없음</span>`;
+  const act = canPqcAct();
+  tbl("qList", ["시각","구분","어디서","품목","일련번호","수량","내용 · 적은 사람","조치","확인",""],
+    show.map(x=>{ const q = x.q, r = x.r;
+      const actTxt = x.kind === "pqc" ? (q.action ? `<b>${pqcActText(q)}</b>${q.action_cause ? `<br>원인: ${q.action_cause}` : ""}${q.action_note ? `<br>${q.action_note}` : ""}${q.action_by ? `<br><span class="hint" style="padding:0">${q.action_by} ${dtFull(q.action_at)}</span>` : ""}` : `<span class="hint" style="padding:0">조치 전</span>`)
+        : (r.resolved ? `<b>${REJ_HANDLING[r.handling] || r.handling || ""}</b>${r.handling_note ? ` — ${r.handling_note}` : ""}${r.merged_batch ? ` (→ ${r.merged_batch})` : ""}<br><span class="hint" style="padding:0">${r.resolved_by || "—"} ${dtFull(r.resolved_at)}</span> ${rejResult(r)}` : `<span class="bad">조치 전</span>`);
+      const seen = x.ack ? `<span class="tag ok">확인</span><br><span class="hint" style="padding:0;font-size:11px">${xh(x.ack.by || "—")} ${dtFull(x.ack.at)}</span>`
+        : x.unseen ? `<button class="btn primary qAck" onclick="pqcAck('${x.id}')">확인</button>` : x.acted ? `<span class="tag ok">조치됨</span>` : `<span class="hint" style="padding:0">—</span>`;
+      const btns = x.kind === "pqc"
+        ? `${x.live && act && x.hold ? `<button class="btn primary" onclick="xrayRelease('${q.id}')">선별 완료 · 원두 환원</button> ` : ""}${x.live && act ? `<button class="btn" onclick="pqcAct('${q.id}')">${q.action ? "조치 수정" : "조치 등록"}</button> ` : ""}${(q.action_hist||[]).length ? `<button class="btn" onclick="pqcHist('${q.id}')">이력</button> ` : ""}${x.live ? (act ? `<button class="btn danger" onclick="delPqc('${q.id}')">취소</button>` : "") : `<span class="tag">취소</span>`}`
+        : (x.o ? `<button class="btn" onclick="showQcHistory('${x.o.id}')">이력</button>` : "");
+      return `<tr data-pq="${x.id}"${x.live ? "" : ' style="opacity:.5"'}${x.unseen ? ' class="qNew" style="background:color-mix(in srgb, var(--bad) 9%, transparent)"' : ""}><td class="c" style="font-size:12px;white-space:nowrap">${x.unseen ? '<b class="bad">●</b> ' : ""}${String(x.at).length > 10 ? dtFull(x.at) : x.date}</td>
+        <td class="c"><span class="tag ${x.kind === "rej" ? "" : x.foreign ? "bad" : "warn"}">${xh(x.type)}</span></td><td class="c"><span class="hint" style="padding:0">${x.src}</span></td>
+        <td class="l">${x.unseen ? `<b>${xh(x.name)}</b>` : xh(x.name)}${x.kind === "pqc" && q.machine ? `<br><span class="hint" style="padding:0;font-size:11px">${xh(q.machine)}</span>` : ""}</td><td class="c">${xh(x.serial || "—")}</td><td><b>${fmt(x.qty)}</b></td>
+        <td class="l" style="font-size:12px">${x.kind === "rej" ? "⛔ " : ""}${xh(x.note || "—")}${x.kind === "pqc" ? pqcHoldHTML(q) : ""}${x.who ? `<br><span class="hint" style="padding:0">${xh(x.who)}</span>` : ""}</td>
+        <td class="l" style="font-size:12px">${actTxt}</td><td class="c" style="white-space:nowrap">${seen}</td><td class="c" style="white-space:nowrap">${btns}</td></tr>`; }));
+  if ($("qListMore")) $("qListMore").textContent = !list.length ? (F === "new" ? "미확인 부적합이 없습니다" : "해당하는 기록이 없습니다") : list.length > show.length ? `${fmt(list.length)}건 중 최근 ${show.length}건 — 전체는 [엑셀 다운로드]` : "";
 }
 function renderPqcWork(){
   const lim = dayAfter(-60);
@@ -23540,7 +23643,7 @@ function finishDialog(o, p, ctx){
           <button class="btn" data-n="-1" style="${btnS}">−1</button>
           <input id="finNg" type="number" inputmode="numeric" min="0" value="${Number(o.qty_ng||0)}" style="width:80px;height:44px;font-size:18px;text-align:center">
           <button class="btn" data-n="1" style="${btnS}">+1</button>
-          <select id="finNgType" style="height:44px;display:none;flex:1;min-width:140px">${NG_TYPES.map(x=>`<option value="${esc(x)}"${x==="기타"?" selected":""}>${esc(ngLabel(x))}</option>`).join("")}</select>
+          <select id="finNgType" style="height:44px;display:none;flex:1;min-width:140px">${NG_TYPES.map(x=>`<option value="${esc(x)}"${x==="이물"?" selected":""}>${esc(ngLabel(x))}</option>`).join("")}</select>
         </div>
         ${ctx.bagMat ? `<div style="font-weight:600;margin:14px 0 4px">폐기 봉투 <span class="hint" style="padding:0">원두 충전 전·실링 불량 등으로 <b>봉투만</b> 폐기 수량 — 봉투 재고(${esc(ctx.bagMat.name)})에서 추가 차감합니다 · <b>부적합 수량의 봉투는 여기에 적지 않아도 자동으로 봉투 로스에 기록됩니다</b>${ctx.bagPct?` (기준 로스 ${ctx.bagPct}% ≈ ${fmt(ctx.bagExp)}장)`:""}</span></div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -24983,8 +25086,10 @@ function ordReady(o){
   /* ★ 2026-11-19 라벨 · 봉투가 입고되지 않았으면 생산 시작을 막는다 (Lee "원두 라벨, 봉투 입고 안되면 생산 불가능으로")
        라벨 미입고 = 라벨 재고 0 이고, 그날 이 품목의 라벨 작업도 한 장 없음 (라벨 작업을 끝냈으면 라벨은 이미 봉투에 붙어 있으므로 통과)
        봉투 미입고 = 봉투(풀패키지 포함) 재고 0 — 한 번도 입고를 적지 않은 봉투도 포함 · 재고가 있는데 모자라는 것은 전처럼 경고만 */
-  if (ln.L && todo > 0 && ln.stock <= 0 && !labelWorkDone(o, p)) { R.labelNone = true; R.msgs.push(`라벨 미입고 — ${ln.L.name || "라벨"} 재고 0장`); }
-  else if (ln.L && ln.short > 0) { R.labelShort = ln.short; R.msgs.push(`라벨 부족 ${fmt(ln.short)}장`); }
+  const lkHave = ln.L ? Math.max(0, lkStock(p.id, ln.L.id)) : 0;                  /* ★ 2026-11-30 보관 중인 라벨 부착 봉투 */
+  if (ln.L && todo > 0 && ln.stock <= 0 && lkHave <= 0 && !labelWorkDone(o, p)) { R.labelNone = true; R.msgs.push(`라벨 미입고 — ${ln.L.name || "라벨"} 재고 0장`); }
+  else if (ln.L && ln.short - lkHave > 0) { R.labelShort = ln.short - lkHave; R.msgs.push(`라벨 부족 ${fmt(R.labelShort)}장`); }
+  R.labelKeep = lkHave;
   const M = ordIca(o) ? null : ordLotMat(o);
   if (M && (M.kind === "봉투" || isFullBag(M))) { R.bagMat = M; R.bagNeed = bagNeedEa(p, todo); R.bagStock = Number(M.stock||0);
     R.bagUntracked = R.bagStock === 0 && !DB.material_moves.some(x=>x.material_id === M.id);   // 재고를 한 번도 안 넣은 봉투는 모자람으로 보지 않는다
