@@ -8555,6 +8555,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-11-30", "시점 복원 — 자동 저장은 하루 두 번만 (05시 · 13시)", "큰 작업(일괄 입고 · 전체 입고/취소 · 지시 일자 이동 · 미생산 지시 취소 · 일괄 생산 완료 · 일자별 초기화 등) 전마다 앱이 저절로 시점을 저장하던 것을 껐습니다. 자동 저장은 매일 오전 5시와 오후 1시 두 번뿐입니다 (서버 099_snapshot_twice.sql 실행 후 · 실행 전에는 05시 한 번). 손으로 누르는 [지금 저장]은 그대로 쓸 수 있습니다. 보관은 전과 같이 14일입니다."],
   ["2026-11-30", "로그인 — 실패 사유를 그대로 표시", "로그인이 안 될 때 무엇 때문이든 「아이디 또는 비밀번호를 확인하십시오」만 떴습니다. 이제 사유를 구분해 보여 줍니다 — 아이디·비밀번호 불일치 / 인터넷 끊김 / 서버에 연결 못 함 / 시도가 많아 잠시 막힘 / 서버가 요청을 받지 않음(일시 중지 · 사용량 한도) / 로그인은 됐지만 MES 사용자 등록이 없거나 사용중지된 계정. 괄호 안에 서버가 준 원문도 같이 나옵니다."],
   ["2026-11-27", "모든 화면 — 다시 그릴 때 깜빡이지 않게", "화면은 몇 초마다 · 저장할 때마다 표와 카드를 통째로 지우고 새로 만들었습니다. 이제 모든 화면에서, 지금 내용과 견줘 달라진 줄 · 카드 · 글자만 바꿉니다 (현장 작업에 먼저 넣었던 방식). 그대로인 부분은 손대지 않아 깜빡이지 않고, 표 안의 스크롤 위치와 커서가 있는 입력칸도 그대로 남습니다. 결과는 전과 같습니다 — 적다 만 칸은 전처럼 원래 값으로 돌아갑니다(커서가 있는 칸 제외)."],
   ["2026-11-27", "수동 묶음 — 따로 보기를 다시 묶기", "[따로 보기]로 풀어 놓은 중량 카드마다 머리 아래에 [⛓ 묶어 보기] 버튼이 생겼습니다 — 어느 카드에서 눌러도 그 원두의 중량들이 다시 한 카드로 묶입니다. 위쪽의 「따로 보는 중」 띠도 눈에 띄게 바꾸고 버튼을 [다시 묶어 보기]로 키웠습니다. 따로 보기 상태는 이 기기에 기억되어, 새로고침해도 다시 묶기 전까지 그대로입니다 (지난 날짜 것은 자동으로 지워짐)."],
@@ -27377,13 +27378,18 @@ async function mesSnapTake(note, kind){
 }
 /* 큰 작업 전에 저절로 — 실패해도 작업은 막지 않는다 (077 이 없으면 조용히 넘어감) */
 async function autoSnap(note){
+  /* ★ 2026-11-30 큰 작업 전마다 저장하던 것을 껐다 (Lee "자동저장기능이 계속 수시로 저장되는게 있는거 같아 하루에 딱 2번 13시 한 번 오전 5시 한번 그 이후는 저장 할 필요없어")
+       자동 저장은 서버의 05시 · 13시 두 번뿐 (099) · 손으로 누르는 [지금 저장]은 그대로 */
+  return;
   if (!sb) return;
   try { const r = await mesSnapTake(note, "auto"); if (r && r.ok) { SNAPS_LOADED = false; toast(`복원할 수 있도록 현재 시점을 저장했습니다 (결재 › 시점 복원)`); } } catch(_){ errQuiet(_); }
 }
 /* ★ 2026-11-18 매일 오전 5시 기준 자동 저장 (서버 084) — Lee "시점 복원은 매일 오전 5시 기준으로 저장되었으면 해 · 2주치 정도만 … 복원기준으로만 · 안에 자료는 다 있어야해"
    서버 예약(pg_cron)이 05:00 에 저장한다. 예약이 없거나 실패한 날을 대비해, 켜져 있는 앱도 1분마다 "오늘(05시 기준) 저장본이 있는지"를 서버에 묻는다 —
    서버가 하루 한 번만 만들기 때문에 여러 기기가 물어도 하나만 생긴다. 14일 지난 자동 저장본은 서버가 지운다(손으로 저장한 것 · 실제 운영 기록은 그대로). */
-const snapDayKey = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);      // 한국 시간(UTC+9)에서 5시간을 뺀 날짜 = 05:00 에 바뀌는 "하루"
+/* ★ 2026-11-30 하루 두 번 — 05시 · 13시 (서버 099). 지금이 속한 시각대의 이름: 13시 이후 = 오늘-13 · 05시 이후 = 오늘-05 · 그 전 = 어제-13 */
+const snapDayKey = () => { const k = new Date(Date.now() + 9 * 3600e3), h = k.getUTCHours(), day = n => new Date(k.getTime() - n * 86400e3).toISOString().slice(0, 10);
+  return h >= 13 ? day(0) + "-13" : h >= 5 ? day(0) + "-05" : day(1) + "-13"; };
 let SNAP_DAILY_BUSY = false, SNAP_INFO = null;
 async function snapDailyCheck(){
   if (!sb || EMBED || !LOGIN_USER || SNAP_DAILY_BUSY) return;
@@ -27391,7 +27397,7 @@ async function snapDailyCheck(){
   if (done === key) return;
   SNAP_DAILY_BUSY = true;
   try { const r = await rpc("snapshot_daily", {}, null, { quiet:true });
-    if (r && r.ok) { try { localStorage.setItem("momos.snapDaily", r.day || key); } catch(_){ errQuiet(_); } if (!r.skipped) SNAPS_LOADED = false; }
+    if (r && r.ok) { try { localStorage.setItem("momos.snapDaily", key); } catch(_){ errQuiet(_); } if (!r.skipped) SNAPS_LOADED = false; }      // 이 시각대는 다시 묻지 않는다 (서버가 아직 099 전이어도)
     else if (r && /snapshot_daily|schema cache|function/i.test(r.message || "")) { try { localStorage.setItem("momos.snapDaily", key); } catch(_){ errQuiet(_); } }   // 서버에 084 가 아직 없음 — 오늘은 다시 묻지 않는다
   } catch(_){ errQuiet(_); } finally { SNAP_DAILY_BUSY = false; }
 }
@@ -27443,7 +27449,7 @@ function renderSnaps(){
   const K = { manual:["", "수동 저장"], auto:["warn", "작업 전 자동"], pre_restore:["ok", "복원 전"], daily:["blue", "매일 05시"] };
   if ($("snInfo")) { const I = SNAP_INFO;
     $("snInfo").innerHTML = !I ? `<span class="bad">매일 05시 자동 저장을 쓰려면 서버에 000_install_all.sql 을 다시 실행하십시오</span>`
-      : `<b>매일 오전 5시 기준 자동 저장</b> · ${I.cron ? `<span class="ok">서버 예약 켜짐</span>` : `<span class="warn">서버 예약 없음 — 오전 5시 이후 처음 앱이 열릴 때 저장됩니다</span>`}`
+      : `<b>매일 오전 5시 · 오후 1시 자동 저장 (하루 두 번만)</b> · ${I.cron ? `<span class="ok">서버 예약 켜짐</span>` : `<span class="warn">서버 예약 없음 — 그 시각 이후 처음 앱이 열릴 때 저장됩니다</span>`}`
         + ` · 마지막 ${I.last_daily ? dtFull(I.last_daily) : "없음"} · 저장본 ${fmt(I.count)}개 · 전체 ${fmtBytes(I.bytes)}`; }
   tbl("snTbl", ["저장 시각","종류","메모","행 수","크기","저장자",""],
     SNAPS.map(S=>{ const k = K[S.kind] || ["", S.kind]; return `<tr><td class="c" style="white-space:nowrap"><b>${dtFull(S.taken_at)}</b></td><td class="c"><span class="tag ${k[0]}">${k[1]}</span></td>
