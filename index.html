@@ -8902,6 +8902,8 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-01", "재고 실사 — 차이를 한눈에 (모자람 · 많음 + 계산식)", "재고 실사 표의 「차이」 칸에 숫자만 있던 것을 크게 쓰고, 「349개 모자람」 · 「561개 많음」 표시와 계산식(실제 103 − 재고 452)을 같이 적습니다 · 「예상 잔여 재고」 칸에도 무엇에서 무엇을 뺐는지(실제 103 − 출고 203) 적습니다 — 계산은 그대로이고 보이는 것만 바꿨습니다"],
+  ["2026-12-01", "배치 · 일련번호 선택 창 — 남는 것이 없는 배치는 빼고 보임", "카드의 일련번호 [변경] 창에서, 다른 지시가 잔여를 전부 잡아 「남는 kg」가 0 인 배치는 목록에서 뺐습니다 — 지금 이 지시의 배치와 묶기로 표시한 배치는 남습니다 · 오른쪽 위 [다 잡힌 배치 N개 보기]를 누르면 전처럼 전부 나오고, 일련번호를 검색하면 숨긴 배치도 찾습니다"],
   ["2026-12-01", "부자재 입고 — 행 추가 · 봉투 LOT 적기 · 중복은 한 줄로", "① [＋ 행 추가] — 목록에 없는 부자재를 종류 · 이름 · 1묶음 수량만 적어 만듭니다 (이미 있는 이름이면 만들지 않고 그 줄을 보여 줌) · 현장 계정도 가능 ② LOT 칸 — 봉투 · 풀패키지 등은 지금 쓰는 LOT 과 LOT 이 안 적힌 수량이 보이고, [LOT 적기]로 그 재고에 LOT 번호 · 수량을 적습니다 (입고할 때는 전처럼 수량과 함께 LOT 을 물음) ③ 이름 · 종류가 같은 자재가 여러 줄이면 한 줄로 모아 보입니다 — 보유는 합계 · 입고는 대표 줄로 · 기준정보 권한이 있으면 [합치기]로 실제로 한 줄로 만듭니다 (합친 뒤 실사 보정 · LOT 적기 가능) · 서버 110_material_add_floor.sql 실행 필요"],
   ["2026-12-01", "부적합 조치 확인 — 현장이 조치하면 검수가 확인해야 끝남", "① 흐름: 조치 대기 → (현장) 조치 등록 → 조치 확인 대기 → (검수) [조치 확인] = 종결 / [다시 조치](이유) = 현장으로 → 조치를 다시 적으면 또 확인 대기 ② 검수 화면 맨 위에 「부적합 조치 확인 대기」가 뜨고 그 자리에서 [조치 확인] · [다시 조치] · 품질관리 목록에도 같은 버튼과 [조치 확인 대기 N] 보기 ③ 메뉴의 빨간 숫자 — [검수] · [품질관리]에 조치 확인 대기(검수 쪽) · [품질관리]에 다시 조치(전원) ④ 확인은 검수 · 현장 관리자 · 관리자 — 조치를 적은 본인은 확인할 수 없습니다(관리자 제외) ⑤ 12/1 전에 적힌 조치는 확인을 요구하지 않습니다 · 서버 109_pqc_verify.sql 실행 필요"],
   ["2026-12-01", "부자재 입고 화면 · 현장 계정도 입고 · 실사 보정", "① 왼쪽 메뉴에 「부자재 입고」 — 라벨 · 봉투 등 부자재가 한 표에 모여 있고 줄마다 [입고](들어온 수량 · 봉투류는 LOT) · [실사 보정](세어 본 수량으로 맞춤) · 종류 버튼 · 이름 검색 · 「부족한 것만」 · 아래에 오늘 적은 내역(누가 · 몇 시 · 얼마) ② 현장 작업자 · 현장 관리자 · 검수 계정도 입고 · 실사 보정을 할 수 있습니다 (전에는 재고 권한 = 관리자 · 현장 관리자 · 출고팀만) · 폐기와 자재 만들기 · 고치기는 전처럼 재고 · 기준정보 권한 ③ 박스 · 스티커 종류는 쓰지 않으므로 등록된 자재가 없으면 나오지 않습니다 · 서버 108_material_in_floor.sql 실행 필요"],
@@ -24916,9 +24918,13 @@ function batchPickDialog(a){
         <button class="btn" id="bpSerialOk" style="${a.noSerial ? "display:none" : ""}">번호만 변경</button>
         <span style="flex:1"></span><button class="btn" id="bpCancel">닫기</button></div></div>`;
     document.body.appendChild(wrap);
-    let day = "";
+    let day = "", showFull = false;
     const done = v => { wrap.remove(); res(v); };
     const sel = new Set(a.pre || []);
+    /* ★ 2026-12-01 남는 것이 없는 배치는 목록에서 뺀다 (Lee "묶기가 없는 배치는 빼줬으면") — 다른 지시가 잔여를 전부 잡아 남는 kg 가 0 인 배치
+       지금 이 지시의 배치 · 이미 묶기로 표시한 배치는 남긴다 · [다 잡힌 배치 N개 보기]를 누르면 전처럼 전부 나온다 · 검색하면 숨긴 것도 찾는다 */
+    const isFull = x => x.free != null && x.free <= 0.0005 && !x.now && !sel.has(x.m.id);
+    const vis = x => showFull || !isFull(x);
     const bundleDraw = () => { if (!a.multi) return;
       const ms = sortBundle([...sel].map(id=>a.list.find(x=>x.m.id === id)?.m).filter(Boolean)), tot = ms.reduce((t,m)=>t+Number(m.stock_kg||0), 0), ok = ms.length >= 2;
       $("bpBundleTxt").innerHTML = ok
@@ -24929,7 +24935,7 @@ function batchPickDialog(a){
       const q = String($("bpFind").value||"").trim().replace(/[./]/g,"-");
       const rows = a.list.filter(x=>{ const m = x.m;
         if (day && m.roast_date !== day) return false;
-        if (!q) return true;
+        if (!q) return vis(x);
         const hay = `${batchShort(m)} ${batchNo(m)} ${m.roast_date} ${m.roast_date.slice(5)} ${Number(m.batch)}번 ${fmt(m.stock_kg)}`;
         return q.split(/\s+/).every(w=>hay.includes(w) || hay.includes(w.replace(/^0/,"")));
       });
@@ -24941,14 +24947,17 @@ function batchPickDialog(a){
           <td>${x.free != null ? `<b class="${x.free <= 0.0005 ? "bad" : ""}">${fmt(Math.round(x.free*100)/100)}</b>` : "—"}</td>
           <td class="c ${st}">${shelfLabel(m.roast_date, m.bean)}</td>
           <td class="l">${x.now?'<span class="tag ok">현재</span> ':""}${isHeld(m)?`<span class="tag bad">보류</span> `:""}${x.used?`<span class="tag warn">다른 지시 ${x.used}건${x.held ? ` · ${fmt(Math.round(x.held*100)/100)}kg` : ""}</span>`:""}${x.expired?` <span class="tag bad">기한 초과</span>`:""}</td></tr>`; }).join("")
-        : `<tr><td colspan="${a.multi ? 9 : 8}" class="c hint" style="padding:20px">${a.list.length?"해당 배치가 없습니다":`${a.bean||"이 원두"} 의 잔여 배치가 없습니다`}</td></tr>`;
+        : `<tr><td colspan="${a.multi ? 9 : 8}" class="c hint" style="padding:20px">${a.list.length ? (a.list.some(isFull) && !showFull ? "남는 원두가 있는 배치가 없습니다 — 위의 [다 잡힌 배치 보기]를 누르면 전부 나옵니다" : "해당 배치가 없습니다") : `${a.bean||"이 원두"} 의 잔여 배치가 없습니다`}</td></tr>`;
       $("bpBody").querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick = e => { if (e.target.closest(".bpCk")) return; done({ type:"batch", value:tr.dataset.id }); });
       $("bpBody").querySelectorAll("input[data-ck]").forEach(c=>c.onchange = () => { c.checked ? sel.add(c.dataset.ck) : sel.delete(c.dataset.ck); bundleDraw(); });
       bundleDraw();
     };
-    const days = [...new Set(a.list.map(x=>x.m.roast_date))];
-    $("bpChips").innerHTML = days.length > 1 ? [`<button class="btn primary" data-d="">전체 ${a.list.length}</button>`, ...days.map(d=>`<button class="btn" data-d="${d}">${d.slice(5).replace("-","/")} · ${a.list.filter(x=>x.m.roast_date===d).length}</button>`)].join("") : "";
-    $("bpChips").querySelectorAll("button").forEach(b=>b.onclick = () => { day = b.dataset.d; $("bpChips").querySelectorAll("button").forEach(x=>x.classList.toggle("primary", x===b)); draw(); });
+    const chips = () => { const L = a.list.filter(vis), days = [...new Set(L.map(x=>x.m.roast_date))], nFull = a.list.filter(isFull).length; if (day && !days.includes(day)) day = "";
+      $("bpChips").innerHTML = (days.length > 1 ? [`<button class="btn ${day ? "" : "primary"}" data-d="">전체 ${L.length}</button>`, ...days.map(d=>`<button class="btn ${day === d ? "primary" : ""}" data-d="${d}">${d.slice(5).replace("-","/")} · ${L.filter(x=>x.m.roast_date===d).length}</button>`)].join("") : "")
+        + (nFull || showFull ? `<span style="flex:1"></span><button class="btn" id="bpFullBtn" title="다른 지시가 잔여를 전부 잡아 남는 kg 가 0 인 배치">${showFull ? "다 잡힌 배치 숨기기" : `다 잡힌 배치 ${nFull}개 보기`}</button>` : "");
+      $("bpChips").querySelectorAll("button[data-d]").forEach(b=>b.onclick = () => { day = b.dataset.d; chips(); draw(); });
+      const fb = $("bpFullBtn"); if (fb) fb.onclick = () => { showFull = !showFull; chips(); draw(); }; };
+    chips();
     $("bpFind").oninput = draw;
     $("bpFind").onkeydown = e => { if (e.key === "Enter") { const first = $("bpBody").querySelector("tr[data-id]"); if (first) done({ type:"batch", value:first.dataset.id }); } if (e.key === "Escape") done(null); };
     $("bpSerialOk").onclick = () => done({ type:"serial", value:$("bpSerial").value });
@@ -29177,7 +29186,7 @@ function renderCount(){
       const f = F[r.key];
       const flowCells = !flow ? "" : `<td>${f.inQ?`<b style="color:var(--ok)">+${fmt(f.inQ)}</b>`:"—"}</td>
         <td>${f.plan?`<b>${fmt(f.plan)}</b>${f.outQ?`<br><span class="hint" style="padding:0;font-size:10.5px">주문 ${fmt(f.tally)} − 확정 ${fmt(f.outQ)}</span>`:""}`:(f.tally?`<span class="hint" style="padding:0">전량 출고</span>`:"—")}</td>
-        <td class="${f.left<0?"bad":""}" title="${f.base} − 당일 출고 예정"><b style="font-size:15px">${f.left<0?`−${fmt(-f.left)}`:fmt(f.left)}</b>${f.left<0?`<br><span class="tag bad" style="font-size:10.5px">${fmt(-f.left)}개 부족</span>`:""}</td>
+        <td class="${f.left<0?"bad":""}" title="${f.base} − 당일 출고 예정"><b style="font-size:15px">${f.left<0?`−${fmt(-f.left)}`:fmt(f.left)}</b>${f.left<0?`<br><span class="tag bad" style="font-size:10.5px">${fmt(-f.left)}개 부족</span>`:""}${f.plan?`<br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">${has?"실제":"재고"} ${fmt(has?r.act:r.app)} − 출고 ${fmt(f.plan)}</span>`:""}</td>
         <td class="l" style="font-size:12px;min-width:220px">${f.byDate.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap${YARD_OK === true ? ";cursor:pointer" : ""}" ${YARD_OK === true ? `onclick="yardProdDlg('${r.key}')" title="눌러서 묶음별로 출고됨 · 사용 완료 처리"` : ""}>${f.byDate.map(g=>`<span style="display:inline-flex;flex-direction:column;align-items:center;padding:2px 7px;border:1.5px ${g.buf===g.q?"dashed #F5A524;background:var(--d-warn-soft,#FFF8EC)":"solid var(--line)"};border-radius:7px;line-height:1.35"><span>${g.d ? g.d.slice(5).replace("-","/") : "일자 없음"} <b style="font-size:13.5px">${fmt(g.q)}</b>개</span>${g.sn.length ? `<span class="cntSn" style="font-size:11px;font-weight:700;color:var(--soft)">${xh(g.sn.slice(0,4).join(" · "))}${g.sn.length > 4 ? ` 외 ${g.sn.length - 4}` : ""}</span>` : ""}${yardShelfTag(g.d)}${g.buf && g.buf!==g.q?`<span style="color:var(--d-warn-ink,#B26B00);font-size:10.5px">여유 ${fmt(g.buf)}</span>`:g.buf?`<span style="color:var(--d-warn-ink,#B26B00);font-size:10.5px">여유</span>`:""}</span>`).join("")}</div>` : f.lastOut ? `<span class="hint cntLast" style="padding:0;font-size:11.5px;white-space:normal" title="${xh(f.lastOut.note)}">재고 없음 — 마지막 차감 ${String(f.lastOut.d||"").slice(5).replace("-","/")} ${f.lastOut.kind === "dispatch" ? "출고 확정" : f.lastOut.kind === "count" ? "재고 실사 반영" : xh(f.lastOut.kind||"")} −${fmt(f.lastOut.q)}${f.lastOut.by ? ` (${xh(f.lastOut.by)})` : ""}</span>` : "—"}</td>`;
       const inCell = r.pack > 1
         ? `<span class="cwrap"><input type="text" inputmode="numeric" class="cin" id="cb-${r.key}" data-f="cb:${r.key}" placeholder="0" value="${has?Math.floor(r.act/r.pack):""}" oninput="setCntPack('${r.key}',this.value,${r.pack})"><small>묶음(${r.pack})</small>
@@ -29189,7 +29198,7 @@ function renderCount(){
         <td><b>${fmt(r.app)}</b> <span class="hint" style="padding:0">${r.unit}</span>${r.pack>1?`<br><span class="hint" style="padding:0;font-size:11px">${Math.floor(r.app/r.pack)}묶음${r.app%r.pack?` + ${r.app%r.pack}`:""}</span>`:""}${r.safety&&r.app<r.safety?` <span class="tag bad">안전재고 미달</span>`:""}</td>
         ${flowCells}
         <td>${inCell}${r.done && !has ? `<br><span class="tag ok" style="font-size:10.5px">반영 완료 ${fmt(r.done.act)}${r.done.act!==r.done.app?` (장부 ${fmt(r.done.app)} → ${fmt(r.done.act)})`:" · 일치"} · ${dtFull(r.done.at).slice(-5)} ${r.done.by||""}</span>` : ""}</td>
-        <td class="${!has?"":d===0?"ok":d<0?"bad":"warn"}">${has ? (d===0?"일치":(d>0?"+":"")+fmt(d)) : ""}</td>
+        <td class="cntDiff ${!has?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"모자람":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
         <td class="c"><button class="btn" style="height:34px;min-width:40px;font-size:15px" title="장부 재고와 일치" onclick="setCntOne('${r.key}','${r.app}')">=</button></td>
         <td class="c">${has && (d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">반영</button>` : ""}</td></tr>`; }),
     rows.length ? `<td colspan="2" class="c">합 계 · ${rows.length}항목</td><td><b>${fmt(rows.reduce((s,r)=>s+r.app,0))}</b></td>${flow?`<td>+${fmt(rows.reduce((t,r)=>t+F[r.key].inQ,0))}</td><td>${fmt(rows.reduce((t,r)=>t+F[r.key].plan,0))}</td><td class="${shortN?"bad":""}">부족 ${shortN}</td><td></td>`:""}<td>${ent.length?`<b>${fmt(ent.reduce((s,r)=>s+r.act,0))}</b>`:""}</td><td colspan="3"></td>` : null);
