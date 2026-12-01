@@ -759,6 +759,19 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .wkNextL{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   .wkNx{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--blue-50,#f4f7ff);cursor:pointer;min-width:0;position:relative}
   .wkNx .no{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--blue-600);color:#fff;font-weight:800;font-size:12.5px;text-align:center;line-height:22px;margin-right:6px}
+  .wkNx .sn{margin-top:5px;line-height:1} .wkNx .sn b.kbig{font-size:21px}
+  .wkOd{position:fixed;inset:0;background:rgba(15,20,40,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center}
+  .wkOdB{background:var(--paper);color:var(--ink);width:min(560px,100%);max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+  @media (min-width:700px){ .wkOd{align-items:center} .wkOdB{border-radius:16px} }
+  .wkOdH{padding:14px 16px 8px;font-weight:800;font-size:17px} .wkOdH .hint{display:block;padding:4px 0 0;font-weight:500}
+  .wkOdL{overflow:auto;padding:4px 12px 8px;flex:1}
+  .wkOdR{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer;min-height:64px;-webkit-tap-highlight-color:transparent}
+  .wkOdR.on{border-color:var(--blue-600);background:var(--blue-50,#f4f7ff)} html[data-theme="dark"] .wkOdR.on{background:rgba(59,130,246,.16)}
+  .wkOdR .no{flex:0 0 38px;width:38px;height:38px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:var(--soft)}
+  .wkOdR.on .no{background:var(--blue-600);border:2px solid var(--blue-600);color:#fff}
+  .wkOdR .t{flex:1;min-width:0} .wkOdR .t b{font-size:15px} .wkOdR .t .m{font-size:12.5px;color:var(--soft);margin-top:2px}
+  .wkOdF{display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
+  .wkOdF button{height:46px;font-weight:800;flex:1;min-width:88px}
   .wkNx b{font-size:13.5px} .wkNx .m{font-size:12px;color:var(--soft);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wkNx[draggable="true"]{cursor:grab} .wkNx.dragging{opacity:.4} .wkNx.dropL{box-shadow:-4px 0 0 var(--blue-600)} .wkNx.dropR{box-shadow:4px 0 0 var(--blue-600)} .wkNext.dropN{background:var(--blue-50,#f4f7ff)}
   .wkNx .mv{display:flex;gap:4px;margin-top:6px} .wkNx .mv button{flex:1;height:26px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font-weight:800;cursor:pointer} .wkNx .mv button:disabled{opacity:.3;cursor:default}
@@ -8792,6 +8805,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-01", "다음 예정 — 일련번호 크게 · [순서 정하기] 창 (휴대폰 · 태블릿)", "① 다음 예정 칸마다 일련번호가 크고 눈에 띄는 색으로 나옵니다 ② 다음 예정 줄에 [순서 정하기] 버튼 — 원두가 있는 대기 지시가 큰 줄로 나오고, 누르는 순서대로 1번 · 2번 … 이 됩니다 · 다시 누르면 빠지고 뒤 번호가 당겨집니다 · [전부 지우기]로 처음부터 · [저장]해야 적용 — 끌기가 안 되는 휴대폰 · 태블릿에서 쓰는 방법입니다 (PC 의 칸 끌기 · ◀ ▶ 는 그대로)"],
   ["2026-12-01", "메뉴의 빨간 숫자 — 검수 반려 · 품질관리", "① 왼쪽 메뉴 [현장 작업]에 빨간 숫자 — 검수에서 반려되어 조치가 필요한 지시 + 검수 수량이 달라 현장 확인이 필요한 지시 (전에는 숫자가 없었습니다) ② [품질관리](미확인 부적합) · [검수](검수 대기)의 빨간 숫자가 그 화면을 열어야만 바뀌던 것 → 자료가 바뀌면 어느 화면을 보고 있어도 바로 바뀝니다"],
   ["2026-12-01", "다음 예정 — 10개까지 · 예정 안에서 순서 바꾸기 (끌기 · ◀ ▶)", "① 다음 예정이 5개 → 10개 (한 줄에 5칸 · 두 줄) ② 예정 칸을 끌어서 다른 칸 앞 · 뒤에 놓으면 순서가 바뀝니다 · 칸의 ◀ ▶ 로도 한 칸씩 (태블릿 · 휴대폰은 ◀ ▶) ③ 대기 카드를 다음 예정 칸으로 끌어다 놓으면 그 자리에 들어갑니다 (카드 끌기는 계획 권한) · 카드의 [＋ 다음 예정]은 맨 뒤에 넣음 ④ 자동 목록에서 순서를 바꾸면 그때부터 직접 고른 목록이 되고 [자동으로]로 되돌립니다"],
   ["2026-12-01", "현장 작업 · 검수 카드 — 일련번호 · 제조일자 크게 · 묶음 접기 · 원두 계산 접기 · 카드에서 설비 이동", "① 현장 작업 · 검수 카드의 일련번호와 제조일자를 다른 글자보다 크게, 눈에 띄는 색(밝은 화면 파랑 · 어두운 화면 노랑)으로 ② 현장 작업의 묶음 머리글(1kg · 에스쇼콜라 …)을 누르면 그 묶음이 접힙니다 · [모두 접기] · 접은 상태는 기기마다 기억 ③ 카드의 「원두 사용」 · 「생산 가능 수량」 줄은 접어 두고 [원두 사용 · 생산 가능 수량 ▾]을 누르면 펼쳐집니다 (원두가 모자라면 카드 위 경고는 그대로 뜹니다) ④ 대기 카드에 [설비 이동 →] — 아직 만든 것이 없는 지시를 다른 설비로 넘깁니다 (계획 권한) · 서버 SQL 변경 없음"],
@@ -26081,6 +26095,28 @@ function wkvPlace(key, id, tgt, before){ if (!wkvCan()) return toast("현장 · 
     if (cur.length >= WKV_MAX) return toast(`다음 예정은 ${WKV_MAX}개까지입니다 — 하나를 빼고 넣으십시오`); }
   if (tgt === id) return; cur = cur.filter(x=>x !== id); let i = tgt ? cur.indexOf(tgt) : cur.length; if (i < 0) i = cur.length; else if (tgt && !before) i++;
   cur.splice(i, 0, id); if (had && cur.join() === (ctx.ids || []).join()) return; return wkvSave({ next:{ [key]:cur } }); }
+/* ★ 2026-12-01 [순서 정하기] 창 — 휴대폰 · 태블릿에서는 끌기가 안 된다 (Lee "모바일로는 이동하는게 쉽지가 않았어 끌어 쓸수가 없더라구")
+   원두가 있는 대기 지시가 큰 줄로 나오고, 누르는 순서대로 1번 · 2번 … 이 된다 · 다시 누르면 빠지고 뒤 번호가 당겨진다 · [전부 지우기]로 처음부터 · [저장]해야 적용 */
+let WKV_DLG = null;
+function wkvOrderDlg(key){ if (!wkvCan()) return toast("현장 · 계획 권한이 있는 계정만 바꿀 수 있습니다");
+  const ctx = WKV_CTX[key] || {}, cand = (ctx.cand || []).map(id=>ordById(id)).filter(Boolean); if (!cand.length) return toast("다음 예정에 넣을 지시가 없습니다 (원두가 있는 대기 지시)");
+  wkvDlgClose(); WKV_DLG = { key, pick:(ctx.ids || []).slice(), cand };
+  const w = document.createElement("div"); w.className = "wkOd"; w.id = "wkOd"; w.onclick = e => { if (e.target === w) wkvDlgClose(); };
+  w.innerHTML = `<div class="wkOdB"><div class="wkOdH">다음 예정 순서 정하기 <span class="tag" id="wkOdN"></span><span class="hint">누르는 순서대로 1번 · 2번 … 이 됩니다 · 다시 누르면 빠집니다 · ${WKV_MAX}개까지</span></div>
+    <div class="wkOdL" id="wkOdL"></div>
+    <div class="wkOdF"><button class="btn" onclick="wkvDlgClear()">전부 지우기</button><button class="btn" onclick="wkvDlgClose()">취소</button><button class="btn primary" id="wkOdOk" onclick="wkvDlgOk()">저장</button></div></div>`;
+  document.body.appendChild(w); wkvDlgDraw(); }
+function wkvDlgDraw(){ const D = WKV_DLG, L = $("wkOdL"); if (!D || !L) return; const top = L.scrollTop;
+  L.innerHTML = D.cand.map(o=>{ const p = prodById(o.product_id), n = D.pick.indexOf(o.id) + 1, m = ordBatchMms(o);
+    return `<div class="wkOdR ${n ? "on" : ""}" data-od="${o.id}" onclick="wkvDlgTap('${o.id}')"><span class="no">${n || ""}</span>
+      <div class="t"><b>${xh(p?.bean || p?.name || o.product_name || "")} ${specLabel(specOf(o))}</b><div class="m">${fmt(ordPlan(o))}개${m ? ` · 원두 ${fmt(m.stock_kg)}kg` : ""}</div></div>
+      ${o.serial ? `<b class="kbig" style="font-size:22px">${xh(o.serial)}</b>` : ""}</div>`; }).join("");
+  L.scrollTop = top; $("wkOdN").textContent = `${D.pick.length} / ${WKV_MAX}`; }
+function wkvDlgTap(id){ const D = WKV_DLG; if (!D) return; const i = D.pick.indexOf(id);
+  if (i >= 0) D.pick.splice(i, 1); else { if (D.pick.length >= WKV_MAX) return toast(`다음 예정은 ${WKV_MAX}개까지입니다`); D.pick.push(id); } wkvDlgDraw(); }
+function wkvDlgClear(){ if (WKV_DLG) { WKV_DLG.pick = []; wkvDlgDraw(); } }
+function wkvDlgClose(){ WKV_DLG = null; const w = $("wkOd"); if (w) w.remove(); }
+function wkvDlgOk(){ const D = WKV_DLG; if (!D) return; const { key, pick } = D; wkvDlgClose(); logAudit("다음 예정 순서", key, `${pick.length}개`); return wkvSave({ next:{ [key]:pick.slice() } }); }
 function wkvAuto(key){ if (!wkvCan()) return; return wkvSave({ drop:{ [key]:1 } }); }
 function wkvGo(id){ const el = document.querySelector(`#wkCards [data-co="${id}"]`); if (!el) return; const dt = el.closest("details"); if (dt && !dt.open) dt.open = true;
   el.scrollIntoView({ behavior:"smooth", block:"center" }); el.classList.add("wkFlash"); setTimeout(()=>el.classList.remove("wkFlash"), 1400); }
@@ -26105,12 +26141,14 @@ function wkSections(g, card, d){
   let h = "";
   if (run.length) h += `<div class="wkSecH" data-sec="run">생산 중 <span class="tag ok">${run.filter(o=>o.status === "생산중").length}건</span></div>` + cards(run);
   if (ids.length || manual) h += `<div class="wkNext" data-next="${xh(key)}" ${ed ? `ondragover="wkvDragOver(event,this)" ondragleave="this.classList.remove('dropN')" ondrop="wkvDrop(event,this,'${K}')"` : ""}><div class="wkNextH">다음 예정 <span class="tag">${ids.length} / ${WKV_MAX}</span>
-      <span class="hint" style="padding:0;font-weight:500">다음에 포장할 원두 — 미리 준비하십시오 · ${manual ? "직접 고른 목록" : "작업 순서대로 자동"}${ed ? " · 칸을 끌거나 ◀ ▶ 로 순서를 바꾸고, 카드의 [＋ 다음 예정]으로 넣고 뺍니다" : ""}</span><span style="flex:1"></span>
-      ${manual && ed ? `<button class="btn" style="height:30px" onclick="wkvAuto('${K}')" title="직접 고른 목록을 지우고 작업 순서대로 다시 채웁니다">자동으로</button>` : ""}</div>
+      <span class="hint" style="padding:0;font-weight:500">다음에 포장할 원두 — 미리 준비하십시오 · ${manual ? "직접 고른 목록" : "작업 순서대로 자동"}${ed ? " · [순서 정하기]에서 누르는 순서대로 번호가 됩니다 (PC 는 칸 끌기 · ◀ ▶ 도 됨)" : ""}</span><span style="flex:1"></span>
+      ${ed ? `<button class="btn primary wkOdBtn" style="height:34px;font-weight:800" onclick="wkvOrderDlg('${K}')" title="목록에서 누르는 순서대로 1번 · 2번 … 이 됩니다 — 휴대폰 · 태블릿에서 쓰기 쉬운 방법">순서 정하기</button>` : ""}
+      ${manual && ed ? `<button class="btn" style="height:34px" onclick="wkvAuto('${K}')" title="직접 고른 목록을 지우고 작업 순서대로 다시 채웁니다">자동으로</button>` : ""}</div>
     ${ids.length ? `<div class="wkNextL">${ids.map((id, i)=>{ const o = cand.find(x=>x.id === id), p = prodById(o.product_id), m = ordBatchMms(o);
       return `<div class="wkNx" data-nx="${id}" onclick="wkvGo('${id}')" title="눌러서 그 카드로 이동${ed ? " · 끌어서 순서 바꾸기" : ""}" ${ed ? `draggable="true" ondragstart="wkvDragStart(event,'${K}','${id}')" ondragend="wkvDragEnd()" ondragover="wkvDragOver(event,this)" ondragleave="this.classList.remove('dropL','dropR')" ondrop="wkvDrop(event,this,'${K}')"` : ""}><span class="no">${i+1}</span><b>${xh(p?.bean || p?.name || o.product_name || "")} ${specLabel(specOf(o))}</b>
         ${manual && ed ? `<button class="x" onclick="event.stopPropagation();wkvToggle('${K}','${id}')" title="다음 예정에서 빼기">✕</button>` : ""}
-        <div class="m">${o.serial ? `${xh(o.serial)} · ` : ""}${fmt(ordPlan(o))}개${m ? ` · 원두 ${fmt(m.stock_kg)}kg` : ""}</div>
+        <div class="sn">${o.serial ? `<b class="kbig">${xh(o.serial)}</b>` : `<span class="hint" style="padding:0">일련번호 없음</span>`}</div>
+        <div class="m">${fmt(ordPlan(o))}개${m ? ` · 원두 ${fmt(m.stock_kg)}kg` : ""}</div>
         ${ed && ids.length > 1 ? `<div class="mv"><button ${i === 0 ? "disabled" : ""} onclick="event.stopPropagation();wkvMove('${K}','${id}',-1)" title="앞으로">◀</button><button ${i === ids.length-1 ? "disabled" : ""} onclick="event.stopPropagation();wkvMove('${K}','${id}',1)" title="뒤로">▶</button></div>` : ""}</div>`; }).join("")}</div>`
       : `<div class="hint" style="padding:2px 0">고른 것이 없습니다 — 카드의 [＋ 다음 예정]을 누르거나 [자동으로]</div>`}</div>`;
   if (wait.length) {
