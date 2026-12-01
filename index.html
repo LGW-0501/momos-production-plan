@@ -751,6 +751,8 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
     background:#7c2d12;color:#fff;border:2px solid #fdba74;border-radius:14px;padding:10px 14px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
   #viewAsBar small{display:block;font-size:11.5px;opacity:.9;margin-top:2px} #viewAsBar button{flex:0 0 auto;height:38px;padding:0 14px;border-radius:9px;border:0;background:#fff;color:#7c2d12;font-weight:800;cursor:pointer}
   body.mobile #viewAsBar, body:has(#mNav) #viewAsBar{bottom:calc(76px + env(safe-area-inset-bottom))}
+  #menu button[data-s].other{opacity:.62} #menu button[data-s].other .lb::after{content:" · 보기";font-size:10.5px;opacity:.8}
+  #menuMoreBtn.on{color:var(--blue-600)}
   .wkViewBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}
   .wkViewBar .lb{font-weight:800;font-size:13px;color:var(--soft)}
   .wkSecH{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px 0;font-weight:800;font-size:15px}
@@ -2135,6 +2137,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     <button data-s="log" data-r="admin"><span class="ico">✓</span><span class="lb">생산실적</span></button>
     <button data-s="grind" data-r="admin,lead,floor"><span class="ico">◍</span><span class="lb">분쇄</span></button>
     <button data-s="mt" data-r="admin,lead,floor"><span class="ico">▥</span><span class="lb">라벨작업</span></button>
+    <button data-s="matin" data-r="admin,lead,floor,qc"><span class="ico">⬇</span><span class="lb">부자재 입고</span></button>
     <button data-s="rw" data-r="admin"><span class="ico">⟳</span><span class="lb">재작업</span></button>
     <button data-s="pqc" data-r="admin,qc,floor"><span class="ico">◉</span><span class="lb">품질관리</span></button>
     <div class="grp" data-r="admin" data-t="재고 · 이력"></div>
@@ -2155,6 +2158,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     <button data-s="approve" data-r="admin,lead,floor,qc"><span class="ico">☑</span><span class="lb">결재</span></button>
   </nav>
   <div class="menu gnbOut" id="gnbTools">
+    <button onclick="menuMoreToggle()" id="menuMoreBtn" style="display:none" title="내 담당이 아닌 화면 — 들어가서 볼 수 있고, 고치는 버튼은 잠겨 있습니다"><span class="ico">▾</span><span class="lb">다른 화면 (보기)</span></button>
     <button onclick="reloadDB();closeNav()"><span class="ico">↻</span><span class="lb">새로고침</span></button>
     <button onclick="openMenuCfg()"><span class="ico">⚙</span><span class="lb">메뉴 설정</span></button>
     <button onclick="openWakeCfg()"><span class="ico">☀</span><span class="lb">화면 켜 두기</span></button>
@@ -2546,6 +2550,21 @@ details.wkTool #wkToolSw .swb{height:38px}
       <div class="panel-h">결재함 <span class="r" id="apTabs"></span></div>
       <div class="panel-b"><table id="apTbl"></table></div>
     </div>
+  </div>
+</section>
+
+<!-- ══════ 부자재 입고 (2026-12-01) — 라벨 · 봉투 등 들어온 수량 적기 · 실사 보정만 모은 화면 (현장 계정도) ══════ -->
+<section class="screen" id="s-matin">
+  <div class="cond" style="flex-wrap:wrap;gap:6px">
+    <span id="miKinds" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+    <input type="text" id="miQ" data-live="1" placeholder="자재 이름 검색" oninput="renderMatIn()" style="height:36px;min-width:200px">
+    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="miLow" onchange="renderMatIn()"> 부족한 것만</label>
+  </div>
+  <div class="body">
+    <h2 class="page">부자재 입고<small id="asof-matin"></small></h2>
+    <div class="guide"><b>라벨 · 봉투 같은 부자재가 들어오면 여기서 수량을 적습니다.</b> [입고]는 들어온 수량을 더하고, [실사 보정]은 세어 본 수량으로 맞춥니다 — 누가 언제 적었는지 아래 「오늘 적은 내역」과 변경이력에 남습니다. 자재를 새로 만들거나 이름 · 묶음 수량을 바꾸는 것은 기준정보 › 부자재(관리자)에서 합니다.</div>
+    <div class="panel"><div class="panel-h" id="miHead">부자재</div><div class="panel-b"><table id="miTbl"></table></div></div>
+    <div class="panel"><div class="panel-h">오늘 적은 내역 <span class="hint" style="padding:0" id="miTodaySum"></span></div><div class="panel-b"><table id="miLog"></table></div></div>
   </div>
 </section>
 
@@ -4082,16 +4101,28 @@ if (EMBED) { try { document.body.classList.add("embed"); } catch(_){ errQuiet(_)
    · 보는 동안에는 isSystemAdmin() · loginRole() 이 그 사람 기준으로 답한다 → 화면 쪽 판정이 전부 따라간다 · 진짜 계정은 realAdmin()
    · 화면만 바꾸는 것이다 — 서버에는 여전히 내 관리자 계정으로 들어가 있으므로, 보는 중에 누른 것은 실제로 저장된다 (아래 띠에 적어 둔다) */
 let VIEW_AS = null;                                   // { name, role, sys }
+/* ★ 2026-12-01 다른 사람 화면에서 돌아온 뒤 관리자 기능이 잠긴 채 남던 것 (Lee "다시 내 관리자 화면으로 넘어 올 경우 관리자 기능이 안되는 게 생겨")
+   권한설정 표 · 작업자 표 · [행 추가]는 관리자가 아닐 때 칸을 잠그기만 하고 다시 풀지 않았다 — 표는 내용이 같으면 다시 만들지 않으므로(11-25) 잠긴 칸이 그대로 남았다
+   → 잠근 칸에 표시를 해 두고, 관리자일 때는 그 표시가 있는 칸을 다시 푼다 */
+function sysLock(sel, msg){ const lock = !isSystemAdmin();
+  document.querySelectorAll(sel).forEach(el=>{
+    if (lock) { if (!el.disabled) { el.disabled = true; el.dataset.sysLock = "1"; } el.title = msg; }
+    else if (el.dataset.sysLock) { el.disabled = false; delete el.dataset.sysLock; if (el.title === msg) el.removeAttribute("title"); } }); }
 function realAdmin(){ return !!(LOGIN_USER && LOGIN_USER.system_admin === true); }
 function isSystemAdmin(){ return VIEW_AS ? !!VIEW_AS.sys : realAdmin(); }
 function viewAsOf(n){ const w = workerByName(n); if (!w) return null; const a = (typeof accountForWorker === "function") ? accountForWorker(w.id) : null;
   return { name:w.name, role:(a && ROLES[a.role]) ? a.role : permOf(w), sys:!!(a && a.system_admin === true), acct:!!a, parts:(typeof partsOf === "function" ? partsOf(w) : []) }; }
 function viewAsStart(n){ if (!realAdmin()) return toast("시스템 관리자 계정만 다른 사람 화면으로 볼 수 있습니다");
   const v = viewAsOf(n || CURRENT_USER); if (!v) return toast("위의 이름 칸에서 볼 사람을 먼저 고르십시오");
+  if (!VIEW_AS) { try { VIEW_KEEP = { pane:JSON.stringify(PANE), mach:(typeof wkMach !== "undefined" ? wkMach : null) }; } catch(_){ VIEW_KEEP = null; } }      // 내 탭 줄 · 설비 탭은 보는 동안 바뀌므로 적어 둔다
   VIEW_AS = v; setRole(v.role, true); renderAll(); viewAsBar(); try { go(HOME[v.role] || "work"); } catch(_){ errQuiet(_); }
   toast(`${v.name} 님 화면으로 봅니다 — ${ROLES[v.role]}`); }
-function viewAsEnd(){ if (!VIEW_AS) return; VIEW_AS = null; const own = loginWorker(); if (own) { CURRENT_USER = own.name; try { localStorage.setItem("momos_user", CURRENT_USER); } catch(_){ errQuiet(_); } }
-  setRole(loginRole(), true); renderAll(); viewAsBar(); toast("내 화면으로 돌아왔습니다"); }
+let VIEW_KEEP = null;
+function viewAsEnd(){ if (!VIEW_AS) return; VIEW_AS = null;
+  try { if (VIEW_KEEP && VIEW_KEEP.pane && PANE) { Object.assign(PANE, JSON.parse(VIEW_KEEP.pane)); paneSave(); } if (VIEW_KEEP && VIEW_KEEP.mach != null) wkMach = VIEW_KEEP.mach; } catch(_){ errQuiet(_); } VIEW_KEEP = null;
+  document.querySelectorAll("[data-sys-lock]").forEach(el=>{ el.disabled = false; delete el.dataset.sysLock; if (/시스템 관리자 계정만/.test(el.title || "")) el.removeAttribute("title"); });
+  try { ROLE_LOCK_MEMO.clear(); } catch(_){ errQuiet(_); } const own = loginWorker(); if (own) { CURRENT_USER = own.name; try { localStorage.setItem("momos_user", CURRENT_USER); } catch(_){ errQuiet(_); } }
+  setRole(loginRole(), true); renderAll(); try { paneApply(); } catch(_){ errQuiet(_); } viewAsBar(); toast("내 화면으로 돌아왔습니다"); }
 function viewAsToggle(){ return VIEW_AS ? viewAsEnd() : viewAsStart(); }
 function viewAsBar(){ let b = $("viewAsBar"); const btn = $("viewAsBtn");
   if (btn) { btn.style.display = realAdmin() ? "" : "none"; btn.classList.toggle("primary", !!VIEW_AS); btn.textContent = VIEW_AS ? "👁 보는 중 — 끝내기" : "👁 이 사람 화면"; }
@@ -5638,7 +5669,7 @@ async function mesRegisterNgHold(a){
 /* 품질관리 — 선별 완료 → 원두 되돌리기 */
 async function xrayRelease(id){
   if (!(await requireUser({ ask:"선별 완료", station:"qc" }))) return;
-  if (!canPqcAct()) return toast("검수 담당·관리자만 수행할 수 있습니다");
+  if (!canPqcAct()) return toast("품질 권한이 있는 계정만 수행할 수 있습니다");
   const q = DB.pqc.find(x=>x.id===id); if (!q || !(Number(q.hold_kg) > 0) || q.hold_back_at) return;
   const m = DB.mms.find(x=>x.id===q.hold_mms_id);
   const v = await askText(`선별 대기 원두 ${fmt(q.hold_kg)}kg 중 이물 선별 후 재사용 가능한 kg\n(배치 ${m?batchShort(m):"—"} 로 환원됩니다 · 나머지는 폐기로 기록됩니다)`, String(q.hold_kg), "선별 완료 — 원두 환원");
@@ -5895,9 +5926,41 @@ async function mesDeleteRejected(a){
     });
   });
 }
+/* ★ 2026-12-01 반려를 잘못했거나 배치를 착각해 잘못 생산한 경우 (Lee "반려를 할때 다시 작업으로 넘길 수 있게 · 실수로 이 배치가 아니라 착각을 할 경우 어떡해")
+   그의 답: 둘 다 · 검수 · 현장 관리자 · 관리자
+   ① 처음부터 다시 생산 = 생산실적 취소 · 재고 복원 · 지시는 대기로 (전의 [전량 재생산]) — 검수자가 반려하면서 바로 고를 수 있고, 반려 카드의 버튼으로도
+   ② 반려 취소 = 잘못 반려한 건을 다시 검수 대기로 (실적 · 재고 그대로 · 반려 기록은 '취소'로 남고 반려 횟수에서 빠진다)
+   서버 106_reject_redo_undo.sql */
+const canDelRejected = () => ROLE === "lead" || isManager() || can("qc");
+async function mesUndoQcReject(a){
+  return rpc("undo_qc_reject", { p_order_id:a.order_id, p_note:a.note || null, p_user_name:CURRENT_USER, p_idempotency:a.idem }, () => {
+    const hit = idemHit(a.idem); if (hit) return hit;
+    const o = ordById(a.order_id); if (!o) return MES_ERR("no_order","작업지시를 찾을 수 없습니다");
+    if (o.status !== "생산중" || !o.log_id) return MES_ERR("bad_status", `반려되어 현장에 있는 건만 반려를 취소할 수 있습니다 (현재 ${o.status})`);
+    if (o.split_from) return MES_ERR("split","부분 반려분은 반려 취소를 할 수 없습니다 — [재작업 완료 → 재검수 요청]으로 검수에 다시 올리십시오");
+    const open = DB.qc_rejections.filter(r=>r.order_id === o.id && !r.resolved); if (!open.length) return MES_ERR("not_rejected","반려된 건이 아닙니다");
+    return localTx(T => { const note = `[반려 취소] ${String(a.note||"").trim() || "착오 반려"}`;
+      open.forEach(r=>{ T.upd(r, { resolved:true, resolved_at:nowISO(), resolved_by:CURRENT_USER, handling:"cancelled", handling_note:note }); save("qc_rejections", r); });
+      T.upd(o, { status:"생산완료", qc:{} }); save("orders", o); pushEvent(T, o, "생산중", "생산완료", "qc_reject_undo", note);
+      logAudit("반려 취소", o.order_no, note);
+      const r = { ok:true, cancelled:open.length }; idemPut(T, a.idem, "undo_qc_reject", o.id, r); return r; });
+  });
+}
+async function undoQcReject(id){
+  if (!(await requireUser({ ask:"반려 취소" }))) return;
+  if (!canDelRejected()) return ask("반려 취소는 검수 · 현장 관리자 · 관리자만 할 수 있습니다.", { title:"반려 취소", yes:"확인", only:true });
+  const o = ordById(id); if (!o) return; const q = qcState(o), p = prodById(o.product_id);
+  if (!(await ask(`${p?.name || o.product_name || ""} ${fmt(o.qty_done)}개 · 일련번호 ${o.serial || "—"}\n반려 사유: ${q.reason || "—"}\n\n이 반려를 취소하고 다시 [검수 대기]로 돌립니다.\n· 생산실적 · 재고는 그대로입니다\n· 반려 기록은 지우지 않고 "취소"로 남기며 반려 횟수에서 빠집니다\n\n잘못 반려한 경우에만 쓰십시오. 고쳐서 다시 올리는 것은 [재작업 완료 → 재검수 요청]입니다.`, { title:"반려 취소 — 다시 검수 대기로", yes:"반려 취소" }))) return;
+  const why = await askText("취소 사유 (이력에 남습니다)", "착오 반려", "반려 취소"); if (why === null) return;
+  const r = await mesUndoQcReject({ order_id:id, note:String(why).trim(), idem:`urj-${id}-${uid()}` });
+  if (r && r.ok && sb) { await pullOrder(id); await pullWhere("qc_rejections", "order_id", id); await pullWhere("order_events", "order_id", id); }
+  if (!r || r.ok === false) return ask(`${r?.message || "반려를 취소하지 못했습니다"}${/undo_qc_reject|schema cache/i.test(r?.message || "") ? "\n\n서버에 106_reject_redo_undo.sql 을 실행해야 합니다." : ""}`, { title:"반려 취소 실패", yes:"확인", only:true });
+  renderAll(); toast("반려를 취소했습니다 — 검수 대기로 돌아갔습니다");
+}
 async function deleteRejected(id){
   if (!(await requireUser())) return;
-  if (!(can("log") || isManager())) return ask("반려 건 삭제는 관리자만 수행할 수 있습니다.\n관리자에게 요청하십시오.", { title:"삭제 불가", yes:"확인", only:true });
+  /* ★ 2026-12-01 현장 관리자도 반려 건 삭제 (Lee "현장 관리자 급은 삭제 가능하게") — 서버 105_lead_void.sql · 전에는 버튼은 눌리는데 서버가 관리자만 받아 "생산계획·작업지시 담당만…"으로 거절됐다 */
+  if (!canDelRejected()) return ask("처음부터 다시 생산은 검수 · 현장 관리자 · 관리자만 할 수 있습니다.\n관리자에게 요청하십시오.", { title:"다시 생산 불가", yes:"확인", only:true });
   const o = ordById(id); if (!o) return;
   const q = qcState(o), p = prodById(o.product_id);
   const nm = p?.name || o.product_name || "", n = Number(o.qty_done)||0;
@@ -5916,7 +5979,7 @@ async function deleteRejected(id){
     ? await mesCloseRejected({ order_id:id, action:"scrap", note:`[삭제] ${reason}`, idem:`drj-${id}-${uid()}` })
     : await mesDeleteRejected({ order_id:id, reason, idem:`drj-${id}-${uid()}` });
   busy();
-  if (!r || r.ok === false) { quickRender(); return ask(`${r?.message||"삭제하지 못했습니다"}${/delete_rejected|schema cache/i.test(r?.message||"") ? "\n\n서버에 047_delete_rejected.sql 이 실행되지 않았습니다." : ""}\n\n재고와 기록은 변동 없습니다.`, { title:"삭제하지 못했습니다", yes:"확인", only:true }); }
+  if (!r || r.ok === false) { quickRender(); return ask(`${r?.message||"삭제하지 못했습니다"}${/delete_rejected|schema cache/i.test(r?.message||"") ? "\n\n서버에 047_delete_rejected.sql 이 실행되지 않았습니다." : (/담당만 수행|현장 관리자만 수행/.test(r?.message||"")) ? "\n\n현장 관리자 · 검수 계정으로 하려면 서버에 105_lead_void.sql · 106_reject_redo_undo.sql 을 실행해야 합니다." : ""}\n\n재고와 기록은 변동 없습니다.`, { title:"삭제하지 못했습니다", yes:"확인", only:true }); }
   logAudit("반려 건 삭제", o.order_no||"", `${nm} ${fmt(n)}개 · 일련번호 ${o.serial||"—"} · 배치 ${o.batch_plan||"—"} · 반려 사유 ${q.reason||"—"} · ${split?"부분 반려분 — 완제품 재고에서 차감":`생산실적 취소 · 원두 ${fmt(r.returned_kg||0)}kg 환원`} · 삭제 사유: ${reason}`);
   if (sb) { await Promise.all([ pullWhere("products","id",o.product_id), pullWhere("logs","order_id",o.split_from||o.id) ]).catch(()=>{}); }
   quickRender(); toast(split ? `반려분 정리 — ${nm} ${fmt(n)}개` : `${nm} — 생산실적 취소 · 오늘 현장 작업에 [생산 시작] 카드로 다시 표시됩니다 (이력 유지)`);
@@ -8838,6 +8901,12 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-01", "부자재 입고 화면 · 현장 계정도 입고 · 실사 보정", "① 왼쪽 메뉴에 「부자재 입고」 — 라벨 · 봉투 등 부자재가 한 표에 모여 있고 줄마다 [입고](들어온 수량 · 봉투류는 LOT) · [실사 보정](세어 본 수량으로 맞춤) · 종류 버튼 · 이름 검색 · 「부족한 것만」 · 아래에 오늘 적은 내역(누가 · 몇 시 · 얼마) ② 현장 작업자 · 현장 관리자 · 검수 계정도 입고 · 실사 보정을 할 수 있습니다 (전에는 재고 권한 = 관리자 · 현장 관리자 · 출고팀만) · 폐기와 자재 만들기 · 고치기는 전처럼 재고 · 기준정보 권한 ③ 박스 · 스티커 종류는 쓰지 않으므로 등록된 자재가 없으면 나오지 않습니다 · 서버 108_material_in_floor.sql 실행 필요"],
+  ["2026-12-01", "현장 작업자 · 출고팀 계정 — 다른 화면도 볼 수 있게", "자기 화면만 보이던 현장 작업자 · 출고팀 계정의 메뉴 아래에 [다른 화면 (보기)]가 생겼습니다 — 누르면 나머지 메뉴가 흐린 글씨로 펼쳐지고, 들어가서 볼 수 있습니다 (고치는 버튼은 권한대로 잠겨 있음) · 다시 누르면 접힙니다 · 펼친 상태는 그 기기가 기억합니다"],
+  ["2026-12-01", "다른 사람 화면에서 돌아온 뒤 관리자 기능이 잠겨 있던 것", "[👁 이 사람 화면]으로 보다가 내 화면으로 돌아오면 기준정보의 권한설정 표 · 작업자 표 · 작업자 [행 추가]가 잠긴 채 남아 있었습니다 — 관리자가 아닐 때 칸을 잠그기만 하고 다시 풀지 않던 것을 고쳤습니다 · 보는 동안 바뀐 위쪽 탭 줄 · 현장 작업의 설비 탭도 돌아올 때 원래대로 되돌립니다"],
+  ["2026-12-01", "품질관리 — 현장(수동 등) 계정도 등록 · 재포장", "① [+ 부적합 등록] · 부적합 취소를 서버가 검수 권한만 받던 것 → 품질 권한(현장 작업자 · 현장 관리자 · 검수의 기본 권한)이면 됩니다 ② [재포장 등록]도 품질 권한이면 됩니다 — 현장 계정에도 버튼이 보이고, 서버에서 반려 → 재검수 요청을 한 번에 처리합니다 (중간에 실패하면 전부 되돌림) ③ 조치 등록 · 선별 완료도 같은 권한 · 서버 107_pqc_floor.sql 실행 필요 · 막으려면 기준정보 › 권한설정에서 그 역할의 품질 권한을 끕니다"],
+  ["2026-12-01", "검수 반려 — 처음부터 다시 생산 · 반려 취소", "① 검수에서 전량 반려할 때 돌려보내는 방법을 고릅니다 — [조치 후 재검수](보통) / [처음부터 다시 생산](배치를 잘못 쓴 경우 등: 생산실적 취소 · 재고 복원 · 대기 카드로 돌아가 배치 · 일련번호를 바꿔 다시 생산) ② 반려 카드의 [전량 재생산] → [처음부터 다시 생산]으로 이름을 바꾸고 검수 계정도 누를 수 있게 ③ 반려 카드에 [반려 취소] — 잘못 반려한 건을 다시 검수 대기로 (실적 · 재고 그대로 · 반려 기록은 '취소'로 남고 반려 횟수에서 빠짐) ④ 둘 다 검수 · 현장 관리자 · 관리자 · 현장 작업자에게는 버튼이 보이지 않습니다 · 부분 반려분은 반려 취소 불가 · 서버 106_reject_redo_undo.sql 실행 필요"],
+  ["2026-12-01", "반려 건 삭제 — 현장 관리자도", "현장 작업의 반려 카드 [삭제](생산실적 취소 · 재고 복원 · 지시는 대기로)를 현장 관리자 계정도 할 수 있습니다 — 전에는 서버가 관리자 역할만 받아 「생산계획·작업지시 담당만 수행할 수 있습니다」로 거절됐습니다 · 현장 작업자 계정에는 버튼이 보이지 않습니다 (전에는 보이는데 눌러도 거절) · 서버 105_lead_void.sql 실행 필요"],
   ["2026-12-01", "다른 사람 화면으로 보기 (시스템 관리자)", "위쪽 이름 칸 옆에 [👁 이 사람 화면] 버튼 — 이름을 고르고 누르면 메뉴 · 버튼 · 잠김이 그 사람의 로그인 계정 역할대로 보입니다 (계정이 없으면 작업자의 업무 역할 기준) · 화면 아래 띠에 누구 화면인지 · 역할 · 파트가 나오고 [내 화면으로]로 돌아옵니다 · 보는 중에 이름을 바꾸면 그 사람 화면으로 넘어갑니다 · 화면만 바꾸는 것이라 보는 중에 누른 것은 내 관리자 계정으로 실제 저장됩니다 · 각자 기기에 저장된 메뉴 순서 · 숨김은 볼 수 없습니다"],
   ["2026-12-01", "품질관리 — 현장 계정도 [+ 부적합 등록]", "현장 작업자 계정으로 품질관리 화면을 열면 위쪽 버튼 줄이 통째로 숨겨져 목록만 볼 수 있던 것 → [+ 부적합 등록] · 엑셀 다운로드가 보이고 쓸 수 있습니다 · 줄의 [확인]은 서버 104_work_view.sql 실행 뒤 현장 계정도 저장됩니다 · [재포장 등록]은 검수로 되돌리는 일이라 검수 · 관리자 계정에만 보입니다"],
   ["2026-12-01", "[순서 정하기] 창에서 끌어서 옮기기 · 수동 묶음은 같이 움직임", "① [순서 정하기] 창 — 고른 것이 위에 순서대로 모이고, 줄 오른쪽의 ≡ 를 잡고 끌면(손가락 · 마우스) 자리가 바뀝니다 · ▲ ▼ 로 한 칸씩 · ✕ 로 빼기 · 아래 「아직 안 고른 것」을 누르면 맨 뒤 번호로 올라옵니다 ② 수동의 묶음 카드(한 원두 · 여러 중량)는 다음 예정에서 한 칸(⛓ ○○ 묶음)으로 나오고 넣기 · 빼기 · 순서 바꾸기가 묶음째로 됩니다 · 묶음 카드에도 [＋ 다음 예정] 버튼이 생겼습니다"],
@@ -10088,7 +10157,7 @@ function renderOne(s){
   ({ dash:renderDash, plan:renderPlan, roast:renderRoast, req:renderReq, log:renderLog,
      stock:renderStock, pqc:renderPqc, cal:renderCal, loss:renderLoss, base:renderBase,
      work:renderWork, qc:renderQc, ship:renderShip, order:renderOrder, trace:renderTrace,
-     rw:renderRw, mt:renderMt, close:renderClose, count:renderCount, help:renderHelp, approve:renderApprove, capa:renderCapa, find:renderFind, grind:renderGrind, home:renderHome, ready:renderReady, matuse:renderMatUse })[s]?.();
+     rw:renderRw, mt:renderMt, close:renderClose, count:renderCount, help:renderHelp, approve:renderApprove, capa:renderCapa, find:renderFind, grind:renderGrind, home:renderHome, ready:renderReady, matuse:renderMatUse, matin:renderMatIn })[s]?.();
 }
 /* ★ 기준 순서 — 품목은 CFE 코드 번호, 원두는 MMS 코드 번호, 부자재는 구분→코드→이름 순.
      표·카드·계획·집계·여유분·재고 세기 전부 이 순서를 따른다 (머리글 정렬을 누르면 그게 우선) */
@@ -14179,7 +14248,7 @@ const PACK_DEFAULT = 25;                       // 한 묶음 기본 장수
    봉투     — 아무 제품에나 쓰는 공용. 라벨을 붙여야 제품이 된다.
    구분을 따로 둬서 [풀패키지] 버튼 하나로 갈라 본다. */
 const MAT_FULL  = "풀패키지";
-const MAT_KINDS = ["봉투",MAT_FULL,"라벨","박스","트레이","스티커","기타"];
+const MAT_KINDS = ["봉투",MAT_FULL,"라벨","박스","트레이","스티커","기타"];      // 박스 · 스티커는 쓰지 않는다 (2026-12-01) — 예전 자료가 있을 때만 화면에 나온다: matKindsUse()
 const isFullBag = M => !!M && M.kind === MAT_FULL;
 const MAT_UNIT  = { "봉투":"EA", "풀패키지":"EA", "라벨":"장", "박스":"EA", "트레이":"EA", "스티커":"장", "기타":"EA" };
 /* 구분이 뭔지 한 줄 설명 — 표에서 바로 보여 준다 */
@@ -14208,6 +14277,45 @@ function migrateMaterials(){
     const n = { ...mv, material_id:mv.label_id, material_name:mv.label_name };
     DB.material_moves.push(n); save("material_moves", n);
   });
+}
+/* ══ ★ 2026-12-01 부자재 입고 화면 (Lee "라벨 입력하는거는 관리자가 다 못하잖아 그런 부자재 같은 입력은 따로 할 수 있게 모아두면 · 부자재 입고에 따로 있으면 좋겠어 · 박스 스티커는 없으니깐 지워줘")
+   그의 답: 메뉴에 따로 「부자재 입고」 · 현장 계정은 입고 + 실사 보정
+   · 종류 버튼 = 실제로 등록된 종류만 (박스 · 스티커는 쓰지 않으므로 등록된 자재가 없으면 어디에도 나오지 않는다)
+   · [입고] = inLabel(들어온 수량 · 봉투류는 LOT) · [실사 보정] = fixLabel(세어 본 수량으로) — 전부터 있던 처리를 그대로 부른다
+   · 권한: 재고 권한 또는 현장 생산 권한 (서버 108_material_in_floor.sql — 현장 계정은 입고 · 조정만, 폐기 · 그 밖의 수불은 재고 권한) ══ */
+const MAT_KINDS_OFF = ["박스","스티커"];
+const matKindsUse = () => MAT_KINDS.filter(k=>!MAT_KINDS_OFF.includes(k) || DB.materials.some(m=>m.kind === k && m.active !== false));
+const canMatIn = () => can("stock") || can("work");
+let MI_KIND = "";
+function miSetKind(k){ MI_KIND = k; renderMatIn(); }
+async function miIn(id){ if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); await (inLabel.__orig || inLabel)(id); renderMatIn(); }      // 기준정보 권한으로 잠긴 겉 함수가 아니라 원래 처리를 부른다 — 이 화면의 권한은 위에서 확인
+async function miFix(id){ if (!canMatIn()) return toast("실사 보정은 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); await (fixLabel.__orig || fixLabel)(id); renderMatIn(); }
+function renderMatIn(){
+  if (!$("miTbl")) return; const T = today(), ed = canMatIn(), q = String($("miQ")?.value || "").trim().toLowerCase(), low = !!$("miLow")?.checked;
+  if ($("asof-matin")) $("asof-matin").textContent = `${T.replace(/-/g,".")} 기준`;
+  const all = DB.materials.filter(m=>m.active !== false && !(MAT_KINDS_OFF.includes(m.kind) && !matKindsUse().includes(m.kind)));
+  const kinds = matKindsUse().filter(k=>all.some(m=>m.kind === k)); if (MI_KIND && !kinds.includes(MI_KIND)) MI_KIND = "";
+  if ($("miKinds")) $("miKinds").innerHTML = [["", `전체 ${all.length}`], ...kinds.map(k=>[k, `${k} ${all.filter(m=>m.kind === k).length}`])]
+    .map(([k, t])=>`<button class="btn ${MI_KIND === k ? "primary" : ""}" data-mik="${k}" style="height:36px" onclick="miSetKind('${k}')">${t}</button>`).join("");
+  /* 오늘 필요한 장수 — 라벨 작업에 걸린 것 (부족 표시용) */
+  const need = {}; try { mtOf(T).filter(t=>t.status !== "작업완료").forEach(t=>{ need[t.material_id] = (need[t.material_id]||0) + Number(t.order_qty||0); }); } catch(_){ errQuiet(_); }
+  const lastIn = {}; DB.material_moves.forEach(v=>{ if (v.kind !== "입고") return; const k = v.material_id || v.label_id, d = String(v.date || "").slice(0,10); if (k && d > (lastIn[k] || "")) lastIn[k] = d; });
+  const rows = all.filter(m=>(!MI_KIND || m.kind === MI_KIND) && (!q || String(m.name || "").toLowerCase().includes(q) || String(m.code || "").toLowerCase().includes(q)))
+    .map(m=>({ m, st:Number(m.stock)||0, nd:need[m.id]||0 })).filter(r=>!low || r.st <= 0 || r.st < r.nd);
+  $("miHead").innerHTML = `부자재 <span class="tag">${rows.length}종</span>${ed ? "" : ` <span class="tag warn">조회 전용 — 재고 · 현장 생산 권한이 있어야 적을 수 있습니다</span>`}`;
+  tbl("miTbl", ["종류", '<span class="fixl">자재</span>', "보유", "오늘 필요", "최근 입고", '<span class="fix">적기</span>'],
+    rows.map(({ m, st, nd })=>{ const u = unitOf(m), pk = Math.max(1, Math.round(Number(m.pack_qty)||1)), short = st <= 0 || st < nd;
+      return `<tr data-mi="${m.id}"><td class="c">${xh(m.kind || "")}</td><td class="l"><b>${xh(m.name)}</b>${m.code ? ` <span class="hint" style="padding:0">${xh(m.code)}</span>` : ""}</td>
+        <td class="r"><b class="${short ? "bad" : ""}" style="font-size:15px">${fmt(st)}</b>${u}${pk > 1 ? ` <span class="hint" style="padding:0">${fmt(Math.floor(st/pk))}묶음</span>` : ""}</td>
+        <td class="r">${nd ? `${fmt(nd)}${u}${st < nd ? ` <span class="tag bad">${fmt(nd - st)} 부족</span>` : ""}` : "—"}</td>
+        <td class="c">${lastIn[m.id] ? lastIn[m.id].slice(5) : (m.last_in ? String(m.last_in).slice(5,10) : "—")}</td>
+        <td class="c" style="white-space:nowrap">${ed ? `<button class="btn primary miInB" style="height:36px" onclick="miIn('${m.id}')">입고</button> <button class="btn miFixB" style="height:36px" onclick="miFix('${m.id}')">실사 보정</button>` : "—"}</td></tr>`; }));
+  const mv = DB.material_moves.filter(v=>String(v.date || "").slice(0,10) === T && ["입고","조정"].includes(v.kind)).sort((a,b)=>String(b.at || "").localeCompare(String(a.at || "")));
+  if ($("miTodaySum")) $("miTodaySum").textContent = mv.length ? `입고 ${mv.filter(v=>v.kind === "입고").length}건 · 실사 보정 ${mv.filter(v=>v.kind === "조정").length}건` : "";
+  tbl("miLog", ["시각", "자재", "구분", "수량", "내용", "적은 사람"],
+    mv.slice(0, 60).map(v=>{ const M = matById(v.material_id || v.label_id), u = unitOf(M), n = Number(v.qty)||0;
+      return `<tr><td class="c">${v.at ? fmtDT(v.at).slice(-5) : "—"}</td><td class="l"><b>${xh(v.material_name || M?.name || "")}</b></td><td class="c"><span class="tag ${v.kind === "입고" ? "ok" : "warn"}">${v.kind === "입고" ? "입고" : "실사 보정"}</span></td>
+        <td class="r"><b class="${n < 0 ? "bad" : ""}">${n > 0 ? "+" : ""}${fmt(n)}</b>${u}</td><td class="l">${xh(v.note || "")}</td><td class="c">${xh(v.by || v.user || v.worker || "")}</td></tr>`; }));
 }
 const labelById = id => matById(id);
 /* 붙이는 라벨로 칠 수 있는 자재는 구분이 "라벨"인 것뿐이다.
@@ -17876,7 +17984,7 @@ async function ackQty(id){
 }
 function qcFlow(o){
   if (!o || ["검수완료","출고완료"].includes(o.status)) return null;
-  const ev = DB.order_events.filter(e=>e.order_id===o.id && ["qc_reject","qc_resubmit","qc_pass"].includes(e.event))
+  const ev = DB.order_events.filter(e=>e.order_id===o.id && ["qc_reject","qc_resubmit","qc_pass","qc_reject_undo"].includes(e.event))
     .sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0) || String(a.at).localeCompare(String(b.at)));
   const last = ev[ev.length-1]; if (!last) return null;
   if (last.event === "qc_reject" && o.status === "생산중") return "조치 필요";
@@ -17886,7 +17994,7 @@ function qcFlow(o){
 const lastEv = (o, ev) => DB.order_events.filter(e=>e.order_id===o.id && e.event===ev).sort((a,b)=>(Number(b.seq)||0)-(Number(a.seq)||0) || String(b.at).localeCompare(String(a.at)))[0] || null;
 function qcState(o){
   const ev = DB.order_events.filter(e => e.order_id === o.id
-               && ["qc_reject","qc_pass"].includes(e.event))
+               && ["qc_reject","qc_pass","qc_reject_undo"].includes(e.event))
                .sort((a,b) => (Number(a.seq)||0) - (Number(b.seq)||0));
   const last = ev[ev.length-1];
   const rejs = DB.qc_rejections.filter(r => r.order_id === o.id)
@@ -17898,7 +18006,7 @@ function qcState(o){
     rejected: !!(last && last.event === "qc_reject"
                  && !["검수완료","출고완료"].includes(o.status)),
     reason: r?.reason_note || "", at: r?.created_at || null, by: r?.created_by_name || "",
-    count: rejs.length, stage: r?.stage || "qc", handling_note: r?.handling_note || "", merged_batch: r?.merged_batch || "",
+    count: rejs.filter(x=>x.handling !== "cancelled").length, stage: r?.stage || "qc", handling_note: r?.handling_note || "", merged_batch: r?.merged_batch || "",
     qty_done: Number(o.qty_done||0), received: rcv,
     diff: rcv == null ? null : rcv - Number(o.qty_done||0),
     hasLog: DB.logs.some(x => x.order_id === o.id && logLive(x) && !x.corrects),
@@ -17918,7 +18026,7 @@ function qcNextStep(o){
 /* ★ 2026-11-02 하나의 작업 이력 — 생산 시작 → 생산 완료 → 검수 반려 → 현장 재작업 → 재검수 → 검수 완료 → 출고 (부분 반려분은 원래 건 이력부터) */
 const EV_LABEL = { create:["지시","작업지시 생성"], start:["현장","생산 시작"], finish:["현장","생산 완료"], done:["현장","생산 완료"], stop:["현장","대기 전환"],
   qc_reject:["검수","반려 → 현장 재작업"], qc_resubmit:["현장","재작업 완료 → 재검수 요청"], qc_pass:["검수","검수 완료"], qc_close:["현장","반려 건 종결"],
-  qc_delete:["관리자","반려 건 → 전량 재생산 (실적 취소 · 재고 복원)"], ship:["출고","출고 완료"], unship:["출고","출고 취소"], ship_reject_split:["출고","출고 반려"], log_void:["관리자","생산실적 취소"] };
+  qc_reject_undo:["검수","반려 취소 → 다시 검수 대기"], qc_delete:["관리자","반려 건 → 처음부터 다시 생산 (실적 취소 · 재고 복원)"], ship:["출고","출고 완료"], unship:["출고","출고 취소"], ship_reject_split:["출고","출고 반려"], log_void:["관리자","생산실적 취소"] };
 function qcHistory(orderId){
   const o = ordById(orderId);
   const ids = [orderId]; if (o && o.split_from) ids.unshift(o.split_from);
@@ -18459,6 +18567,14 @@ const pqcRepackOk = o => !!o && (o.status === "생산완료" || o.status === "�
 async function pqcRepackDo(o, qty, why){
   const tot = Number(o.qty_done)||0, n = Math.max(1, Math.min(tot, Math.round(Number(qty)||0))), reason = `[품질관리] 재포장${why ? ` — ${why}` : ""}`;
   let r, tid = o.id, whole = false;
+  /* 서버에 재포장 함수(107)가 있으면 그것으로 한 번에 — 현장 계정도 된다 · 없으면(107 실행 전) 전처럼 반려 → 재검수 요청을 따로 부른다 (검수 권한 필요) */
+  if (sb) { const s1 = await rpc("repack_to_qc", { p_order_id:o.id, p_qty:n, p_why:why || null, p_user_name:CURRENT_USER, p_idempotency:`pqr-${o.id}-${uid()}` }, null, { quiet:true });
+    if (s1 && s1.ok) { const t1 = s1.target_id || o.id;
+      try { await Promise.all([ pullOrder(t1), pullOrder(o.id), pullWhere("qc_rejections", "order_id", t1), pullWhere("order_events", "order_id", t1), pullWhere("orders", "split_from", o.id) ]); } catch(_){ errQuiet(_); }
+      let b1 = 0; try { if (!s1.replayed) b1 = await bagLossOnRepack(ordById(t1) || o, n); } catch(_){ errQuiet(_); }
+      logAudit("재포장 → 재검수 (품질관리)", o.order_no || "", `${o.product_name || ""} ${fmt(n)}개${o.serial ? ` · ${o.serial}` : ""}${why ? ` · ${why}` : ""}`);
+      return { ok:true, qty:n, target:t1, bag:b1 }; }
+    if (!/repack_to_qc|schema cache|does not exist|PGRST202/i.test(s1?.message || "")) return { ok:false, message:s1?.message || "재포장을 등록하지 못했습니다" }; }
   if (o.status === "검수완료") { r = await mesRejectShip({ order_id:o.id, qty:n, reason, idem:`pqr-s-${o.id}-${uid()}` }); if (r && r.ok) tid = r.target_id || o.id; }
   /* 검수 대기 건은 떼어 내지 않는다 — 아직 검수 전이라 재포장한 것까지 한 번에 검수하면 된다 (부분 반려는 나머지를 검수 완료로 넘겨 버린다) */
   else { whole = n < tot; r = await mesRejectQcCurrent({ order_id:o.id, reason:`${reason}${whole ? ` (${fmt(tot)}개 중 ${fmt(n)}개)` : ""}`, idem:`pqr-c-${o.id}-${uid()}` }); }
@@ -18472,7 +18588,7 @@ async function pqcRepackDo(o, qty, why){
   return { ok:true, qty:n, target:tid, bag:bl };
 }
 async function pqcRepack(rowId){
-  if (!(await requireUser())) return; if (!canPqcRepack()) return toast("재포장 등록은 검수 · 관리자 계정만 할 수 있습니다");
+  if (!(await requireUser())) return; if (!canPqcRepack()) return toast("재포장 등록은 품질 권한이 있는 계정만 할 수 있습니다");
   const x = pqcRowsAll().find(r=>r.id === rowId), o = x && x.o; if (!x || !o) return toast("이 줄은 생산 지시와 연결되어 있지 않습니다 — [재포장 등록]에서 지시를 고르십시오");
   if (!pqcRepackOk(o)) return ask(`${x.name}${o.serial ? ` · ${o.serial}` : ""}\n\n지금 상태(${o.status})에서는 재포장으로 보낼 수 없습니다.\n검수 대기 · 출고 대기인 생산분만 됩니다${o.status === "출고완료" ? " — 이미 출고 완료한 건은 출고장 재고에서 먼저 되돌려야 합니다" : ""}.`, { title:"재포장", yes:"확인", only:true });
   const tot = Number(o.qty_done)||0, def = Math.min(tot, Math.max(1, x.qty || 1));
@@ -18485,7 +18601,7 @@ async function pqcRepack(rowId){
   toast(`${x.name} ${fmt(r.qty)}개 — 재포장으로 적었습니다 · 검수 화면에 재검수 건으로 뜹니다${r.bag ? ` · 봉투 ${fmt(r.bag)}장 로스 기록` : ""}`);
 }
 async function pqcRepackDlg(){
-  if (!(await requireUser())) return; if (!canPqcRepack()) return toast("재포장 등록은 검수 · 관리자 계정만 할 수 있습니다");
+  if (!(await requireUser())) return; if (!canPqcRepack()) return toast("재포장 등록은 품질 권한이 있는 계정만 할 수 있습니다");
   const T = today(), from = dayAfter(-14);
   const ords = DB.orders.filter(o=>pqcRepackOk(o) && o.work_date >= from && !/^\[반려 삭제/.test(String(o.note||""))).sort((a,b)=>String(b.work_date).localeCompare(String(a.work_date)) || (Number(a.priority)||0) - (Number(b.priority)||0));
   if (!ords.length) return ask("재포장으로 보낼 수 있는 생산분이 없습니다.\n\n검수 대기 · 출고 대기인 생산분(최근 14일)만 됩니다.", { title:"재포장 등록", yes:"확인", only:true });
@@ -18528,7 +18644,7 @@ function renderPqc(){
          전에는 현장 계정이면 위쪽 버튼 줄([+ 부적합 등록] · 엑셀)을 통째로 숨겨서 목록만 볼 수 있었다 → 버튼 줄을 보인다 (그래프 · 집계 칸은 계속 숨김)
          [재포장 등록]은 검수로 되돌리는 일이라 서버가 검수 · 출고 권한을 요구한다 — 그 권한이 없는 계정에는 버튼을 보이지 않는다 */
     const c = sec.querySelector(".cond"); if (c) c.style.display = "";
-    const rb = $("qRepackBtn"); if (rb) rb.style.display = (can("qc") || isManager()) ? "" : "none";
+    const rb = $("qRepackBtn"); if (rb) rb.style.display = canPqcRepack() ? "" : "none";
     ["qStatFold","qStatBody"].forEach(id=>{ const e = $(id); if (e) e.style.display = f ? "none" : (id === "qStatBody" ? (PQC_STAT_OPEN ? "" : "none") : ""); });
     const cards = $("qCards"); if (cards) cards.style.display = f ? "none" : ""; })();
   if (!$("qDate").value) $("qDate").value = today();
@@ -18606,8 +18722,10 @@ const PQC_ACTIONS = ["폐기","원두로 되돌림 (다른 배치와 합침)","�
 const PQC_CAUSES  = ["작업자 실수","설비 이상","포장재(부자재) 불량","원두 문제","라벨·인쇄 문제","원인 미상 / 조사 중","기타"];
 const PQC_ACT_T = { scrap:"폐기", bean:"원두로 되돌림 (다른 배치와 합침)" };
 const pqcActText = q => PQC_ACT_T[q.action] || q.action || "";
-const canPqcAct = () => can("qc") || can("log") || isManager();
-const canPqcRepack = () => can("qc") || isManager();      // ★ 2026-12-01 재포장(검수로 되돌리기)은 서버가 검수 권한을 요구한다 — 현장 계정은 눌러도 서버에서 거절되던 것
+/* ★ 2026-12-01 품질관리는 현장(수동 등)에서도 (Lee "검수팀과 관리자만 되게끔 되어있는데 검수는 관련없으니깐 수동에서 할 수 있게 · 재포장도 마찬가지")
+   부적합 등록 · 조치 · 취소 · 재포장 등록 = 품질 권한(현장 작업자 · 현장 관리자 · 검수의 기본 권한) · 서버 107_pqc_floor.sql */
+const canPqcAct = () => can("pqc") || can("qc") || can("log") || isManager();
+const canPqcRepack = () => can("pqc") || can("qc") || isManager();
 async function mesSetPqcAction(a){
   return rpc("set_pqc_action", { p_pqc_id:a.pqc_id, p_action:a.action, p_cause:a.cause||null, p_note:a.note||null, p_user_name:CURRENT_USER, p_idempotency:a.idem }, () => {
     const hit = idemHit(a.idem); if (hit) return hit;
@@ -18622,7 +18740,7 @@ async function mesSetPqcAction(a){
 }
 async function pqcAct(id){
   if (!(await requireUser({ ask:"부적합 조치", station:"qc" }))) return;
-  if (!canPqcAct()) return ask("부적합 조치는 관리자 · 검수 담당이 등록합니다.", { title:"조치 등록", yes:"확인", only:true });
+  if (!canPqcAct()) return ask("부적합 조치는 품질 권한이 있는 계정이 등록합니다.", { title:"조치 등록", yes:"확인", only:true });
   const q = DB.pqc.find(x=>x.id===id); if (!q) return;
   const nm = prodById(q.product_id)?.name || q.product_name || "(품목 미지정)";
   const head = `${q.date} · ${q.type} ${fmt(q.qty)}EA · ${nm}${q.machine?` · ${q.machine}`:""}\n${q.note||""}${q.action?`\n\n현재 조치: ${pqcActText(q)}${q.action_by?` (${q.action_by} ${dtFull(q.action_at)})`:""}`:""}`;
@@ -19897,7 +20015,7 @@ function renderBaseInner(){
     MAT_KINDS.filter(k=>msum[k]).map(k=>`<span class="tag ${matKindFilter===k?"ok":""}">${k} ${msum[k]}</span>`).join(" ")
     + (mlow.length?` <span class="tag bad">안전재고 미달 ${mlow.length}종</span>`:"");
   if ($("matKindBtn")) $("matKindBtn").innerHTML =
-    [["","전체"],...MAT_KINDS.map(k=>[k,k])].map(([v,t])=>
+    [["","전체"],...matKindsUse().map(k=>[k,k])].map(([v,t])=>
       `<button class="btn ${matKindFilter===v?"primary":""}" onclick="setMatKind('${v}')">${t}${
         v&&msum[v]?` ${msum[v]}`:""}</button>`).join(" ") +
     ` <button class="btn ${matOffView?"primary":""}" style="color:var(--soft)" onclick="showMatOff()" title="종료한 원두의 라벨·풀패키지 봉투 (재고 0) — 원두 사용을 재개하면 함께 복원됩니다">종료 자재${MAT_OFF.length?` ${MAT_OFF.length}`:""}</button>` +
@@ -19922,7 +20040,7 @@ function renderBaseInner(){
       const codeOdd = M.code && /-(\d+K|\d+G)-[A-Z]{2}(-\d+)?$/.test(String(M.code)) && ps.some(p=>p.code && p.code!==M.code);   // 품목 코드와 다른 자동 코드
       return `<tr class="${low?"heldrow":""}${SEL.materials.has(M.id)?" selrow":""}"><td class="rowno" style="white-space:nowrap">${selBox("materials",M.id,i)}${i+1}</td>
         <td class="c"><select data-t="materials" data-id="${M.id}" data-k="kind" style="font-weight:800;min-width:92px">
-          ${MAT_KINDS.map(k=>`<option ${k===M.kind?"selected":""}>${k}</option>`).join("")}</select></td>
+          ${MAT_KINDS.filter(k=>k === M.kind || matKindsUse().includes(k)).map(k=>`<option ${k===M.kind?"selected":""}>${k}</option>`).join("")}</select></td>
         <td class="l">${inp("materials",M.id,"name",M.name,"text",'style="min-width:220px;width:100%"')}</td>
         <td class="l">${inp("materials",M.id,"code",M.code,"text",'style="width:120px"')}${codeOdd?`<br><span class="hint" style="padding:0;font-size:10.5px;color:var(--bad)">품목 코드 ${ps.map(p=>p.code).join("/")} 와 다름 — [CFE 코드 동기화]</span>`:""}</td>
         <td class="l" style="white-space:nowrap">${inp("materials",M.id,"spec",M.spec,"text",'style="width:72px"')} ${inp("materials",M.id,"unit",unitOf(M),"text",'style="width:44px;text-align:center"')}</td>
@@ -20053,11 +20171,7 @@ function renderBaseInner(){
       <td class="c"><button class="btn danger" onclick="delRow('machines','${m.id}')">삭제</button></td></tr>`));
 
   renderPerm();
-  if (!isSystemAdmin()) {
-    document.querySelectorAll("#tPerm input, #tPerm button, #tPerm select").forEach(el=>{
-      el.disabled=true; el.title="시스템 관리자 계정만 권한설정을 변경할 수 있습니다";
-    });
-  }
+  sysLock("#tPerm input, #tPerm button, #tPerm select", "시스템 관리자 계정만 권한설정을 변경할 수 있습니다");
   renderAudit(); seedBadge();
 
   const adminN = DB.workers.filter(w=>permOf(w)==="admin").length;
@@ -20089,11 +20203,7 @@ function renderBaseInner(){
      <td class="c">${PL.map(pt=>`${xh(pt)} ${DB.workers.filter(w=>partsOf(w).includes(pt)).length}`).join(" · ")}</td>
      <td class="c">${Object.entries(ROLES).map(([k,v])=>`${v} ${DB.workers.filter(w=>permOf(w)===k).length}`).join(" · ")}</td>
      <td colspan="2"></td>`);
-  if (!isSystemAdmin()) {
-    document.querySelectorAll("#tWork input, #tWork select, #tWork button").forEach(el=>{ el.disabled=true; el.title="시스템 관리자 계정만 변경할 수 있습니다"; });
-    const addBtn = document.querySelector('#p-work .panel-h button[onclick="addWorker()"]');
-    if (addBtn) { addBtn.disabled=true; addBtn.title="시스템 관리자 계정만 변경할 수 있습니다"; }
-  }
+  sysLock('#tWork input, #tWork select, #tWork button, #p-work .panel-h button[onclick^="addMulti(addWorker"], #p-work .panel-h button[onclick="addWorker()"]', "시스템 관리자 계정만 변경할 수 있습니다");
 
   renderAccountManagement();
 
@@ -25105,7 +25215,17 @@ async function qcReject(id){
     if (r && r.ok && sb) { await pullWhere("orders", "split_from", id); await pullWhere("qc_rejections", "order_id", r.child_id); await pullWhere("order_events", "order_id", r.child_id); }
     return mesTell(r, `${fmt(n)}개만 반려 — 나머지 ${fmt(tot-n)}개는 검수 완료`);
   }
+  const how = await ask(`${o.product_name || prodById(o.product_id)?.name || ""} ${fmt(tot)}개 · 일련번호 ${o.serial || "—"}\n사유: ${why || "(없음)"}\n\n현장으로 어떻게 돌려보낼지 고르십시오.\n· 조치 후 재검수 — 만든 것을 고쳐서 다시 검수 (보통)\n· 처음부터 다시 생산 — 배치를 잘못 썼을 때 등: 생산실적을 취소하고 재고를 되돌린 뒤 대기 카드로 (배치 · 일련번호를 바꿔 다시 생산)`,
+    { title:"검수 반려 — 돌려보내는 방법", choices:[ { v:"fix", label:"조치 후 재검수", cls:"primary" }, ...(canDelRejected() ? [{ v:"redo", label:"처음부터 다시 생산" }] : []), { v:null, label:"취소" } ] });
+  if (!how) return;
   const r = await mesRejectQcCurrent({ order_id:id, reason:why, idem:`rej-${id}-${uid()}` });
+  if (how === "redo" && r && r.ok) {
+    if (sb) { await pullOrder(id); await pullWhere("qc_rejections", "order_id", id); }
+    const d = await mesDeleteRejected({ order_id:id, reason:`검수 반려 — ${why}`, idem:`drj-${id}-${uid()}` });
+    if (d && d.ok && sb) { await pullOrder(id); await pullWhere("qc_rejections", "order_id", id); await pullWhere("order_events", "order_id", id); await pullWhere("logs", "order_id", id); }
+    if (!d || d.ok === false) { renderAll(); return ask(`반려는 됐지만 생산을 취소하지 못했습니다 — ${d?.message || ""}\n\n현장 작업의 반려 카드에서 [처음부터 다시 생산]을 다시 누르십시오.${/담당만 수행|현장 관리자만 수행|schema cache/.test(d?.message || "") ? "\n(서버에 106_reject_redo_undo.sql 실행 필요)" : ""}`, { title:"다시 생산 전환 실패", yes:"확인", only:true }); }
+    renderAll(); return toast(`반려 — 생산을 취소하고 대기 카드로 돌렸습니다${Number(d.returned_kg) > 0 ? ` · 원두 ${fmt(d.returned_kg)}kg 복원` : ""}`);
+  }
   await mesTell(r, "현장으로 반송했습니다");
 }
 
@@ -26586,7 +26706,10 @@ function renderWork(){
         <button onclick="rejNg('${o.id}')" title="부적합 수량을 제외하고 나머지를 재검수 요청 (일괄 처리)">부적합 제외 후 재검수</button>
         <button onclick="rejFixQty('${o.id}')" style="font-weight:800">수량 수정</button>
         <button onclick="showQcHistory('${o.id}')">작업 이력</button>
-        ${can("log")||isManager() ? `<button style="color:var(--bad)" onclick="deleteRejected('${o.id}')" title="관리자 — 생산실적을 취소(재고 복원)하고 이 지시를 [대기]로 전환하여 전량 재생산 · 이력은 유지">전량 재생산</button>` : ""}
+      </div>
+      <div class="btns sm rjMore" style="padding-top:0">
+        ${canDelRejected() ? `<button style="color:var(--bad)" onclick="deleteRejected('${o.id}')" title="배치를 잘못 썼을 때 등 — 생산실적을 취소(재고 복원)하고 이 지시를 [대기]로 돌려 처음부터 다시 생산합니다 · 이력은 유지">처음부터 다시 생산</button>
+        ${o.split_from ? "" : `<button class="rjUndo" onclick="undoQcReject('${o.id}')" title="잘못 반려한 경우 — 반려를 취소하고 다시 검수 대기로 (실적 · 재고 그대로)">반려 취소</button>`}` : ""}
       </div>
     </div>` : ""}${rjd ? "" : `
       <div class="btns">
@@ -29343,7 +29466,7 @@ async function saveCloseRec(d, rec){
 }
 function closeItemText(it){ return it.t || CLOSE_AUTO[it.auto]?.t || ""; }
 /* 이 역할이 들어갈 수 있는 화면인가 (현장 계정은 메뉴에 있는 화면만) */
-const screenOk = sc => { if (!menuOnly()) return true; const b = document.querySelector(`#menu button[data-s="${sc}"]`); return !b || !b.dataset.r || b.dataset.r.split(",").includes(ROLE); };
+const screenOk = sc => true;      // ★ 2026-12-01 현장 · 출고팀 계정도 다른 화면을 볼 수는 있다 ([다른 화면 (보기)]) — 전에는 못 들어가는 화면이라 링크를 감췄다
 function renderClose(){
   if (!$("closeList")) return;
   if ($("closeDate") && !$("closeDate").value) $("closeDate").value = today();
@@ -29502,6 +29625,8 @@ const ROLES = { admin:"관리자", lead:"현장 관리자", floor:"현장 작업
 const HOME  = { admin:"dash", lead:"order", floor:"work", qc:"qc", ship:"ship" };
 const MENU_ONLY = { floor:1, ship:1 };                         // 자기 화면만 보이는 역할
 const menuOnly = () => { try { return !!MENU_ONLY[ROLE]; } catch(_) { return false; } };
+let MENU_MORE = (()=>{ try { return localStorage.getItem("momos.menu.more") === "1"; } catch(_){ return false; } })();
+function menuMoreToggle(){ MENU_MORE = !MENU_MORE; try { localStorage.setItem("momos.menu.more", MENU_MORE ? "1" : "0"); } catch(_){ errQuiet(_); } applyRoleLock(); try { accApply(); } catch(_){ errQuiet(_); } try { renderMNav(); } catch(_){ errQuiet(_); } }
 
 /* 누가 무엇을 "고칠 수 있는지"만 정한다 — 보는 것은 전원 전체 공개 */
 /* 기본 권한표 — 기준정보 > 권한설정 에서 바꿀 수 있고, 바꾼 값은 DB.perms 에 저장된다.
@@ -29598,7 +29723,7 @@ function guard(names, k){
     const f = window[n];
     if (typeof f !== "function" || f.__guarded) return;
     const g = function(...a){ if (!can(k)) return deny(k); return f.apply(this, a); };
-    g.__guarded = true; window[n] = g;
+    g.__guarded = true; g.__orig = f; window[n] = g;
   });
 }
 /* 내 역할이 못 고치는 버튼·입력칸을 잠근다 */
@@ -29626,8 +29751,13 @@ function applyRoleLock(){
   document.querySelectorAll("[data-t][data-id][data-k]").forEach(el=>{ el.disabled = !can("base"); });
   // 메뉴 — 전부 보이되, 내가 쓸 수 있는 화면만 또렷하게
   /* 현장 작업자 계정은 자기 화면만 보인다 (메뉴 22개 → 6개) — 나머지 역할은 전부 보이되 쓸 수 있는 것만 또렷하게 */
-  const onlyMine = el => menuOnly() && el.dataset.r && !el.dataset.r.split(",").includes(ROLE);
+  /* ★ 2026-12-01 자기 화면만 보이는 역할(현장 작업자 · 출고팀)도 다른 화면을 볼 수는 있게 (Lee "다른 사람들은 아예 화면을 안 보이게 해놨네? 보이게는 해주면 좋을 거 같은데 숨겨 두더라도")
+       평소에는 전처럼 자기 화면만 · 아래 [다른 화면 (보기)]를 누르면 나머지 메뉴가 흐린 글씨로 펼쳐진다 (들어가면 보기만 — 고치는 버튼은 권한대로 잠김) */
+  const notMine = el => !!el.dataset.r && !el.dataset.r.split(",").includes(ROLE);
+  const onlyMine = el => menuOnly() && !MENU_MORE && notMine(el);
+  { const mb = $("menuMoreBtn"); if (mb) { mb.style.display = menuOnly() ? "" : "none"; mb.classList.toggle("on", MENU_MORE); mb.querySelector(".ico").textContent = MENU_MORE ? "▴" : "▾"; mb.querySelector(".lb").textContent = MENU_MORE ? "다른 화면 접기" : "다른 화면 (보기)"; } }
   document.querySelectorAll("#menu button[data-s]").forEach(el=>{
+    el.classList.toggle("other", menuOnly() && MENU_MORE && notMine(el));
     el.style.display = onlyMine(el) ? "none" : "";
     el.classList.toggle("mine", isMine(el.dataset.s));
   });
