@@ -747,6 +747,10 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .mgrp-h .r{margin-left:auto; font-size:12.5px; font-weight:700; color:var(--soft);}
   .mgrp > .wcards{padding:16px;}
   /* ★ 2026-12-01 현장 작업 — 생산 중 / 다음 예정 / 묶음 머리글 / 원두 없음 접기 */
+  #viewAsBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:9500;max-width:min(940px,94vw);display:flex;align-items:center;gap:12px;
+    background:#7c2d12;color:#fff;border:2px solid #fdba74;border-radius:14px;padding:10px 14px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #viewAsBar small{display:block;font-size:11.5px;opacity:.9;margin-top:2px} #viewAsBar button{flex:0 0 auto;height:38px;padding:0 14px;border-radius:9px;border:0;background:#fff;color:#7c2d12;font-weight:800;cursor:pointer}
+  body.mobile #viewAsBar, body:has(#mNav) #viewAsBar{bottom:calc(76px + env(safe-area-inset-bottom))}
   .wkViewBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}
   .wkViewBar .lb{font-weight:800;font-size:13px;color:var(--soft)}
   .wkSecH{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px 0;font-weight:800;font-size:15px}
@@ -2092,6 +2096,7 @@ details.wkTool #wkToolSw .swb{height:38px}
       <option value="qc">검수·출고</option>
     </select>
     <select id="curUser" onchange="setUser(this.value)"></select>
+    <button class="btn" id="viewAsBtn" onclick="viewAsToggle()" style="display:none" title="위에서 고른 사람의 화면이 어떻게 보이는지 봅니다 — 메뉴 · 버튼이 그 사람 계정 역할대로 (시스템 관리자 전용)">👁 이 사람 화면</button>
     <button class="btn" id="mobBtn" onclick="toggleMobile()" title="태블릿·휴대폰에 최적화된 화면 배치">📱 모바일</button>
     <button class="btn" id="guideBtn" onclick="toggleGuide()">도움말</button>
     <button class="btn" id="reloadBtn" onclick="reloadDB()">새로고침</button>
@@ -4072,9 +4077,30 @@ const paneHashScr = () => { const m = /(?:^|[#&])pane=([a-z_]+)/.exec(location.h
 if (EMBED) { try { document.body.classList.add("embed"); } catch(_){ errQuiet(_); }
   window.addEventListener("hashchange", ()=>{ const x = paneHashScr(); try { if (x && LOGIN_USER && typeof go === "function") go(x); } catch(_){ errQuiet(_); } });
   window.addEventListener("storage", e=>{ try { if (e.key === "momos.theme") applyTheme(true); else if (e.key === "momos.fontScale") applyFontScale(); } catch(_){ errQuiet(_); } }); }
-function isSystemAdmin(){ return !!(LOGIN_USER && LOGIN_USER.system_admin === true); }
+/* ★ 2026-12-01 다른 사람 화면으로 보기 (Lee "관리자 계정이니깐 누구 이름으로 변하면 그 사람의 화면이 어떻게 보이는지 · 누가 어떻게 보이는지 나는 잘 모르잖아")
+   시스템 관리자가 위에서 이름을 고르고 [👁 이 사람 화면]을 누르면 — 메뉴 · 버튼 · 잠김이 그 사람의 계정 역할대로 보인다 (VIEW_AS)
+   · 보는 동안에는 isSystemAdmin() · loginRole() 이 그 사람 기준으로 답한다 → 화면 쪽 판정이 전부 따라간다 · 진짜 계정은 realAdmin()
+   · 화면만 바꾸는 것이다 — 서버에는 여전히 내 관리자 계정으로 들어가 있으므로, 보는 중에 누른 것은 실제로 저장된다 (아래 띠에 적어 둔다) */
+let VIEW_AS = null;                                   // { name, role, sys }
+function realAdmin(){ return !!(LOGIN_USER && LOGIN_USER.system_admin === true); }
+function isSystemAdmin(){ return VIEW_AS ? !!VIEW_AS.sys : realAdmin(); }
+function viewAsOf(n){ const w = workerByName(n); if (!w) return null; const a = (typeof accountForWorker === "function") ? accountForWorker(w.id) : null;
+  return { name:w.name, role:(a && ROLES[a.role]) ? a.role : permOf(w), sys:!!(a && a.system_admin === true), acct:!!a, parts:(typeof partsOf === "function" ? partsOf(w) : []) }; }
+function viewAsStart(n){ if (!realAdmin()) return toast("시스템 관리자 계정만 다른 사람 화면으로 볼 수 있습니다");
+  const v = viewAsOf(n || CURRENT_USER); if (!v) return toast("위의 이름 칸에서 볼 사람을 먼저 고르십시오");
+  VIEW_AS = v; setRole(v.role, true); renderAll(); viewAsBar(); try { go(HOME[v.role] || "work"); } catch(_){ errQuiet(_); }
+  toast(`${v.name} 님 화면으로 봅니다 — ${ROLES[v.role]}`); }
+function viewAsEnd(){ if (!VIEW_AS) return; VIEW_AS = null; const own = loginWorker(); if (own) { CURRENT_USER = own.name; try { localStorage.setItem("momos_user", CURRENT_USER); } catch(_){ errQuiet(_); } }
+  setRole(loginRole(), true); renderAll(); viewAsBar(); toast("내 화면으로 돌아왔습니다"); }
+function viewAsToggle(){ return VIEW_AS ? viewAsEnd() : viewAsStart(); }
+function viewAsBar(){ let b = $("viewAsBar"); const btn = $("viewAsBtn");
+  if (btn) { btn.style.display = realAdmin() ? "" : "none"; btn.classList.toggle("primary", !!VIEW_AS); btn.textContent = VIEW_AS ? "👁 보는 중 — 끝내기" : "👁 이 사람 화면"; }
+  if (!VIEW_AS) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "viewAsBar"; document.body.appendChild(b); }
+  const v = VIEW_AS; b.innerHTML = `<span>👁 <b>${xh(v.name)}</b> 님 화면으로 보는 중 · 역할 <b>${ROLES[v.role] || v.role}</b>${v.sys ? " · 시스템 관리자" : ""}${v.parts && v.parts.length ? ` · 파트 ${v.parts.join(" · ")}` : ""}${v.acct ? "" : " · <u>로그인 계정 없음 — 작업자 업무 역할 기준</u>"}
+      <small>메뉴 · 버튼이 이 사람에게 보이는 대로 나옵니다 · <b>누르면 실제로 저장됩니다</b></small></span><button onclick="viewAsEnd()">내 화면으로</button>`; }
+function loginRole(){ if (VIEW_AS) return VIEW_AS.role; return (LOGIN_USER && ROLES[LOGIN_USER.role]) ? LOGIN_USER.role : "floor"; }
 function loginWorker(){ return LOGIN_USER ? DB.workers.find(w=>w.id===LOGIN_USER.worker_id) : null; }
-function loginRole(){ return (LOGIN_USER && ROLES[LOGIN_USER.role]) ? LOGIN_USER.role : "floor"; }
 function loginEmailOf(id){
   id=String(id||"").trim().toLowerCase();
   if(!/^[a-z0-9._-]{3,40}$/.test(id)) return "";
@@ -5396,7 +5422,7 @@ async function initDB(){
     }
   }
   const who = dbMode === "supabase"
-    ? (LOGIN_USER ? (isSystemAdmin() ? "시스템 관리자 계정" : "개인 계정") : (IS_ADMIN_SESSION ? "개인 계정" : `현장 기기 · ${DEV_NAME}`)) : "";
+    ? (LOGIN_USER ? (realAdmin() ? "시스템 관리자 계정" : "개인 계정") : (IS_ADMIN_SESSION ? "개인 계정" : `현장 기기 · ${DEV_NAME}`)) : "";
   const DBST = {
     supabase:   [`<span class="dot g"></span>연결됨 · ${who}`, `연결됨 · ${who}`],
     need_login: ['<span class="dot o"></span>로그인 필요', "연결됨 · 로그인 필요"],
@@ -8349,7 +8375,7 @@ let CURRENT_USER = "";
 try { CURRENT_USER = localStorage.getItem("momos_user") || ""; } catch(e){}
 function setUser(n){
   const own = loginWorker();
-  if (LOGIN_USER && !isSystemAdmin() && own && n !== own.name) {
+  if (LOGIN_USER && !realAdmin() && own && n !== own.name) {
     toast("일반 계정은 본인 작업자만 사용할 수 있습니다");
     syncUserUI();
     return;
@@ -8362,6 +8388,7 @@ function setUser(n){
   CURRENT_USER = n;
   try{ n ? localStorage.setItem("momos_user", n) : localStorage.removeItem("momos_user"); }catch(e){}
   // v60: 작업자 선택은 "실제 작업자" 기록용이며 로그인 권한을 바꾸지 않는다.
+  if (VIEW_AS) { if (!w || (own && own.name === n)) return viewAsEnd(); return viewAsStart(n); }      // ★ 2026-12-01 보는 중에 이름을 바꾸면 그 사람 화면으로 · 내 이름을 고르면 끝
   renderAll();
   if (w) toast(`실제 작업자: ${n}`);
 }
@@ -8512,12 +8539,12 @@ function setStationWho(st, n){
 function stationApply(st){
   const n = stationWho(st);
   if (n) { CURRENT_USER = n; }
-  else if (LOGIN_USER && !isSystemAdmin() && !isSharedLogin()) { const own = loginWorker(); CURRENT_USER = own ? own.name : CURRENT_USER; }
+  else if (LOGIN_USER && !realAdmin() && !isSharedLogin()) { const own = loginWorker(); CURRENT_USER = own ? own.name : CURRENT_USER; }
   if (typeof syncUserUI === "function") { const who = $("navWho"); if (who) who.textContent = CURRENT_USER ? `${CURRENT_USER} · 원두파트` : "제품생산팀 (원두파트)"; const av = $("avatar"); if (av) av.textContent = CURRENT_USER ? CURRENT_USER.slice(-2) : "—"; }
 }
 function stationLeave(){
   /* 세 화면을 벗어나면 — 일반 계정은 본인으로, 시스템 관리자·공용 계정은 위 [작업자 선택] 값으로 */
-  if (LOGIN_USER && !isSystemAdmin() && !isSharedLogin()) { const own = loginWorker(); if (own) CURRENT_USER = own.name; }
+  if (LOGIN_USER && !realAdmin() && !isSharedLogin()) { const own = loginWorker(); if (own) CURRENT_USER = own.name; }
   else { try { const n = localStorage.getItem("momos_user"); if (n && workerByName(n)) CURRENT_USER = n; } catch(_){ errQuiet(_); } }
 }
 function stationRender(){
@@ -8811,6 +8838,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-01", "다른 사람 화면으로 보기 (시스템 관리자)", "위쪽 이름 칸 옆에 [👁 이 사람 화면] 버튼 — 이름을 고르고 누르면 메뉴 · 버튼 · 잠김이 그 사람의 로그인 계정 역할대로 보입니다 (계정이 없으면 작업자의 업무 역할 기준) · 화면 아래 띠에 누구 화면인지 · 역할 · 파트가 나오고 [내 화면으로]로 돌아옵니다 · 보는 중에 이름을 바꾸면 그 사람 화면으로 넘어갑니다 · 화면만 바꾸는 것이라 보는 중에 누른 것은 내 관리자 계정으로 실제 저장됩니다 · 각자 기기에 저장된 메뉴 순서 · 숨김은 볼 수 없습니다"],
   ["2026-12-01", "품질관리 — 현장 계정도 [+ 부적합 등록]", "현장 작업자 계정으로 품질관리 화면을 열면 위쪽 버튼 줄이 통째로 숨겨져 목록만 볼 수 있던 것 → [+ 부적합 등록] · 엑셀 다운로드가 보이고 쓸 수 있습니다 · 줄의 [확인]은 서버 104_work_view.sql 실행 뒤 현장 계정도 저장됩니다 · [재포장 등록]은 검수로 되돌리는 일이라 검수 · 관리자 계정에만 보입니다"],
   ["2026-12-01", "[순서 정하기] 창에서 끌어서 옮기기 · 수동 묶음은 같이 움직임", "① [순서 정하기] 창 — 고른 것이 위에 순서대로 모이고, 줄 오른쪽의 ≡ 를 잡고 끌면(손가락 · 마우스) 자리가 바뀝니다 · ▲ ▼ 로 한 칸씩 · ✕ 로 빼기 · 아래 「아직 안 고른 것」을 누르면 맨 뒤 번호로 올라옵니다 ② 수동의 묶음 카드(한 원두 · 여러 중량)는 다음 예정에서 한 칸(⛓ ○○ 묶음)으로 나오고 넣기 · 빼기 · 순서 바꾸기가 묶음째로 됩니다 · 묶음 카드에도 [＋ 다음 예정] 버튼이 생겼습니다"],
   ["2026-12-01", "다음 예정 — 일련번호 크게 · [순서 정하기] 창 (휴대폰 · 태블릿)", "① 다음 예정 칸마다 일련번호가 크고 눈에 띄는 색으로 나옵니다 ② 다음 예정 줄에 [순서 정하기] 버튼 — 원두가 있는 대기 지시가 큰 줄로 나오고, 누르는 순서대로 1번 · 2번 … 이 됩니다 · 다시 누르면 빠지고 뒤 번호가 당겨집니다 · [전부 지우기]로 처음부터 · [저장]해야 적용 — 끌기가 안 되는 휴대폰 · 태블릿에서 쓰는 방법입니다 (PC 의 칸 끌기 · ◀ ▶ 는 그대로)"],
@@ -10183,11 +10211,12 @@ function syncUserUI(){
   const cu = $("curUser");
   if (cu) {
     const own = loginWorker(), shared = isSharedLogin();
-    const list = (isSystemAdmin() || shared) ? DB.workers : (own ? [own] : []);
-    cu.innerHTML = ((isSystemAdmin() || shared) ? `<option value="">작업자 선택</option>` : ``) +
+    const list = (realAdmin() || shared) ? DB.workers : (own ? [own] : []);
+    cu.innerHTML = ((realAdmin() || shared) ? `<option value="">작업자 선택</option>` : ``) +
       list.map(w=>`<option ${w.name===CURRENT_USER?"selected":""}>${w.name}</option>`).join("");
-    cu.disabled = !!LOGIN_USER && !isSystemAdmin() && !shared;
-    cu.title = isSystemAdmin() ? "시스템 관리자 계정 — 실제 작업자를 변경할 수 있습니다" : shared ? "공용 계정 — 본인 이름을 선택하십시오" : "일반 계정 — 본인 작업자로 고정됩니다";
+    cu.disabled = !!LOGIN_USER && !realAdmin() && !shared;
+    try { viewAsBar(); } catch(_){ errQuiet(_); }
+    cu.title = realAdmin() ? "시스템 관리자 계정 — 실제 작업자를 변경할 수 있습니다" : shared ? "공용 계정 — 본인 이름을 선택하십시오" : "일반 계정 — 본인 작업자로 고정됩니다";
   }
   const warn = $("userWarn");
   if (warn) warn.style.display = "none";   // ★ 2026-11-15 작업할 때마다 작업자를 묻기 때문에 "상단에서 이름 선택" 빨간 줄은 띄우지 않는다
