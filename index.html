@@ -739,6 +739,28 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .mgrp-h b{font-size:16px; font-weight:800; letter-spacing:-.4px;}
   .mgrp-h .r{margin-left:auto; font-size:12.5px; font-weight:700; color:var(--soft);}
   .mgrp > .wcards{padding:16px;}
+  /* ★ 2026-12-01 현장 작업 — 생산 중 / 다음 예정 / 묶음 머리글 / 원두 없음 접기 */
+  .wkViewBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+  .wkViewBar .lb{font-weight:800;font-size:13px;color:var(--soft)}
+  .wkSecH{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px 0;font-weight:800;font-size:15px}
+  .wkSecH + .wcards{padding-top:10px}
+  .wkGrpH{display:flex;align-items:center;gap:10px;margin:12px 16px 0;padding:8px 14px;border-radius:9px;background:var(--navy-900,#0d1440);color:#fff;font-weight:800;font-size:15px}
+  .wkGrpH span{font-weight:500;font-size:12.5px;opacity:.82}
+  .wkGrpH + .wcards{padding-top:10px}
+  .wkNext{margin:10px 16px 0;border:2px dashed var(--blue-600);border-radius:12px;padding:10px 12px}
+  .wkNextH{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;font-size:14.5px;margin-bottom:8px}
+  .wkNextL{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .wkNx{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--blue-50,#f4f7ff);cursor:pointer;min-width:0;position:relative}
+  .wkNx .no{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--blue-600);color:#fff;font-weight:800;font-size:12.5px;text-align:center;line-height:22px;margin-right:6px}
+  .wkNx b{font-size:13.5px} .wkNx .m{font-size:12px;color:var(--soft);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wkNx .x{position:absolute;right:4px;top:4px;border:0;background:transparent;color:var(--soft);font-size:15px;font-weight:800;cursor:pointer;padding:2px 6px}
+  .wc .btns.sm.wkNextB button.on{background:var(--blue-600) !important;color:#fff !important;border-color:var(--blue-600) !important;font-weight:800}
+  .wkNone{margin:12px 16px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+  .wkNone > summary{cursor:pointer;padding:11px 14px;font-weight:800;color:var(--soft);list-style:none}
+  .wkNone > summary::-webkit-details-marker{display:none}
+  .wkNone > .wcards{padding:4px 12px 14px;opacity:.75}
+  .wc.wkFlash{box-shadow:0 0 0 3px var(--blue-600)}
+  @media (max-width:900px){ .wkNextL{grid-template-columns:repeat(2,minmax(0,1fr))} .wkGrpH,.wkNext,.wkNone{margin-left:8px;margin-right:8px} .wkSecH{padding-left:10px} }
   .mgrp.fin .mgrp-h{background:var(--d-tint,#F4FAF6);}
   .mtfins{padding:6px 0;}
   .mtfin{display:flex; align-items:center; gap:14px; flex-wrap:wrap;
@@ -2895,7 +2917,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     </div>
     <div class="panel" id="useWrap">
       <div class="panel-h">생산 외 사용 내역
-        <span class="r"><span class="hint" style="padding:0">음료용·타제품 혼합 등 용도가 지정된 차감</span>
+        <span class="r"><span id="useSelBar"></span><span class="hint" style="padding:0">음료용·타제품 혼합 등 용도가 지정된 차감 · 왼쪽 칸을 체크하면 여러 건을 한 번에 취소</span>
         <button class="btn" onclick="csvUse()">엑셀 다운로드</button></span></div>
       <div class="panel-b"><table id="useTbl"></table></div>
     </div>
@@ -3030,6 +3052,9 @@ details.wkTool #wkToolSw .swb{height:38px}
   </div>
   <div class="body">
     <h2 class="page">라벨 · 부자재 작업<small id="asof-mt"></small></h2>
+    <div id="mtTabBar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"></div>
+    <div id="mtKeepPage" style="display:none"></div>
+    <div id="mtWorkPage">
     <div class="guide">
       <b>당일 부착할 라벨의 종류와 수량을 확인하는 화면입니다.</b>
       생산계획을 수립하면 <b>자동으로 생성됩니다</b> — 별도로 등록할 필요가 없습니다.
@@ -3070,6 +3095,7 @@ details.wkTool #wkToolSw .swb{height:38px}
       <div class="panel-h">전체 작업 현황 <span class="r hint">완료 건 포함</span></div>
       <div class="selbar" id="selBar-material_tasks"></div>
       <div class="panel-b"><table id="mtTbl"></table></div>
+    </div>
     </div>
   </div>
 </section>
@@ -8397,11 +8423,15 @@ const STATION_KEY = "momos.station.worker";
 function stationAll(){ try { return JSON.parse(localStorage.getItem(STATION_KEY) || "{}") || {}; } catch(_){ return {}; } }
 /* 화면별로 뜨는 사람 — 기준정보 › 생산자의 "업무 역할" 기준 (Lee "해당 작업자만 · 관리자는 안 뜨게")
    현장 작업 = 현장 작업자 · 현장 관리자 / 검수 · 출고 = 검수·출고 */
-const STATION_PERMS = { work:["floor","lead"], qc:["qc"], ship:["qc","ship"] };
+const STATION_PERMS = { work:["floor","lead"], grind:["floor","lead"], qc:["qc"], ship:["qc","ship"] };
 /* ★ 2026-11-30 작업자 고르는 목록 — 업무 역할뿐 아니라 파트로도 (Lee "장우님도 검수에 되어 있는데 안뜨거든")
    전: 검수자 목록은 업무 역할이 「검수·출고」인 사람만 → 역할은 현장 관리자이고 파트가 검수인 사람은 안 나왔다
    이제: 그 자리의 역할이거나, 그 자리의 파트가 켜져 있으면 나온다 — 검수 = 파트 「검수」 · 출고 = 파트 「출고」 · 현장 = 파트 「자동 · 수동 · 분쇄」 */
-const STATION_PARTS = { work:["자동","수동","분쇄"], qc:["검수"], ship:["출고"] };
+/* ★ 2026-12-01 파트가 정해진 사람은 파트로만 (Lee "손장우 검수에 있어야하는데 현장 작업에서 뜨거든 · 현장작업에서 자동과 수동만 뜨면")
+   전: 역할이 맞거나 파트가 맞으면 나옴 → 현장 관리자 + 파트 검수인 사람이 현장 작업 목록에도 나왔다
+   이제: 파트를 하나라도 켠 사람은 그 파트의 자리에만 나온다 (역할은 보지 않음) · 파트가 없는 사람만 전처럼 역할로
+   현장 작업 = 자동 · 수동 / 분쇄 화면 = 분쇄 / 검수 = 검수 / 출고 = 출고 */
+const STATION_PARTS = { work:["자동","수동"], grind:["분쇄"], qc:["검수"], ship:["출고"] };
 /* ★ 2026-11-23 작업자는 어디서나 가나다 순 · 작업자마다 파트(자동 · 수동 · 분쇄 · 검수)를 정한다 (Lee "작업자 가나다 순서로 · 각자 파트별로 설정")
    파트는 서버 표를 바꾸지 않고 설정(worker_parts = { 작업자 id: [파트…] } · worker_part_list = 파트 이름 목록)에 둔다 — SQL 을 새로 돌릴 필요가 없다
    파트는 "누가 어느 일을 하는지" 묶어 보는 용도 — 수정 권한(업무 역할)은 전과 같이 따로다 */
@@ -8439,7 +8469,8 @@ async function editPartList(){
   const r = await saveSetting("worker_part_list", list); if (r && r.ok === false) toast("저장 실패 — " + (r.message || "서버 연결 확인"));
   logAudit("작업자 파트 목록", "", list.join(" · ")); toast(`파트 ${list.length}개 — ${list.join(" · ")}`);
 }
-const stationWorkers = st => DB.workers.filter(w=>w.active !== false && ((STATION_PERMS[st]||[]).includes(permOf(w)) || partsOf(w).some(x=>(STATION_PARTS[st]||[]).includes(x)))).sort(wkCmp);
+const stationWorkers = st => DB.workers.filter(w=>{ if (w.active === false) return false; const ps = partsOf(w);
+  return ps.length ? ps.some(x=>(STATION_PARTS[st]||[]).includes(x)) : (STATION_PERMS[st]||[]).includes(permOf(w)); }).sort(wkCmp);
 /* ★ 2026-11-15 화면 위 "작업자 — 누가 하나요?" 고르는 칸을 없앴다 (Lee "작업자 누가 하나요는 다 지워줘 · 작업은 다 할때 어느 작업자가 했는지 물어봐줘야")
    미리 골라 두는 작업자는 없다 — 작업을 누를 때마다 requireUser({ask}) 가 이름을 묻는다 */
 const stationWho = st => "";
@@ -8752,6 +8783,12 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-01", "「변경 N건 [확인]」 띠 없앰 · 현장 작업의 CFE 완제품 출고 알림 뺌", "① 화면 위의 「변경 N건 — 다른 사람이 변경한 내용입니다 [확인]」 띠, 메뉴의 변경 숫자, 카드의 빨간 테두리를 모든 화면에서 없앴습니다 · 변경 내용은 전처럼 기록되어 조회 › 변경이력에서 볼 수 있습니다 ② 현장 작업 위쪽의 「CFE 완제품 금일 출고 필요 · 상미기한 초과」 알림을 뺐습니다 — 출고 화면과 마감에는 그대로 나옵니다"],
+  ["2026-12-01", "현장 작업 — 생산 중 맨 위 · 다음 예정 5개 · 목차처럼 묶기 · 원두 없음은 맨 아래", "설비 칸마다 ① 생산 중인 카드가 맨 위 ② 다음 예정 — 다음에 포장할 원두 5개까지 (작업 순서대로 원두가 있는 대기 지시가 자동으로 들어가고, 카드의 [＋ 다음 예정]을 여러 장 눌러 직접 고르면 그 목록이 우선 · [자동으로]로 되돌림 · 칸을 누르면 그 카드로 이동) ③ 대기 카드는 머리글로 나눔 — 위의 [묶기]에서 안 묶음 / 중량별(1kg · 500g …) / 원두별(에스쇼콜라 …) ④ 원두 없음(입고 전) 지시는 맨 아래 한 줄로 접어 두고, 입고되면 자동으로 위로 올라옵니다 · 묶기와 다음 예정은 모든 기기에 같이 적용되며 현장 계정도 바꿀 수 있습니다 (서버 104_work_view.sql 필요) · 수동의 묶음 카드는 쪼개지 않습니다"],
+  ["2026-12-01", "작업자 목록 — 파트가 정해진 사람은 파트로만", "① 파트를 하나라도 켠 작업자는 그 파트의 자리에만 나옵니다 — 현장 관리자여도 파트가 검수면 검수 목록에만 나오고 현장 작업 목록에는 안 나옵니다 ② 현장 작업 목록 = 파트 자동 · 수동 · 분쇄 화면 = 파트 분쇄 · 검수 = 검수 · 출고 = 출고 ③ 파트가 없는 사람은 전처럼 업무 역할로 나옵니다 · 서버 SQL 변경 없음"],
+  ["2026-12-01", "분쇄 일련번호 — 현장 계정으로 지정하면 저장이 안 되던 것", "분쇄 화면에서 현장 계정이 일련번호를 지정하면 「저장되지 않았습니다 (grind_tallies)」가 뜨고 새로고침하면 사라지던 것 — 분쇄 집계 표는 관리자만 쓸 수 있는데 일련번호를 줄 전체로 보내고 있었습니다 · 일련번호 칸만 적는 서버 함수로 보내도록 바꿨습니다 (수량 · 품목은 계속 계획 담당만) · 서버 103_grind_serial_floor.sql 실행 필요"],
+  ["2026-12-01", "라벨 화면 두 탭 — [라벨 작업] / [라벨 · 붙인 봉투 보유]", "① 라벨 · 부자재 작업 화면 맨 위에 탭 두 개 — [라벨 작업]은 전과 같은 작업 화면 · [라벨 · 붙인 봉투 보유]는 품목마다 라벨 보유(안 붙인 라벨) · 붙인 봉투 보관 · 계산 내역(기준 + 붙임 − 사용) · 오늘 남은 생산 · 오늘 더 붙일 장수 · [보정] ② 붙인 기록보다 생산이 많은 품목은 0 으로 잘려 목록에서 아예 안 보이던 것 → [확인 필요]로 따로 보입니다 (라벨 작업 [작업 완료]를 안 눌렀거나 전부터 있던 봉투 — [보정]으로 실제 장수를 적으면 맞춰짐) ③ [전체 품목]으로 라벨 붙이는 품목 전부 ④ 작업 탭에는 보관 요약 한 줄만 (누르면 보유 탭) · 서버 SQL 변경 없음"],
+  ["2026-12-01", "로스 처리 — 실측한 잔량은 남김 · 로스 취소 여러 건 한 번에", "① 로스팅 › 상미기한 표의 [로스 처리] 창 — 그 배치에 실측한 잔량(배치별 실측에 적은 kg · 생산 완료 창에서 「잔량 보관」으로 적은 잔량)이 있으면 남길 kg 칸에 미리 채워지고 나머지만 로스로 잡습니다 · 실측 뒤 생산으로 더 쓴 kg 는 뺍니다 · 칸은 고칠 수 있습니다 · 남길 kg 가 장부 잔여와 같으면 그 배치는 건너뜁니다 ② 로스팅 › 수불 · 사용이력 › 생산 외 사용 내역 — 줄 왼쪽 체크칸 · 맨 위 칸으로 전체 선택 → [선택한 N건 취소] 한 번에 (사유 한 번 · 기록은 취소 표시로 남음 · 재고 복원) · 서버 SQL 변경 없음"],
   ["2026-11-03", "배치 잔량 로스 처리 (075 SQL)", "로스팅 › 상미기한 표에 체크칸 + 줄마다 [로스 처리] · 고르면 위에 [고른 N배치 로스 처리] — 배치마다 부적합(다시 포장할 원두) 남길 kg 를 적으면 그만큼은 배치에 남기고 나머지만 로스(손실) · 부적합은 로스가 아님 · 수불·사용이력에 로스(손실)로 남고 거기서 취소 가능"],
   ["2026-11-03", "받은 배치 — + 배치 추가", "받은 배치 위 [+ 배치 추가] · 원두마다 [+ 배치 추가] — 원두·로스팅일·번호(다음 번호 자동)·kg(평소 kg 자동)·받은 날을 칸에 적고 [맞추기] · [+ 줄 추가] 로 여러 줄 · 받기 전 줄이 있으면 그 줄로, 없으면 계획 1배치 만들어 받음 · 이미 있는 번호면 kg 고침"],
   ["2026-11-03", "배치 kg 작음 표시 — 원두마다 평소 kg 기준", "전에는 원두 상관없이 15kg 미만이면 빨간 표시 → 싱글 오리진(엘 모리또 8.76kg 등)도 걸림 · 이제 그 원두의 평소 1배치 kg (받은 날마다 가장 큰 배치의 중앙값)와 로스팅 계획의 1배치 kg 중 큰 값의 절반보다 작을 때만 표시 · \"N배치 평소보다 작음 (보통 58kg)\" · 받기 확인창·입고 확인 칸·로스팅 계획·이카운트 표 미리보기 모두 같은 기준"],
@@ -9595,7 +9632,11 @@ function chgAckMigrate(){
   Object.keys(loc).forEach(sc=>{ if (Number(loc[sc]) > (Number(sv[sc]) || 0)) out[sc] = Number(loc[sc]); });
   if (Object.keys(out).length) chgAckPush(out);
 }
+/* ★ 2026-12-01 "변경 N건 — 다른 사람이 변경한 내용입니다 [확인]" 띠 · 메뉴의 변경 숫자 · 빨간 테두리를 모든 화면에서 없앴다 (Lee "변경이력 확인하는거 이거는 없애버리자 모든 곳에")
+   변경 내용 자체는 전처럼 기록된다 — 조회 › 변경이력 · 작업 이력에서 본다 */
+const CHG_OFF = true;
 function chgApply(){
+  if (CHG_OFF) { document.querySelectorAll(".chgbar").forEach(e=>e.remove()); document.querySelectorAll("#menu .cbadge").forEach(e=>e.remove()); document.querySelectorAll(".screen .chg").forEach(e=>e.classList.remove("chg")); return; }
   if (sb && !LOGIN_USER) return;           // 로그인 전에는 계산하지 않는다
   try { chgAckMigrate(); } catch(_){ errQuiet(_); }
   const byNo = new Map(); DB.orders.forEach(o=>{ if (o.order_no) byNo.set(o.order_no, o); });
@@ -11162,8 +11203,21 @@ function gsnSum(rows){ const m = new Map(); (rows||[]).forEach(r=>gsnOf(r).forEa
 function gsnPut(rows, list){ const pool = list.map(x=>({ ...x })); let n = 0;
   rows.forEach(r=>{ let need = Math.round(Number(r.qty)||0); const mine = [];
     for (const x of pool) { if (need <= 0) break; if (x.qty <= 0) continue; const t = Math.min(need, x.qty); mine.push({ sn:x.sn, qty:t }); x.qty -= t; need -= t; }
-    const txt = gsnText(mine); if (String(r.note||"") !== txt) { r.note = txt; save("grind_tallies", r); n++; } });
+    const txt = gsnText(mine); if (String(r.note||"") !== txt) { r.note = txt; gsnSave(r); n++; } });
   return n; }
+/* ★ 2026-12-01 현장 계정이 일련번호를 지정하면 저장이 안 되던 것 (Lee "일련번호 지정하면 다시 지정안됨으로 변함 · 새로고침하면 삭제됨" — new row violates row-level security policy "momos_grind_tallies")
+   분쇄 집계 표는 관리자만 쓸 수 있는데 일련번호를 줄 전체 덮어쓰기로 보내고 있었다 → 일련번호 칸만 적는 서버 함수(103_grind_serial_floor.sql)로 보낸다
+   함수가 아직 없으면(103 실행 전) 전처럼 줄을 보낸다 — 관리자는 되고, 현장 계정은 103 을 실행해야 된다 */
+function gsnSave(r){
+  if (!sb) return save("grind_tallies", r);
+  const fail = m => noteSaveFail("저장", "grind_tallies", r && r.id, m);
+  try { sb.rpc("grind_set_serial", { p_id:r.id, p_note:r.note || null }).then(({ data, error }) => {
+      if (error) { const m = error.message || String(error);
+        if (/grind_set_serial|schema cache|does not exist|PGRST202/i.test(m)) { if (IS_ADMIN_SESSION) save("grind_tallies", r); else fail("분쇄 일련번호를 현장 계정으로 저장하려면 서버에 103_grind_serial_floor.sql 을 실행해야 합니다"); }
+        else fail(m); }
+      else if (data && data.ok === false) fail(data.message || "일련번호를 저장하지 못했습니다");
+    }, e => fail(e && e.message || String(e)));
+  } catch(e){ fail(e && e.message || String(e)); } }
 /* 그 품목의 출고장 묶음을 일련번호별로 — left = 출고장 남은 수량 · used = 같은 날 다른 분쇄 줄이 잡은 수량 · free = 남는 수량 */
 function gsnCands(pid, d, skipRows){
   const skip = new Set((skipRows||[]).map(r=>r.id)), used = {};
@@ -11342,7 +11396,7 @@ function grindItems(d, split){
 }
 async function grindWho(label){
   if (GRIND_WHO && Date.now() - GRIND_WHO.at < GRIND_WHO_MS) { GRIND_WHO.at = Date.now(); CURRENT_USER = GRIND_WHO.name; return GRIND_WHO.name; }
-  if (!(await requireUser({ ask:label, station:"work" }))) return null;
+  if (!(await requireUser({ ask:label, station:"grind" }))) return null;
   GRIND_WHO = { name:CURRENT_USER, at:Date.now() }; return CURRENT_USER;
 }
 function grindWhoReset(){ GRIND_WHO = null; renderGrind(); toast("다음 체크 때 작업자를 다시 선택합니다"); }
@@ -12233,12 +12287,44 @@ function lkStock(pid, mid){ const now = Date.now(); if (now - LK_MEMO.t > 400) L
   const b = lkBase(pid, mid), x = lkSum(pid, mid, b.date); return (LK_MEMO.m[k] = Math.round(b.qty + x.att - x.used)); }
 /* d 날의 라벨 작업을 잡을 때 쓸 수 있는 보관분 — 그 전날까지 붙인 것 − 쓴 것 */
 function lkCarry(pid, mid, d){ const b = lkBase(pid, mid); if (!(d > b.date)) return 0; const x = lkSum(pid, mid, b.date, d); return Math.max(0, Math.round(b.qty + x.att - x.used)); }
-function lkRows(){ const T = today(), keys = new Set(Object.keys(SETTINGS[LK_KEY] || {}));
+/* ★ 2026-12-01 라벨 화면을 [라벨 작업] / [라벨 · 붙인 봉투 보유] 두 탭으로 (Lee "100장 붙여 90개 쓰고 10개 남았는데 표시가 안 돼 · 작업하는 곳 하나, 다른 페이지에는 라벨 보유 수량 · 붙인 봉투 수량")
+   보유 탭: 품목마다 라벨 보유(안 붙인 라벨) · 붙인 봉투 보관 · 계산 내역(기준 + 붙임 − 사용) · 오늘 남은 생산 · 오늘 더 붙일 장수
+   [확인 필요] = 붙인 기록보다 생산이 많은 품목 (전에는 0 으로 잘려 목록에서 아예 안 보였다 — 라벨 작업 [작업 완료]를 안 눌렀거나 전부터 있던 봉투) */
+var MT_TAB = "work", LK_VIEW = "keep";
+function setMtTab(t){ MT_TAB = t === "keep" ? "keep" : "work"; renderMt(); }
+function setLkView(v){ LK_VIEW = v; renderMt(); }
+function lkRows(mode){ const T = today(), keys = new Set(Object.keys(SETTINGS[LK_KEY] || {}));
+  if (mode) { DB.orders.forEach(o=>{ if (!(o.work_date > LK_START) || !o.product_id) return; const mid = ordLabel(o); if (mid) keys.add(`${o.product_id}|${mid}`); });
+    if (mode === "all") PRODS().forEach(p=>{ try { if (packState(p) === "풀패키지") return; const L = labelOf(p); if (L) keys.add(`${p.id}|${L.id}`); } catch(_){ errQuiet(_); } }); }
   DB.material_tasks.forEach(t=>{ if (t.status === "작업완료" && (t.task_type || "label") === "label" && t.product_id && t.material_id && t.date > LK_START) keys.add(`${t.product_id}|${t.material_id}`); });
   return [...keys].map(k=>{ const [pid, mid] = k.split("|"), p = prodById(pid), M = matById(mid); if (!p || !M) return null;
-    const stock = lkStock(pid, mid), b = lkBase(pid, mid);
+    const stock = lkStock(pid, mid), b = lkBase(pid, mid), sm = mode ? lkSum(pid, mid, b.date) : { att:0, used:0 };
     const todo = DB.orders.filter(o=>o.product_id === pid && o.work_date === T && ["대기","생산중"].includes(o.status) && ordLabel(o) === mid).reduce((t,o)=>t + Math.max(0, Math.round(Number(o.qty_plan||0) - Math.max(Number(o.qty_done)||0, Number(o.progress_qty)||0))), 0);
-    return { pid, mid, p, M, stock, todo, after:stock - todo, base:b }; }).filter(Boolean).map(r=>({ ...r, raw:r.stock, stock:Math.max(0, r.stock), after:Math.max(0, r.stock) - r.todo })).filter(r=>r.stock > 0 || r.base.set).sort((a,b)=>prodCodeCmp(a.p, b.p)); }
+    return { pid, mid, p, M, stock, todo, after:stock - todo, base:b, att:sm.att, used:sm.used, lab:Number(M.stock)||0 }; }).filter(Boolean).map(r=>({ ...r, raw:r.stock, stock:Math.max(0, r.stock), after:Math.max(0, r.stock) - r.todo }))
+    .filter(r=> mode === "all" ? true : mode === "check" ? r.raw < 0 : mode === "any" ? (r.stock > 0 || r.base.set || r.raw < 0) : (r.stock > 0 || r.base.set)).sort((a,b)=>prodCodeCmp(a.p, b.p)); }
+function lkPageHTML(){ const any = lkRows("any"), keepN = any.filter(r=>r.stock > 0 || r.base.set), chk = any.filter(r=>r.raw < 0), edit = can("plan") || can("work");
+  const V = ["keep","check","all"].includes(LK_VIEW) ? LK_VIEW : "keep", rows = V === "all" ? lkRows("all") : V === "check" ? chk : keepN;
+  const sum = keepN.reduce((t,r)=>t + r.stock, 0), more = rows.reduce((t,r)=>t + Math.max(0, r.todo - r.stock), 0);
+  const tab = (k, t) => `<button class="btn ${V === k ? "primary" : ""}" data-lkv="${k}" onclick="setLkView('${k}')" style="height:32px">${t}</button>`;
+  return `<div class="panel" id="lkPage"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">라벨 · 붙인 봉투 보유
+      <span class="tag warn">붙인 봉투 ${fmt(sum)}장 · ${keepN.length}품목</span>${chk.length ? ` <span class="tag bad">확인 필요 ${chk.length}품목</span>` : ""}<span style="flex:1"></span>
+      ${edit ? `<button class="btn" id="lkAddBtn" onclick="lkAdd()" title="계산에 없는 보관분(전부터 있던 것)을 품목을 골라 적습니다">보관 수량 적기</button>` : ""}</div>
+    <div class="hint" style="padding:0 0 8px;line-height:1.7"><b>라벨 보유</b> = 아직 안 붙인 라벨 · <b>붙인 봉투</b> = 라벨을 붙여 두고 아직 생산에 안 쓴 봉투 (기준 + 라벨 작업에서 붙인 장수 − 생산에 쓴 장수).
+      예: 100장 붙임 − 90개 생산 = <b>10장 보관</b> → 다음 라벨 작업은 이 10장을 먼저 쓰고 모자라는 만큼만 지시합니다. 실물과 다르면 [보정].</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">${tab("keep", `보관 중 ${keepN.length}`)}${tab("check", `확인 필요 ${chk.length}`)}${tab("all", "전체 품목")}</div>
+    ${V === "check" && chk.length ? `<div class="hint" style="padding:0 0 8px;color:var(--bad)">붙인 기록보다 생산이 많은 품목입니다 — 라벨 작업에서 [작업 완료]를 누르지 않았거나, 전부터 붙여 둔 봉투를 쓴 경우입니다. 실제 남은 장수를 [보정]으로 적으면 맞춰집니다.</div>` : ""}
+    ${rows.length ? `<div style="overflow-x:auto"><table class="wkgT" id="lkAllTbl" style="width:100%"><thead><tr><th class="l">품목</th><th style="width:100px">라벨 보유</th><th style="width:110px">붙인 봉투<br>(보관)</th><th style="width:190px">계산 내역</th><th style="width:100px">오늘 남은<br>생산</th><th style="width:110px">오늘 더<br>붙일 장수</th><th style="width:120px">기준</th>${edit ? '<th style="width:64px"></th>' : ""}</tr></thead>
+    <tbody>${rows.map(r=>{ const need = Math.max(0, r.todo - r.stock);
+      return `<tr data-lk="${r.pid}"><td class="l"><b>${xh(r.p.name)}</b>${r.M.name && r.M.name !== r.p.name ? `<br><span class="hint" style="padding:0;font-size:11px">${xh(r.M.name)}</span>` : ""}</td>
+      <td class="c"><b class="${r.lab <= 0 ? "bad" : ""}">${fmt(r.lab)}</b>장</td>
+      <td class="c"><b style="font-size:16px${r.stock > 0 ? ";color:var(--ok)" : ""}">${fmt(r.stock)}</b>장${r.raw < 0 ? `<br><span class="tag bad" style="font-size:10.5px" title="붙인 기록보다 생산이 ${fmt(-r.raw)}개 많습니다">확인 필요</span>` : ""}</td>
+      <td class="c" style="font-size:12px;white-space:nowrap">${r.base.set ? `기준 ${fmt(r.base.qty)} + ` : ""}붙임 ${fmt(r.att)} − 사용 ${fmt(r.used)}${r.raw < 0 ? ` = <b class="bad">${fmt(r.raw)}</b>` : ""}</td>
+      <td class="c">${r.todo ? `${fmt(r.todo)}개` : "—"}</td>
+      <td class="c">${!r.todo ? "—" : need > 0 ? `<b class="bad">${fmt(need)}</b>장` : `<span class="tag ok">보관분으로 됨</span>`}</td>
+      <td class="c"><span class="hint" style="padding:0;font-size:11px">${r.base.set ? `${String(r.base.at || r.base.date).slice(5,10)} 보정${r.base.by ? ` · ${xh(r.base.by)}` : ""}` : `${LK_START.slice(5)} 뒤 자동 계산`}</span></td>
+      ${edit ? `<td class="c"><button class="btn lkFix" onclick="lkFix('${r.pid}','${r.mid}')">보정</button></td>` : ""}</tr>`; }).join("")}</tbody>
+    <tfoot><tr><td class="c">합 계 · ${rows.length}품목</td><td class="c">${fmt(rows.reduce((t,r)=>t + r.lab, 0))}장</td><td class="c"><b>${fmt(rows.reduce((t,r)=>t + r.stock, 0))}</b>장</td><td></td><td class="c">${fmt(rows.reduce((t,r)=>t + r.todo, 0))}개</td><td class="c">${more ? `<b class="bad">${fmt(more)}</b>장` : "—"}</td><td></td>${edit ? "<td></td>" : ""}</tr></tfoot></table></div>`
+      : `<div class="hint" style="padding:14px 0">${V === "keep" ? "보관 중인 붙인 봉투가 없습니다 — 전부터 있던 것은 [보관 수량 적기]로 적으십시오" : V === "check" ? "확인이 필요한 품목이 없습니다" : "라벨을 붙이는 품목이 없습니다"}</div>`}</div>`; }
 function lkSave(pid, mid, n){ const T = today(), y = addDaysStr(T, -1), x = lkSum(pid, mid, y);            // 적은 숫자 = 지금 수량 → 오늘 붙인 것 · 쓴 것을 되돌려 "어제 끝" 기준으로 적어 둔다
   const all = { ...(SETTINGS[LK_KEY] || {}) }; all[`${pid}|${mid}`] = { qty:Math.round(n - x.att + x.used), date:y, by:CURRENT_USER||"", at:nowISO() };
   SETTINGS[LK_KEY] = all; LK_MEMO = { t:0, m:{} }; return saveSetting(LK_KEY, all); }
@@ -12257,18 +12343,6 @@ async function lkAdd(){
   for (const x of got) { const p = prodById(x.id), L = p && labelOf(p), n = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))); if (!L || !(n >= 0)) continue;
     const cur = lkStock(p.id, L.id); await lkSave(p.id, L.id, n); logAudit("라벨 부착 봉투 보관 보정", p.name, `${fmt(cur)} → ${fmt(n)}장`); k++; }
   renderMt(); try { quickRender(); } catch(_){ errQuiet(_); } toast(`${k}품목의 보관 수량을 적었습니다`); }
-function lkPanelHTML(){ const rows = lkRows(), edit = can("plan") || can("work"), sum = rows.reduce((t,r)=>t + Math.max(0, r.stock), 0), aft = rows.reduce((t,r)=>t + Math.max(0, r.after), 0);
-  const btn = edit ? `<button class="btn" id="lkAddBtn" onclick="lkAdd()" title="계산에 없는 보관분(전부터 있던 것)을 품목을 골라 적습니다">보관 수량 적기</button>` : "";
-  if (!rows.length) return `<div class="panel" id="lkPanel"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">라벨 부착 봉투 보관 <span class="tag ok">보관 중인 것 없음</span><span style="flex:1"></span>${btn}</div></div>`;
-  return `<div class="panel" id="lkPanel"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">라벨 부착 봉투 보관
-      <span class="tag">${rows.length}품목</span> <span class="tag warn">지금 ${fmt(sum)}장</span> <span class="tag">오늘 생산 뒤 ${fmt(aft)}장</span><span style="flex:1"></span>${btn}</div>
-    <div class="hint" style="padding:0 0 8px">붙인 장수 − 생산에 쓴 장수로 계산합니다 · 다음 라벨 작업은 보관분을 먼저 쓰고 모자라는 만큼만 지시합니다 · 실물과 다르면 [보정]</div>
-    <div style="overflow-x:auto"><table class="wkgT" id="lkTbl" style="width:100%"><thead><tr><th class="l">품목</th><th style="width:110px">지금 보관</th><th style="width:120px">오늘 남은 생산</th><th style="width:130px">오늘 생산 뒤</th><th style="width:150px">기준</th>${edit ? '<th style="width:70px"></th>' : ""}</tr></thead>
-    <tbody>${rows.map(r=>`<tr data-lk="${r.pid}"><td class="l"><b>${xh(r.p.name)}</b>${r.M.name && r.M.name !== r.p.name ? `<br><span class="hint" style="padding:0;font-size:11px">${xh(r.M.name)}</span>` : ""}</td>
-      <td class="c"><b class="${r.stock < 0 ? "bad" : ""}" style="font-size:15px">${fmt(r.stock)}</b>장</td><td class="c">${r.todo ? `${fmt(r.todo)}개` : "—"}</td>
-      <td class="c">${r.after < 0 ? `<b>0</b>장 <span class="hint" style="padding:0;font-size:11px">· 다 씀</span>` : `<b>${fmt(r.after)}</b>장`}</td>
-      <td class="c"><span class="hint" style="padding:0;font-size:11px">${r.base.set ? `${String(r.base.at || r.base.date).slice(5,10)} 보정${r.base.by ? ` · ${xh(r.base.by)}` : ""}` : "자동 계산"}</span></td>
-      ${edit ? `<td class="c"><button class="btn lkFix" onclick="lkFix('${r.pid}','${r.mid}')">보정</button></td>` : ""}</tr>`).join("")}</tbody></table></div></div>`; }
 function mtRowsFrom(rows, d){
   const out = [], skip = mtSkip(d);
   (rows||[]).forEach(r=>{
@@ -12684,7 +12758,14 @@ function renderMt(){
   })();
 
   /* ★ 2026-11-30 "남습니다" 알림을 품목마다 한 칸씩 띄우던 것 → 보관 칸 하나로 (얼마나 보관 중인지 · 오늘 생산 뒤 얼마 남는지) */
-  if ($("mtDiff")) $("mtDiff").innerHTML = lkPanelHTML();
+  { const any = lkRows("any"), kp = any.filter(r=>r.stock > 0), ck = any.filter(r=>r.raw < 0), ks = kp.reduce((t,r)=>t + r.stock, 0), keepTab = MT_TAB === "keep";
+    if ($("mtTabBar")) $("mtTabBar").innerHTML = `<button class="btn ${keepTab ? "" : "primary"}" id="mtTabWork" onclick="setMtTab('work')" style="height:38px;font-weight:800">라벨 작업</button>
+      <button class="btn ${keepTab ? "primary" : ""}" id="mtTabKeep" onclick="setMtTab('keep')" style="height:38px;font-weight:800">라벨 · 붙인 봉투 보유${ks ? ` <span class="tag warn" style="margin-left:4px">${fmt(ks)}장</span>` : ""}${ck.length ? ` <span class="tag bad" style="margin-left:2px">확인 ${ck.length}</span>` : ""}</button>`;
+    if ($("mtWorkPage")) $("mtWorkPage").style.display = keepTab ? "none" : "";
+    if ($("mtKeepPage")) { $("mtKeepPage").style.display = keepTab ? "" : "none"; $("mtKeepPage").innerHTML = lkPageHTML(); }
+    if ($("mtDiff")) $("mtDiff").innerHTML = (kp.length || ck.length) ? `<div class="panel" id="lkLine" style="margin-bottom:12px;cursor:pointer" onclick="setMtTab('keep')"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">붙인 봉투 보관
+        ${kp.length ? `<span class="tag warn">${kp.length}품목 · ${fmt(ks)}장</span>` : `<span class="tag">없음</span>`}${ck.length ? ` <span class="tag bad">확인 필요 ${ck.length}품목</span>` : ""}
+        <span class="hint" style="padding:0">${kp.slice(0,3).map(r=>`${xh(r.p.name)} ${fmt(r.stock)}장`).join(" · ")}${kp.length > 3 ? ` 외 ${kp.length-3}` : ""}</span><span style="flex:1"></span><button class="btn">보유 현황 보기 →</button></div></div>` : ""; }
 
   // ── 전체 표 ──
   const mtList = sorted("mtTbl", list);
@@ -13600,7 +13681,7 @@ function renderRoast(){
           <td class="c ${st}">${shelfLabel(m.roast_date, m.bean)}</td>
           <td class="c">${st==="bad"?'<span class="tag bad">초과 — 사용금지·처리</span>':st==="due"?'<span class="tag due">⚠ 금일 사용 필요 / 내일부터 출고 불가</span>':st==="warn"?'<span class="tag warn">임박 — 우선 사용</span>':'<span class="tag ok">여유</span>'}</td>
           <td class="c">${isHeld(m)?`<span class="tag bad">${m.hold_why||"보류"}</span>`:`<button class="btn" onclick="holdBatch('${m.id}')">보류</button>`}</td>
-          <td class="c"><button class="btn" style="color:var(--bad)" onclick="lossBatches(['${m.id}'])" title="잔여 원두를 로스로 처리 — 부적합(재포장) kg 는 유지 가능">로스 처리</button></td></tr>`; }),
+          <td class="c"><button class="btn" style="color:var(--bad)" onclick="lossBatches(['${m.id}'])" title="잔여 원두를 로스로 처리 — 실측한 잔량 · 부적합(재포장) kg 는 남김">로스 처리</button></td></tr>`; }),
       rows.length ? `<td colspan="5" class="c">합 계 · ${rows.length}배치</td><td><b>${fmt(Math.round(rows.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}</b></td><td colspan="5"></td>` : null);
     if (!rows.length) $("shelfTbl").innerHTML = `<tbody><tr><td class="c hint" style="padding:18px">${SHELF_VIEW?`${LBL[SHELF_VIEW]} 배치가 없습니다`:"잔여 배치가 없습니다"}</td></tr></tbody>`; }
 
@@ -13804,16 +13885,19 @@ function renderRoast(){
   const us = DB.usages.filter(u=>u.use_date===D).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   $("useWrap").style.display = us.length ? "" : "none";
   const usLive = us.filter(useLive);
-  tbl("useTbl", ["원두","배치","용도","수량(kg)","메모","기록자",'<span class="fix">취소</span>'],
+  { const liveIds = new Set(usLive.map(u=>u.id)); [...USE_SEL].forEach(id=>{ if (!liveIds.has(id)) USE_SEL.delete(id); });
+    const bar = $("useSelBar"); if (bar) bar.innerHTML = USE_SEL.size
+      ? `<button class="btn danger" id="useSelGo" onclick="delUses([...USE_SEL])">선택한 ${USE_SEL.size}건 취소 · ${fmt(Math.round(usLive.filter(u=>USE_SEL.has(u.id)).reduce((t,u)=>t+Number(u.kg||0),0)*1000)/1000)}kg</button> <button class="btn" onclick="USE_SEL.clear();renderRoast()">선택 해제</button> ` : ""; }
+  tbl("useTbl", [`<input type="checkbox" id="useSelAllBox" title="취소 안 된 기록 전부 고르기" onchange="useSelAll(this.checked)" ${usLive.length && usLive.every(u=>USE_SEL.has(u.id))?"checked":""}>`,"원두","배치","용도","수량(kg)","메모","기록자",'<span class="fix">취소</span>'],
     us.map(u=>{ const X = !useLive(u);
-      return `<tr${X?' style="opacity:.55"':""}><td class="l"><b>${u.bean}</b></td><td class="l">${u.batch_code||"—"}</td>
+      return `<tr class="${USE_SEL.has(u.id)?"selrow":""}"${X?' style="opacity:.55"':""}><td class="c">${X?"":`<input type="checkbox" class="useChk" ${USE_SEL.has(u.id)?"checked":""} onchange="useSel('${u.id}',this.checked)">`}</td><td class="l"><b>${u.bean}</b></td><td class="l">${u.batch_code||"—"}</td>
       <td class="c"><span class="tag ${reasonCls(u.reason)}">${u.reason}</span></td>
       <td><b${X?' style="text-decoration:line-through"':""}>${fmt(u.kg)}</b></td>
       <td class="l">${u.note||"—"}${X?`<br><span class="hint" style="padding:0">취소됨 · ${u.cancel_reason||"사유 없음"} · ${u.cancelled_by_name||"—"}</span>`:""}</td>
       <td class="c">${u.user||"—"} <span class="hint" style="padding:0">${fmtDT(u.at)}</span></td>
       <td class="c fix">${X?'<span class="hint" style="padding:0">취소됨</span>'
         :`<button class="btn danger" onclick="delUse('${u.id}')">취소</button>`}</td></tr>`; }),
-    `<td colspan="3" class="c">합 계 · ${usLive.length}건${us.length!==usLive.length?` (취소 ${us.length-usLive.length}건 제외)`:""}</td>` +
+    `<td colspan="4" class="c">합 계 · ${usLive.length}건${us.length!==usLive.length?` (취소 ${us.length-usLive.length}건 제외)`:""}</td>` +
     `<td>${fmt(usLive.reduce((s,u)=>s+Number(u.kg||0),0))}</td><td colspan="3"></td>`);
 
   const snap = stockAsOf(D).filter(x=>Math.abs(x.kg)>.005)
@@ -15179,6 +15263,47 @@ async function freeBatch(id){
 /* 보류한 배치를 폐기 — 재고에서 빼고 기타사용(폐기)으로 남긴다 */
 /* ★ 2026-11-03 배치 잔량 로스 처리 (Lee "코스트코 작업 뒤 남은 원두 — 로스가 되어야 하는데 남아 있어")
    부적합은 로스가 아니다 — 다시 포장할 원두라 그 배치에 남김 (이물 있는 것만 빼면 그냥 원두) · 나머지만 로스 */
+/* ★ 2026-12-01 로스 처리 때 실측한 잔량은 남긴다 (Lee "내가 있다고 하는거는 실제 실측인데 로스처리가 되더라도 빼줬으면 해")
+   그 배치의 가장 최근 실측 = ① 배치별 실측에 적은 kg ② 생산 완료 창에서 「잔량 보관」으로 적은 잔량 원두
+   실측한 뒤에 생산으로 더 쓴 kg 는 뺀다 (실측 10 → 그 뒤 생산 4 → 6 남김) · 장부 잔여보다 많으면 장부 잔여까지만 */
+function lossKeepOf(m){
+  if (!m) return null; const st = Number(m.stock_kg)||0, T = v => { const t = Date.parse(v||""); return isNaN(t) ? 0 : t; }, c = [];
+  (DB.counts||[]).forEach(x=>{ if (x.mms_id === m.id && x.kg != null && x.kg !== "") c.push({ kg:Number(x.kg)||0, t:T(x.at) || T(x.count_date), src:"배치별 실측", log:null }); });
+  (DB.logs||[]).forEach(l=>{ if (l.leftover_to !== "keep" || !(Number(l.leftover_kg) > 0) || !logLive(l)) return;
+    if (!DB.consumptions.some(k=>k.log_id === l.id && k.mms_id === m.id)) return;
+    c.push({ kg:Number(l.leftover_kg)||0, t:T(l.loss_at) || T(l.created_at), src:"생산 완료 때 적은 잔량", log:l.id }); });
+  if (!c.length) return null;
+  c.sort((a,b)=>b.t - a.t); const x = c[0];
+  const used = Math.round((DB.stock_moves||[]).filter(v=>v.kind === "원두" && v.mms_id === m.id && v.ref_type === "log" && Number(v.qty) < 0 && v.ref_id !== x.log && T(v.at) > x.t)
+    .reduce((t,v)=>t - Number(v.qty), 0)*1000)/1000;
+  const kg = Math.min(st, Math.max(0, Math.round((x.kg - used)*1000)/1000));
+  return { kg, raw:x.kg, used, src:x.src, t:x.t };
+}
+/* ★ 2026-12-01 생산 외 사용 내역 — 여러 건을 골라 한 번에 취소 (Lee "로스 취소도 여러개 선택 할 수 있으면") */
+var USE_SEL = new Set();
+function useSel(id, on){ on ? USE_SEL.add(id) : USE_SEL.delete(id); renderRoast(); }
+function useSelAll(on){ const D = ($("asOf") && $("asOf").value) || today(); DB.usages.filter(u=>u.use_date === D && useLive(u)).forEach(u=> on ? USE_SEL.add(u.id) : USE_SEL.delete(u.id)); renderRoast(); }
+async function delUses(ids){
+  if (!(await requireUser({ ask:"사용 취소" }))) return;
+  const us = (ids||[]).map(id=>DB.usages.find(x=>x.id === id)).filter(u=>u && useLive(u));
+  if (!us.length) return toast("취소할 기록을 고르십시오");
+  const sum = Math.round(us.reduce((t,u)=>t + Number(u.kg||0), 0)*1000)/1000;
+  const by = {}; us.forEach(u=>{ by[u.reason] = (by[u.reason]||0) + 1; });
+  if (!(await ask(`고른 ${us.length}건 · ${fmt(sum)}kg 을 취소하고 재고를 복원합니다.\n(${Object.entries(by).map(([k,n])=>`${k} ${n}건`).join(" · ")})\n\n` +
+      us.slice(0,8).map(u=>`· ${u.batch_code||u.bean} ${fmt(u.kg)}kg`).join("\n") + (us.length > 8 ? `\n… 외 ${us.length-8}건` : "") +
+      `\n\n기록은 삭제하지 않고 "취소" 표시만 남깁니다.`, { title:"여러 건 사용 취소", yes:`${us.length}건 취소하기` }))) return;
+  const why = await askText("취소 사유 (선택 입력 · 고른 기록 전부에 같이 남습니다)", "", "사용 취소");
+  if (why === null) return;
+  try { await autoSnap(`생산 외 사용 ${us.length}건 취소 전`); } catch(e){ console.warn(e); }
+  const busy = setBusy(`취소 중… 0/${us.length}`); let ok = 0, kg = 0; const fail = [];
+  for (const u of us) {
+    const r = await mesUndoUse({ usage_id:u.id, reason:why || null, idem:`uu-${u.id}-${uid()}` });
+    if (r && r.ok !== false) { ok++; kg += Number(u.kg||0); USE_SEL.delete(u.id); }
+    else fail.push(`${u.batch_code||u.bean} ${r?.message||""}`);
+  }
+  busy(); if (sb) await reloadDB({ silent:true }); renderAll();
+  toast(`${ok}건 · ${fmt(Math.round(kg*1000)/1000)}kg 취소 — 재고를 복원했습니다${fail.length?` · 취소 못 함 ${fail.length}: ${fail.slice(0,2).join(", ")}`:""}`);
+}
 var SHELF_SEL = new Set();
 function shelfSel(id, on){ on ? SHELF_SEL.add(id) : SHELF_SEL.delete(id); renderRoast(); }
 function shelfSelAll(on){ const vis = DB.mms.filter(m=>Number(m.stock_kg)>0 && (!SHELF_VIEW || shelfState(m.roast_date, m.bean)===SHELF_VIEW)); vis.forEach(m=> on ? SHELF_SEL.add(m.id) : SHELF_SEL.delete(m.id)); renderRoast(); }
@@ -15187,15 +15312,16 @@ async function lossBatches(ids){
   const ms = ids.map(id=>DB.mms.find(x=>x.id===id)).filter(m=>m && Number(m.stock_kg)>0);
   if (!ms.length) return toast("잔여 원두가 있는 배치가 없습니다");
   const esc = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const keeps = ms.map(m=>{ try { return lossKeepOf(m); } catch(e){ console.warn(e); return null; } });
   const res = await new Promise(done=>{
-    const wrap = document.createElement("div");
+    const wrap = document.createElement("div"); wrap.id = "lbWrap";
     wrap.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px";
     wrap.innerHTML = `<div style="background:var(--card,#fff);border-radius:16px;width:min(820px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)">
       <div style="padding:16px 20px 6px"><div style="font-size:18px;font-weight:800">배치 잔량 로스 처리</div>
-        <div class="hint" style="padding:4px 0 0;line-height:1.6">잔여 원두를 로스로 차감합니다. <b>부적합(재포장 대상 원두)은 로스가 아닙니다</b> — 해당 kg 를 입력하면 배치에 유지하고 나머지만 로스로 처리합니다.</div></div>
-      <div style="overflow:auto;flex:1 1 auto;padding:0 16px 8px"><table style="width:100%"><thead><tr><th>배치</th><th>원두</th><th>로스팅일</th><th>잔여 kg</th><th>부적합(재포장)<br>유지할 kg</th><th>로스 kg</th></tr></thead><tbody>
+        <div class="hint" style="padding:4px 0 0;line-height:1.6">잔여 원두를 로스로 차감합니다. <b>실측한 잔량이 있는 배치는 그만큼 남기고 나머지만 로스</b>로 처리합니다 (남길 kg 칸은 고칠 수 있습니다). 부적합(재포장 대상 원두)도 로스가 아니므로 남길 kg 에 더해 적으십시오.${keeps.some(k=>k) ? ` <b style="color:var(--ok)">실측값이 있는 배치 ${keeps.filter(k=>k).length}개</b>` : ""}</div></div>
+      <div style="overflow:auto;flex:1 1 auto;padding:0 16px 8px"><table style="width:100%"><thead><tr><th>배치</th><th>원두</th><th>로스팅일</th><th>장부 잔여 kg</th><th>남길 kg<br><span style="font-weight:500;font-size:11px">실측 잔량 · 부적합(재포장)</span></th><th>로스 kg</th></tr></thead><tbody>
       ${ms.map((m,i)=>`<tr><td class="c"><b>${batchShort(m)}</b></td><td class="l">${esc(m.bean)}</td><td class="c">${m.roast_date}</td><td>${fmt(m.stock_kg)}</td>
-        <td class="c"><input type="text" inputmode="decimal" class="lbNg" data-i="${i}" value="0" style="width:80px;text-align:right"></td><td class="lbLoss" data-i="${i}" style="color:var(--bad);font-weight:800">${fmt(m.stock_kg)}</td></tr>`).join("")}
+        <td class="c"><input type="text" inputmode="decimal" class="lbNg" data-i="${i}" value="${keeps[i] ? keeps[i].kg : 0}" style="width:80px;text-align:right${keeps[i] ? ";border-color:var(--ok);font-weight:800" : ""}">${keeps[i] ? `<div class="hint lbKeepHint" style="padding:2px 0 0;font-size:11px;white-space:nowrap">${keeps[i].src} ${fmt(keeps[i].raw)}kg${keeps[i].t ? ` · ${fmtDT(new Date(keeps[i].t).toISOString())}` : ""}${keeps[i].used > 0 ? `<br>그 뒤 생산 사용 −${fmt(keeps[i].used)}kg` : ""}</div>` : ""}</td><td class="lbLoss" data-i="${i}" style="color:var(--bad);font-weight:800">${fmt(m.stock_kg)}</td></tr>`).join("")}
       </tbody><tfoot><tr><td colspan="3" class="c">합 계 · ${ms.length}배치</td><td><b>${fmt(Math.round(ms.reduce((t,m)=>t+Number(m.stock_kg||0),0)*1000)/1000)}</b></td><td id="lbNgSum"></td><td id="lbLossSum" style="color:var(--bad);font-weight:800"></td></tr></tfoot></table></div>
       <div style="padding:6px 20px 0"><input type="text" id="lbNote" placeholder="메모 (예: 코스트코 작업 후 자투리 · 잔량 이월 설정 전)" style="width:100%;height:36px"></div>
       <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="lbNo">닫기</button><button class="btn danger" id="lbGo">로스 처리</button></div></div>`;
@@ -15217,7 +15343,7 @@ async function lossBatches(ids){
   const busy = setBusy("로스 처리 중…"); let ok = 0, kg = 0; const fail = [];
   for (const x of res.out) {
     if (!(x.loss > 0)) continue;
-    const note = [res.note || "배치 잔량 로스", x.ng > 0 ? `부적합(재포장) ${fmt(x.ng)}kg 유지` : ""].filter(Boolean).join(" · ");
+    const note = [res.note || "배치 잔량 로스", x.ng > 0 ? `${fmt(x.ng)}kg 남김 (실측·부적합)` : ""].filter(Boolean).join(" · ");
     const r = await mesLossBatch({ mms_id:x.m.id, kg:x.loss, note, idem:`lb-${x.m.id}-${uid()}` });
     if (r && r.ok !== false) { ok++; kg += x.loss; SHELF_SEL.delete(x.m.id); }
     else fail.push(`${batchShort(x.m)} ${r?.message||""}`);
@@ -17785,7 +17911,7 @@ async function requireUser(opt){
   if (opt && opt.ask && ASK_SKIP > 0 && CURRENT_USER) return true;      // ★ 2026-11-22 방금 고른 작업자로 이어서 하는 처리(보류 입고의 보류 등)는 다시 묻지 않는다
   if (opt && opt.ask) {
     const qcSide = st === "qc" || st === "ship" || opt.station === "qc";
-    const who = await pickWho({ title:`작업자 선택 — ${opt.ask}`, station: (qcSide && opt.station !== "work") ? "qc" : "work", label:"작업자", yes:"다음", hint:"작업자를 선택하십시오", sub:opt.sub || "" });
+    const who = await pickWho({ title:`작업자 선택 — ${opt.ask}`, station: ["ship","grind"].includes(opt.station) ? opt.station : (!opt.station && st === "grind") ? "grind" : (qcSide && opt.station !== "work") ? "qc" : "work", label:"작업자", yes:"다음", hint:"작업자를 선택하십시오", sub:opt.sub || "" });
     if (!who) return false;
     CURRENT_USER = who; return true;
   }
@@ -17796,7 +17922,7 @@ async function requireUser(opt){
       if (LOGIN_USER?.name) { CURRENT_USER = LOGIN_USER.name; return true; }
       if (CURRENT_USER) return true; }
     const names = stationWorkers(st).map(w=>w.name);
-    if (!names.length) { await ask(`${STATION_SCREENS[st]} 에 선택 가능한 작업자가 없습니다.\n\n기준정보 › 작업자에서 업무 역할을 ${st==="work"?"\"현장 작업자\" 또는 \"현장 관리자\"":st==="ship"?"\"검수·출고\" 또는 \"출고팀\"":"\"검수·출고\""} 로 지정하거나, 파트에서 ${st==="work"?"자동 · 수동 · 분쇄":st==="ship"?"출고":"검수"}를 켜십시오.`, { title:"작업자 선택", yes:"확인", only:true }); return false; }
+    if (!names.length) { await ask(`${STATION_SCREENS[st]} 에 선택 가능한 작업자가 없습니다.\n\n기준정보 › 작업자에서 업무 역할을 ${st==="work"?"\"현장 작업자\" 또는 \"현장 관리자\"":st==="ship"?"\"검수·출고\" 또는 \"출고팀\"":"\"검수·출고\""} 로 지정하거나, 파트에서 ${st==="work"?"자동 · 수동":st==="ship"?"출고":"검수"}를 켜십시오.`, { title:"작업자 선택", yes:"확인", only:true }); return false; }
     const pick = await ask(`${STATION_SCREENS[st]} — 작업자 선택`, { title:"작업자 선택", choices:[ ...names.map(n=>({ label:n, v:n, cls: n===CURRENT_USER ? "primary" : "" })), { label:"취소", v:null } ] });
     if (!pick) return false;
     setStationWho(st, pick); return true;
@@ -25873,6 +25999,71 @@ function wkgCardHTML(G){
   </div>`;
 }
 /* 설비 줄의 카드 — 수동 설비는 묶음 카드로 바꿔 끼운다 */
+/* ══ ★ 2026-12-01 현장 작업 — 생산 중 맨 위 · 다음 예정 5개 · 목차처럼 묶기 · 원두 없는 것은 맨 아래 접기
+   (Lee "원두 없으면 밑으로 · 있으면 위로 / 목차처럼 1kg · 쇼콜라 이런 식으로 / 생산중이면 위로 · 다음 예정 5개까지 / 본인들이 마음껏 세팅 · 다수로 선택")
+   그의 답: 다수 선택 = 다음 예정을 여러 개 · 설정은 전부 같이(모든 기기) · 다음 예정 = 자동 + 직접 바꾸기 · 원두 없음 = 맨 아래에 모아 접기
+   · 설비 칸마다: ① 생산 중 ② 다음 예정(작업 순서대로 원두 있는 대기 5개 — 카드의 [＋ 다음 예정]으로 직접 고르면 그 목록이 우선, [자동으로]로 되돌림)
+     ③ 대기 — 묶기(안 묶음 / 중량별 / 원두별) 머리글 아래 작업 순서대로 ④ 원두 없음(입고 전) — 접힌 한 줄, 입고되면 저절로 ③으로
+   · 수동의 묶음 카드(한 원두 · 여러 중량)는 쪼개지 않는다 — 한 중량이라도 생산 중이면 통째로 ①, 중량별 묶기에서는 「묶음 (여러 중량)」 머리글 아래
+   · 저장: 공용 설정 work_view = { group, next:{ "날짜|설비":[지시 id…] } } — 현장 계정도 바꿀 수 있게 서버 104_work_view.sql ══ */
+const WKV_KEY = "work_view", WKV_GROUPS = [["none","안 묶음"],["spec","중량별"],["bean","원두별"]], WKV_MAX = 5;
+const wkvCfg = () => { const v = SETTINGS[WKV_KEY] || {}; return { group: WKV_GROUPS.some(x=>x[0] === v.group) ? v.group : "spec", next: v.next && typeof v.next === "object" ? v.next : {} }; };
+const wkvCan = () => can("work") || can("plan");
+const wkvKey = (d, mach) => `${d}|${mach||""}`;
+let WKV_CTX = {}, WKV_NONE_OPEN = new Set();
+async function wkvSave(patch){ const c = wkvCfg(), T = addDaysStr(today(), -1), next = {};
+  Object.entries(Object.assign({}, c.next, patch.next || {})).forEach(([k, ids])=>{ if (String(k).slice(0,10) >= T && Array.isArray(ids)) next[k] = ids.slice(0, WKV_MAX); });      // 지난 날짜 것은 버린다 · 빈 목록 = 직접 비워 둔 것
+  Object.keys(patch.drop || {}).forEach(k=>delete next[k]);
+  const val = { group: patch.group || c.group, next, by:CURRENT_USER || LOGIN_USER?.name || "", at:nowISO() };
+  SETTINGS[WKV_KEY] = val; renderWork();
+  const r = await saveSetting(WKV_KEY, val); if (r && r.ok === false) toast("보기 설정을 저장하지 못했습니다 — " + (r.message || "서버에 104_work_view.sql 실행이 필요할 수 있습니다"));
+  return r; }
+function wkvSetGroup(g){ if (!wkvCan()) return toast("현장 · 계획 권한이 있는 계정만 바꿀 수 있습니다"); if (wkvCfg().group === g) return; logAudit("현장 작업 묶기", "", (WKV_GROUPS.find(x=>x[0] === g)||[])[1] || g); return wkvSave({ group:g }); }
+/* 카드의 [＋ 다음 예정] — 여러 장을 차례로 눌러 고른다 · 처음 누르면 지금 자동 목록에서 시작 */
+function wkvToggle(key, id){ if (!wkvCan()) return toast("현장 · 계획 권한이 있는 계정만 바꿀 수 있습니다");
+  const cur = (WKV_CTX[key] || {}).ids || [], has = cur.includes(id);
+  if (!has && cur.length >= WKV_MAX) return toast(`다음 예정은 ${WKV_MAX}개까지입니다 — 하나를 빼고 넣으십시오`);
+  return wkvSave({ next:{ [key]: has ? cur.filter(x=>x !== id) : [...cur, id] } }); }
+function wkvAuto(key){ if (!wkvCan()) return; return wkvSave({ drop:{ [key]:1 } }); }
+function wkvGo(id){ const el = document.querySelector(`#wkCards [data-co="${id}"]`); if (!el) return; const dt = el.closest("details"); if (dt && !dt.open) dt.open = true;
+  el.scrollIntoView({ behavior:"smooth", block:"center" }); el.classList.add("wkFlash"); setTimeout(()=>el.classList.remove("wkFlash"), 1400); }
+function wkvNoneToggle(el){ const k = el.dataset.k; el.open ? WKV_NONE_OPEN.add(k) : WKV_NONE_OPEN.delete(k); }
+function wkViewBarHTML(){ const c = wkvCfg(), ed = wkvCan();
+  return `<div class="wkViewBar" id="wkViewBar"><span class="lb">묶기</span>${WKV_GROUPS.map(([k, t])=>`<button class="btn ${c.group === k ? "primary" : ""}" data-wkg="${k}" style="height:34px" ${ed ? "" : "disabled"} onclick="wkvSetGroup('${k}')">${t}</button>`).join("")}
+    <span class="hint" style="padding:0 0 0 6px">생산 중 → 다음 예정 → 대기(원두 있는 것) → 원두 없음 순 · 묶기와 다음 예정은 모든 기기에 같이 적용됩니다</span></div>`; }
+function wkSections(g, card, d){
+  const c = wkvCfg(), key = wkvKey(d, g.name), bundle = {}, one = {};      // bundle = 같은 칸에 같이 두는 묶음(따로 보기 포함) · one = 한 카드로 합쳐진 묶음
+  if (machKind(g.name) === "수동") wkgGroups(g.items).forEach(G=>G.items.forEach(o=>{ bundle[o.id] = G; if (!WKG_SPLIT.has(G.key)) one[o.id] = G; }));
+  const noBean = o => { try { return !!ordReady(o).beanNone; } catch(_){ return false; } };
+  const secOf = o => { const G = bundle[o.id], xs = G ? G.items : [o];
+    if (xs.some(x=>x.status === "생산중")) return "run"; if (xs.every(noBean)) return "none"; return "wait"; };
+  const run = [], wait = [], none = []; g.items.forEach(o=>{ const k = secOf(o); (k === "run" ? run : k === "none" ? none : wait).push(o); });
+  /* 다음 예정 — 직접 고른 목록이 있으면 그것(아직 대기 · 원두 있는 것만), 없으면 작업 순서대로 5개 */
+  const cand = wait.filter(o=>o.status === "대기" && !noBean(o)), manual = Array.isArray(c.next[key]);
+  const ids = manual ? c.next[key].filter(id=>cand.some(o=>o.id === id)).slice(0, WKV_MAX) : cand.slice(0, WKV_MAX).map(o=>o.id);
+  WKV_CTX[key] = { ids, manual }; const noOf = id => ids.indexOf(id) + 1, K = key.replace(/'/g, "\\'");
+  const ed = wkvCan(), card2 = !ed ? card : o => { const h = card(o); if (o.status !== "대기" || one[o.id] || !cand.includes(o)) return h; const n = noOf(o.id);
+    return h.replace(/<\/div>\s*$/, `<div class="btns sm wkNextB" style="padding-top:0"><button class="${n ? "on" : ""}" onclick="event.stopPropagation();wkvToggle('${K}','${o.id}')" title="다음에 포장할 원두로 표시합니다 — 여러 장을 차례로 눌러 5개까지">${n ? `✓ 다음 예정 ${n}번 — 빼기` : "＋ 다음 예정"}</button></div></div>`); };
+  const cards = (items) => `<div class="wcards">${wkgCards({ name:g.name, items }, card2)}</div>`;
+  let h = "";
+  if (run.length) h += `<div class="wkSecH" data-sec="run">생산 중 <span class="tag ok">${run.filter(o=>o.status === "생산중").length}건</span></div>` + cards(run);
+  if (ids.length || manual) h += `<div class="wkNext" data-next="${xh(key)}"><div class="wkNextH">다음 예정 <span class="tag">${ids.length} / ${WKV_MAX}</span>
+      <span class="hint" style="padding:0;font-weight:500">다음에 포장할 원두 — 미리 준비하십시오 · ${manual ? "직접 고른 목록" : "작업 순서대로 자동"}${ed ? " · 카드의 [＋ 다음 예정]으로 바꿉니다" : ""}</span><span style="flex:1"></span>
+      ${manual && ed ? `<button class="btn" style="height:30px" onclick="wkvAuto('${K}')" title="직접 고른 목록을 지우고 작업 순서대로 다시 채웁니다">자동으로</button>` : ""}</div>
+    ${ids.length ? `<div class="wkNextL">${ids.map((id, i)=>{ const o = cand.find(x=>x.id === id), p = prodById(o.product_id), m = ordBatchMms(o);
+      return `<div class="wkNx" data-nx="${id}" onclick="wkvGo('${id}')" title="눌러서 그 카드로 이동"><span class="no">${i+1}</span><b>${xh(p?.bean || p?.name || o.product_name || "")} ${specLabel(specOf(o))}</b>
+        ${manual && ed ? `<button class="x" onclick="event.stopPropagation();wkvToggle('${K}','${id}')" title="다음 예정에서 빼기">✕</button>` : ""}
+        <div class="m">${o.serial ? `${xh(o.serial)} · ` : ""}${fmt(ordPlan(o))}개${m ? ` · 원두 ${fmt(m.stock_kg)}kg` : ""}</div></div>`; }).join("")}</div>`
+      : `<div class="hint" style="padding:2px 0">고른 것이 없습니다 — 카드의 [＋ 다음 예정]을 누르거나 [자동으로]</div>`}</div>`;
+  if (wait.length) {
+    if (c.group === "none") h += (run.length || ids.length ? `<div class="wkSecH" data-sec="wait">대기 <span class="tag">${wait.length}건</span></div>` : "") + cards(wait);
+    else { const gs = []; const idx = {};
+      wait.forEach(o=>{ const p = prodById(o.product_id), k = c.group === "bean" ? (p?.bean || "원두 미지정") : bundle[o.id] ? "묶음 (여러 중량)" : specLabel(specOf(o));
+        if (!(k in idx)) { idx[k] = gs.length; gs.push({ k, items:[] }); } gs[idx[k]].items.push(o); });
+      h += gs.map(x=>`<div class="wkGrpH" data-grp="${xh(x.k)}">${xh(x.k)} <span>${x.items.length}건 · ${fmt(x.items.reduce((t,o)=>t + ordPlan(o), 0))}개</span></div>` + cards(x.items)).join(""); } }
+  if (none.length) h += `<details class="wkNone" data-k="${xh(key)}" ${WKV_NONE_OPEN.has(key) ? "open" : ""} ontoggle="wkvNoneToggle(this)"><summary>원두 없음 (입고 전) ${none.length}건 · ${fmt(none.reduce((t,o)=>t + ordPlan(o), 0))}개 <span style="font-weight:500">— 눌러서 펼치기 · 원두가 입고되면 자동으로 위로 올라옵니다</span></summary>${cards(none)}</details>`;
+  return h || `<div class="wcards"></div>`;
+}
 function wkgCards(g, card){
   if (machKind(g.name) !== "수동") return g.items.map(card).join("");
   const Gs = wkgGroups(g.items), of = {}; Gs.forEach(G=>G.items.forEach(o=>{ of[o.id] = G; }));
@@ -26277,7 +26468,8 @@ function renderWork(){
           <div class="meta">⏳ 검수 대기 · 완료 ${dtFull(o.done_at)}${o.done_by?` · ${o.done_by}`:""}${qcFlow(o)==="재검수 대기"?` · <span class="warn">재검수</span>`:""}</div>
         </div>`; }).join("")}</div></div>`;
   /* ★ 2026-11-13 [검수 대기] 칸을 위로 (Lee "대기 열은 위로 올라 왔으면") — 순서: 수량 다름(빨강) → 검수 대기 → 반려 → 기계별 할 일 */
-  patchHTML($("wkCards"), (wkCh === "코스트코" || (!wkCh && cWaitN) ? costcoStockPanel() : "") + qFlagPanel() + qWaitPanel() + rejPanelF() + (shown.length ? shown.map(g=>{
+  WKV_CTX = {};
+  patchHTML($("wkCards"), (wkCh === "코스트코" || (!wkCh && cWaitN) ? costcoStockPanel() : "") + qFlagPanel() + qWaitPanel() + rejPanelF() + (shown.length ? wkViewBarHTML() : "") + (shown.length ? shown.map(g=>{
     const m   = DB.machines.find(x=>x.name===g.name);
     const ea  = g.items.reduce((t,o)=>t+ordPlan(o),0);
     const madeEa = g.items.reduce((t,o)=>t+Number(o.qty_done||0),0);
@@ -26302,7 +26494,7 @@ function renderWork(){
           bund?` · 라벨 <b>${bund}</b>묶음`:""}${
           lack.length?` · <span class="bad">라벨 부족 ${lack.length}건</span>`:""}</span>
       </div>
-      <div class="wcards">${wkgCards(g, card)}</div>
+      ${wkSections(g, card, d)}
     </div>`;
   }).join("")
     : (wkMach === "반려" ? "" : `<div class="wempty">${fq
@@ -28752,7 +28944,7 @@ function beanNoteHTML(d, where){
   if (where === "plan") { const inf = planBatches.info || { expired:[] };
     if ((inf.held||[]).length) out.push(`<div class="bn fix">다른 날짜의 지시가 잡고 있는 원두 ${fmt(Math.round(inf.held.reduce((t,x)=>t+x.kg,0)*100)/100)}kg — 이 계획에서는 쓰지 않습니다 : ${inf.held.slice(0,8).map(x=>`${x.m.bean} ${batchShort(x.m)} ${fmt(Math.round(x.kg*100)/100)}kg(${x.n}건)`).join(" · ")}${inf.held.length>8?" …":""}</div>`);
     if (inf.expired.length) out.push(`<div class="bn exp">상미기한 초과 ${inf.expired.length}배치 · ${fmt(Math.round(inf.expired.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}kg — 자동 배정에서 제외했습니다 : ${inf.expired.slice(0,10).map(m=>`${m.bean} ${batchShort(m)} ${fmt(m.stock_kg)}kg`).join(" · ")}${inf.expired.length>10?" …":""}</div>`); }
-  if (d === today()) { try { const y = yardNoteHTML(true); if (y) out.push(y); } catch(_){ errQuiet(_); } }
+  if (d === today() && where !== "work") { try { const y = yardNoteHTML(true); if (y) out.push(y); } catch(_){ errQuiet(_); } }      // ★ 2026-12-01 현장 작업에서는 CFE 완제품 출고 알림을 뺀다 (Lee "완제품 출고에는 여기에 안떠도 되니깐 빼자") — 출고 화면 · 마감에는 그대로
   return out.length ? `<div class="beanNote">${out.join("")}</div>` : "";
 }
 /* 그날 원두 일 마감 대상 — rel 배정 해제(일반 · 대기 · 아직 시작 안 함) / run 일반 생산 중(그대로) / keep 채널 지정(그대로 · 내일 표시) / costco */
