@@ -697,6 +697,16 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .kinfo b{font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums;}
   .kinfo b.bad{color:var(--bad);}
   /* ★ 2026-12-01 일련번호 · 제조일자는 다른 글자보다 크게 · 눈에 띄는 색으로 (Lee) — 현장 작업 · 검수 카드 */
+  .qclG{display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;}
+  .qclM{border:1px solid var(--line-2); border-radius:10px; padding:8px 10px; min-width:0;}
+  .qclH{display:flex; align-items:baseline; gap:6px; margin-bottom:6px; font-size:14px;}
+  .qclT{font-size:11.5px; font-weight:700; color:var(--ink-3,#667); margin:8px 0 2px;}
+  .qclE{font-size:12px; color:var(--ink-3,#889); padding:3px 0;}
+  .qclI{display:flex; gap:8px; align-items:center; padding:5px 6px; border-radius:8px;}
+  .qclI.run{background:rgba(22,163,74,.10); border:1px solid rgba(22,163,74,.35); margin-bottom:2px;}
+  .qclI .qclNo{flex:none; width:20px; height:20px; border-radius:50%; background:var(--line-2); font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;}
+  .qclI .qclN{font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .qclI .qclS{font-size:12px; color:var(--ink-2,#556); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .kinfo b.kbig, .wc b.kbig, .qc-card b.kbig, b.kbig{font-size:19px; font-weight:900; color:#1d4ed8; letter-spacing:.2px; line-height:1.15;}
   .kinfo b.kbig.bad{color:var(--bad);}
   html[data-theme="dark"] b.kbig{color:#ffd54a;}
@@ -2296,6 +2306,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     <div class="subtabs" id="qcSw" style="margin:-4px 0 12px"></div>
     <div class="findbar" id="qcFindBar"><span class="fi">🔍</span><input type="search" id="qcFind" data-live="1" placeholder="품목 · 원두 · 일련번호 검색 — 초성(ㅇㅅㅅ)도 됩니다" autocomplete="off" enterkeyhint="search" oninput="setScrFind('qc', this.value)"><button class="btn" id="qcFindX" style="display:none" onclick="setScrFind('qc', '', true)">지우기</button><span class="fn" id="qcFindN"></span></div>
     <div id="qcPqv"></div>
+    <div id="qcLine"></div>
     <div class="panel" id="qcRun" style="display:none;margin-bottom:14px;border:2px solid var(--accent)"></div>
     <div id="qcCards" class="wcards"></div>
   </div>
@@ -8902,6 +8913,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-02", "검수 — 설비별 생산 현황 (생산 중 · 다음 예정)", "검수 화면 위쪽에 「설비별 생산 현황」이 생겼습니다 — 설비마다 지금 생산 중인 것과 다음에 만들 것(3개 또는 5개)을 일련번호와 함께 보여 줍니다 · 다음 예정은 현장 작업에서 정한 순서 그대로입니다 · 보기만 하는 칸이고, 머리줄을 누르면 접힙니다 (접어도 생산 중 건수와 원두 이름은 보임) · 접기와 3개/5개는 기기마다 기억합니다"],
   ["2026-12-02", "재고 실사 — [엑셀 붙여넣기]를 위쪽 줄로", "재고 실사(CFE 완제품 · 부자재)의 붙여넣기는 [도구 ▾] 안에 있어 잘 보이지 않았습니다 — 위쪽 줄에 [엑셀 붙여넣기]로 꺼냈습니다 · 엑셀에서 코드(또는 품목명)와 수량 열을 복사해 붙이면 「실제」 칸에 들어가고, 확인한 뒤 [반영]을 눌러야 장부가 바뀝니다 · 제조일자 열이 있으면 제조일자별로 들어갑니다"],
   ["2026-12-02", "이카가 아닌 품목이 이카로 잡히던 것", "작업지시를 [수기추가] · 엑셀로 올릴 때 설비를 따로 적지 않으면 설비 목록의 첫 줄이 그대로 들어가, 100g · 싱글 같은 품목도 이카로 잡혔습니다 — 이제 품목에 맞는 설비만 들어갑니다 (이카전용 품목 → 이카 설비 · 그 밖의 품목 → 이카가 아닌 설비 · 맞는 설비가 없으면 비워 둠) · 생산계획 자동 배분도 이름에 이카 · ICA 가 들어간 설비는 「이카전용」 체크가 빠져 있어도 이카 설비로 봅니다 · 서버 111_order_default_machine.sql 을 같이 실행해야 합니다 · 이미 이카로 잡힌 지시는 카드의 [설비 이동]으로 옮기십시오"],
   ["2026-12-01", "출고팀 화면 — 다른 화면이 전부 보이던 것 · CFE 완제품 실사 작업자는 출고 파트", "메뉴의 [다른 화면 (보기)]를 한 번 펼치면 그 기기에서 계속 펼쳐진 채로 남아, 출고팀이나 [이 사람 화면]으로 볼 때 모든 화면이 보였습니다 — 이제 새로 열거나 역할이 바뀌면 접힌 채로 시작합니다 (출고팀 = 출고 · 재고 실사 · 마감 · 문의) · 재고 실사의 CFE 완제품을 [반영]할 때 작업자 선택 창에 현장(자동 · 수동) 대신 출고 파트 사람이 나옵니다"],
@@ -26940,7 +26952,40 @@ function setQcView(v){ QC_VIEW = v; renderQc(); }
 /* ★ 2026-11-17 검수에도 채널 칸 — 코스트코 · 컬리 · 네이버 · 기타 (Lee "검수에서도 코스트코 컬리 네이버 기타 이런게 따로 있어야") · 지시의 출고처 기준 */
 let qcCh = "";                         // 기억하지 않는다 — 다시 열면 항상 [전체] (다른 채널 건을 놓치지 않게)
 function setQcCh(c){ qcCh = (qcCh === c ? "" : c); renderQc(); }
+/* ★ 2026-12-02 검수 화면 — 설비별 생산 중 · 다음 예정 (Lee "검수에서도 생산중 그리고 생산 예정으로 기기별로 볼 수 있는게 있으면 · 기기별로 3~5개 · 접을 수 있게")
+   보기만 한다 (누를 것 없음) · 오늘 지시 기준 · 다음 예정 = 현장 작업에서 직접 고른 목록이 있으면 그 순서, 없으면 작업 순서대로 (원두 없는 것은 뺀다 — 현장 작업과 같은 기준)
+   접기 · 3개/5개는 이 기기에 남는다 · 접어도 머리줄에 "생산 중 N건"은 보인다 */
+const QCL_KEY = "momos.qc.line";
+const qclCfg = () => { try { const v = JSON.parse(localStorage.getItem(QCL_KEY) || "{}"); return { open: v.open !== false, n: v.n === 3 ? 3 : 5 }; } catch(_){ return { open:true, n:5 }; } };
+function qclSet(p){ try { localStorage.setItem(QCL_KEY, JSON.stringify({ ...qclCfg(), ...p })); } catch(_){ errQuiet(_); } renderQc(); }
+function qclData(){
+  const d = today(), c = wkvCfg(), N = qclCfg().n;
+  const all = ordsOf(d).filter(o=>stIdx(o) < 2 && !qcState(o).rejected && !swHide(o));
+  const names = [...DB.machines.filter(m=>m.active !== false).map(m=>m.name), ...new Set(all.map(o=>o.machine || "").filter(n=>!DB.machines.some(m=>m.name === n)))];
+  const noBean = o => { try { return !!ordReady(o).beanNone; } catch(_){ return false; } };
+  return names.map(name=>{ const items = all.filter(o=>(o.machine || "") === name).sort(byPriority);
+    const run = items.filter(o=>o.status === "생산중"), cand = items.filter(o=>o.status === "대기" && !noBean(o));
+    const man = c.next[wkvKey(d, name)], picked = Array.isArray(man) ? man.map(id=>cand.find(o=>o.id === id)).filter(Boolean) : null;
+    const next = (picked && picked.length ? picked.concat(cand.filter(o=>!picked.includes(o))) : cand);
+    return { name, run, next: next.slice(0, N), more: Math.max(0, next.length - N), wait: items.filter(o=>o.status === "대기").length }; }).filter(g=>g.run.length || g.next.length);
+}
+function qcLineHTML(){
+  const G = qclData(); if (!G.length) return "";
+  const c = qclCfg(), runN = G.reduce((t,g)=>t + g.run.length, 0);
+  const item = (o, run, i) => { const p = prodById(o.product_id), nm = `${p?.bean || p?.name || o.product_name || ""} ${specLabel(specOf(o))}`.trim(), g = isGround(p?.grind) ? ` <span class="tag warn" style="font-size:10.5px">${xh(p.grind)}</span>` : "";
+    return `<div class="qclI ${run ? "run" : ""}" data-id="${o.id}">${run ? `<span class="tag ok" style="font-size:10.5px">생산 중</span>` : `<span class="qclNo">${i + 1}</span>`}
+      <div style="min-width:0"><div class="qclN">${xh(nm)}${g}</div><div class="qclS"><b class="kbig" style="font-size:15px">${xh(o.serial || "일련번호 없음")}</b> · ${run ? `${fmt(o.qty_done || 0)} / ` : ""}${fmt(ordPlan(o))}개${o.started_by && run ? ` · ${xh(o.started_by)}` : ""}</div></div></div>`; };
+  return `<div class="panel" id="qclPanel" style="margin-bottom:14px"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer" onclick="if(!event.target.closest('button'))qclSet({open:${c.open ? "false" : "true"}})" title="눌러서 ${c.open ? "접기" : "펼치기"}">
+      <span style="display:inline-block;width:14px">${c.open ? "▾" : "▸"}</span>설비별 생산 현황 <span class="tag ${runN ? "ok" : ""}">생산 중 ${runN}건</span>
+      ${c.open ? `<span class="hint" style="padding:0;font-weight:500">지금 만드는 것과 다음에 만들 것 — 보기만 합니다</span>` : `<span class="hint" style="padding:0;font-weight:500">${G.filter(g=>g.run.length).map(g=>`${xh(g.name || "설비 미지정")}: ${g.run.map(o=>xh(prodById(o.product_id)?.bean || o.product_name || "")).join(" · ")}`).join(" / ") || "펼치면 설비별 다음 예정이 보입니다"}</span>`}
+      <span style="flex:1"></span>${c.open ? `<span class="seg" style="display:inline-flex;gap:4px">${[3,5].map(n=>`<button class="btn ${c.n === n ? "primary" : ""}" style="height:30px;padding:0 10px" onclick="qclSet({n:${n}})" title="설비마다 다음 예정을 ${n}개까지">${n}개</button>`).join("")}</span>` : ""}
+      <button class="btn" style="height:30px" onclick="qclSet({open:${c.open ? "false" : "true"}})">${c.open ? "접기" : "펼치기"}</button></div>
+    ${c.open ? `<div class="panel-b qclG">${G.map(g=>`<div class="qclM"><div class="qclH"><b>${xh(g.name || "설비 미지정")}</b> <span class="hint" style="padding:0;font-size:11.5px">대기 ${g.wait}건</span></div>
+        ${g.run.length ? g.run.map(o=>item(o, true, 0)).join("") : `<div class="qclE">생산 중인 것 없음</div>`}
+        ${g.next.length ? `<div class="qclT">다음 예정</div>` + g.next.map((o, i)=>item(o, false, i)).join("") + (g.more ? `<div class="qclE">… 외 ${g.more}건</div>` : "") : ""}</div>`).join("")}</div>` : ""}</div>`;
+}
 function renderQc(){
+  try { const el = $("qcLine"); if (el) { const h = qcLineHTML(); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } } } catch(_){ errQuiet(_); }
   /* ★ 2026-11-15 날짜별로 나눠 보기 (Lee "날짜 지난 … 계속 떠있네 · 구분이 되어 있으면 좋을 거 같은데 날짜 별로")
        검수 대기는 날짜가 지나도 검수할 때까지 남는다 — 밀린 것(오래된 날짜)을 맨 위에, 오늘 것은 그 아래에 · 날짜별 제목과 "N일 지남" */
   try { const pv = $("qcPqv"); if (pv) { const h = pqvPanelHTML(); if (pv.dataset.h !== h) { pv.innerHTML = h; pv.dataset.h = h; } } } catch(_){ errQuiet(_); }      // ★ 2026-12-01 부적합 조치 확인 대기 — 검수 화면 맨 위
