@@ -2372,6 +2372,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     <div class="panel" id="grindWorkP">
       <div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">분쇄 작업 <span id="grindWorkSum"></span><span class="r" id="grindWorkTools" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"></span></div>
       <div class="grdbar" id="grindRoundBar"></div>
+      <div id="grindUns" style="padding:12px 14px 0"></div>
       <div id="grindWork" style="padding:12px 14px 14px"></div>
     </div>
     <div class="panel">
@@ -8913,6 +8914,8 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-02", "미실링 요청 — 분쇄에서 현장으로", "분쇄 화면 「미실링」 칸의 [＋ 미실링 요청]을 누르면, 오늘 생산 전 · 생산 중인 홀빈 지시 목록에서 지시를 골라 수량을 적어 요청합니다 (품목마다 오늘 분쇄 전 수량이 버튼으로 보이고, 누르면 그 수량이 들어감) · 현장 작업 카드에 「분쇄 요청 — 미실링 N개」가 뜨고, [생산 완료] 창의 미실링 칸에 그 수량이 미리 들어갑니다 (현장이 고칠 수 있음) · 요청한 것은 분쇄 화면에 「요청함 · 생산 완료 대기」로 보이고 [요청 취소] 가능 · 보낸 수량이 요청과 다르면 받을 것 목록에 요청 수량이 같이 표시됩니다"],
+  ["2026-12-02", "미실링(분쇄용) — 현장이 적고 · 검수가 알고 · 분쇄가 받음", "실링하지 않고 분쇄로 바로 보내는 원두를 전산에 남깁니다. ① 현장 작업 [생산 완료] 창에 「그중 미실링 (분쇄용)」 칸 — 양품 수량 안에서 분쇄로 보내는 수량을 적습니다 (없으면 0) ② 검수 카드에 「미실링 N개는 분쇄로 갔습니다 — 확인할 실링 제품은 M개」가 뜨고, 실제 확인수량 칸은 실링분만 적습니다 (미실링을 더해 생산 수량과 맞으면 그대로 검수 완료 · 다르면 전처럼 수량 확인) ③ 분쇄 화면 맨 위 「미실링 받을 것」 — 받은 수량을 확인하고 [받음]을 누르면 그 일련번호가 그날 그 품목의 분쇄 줄에 자동으로 들어갑니다 (분쇄 메뉴 숫자에도 포함 · [받음 취소] 가능) ④ 생산 수량 · 완제품 재고 · 출고장 입고 수량은 전과 같습니다 — 분쇄분은 분쇄 · 재포장되어 같은 품목으로 돌아오기 때문입니다 · 서버 112_unsealed.sql 을 같이 실행해야 현장 · 검수 계정에서 저장됩니다"],
   ["2026-12-02", "검수 — 설비별 생산 현황 (생산 중 · 다음 예정)", "검수 화면 위쪽에 「설비별 생산 현황」이 생겼습니다 — 설비마다 지금 생산 중인 것과 다음에 만들 것(3개 또는 5개)을 일련번호와 함께 보여 줍니다 · 다음 예정은 현장 작업에서 정한 순서 그대로입니다 · 보기만 하는 칸이고, 머리줄을 누르면 접힙니다 (접어도 생산 중 건수와 원두 이름은 보임) · 접기와 3개/5개는 기기마다 기억합니다"],
   ["2026-12-02", "재고 실사 — [엑셀 붙여넣기]를 위쪽 줄로", "재고 실사(CFE 완제품 · 부자재)의 붙여넣기는 [도구 ▾] 안에 있어 잘 보이지 않았습니다 — 위쪽 줄에 [엑셀 붙여넣기]로 꺼냈습니다 · 엑셀에서 코드(또는 품목명)와 수량 열을 복사해 붙이면 「실제」 칸에 들어가고, 확인한 뒤 [반영]을 눌러야 장부가 바뀝니다 · 제조일자 열이 있으면 제조일자별로 들어갑니다"],
   ["2026-12-02", "이카가 아닌 품목이 이카로 잡히던 것", "작업지시를 [수기추가] · 엑셀로 올릴 때 설비를 따로 적지 않으면 설비 목록의 첫 줄이 그대로 들어가, 100g · 싱글 같은 품목도 이카로 잡혔습니다 — 이제 품목에 맞는 설비만 들어갑니다 (이카전용 품목 → 이카 설비 · 그 밖의 품목 → 이카가 아닌 설비 · 맞는 설비가 없으면 비워 둠) · 생산계획 자동 배분도 이름에 이카 · ICA 가 들어간 설비는 「이카전용」 체크가 빠져 있어도 이카 설비로 봅니다 · 서버 111_order_default_machine.sql 을 같이 실행해야 합니다 · 이미 이카로 잡힌 지시는 카드의 [설비 이동]으로 옮기십시오"],
@@ -11413,7 +11416,8 @@ function gsnLine(x, rdAttr){
   const btn = can("plan") ? `<button type="button" class="btn gsnBtn" data-rd="${rdAttr}" onclick="event.stopPropagation();grindSnEdit('${x.grind}','${x.pid}', this.dataset.rd)" title="가져올 완제품의 일련번호를 정합니다 — 출고장 재고에서 자동 추천 · 직접 입력">${sn.length ? "변경" : "지정"}</button>` : "";
   const delB = can("plan") ? `<button type="button" class="btn gdelBtn" data-rd="${rdAttr}" style="color:var(--bad);border-color:var(--bad)" onclick="event.stopPropagation();grindDelItem('${x.grind}','${x.pid}', this.dataset.rd)" title="이 분쇄 줄을 삭제합니다 (잘못 들어간 줄 · 주문 집계는 그대로)">삭제</button>` : "";
   if (!sn.length) return `<div class="gsn none">일련번호 미지정 ${btn}${delB}</div>`;
-  return `<div class="gsn"><span>일련번호</span>${sn.map(y=>`<span class="sn">${xh(y.sn)}<i>×${fmt(y.qty)}</i></span>`).join("")}${lack > 0 ? `<span class="warn" style="font-weight:700">${fmt(lack)}개 미지정</span>` : ""}${btn}${delB}</div>`;
+  const unsSn = new Set(DB.orders.filter(o=>o.product_id === x.pid && unsQty(o) > 0 && unsRec(o).recv_at).map(o=>String(o.serial||"").trim()));      // ★ 2026-12-02 미실링으로 받은 번호 표시
+  return `<div class="gsn"><span>일련번호</span>${sn.map(y=>`<span class="sn">${xh(y.sn)}<i>×${fmt(y.qty)}</i>${unsSn.has(y.sn) ? `<em class="tag ok" style="font-size:10px;font-style:normal;margin-left:3px">미실링</em>` : ""}</span>`).join("")}${lack > 0 ? `<span class="warn" style="font-weight:700">${fmt(lack)}개 미지정</span>` : ""}${btn}${delB}</div>`;
 }
 /* [일련번호 자동 지정] — 그날 아직 일련번호가 없고 분쇄 전인 줄 전부 */
 /* [분쇄 집계 비우기] — 그 날짜(차수를 골라 보고 있으면 그 차수)의 분쇄 집계 줄을 지운다. 주문 집계 · 재고는 건드리지 않는다 */
@@ -11693,6 +11697,8 @@ function grOrdSave(){
 }
 function renderGrindWork(){
   const box = $("grindWork"); if (!box) return;
+  try { const u = $("grindUns"); if (u) { const typed = {}; u.querySelectorAll('input[id^="unsq-"]').forEach(i=>{ typed[i.id] = i.value; }); const h = unsPanelHTML();
+      if (u.dataset.h !== h) { u.innerHTML = h; u.dataset.h = h; Object.keys(typed).forEach(k=>{ const i = $(k); if (i) i.value = typed[k]; }); } u.style.display = h ? "" : "none"; } } catch(_){ errQuiet(_); }
   const d = grindDay(), T = today(), RS = grindRounds(d), multi = RS.length > 1;
   if (!multi || !RS.includes(GRIND_ROUND)) GRIND_ROUND = "";
   { const h = grindRoundBarHtml(d); ["grindRoundBar","grindRoundBar2"].forEach(id=>{ const el = $(id); if (el) { el.innerHTML = h; el.style.display = h ? "flex" : "none"; } }); }
@@ -11772,12 +11778,13 @@ function renderGrindBlade(){
 /* 메뉴의 분쇄 숫자 — 오늘 남은 분쇄 품목 수 · 칼날 교체 기준을 넘으면 ! */
 function grindBadge(){
   const b = document.querySelector('#menu button[data-s="grind"]'); if (!b) return;
-  let n = 0, lv = ""; try { n = grindItems(today()).filter(x=>x.state !== "done").length; lv = bladeState().lv; } catch(_){ errQuiet(_); }
+  let n = 0, lv = "", nu = 0; try { n = grindItems(today()).filter(x=>x.state !== "done").length; lv = bladeState().lv; } catch(_){ errQuiet(_); }
+  try { nu = unsWait().length; } catch(_){ errQuiet(_); }
   let el = b.querySelector(".badge");
-  if (!n && lv !== "bad") { if (el) el.remove(); return; }
+  if (!n && !nu && lv !== "bad") { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("span"); el.className = "badge"; b.appendChild(el); }
-  el.textContent = n || "!";
-  el.title = `${n ? `오늘 분쇄 미완료 ${n}품목` : ""}${lv === "bad" ? `${n ? " · " : ""}칼날 교체 기준 초과` : ""}`;
+  el.textContent = (n + nu) || "!";
+  el.title = `${n ? `오늘 분쇄 미완료 ${n}품목` : ""}${nu ? `${n ? " · " : ""}미실링 받을 것 ${nu}건` : ""}${lv === "bad" ? `${n || nu ? " · " : ""}칼날 교체 기준 초과` : ""}`;
 }
 function renderGrindCharts(){
   if (!$("grindDayC") || !$("s-grind")?.classList.contains("on") || typeof draw !== "function") return;
@@ -15088,6 +15095,113 @@ const lotOf = o => { const r = ordLotRows(o); return r.length ? r.map(x=>x.lot).
    저장: 공용 설정 "olot.<지시 id>" = { mid, rows:[{lot, qty, at, by}], at, hist:[{at, by, act, before, after, note}] }
    · 생산이 끝난(실적이 생긴) 지시의 행은 그 LOT 의 "사용" 으로 잡힌다 — 나머지 사용량(행 없는 지시·폐기 등)은 예전처럼 선입선출
    · 아직 생산 전/중인 지시의 행은 "예정" 으로만 보인다 (재고는 안 바뀜) */
+/* ══ ★ 2026-12-02 미실링(분쇄용) — 현장이 실링하지 않고 분쇄로 바로 보내는 수량 (Lee "미실링으로 빼는 원두 · 검수에서도 알아야 · 분쇄에서는 받아서 바로 입력")
+   그의 답: 지시 수량 안에서 뺀다 · 생산 완료할 때 적는다 · 검수는 알기만 한다 · 분쇄는 수량 확인 후 [받음]
+   · 생산 수량(실적 · 완제품 재고 · 출고장 입고)은 그대로 둔다 — 분쇄분은 홀빈 수량에 들어 있고, 분쇄 · 재포장되어 같은 품목으로 돌아온다
+   · 검수가 세는 것은 실링분(생산 − 미실링) — 검수가 적은 수량에 미실링을 더해 서버로 보낸다 (그래야 수량 불일치가 안 뜬다)
+   · 저장: 공용 설정 "uns.<지시 id>" = { qty, pid, sn, date, by, at, recv_qty, recv_by, recv_at } — 지시마다 한 줄이라 여러 기기가 동시에 적어도 서로 덮지 않는다 (서버 112) */
+const UNS_PFX = "uns.";
+const unsRec = o => { const v = o && SETTINGS[UNS_PFX + o.id]; return (v && typeof v === "object" && Number(v.qty) > 0) ? v : null; };
+const unsQty = o => { const r = unsRec(o); return r && ["생산완료","검수완료","출고완료"].includes(o.status) ? Math.min(Math.round(Number(r.qty)), Math.max(0, Math.round(Number(o.qty_done)||0))) : 0; };
+const unsCanShow = p => !!p && !isGround(p.grind);                    // 분쇄 품목 자체에는 미실링 칸이 없다
+async function unsSave(o, rec){ const r = await saveSetting(UNS_PFX + o.id, rec || { qty:0 }); if (r && r.ok === false) toast("미실링 수량을 저장하지 못했습니다 — " + (/forbidden|권한|denied/i.test(r.message||"") ? "서버에 112_unsealed.sql 을 실행해야 합니다" : (r.message || "서버"))); return r; }
+const unsTagHTML = o => { const n = unsQty(o); if (!n) return ""; const r = unsRec(o); return `<span class="tag warn unsTag" title="실링하지 않고 분쇄로 보낸 수량">미실링 ${fmt(n)}개 → 분쇄${r.recv_at ? ` · 받음 ${fmt(r.recv_qty)}` : ""}</span>`; };
+/* ★ 2026-12-02 미실링 요청 — 분쇄가 현장에 "이 지시에서 N개는 실링하지 말고 보내 달라" (Lee "반대로 미실링 요청도 넣어 줄 수 있어? 분쇄에서")
+   같은 줄("uns.<지시 id>")에 req_qty · req_by · req_at 로 남긴다 · 현장 카드에 요청이 뜨고 [생산 완료] 창의 미실링 칸에 그 수량이 미리 들어간다 · 생산이 끝나면 요청은 끝난 것 */
+const unsRaw = o => { const v = o && SETTINGS[UNS_PFX + o.id]; return (v && typeof v === "object") ? v : null; };
+const unsReq = o => { const r = unsRaw(o); return r && Number(r.req_qty) > 0 && ["대기","생산중"].includes(o.status || "대기") ? Math.round(Number(r.req_qty)) : 0; };
+const unsReqTagHTML = o => { const n = unsReq(o); return n ? `<div class="unsReq" style="margin:4px 0;padding:6px 9px;border-radius:9px;border:2px solid var(--warn,#d97706);background:rgba(245,158,11,.14);font-weight:800;font-size:13.5px">분쇄 요청 — 미실링 ${fmt(n)}개 <span class="hint" style="padding:0;font-weight:500">실링하지 말고 분쇄로 · ${xh(unsRaw(o).req_by || "")}</span></div>` : ""; };
+const unsReqList = () => DB.orders.filter(o=>unsReq(o) > 0).map(o=>({ o, r:unsRaw(o), n:unsReq(o), p:prodById(o.product_id) }));
+/* 그 품목이 그날 분쇄에 얼마나 필요한가 (분쇄 전 줄의 합) */
+const unsGrindNeed = (pid, d) => (DB.grind_tallies||[]).filter(t=>t.date === d && t.product_id === pid && !t.done_at).reduce((t,x)=>t + Math.round(Number(x.qty)||0), 0);
+async function unsReqDlg(){
+  if (!(can("work") || can("plan") || isManager())) return deny("work");
+  const d = grindDay(), cands = DB.orders.filter(o=>o.work_date === d && ["대기","생산중"].includes(o.status || "대기") && unsCanShow(prodById(o.product_id)) && !qcState(o).rejected)
+    .map(o=>({ o, p:prodById(o.product_id), need:unsGrindNeed(o.product_id, d), cur:unsReq(o) })).sort((a,b)=>(b.need > 0) - (a.need > 0) || String(a.p?.name||"").localeCompare(String(b.p?.name||""), "ko") || (a.o.priority||0) - (b.o.priority||0));
+  if (!cands.length) return ask(`${d} 에 아직 생산 전 · 생산 중인 홀빈 지시가 없습니다.\n이미 생산이 끝난 것은 미실링으로 뺄 수 없습니다.`, { title:"미실링 요청", yes:"확인", only:true });
+  const got = await new Promise(res=>{
+    const ov = document.createElement("div"); ov.id = "unsReqDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px";
+    let q = "";
+    const row = x => { const need = x.need, o = x.o; return `<tr data-id="${o.id}" data-k="${xh((x.p?.name || "") + " " + (x.p?.bean || "") + " " + (o.serial || ""))}"><td class="l"><b>${xh(x.p?.name || o.product_name || "")}</b><br><span class="hint" style="padding:0;font-size:11.5px">${xh(o.machine || "설비 미지정")} · ${o.status === "생산중" ? `<b style="color:var(--ok)">생산 중</b>` : "대기"} · 지시 ${fmt(ordPlan(o))}개</span></td>
+        <td class="c"><b class="kbig" style="font-size:16px">${xh(o.serial || "—")}</b></td>
+        <td class="c">${need ? `<button type="button" class="btn urFill" data-n="${Math.min(need, Math.round(ordPlan(o)))}" style="height:32px;font-size:12.5px" title="오늘 이 품목의 분쇄 전 수량 — 누르면 그 수량이 들어갑니다">분쇄 ${fmt(need)}개</button>` : `<span class="hint" style="padding:0">분쇄 줄 없음</span>`}</td>
+        <td class="c"><input type="number" inputmode="numeric" min="0" class="urQ" value="${x.cur || ""}" placeholder="0" style="width:78px;height:38px;text-align:center;font-weight:700"></td></tr>`; };
+    ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(720px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+      <div style="padding:16px 20px 8px"><div style="font-size:19px;font-weight:800">미실링 요청</div>
+        <div class="hint" style="padding:4px 0 8px">현장에 "이 지시에서 N개는 실링하지 말고 분쇄로 보내 달라"고 알립니다 — 현장 작업 카드에 뜨고, 생산 완료 창의 미실링 칸에 그 수량이 미리 들어갑니다 · 0 으로 두면 요청하지 않습니다 (이미 한 요청은 0 으로 바꾸면 취소)</div>
+        <input type="search" id="urFind" placeholder="품목 · 원두 · 일련번호 검색" style="width:100%;height:38px"></div>
+      <div style="overflow:auto;padding:0 20px;flex:1"><table class="wkgT" style="width:100%"><thead><tr><th class="l">품목 · 설비</th><th style="width:84px">일련번호</th><th style="width:110px">오늘 분쇄 필요</th><th style="width:100px">요청 수량</th></tr></thead><tbody id="urBody">${cands.map(row).join("")}</tbody></table></div>
+      <div style="display:flex;gap:8px;padding:12px 20px 16px"><button class="btn" id="urNo" style="flex:1;height:46px">취소</button><button class="btn primary" id="urOk" style="flex:2;height:46px;font-weight:800">요청 보내기</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector("#urFind").oninput = e => { q = String(e.target.value || "").trim().toLowerCase(); ov.querySelectorAll("#urBody tr").forEach(tr=>{ tr.style.display = !q || String(tr.dataset.k).toLowerCase().includes(q) ? "" : "none"; }); };
+    ov.querySelectorAll(".urFill").forEach(b=>b.onclick = () => { b.closest("tr").querySelector(".urQ").value = b.dataset.n; });
+    ov.querySelector("#urNo").onclick = () => { ov.remove(); res(null); };
+    ov.querySelector("#urOk").onclick = () => { const out = []; let bad = "";
+      ov.querySelectorAll("#urBody tr").forEach(tr=>{ const x = cands.find(c=>c.o.id === tr.dataset.id), v = String(tr.querySelector(".urQ").value || "").trim(), n = v === "" ? 0 : Math.round(Number(v));
+        if (!(n >= 0)) bad = "수량을 숫자로 적으십시오"; else if (n > Math.round(ordPlan(x.o))) bad = `${x.p?.name || ""} — 지시 수량(${fmt(ordPlan(x.o))})보다 많습니다`; else if (n !== x.cur) out.push({ o:x.o, n }); });
+      if (bad) return toast(bad); ov.remove(); res(out); };
+  });
+  if (!got) return; if (!got.length) return toast("바뀐 요청이 없습니다");
+  if (!(await requireUser({ ask:"미실링 요청", station:"grind" }))) return;
+  let nOk = 0;
+  for (const g of got) { const prev = unsRaw(g.o) || {}, rec = { ...prev, qty:Number(prev.qty)||0 };
+    if (g.n > 0) { rec.req_qty = g.n; rec.req_by = CURRENT_USER || ""; rec.req_at = nowISO(); } else { delete rec.req_qty; delete rec.req_by; delete rec.req_at; }
+    const r = await unsSave(g.o, rec); if (!r || r.ok !== false) { nOk++; logAudit(g.n ? "미실링 요청" : "미실링 요청 취소", g.o.order_no || g.o.id, `${prodById(g.o.product_id)?.name || ""} · 일련번호 ${g.o.serial || "—"}${g.n ? ` · ${fmt(g.n)}개` : ""}`); } }
+  renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast(`미실링 요청 ${nOk}건을 저장했습니다 — 현장 작업 카드에 뜹니다`);
+}
+async function unsReqCancel(id){ const o = ordById(id), prev = unsRaw(o); if (!o || !prev) return;
+  if (!(can("work") || can("plan") || isManager())) return deny("work");
+  const rec = { ...prev, qty:Number(prev.qty)||0 }; delete rec.req_qty; delete rec.req_by; delete rec.req_at; await unsSave(o, rec); renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast("미실링 요청을 취소했습니다"); }
+/* 분쇄가 받을 것 / 받은 것 — 최근 7일 */
+function unsList(){ const from = addDaysStr(today(), -7);
+  return DB.orders.filter(o=>unsQty(o) > 0 && String(o.work_date||"") >= from).map(o=>({ o, r:unsRec(o), n:unsQty(o), p:prodById(o.product_id) })).sort((a,b)=>String(a.r.at||"").localeCompare(String(b.r.at||""))); }
+const unsWait = () => unsList().filter(x=>!x.r.recv_at);
+function unsPanelHTML(){
+  const W = unsWait(), T = today(), R = unsList().filter(x=>{ if (!x.r.recv_at) return false; try { return ymd(new Date(x.r.recv_at)) === T; } catch(_){ return false; } });      // 받은 날은 이 기기 시각으로 (UTC 로 자르면 오전에 어제가 된다)
+  const ed = can("work") || can("plan") || isManager(), Q = (typeof unsReqList === "function") ? unsReqList() : [];
+  const reqBtn = ed ? `<button class="btn" id="unsReqBtn" style="height:34px;font-weight:800" onclick="unsReqDlg()" title="현장에 미실링으로 빼 달라고 요청합니다 — 현장 작업 카드에 뜹니다">＋ 미실링 요청</button>` : "";
+  if (!W.length && !R.length && !Q.length) return ed ? `<div id="unsPanel" class="unsBar" style="display:flex;align-items:center;gap:8px;margin:0 0 12px"><span class="hint" style="padding:0">미실링 — 받을 것이 없습니다</span><span style="flex:1"></span>${reqBtn}</div>` : "";
+  return `<div class="panel" id="unsPanel" style="margin:0 0 14px;border:2px solid var(--warn,#d97706)"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">미실링 받을 것 <span class="tag ${W.length ? "warn" : "ok"}">${W.length ? `${W.length}건 · ${fmt(W.reduce((t,x)=>t+x.n,0))}개` : (R.length ? "모두 받음" : "받을 것 없음")}</span>${Q.length ? ` <span class="tag">요청 ${Q.length}건</span>` : ""}
+      <span class="hint" style="padding:0;font-weight:500">현장에서 실링하지 않고 분쇄로 보낸 것 — 받은 수량을 확인하고 [받음] · 누르면 그 일련번호가 분쇄 줄에 들어갑니다</span><span style="flex:1"></span>${reqBtn}</div>
+    <div class="panel-b" style="overflow-x:auto"><table class="wkgT" style="width:100%;min-width:520px"><thead><tr><th class="l">품목</th><th style="width:90px">일련번호</th><th style="width:80px">보낸 수량</th><th style="width:100px">받은 수량</th><th style="width:130px"></th></tr></thead><tbody>
+    ${Q.map(x=>`<tr data-uns-req="${x.o.id}"><td class="l"><b>${xh(x.p?.name || x.o.product_name || "")}</b> <span class="tag warn" style="font-size:10.5px">요청함</span><br><span class="hint" style="padding:0;font-size:11.5px">${xh(x.o.machine || "")} · ${x.o.status === "생산중" ? "생산 중" : "생산 전"} · 요청 ${xh(x.r.req_by || "")} ${dtFull(x.r.req_at)}</span></td>
+      <td class="c"><b>${xh(x.o.serial || "—")}</b></td><td class="c"><b>${fmt(x.n)}</b><br><span class="hint" style="padding:0;font-size:11px">요청</span></td><td class="c"><span class="hint" style="padding:0">생산 완료 대기</span></td>
+      <td class="c">${ed ? `<button class="btn" style="height:32px;font-size:12px" onclick="unsReqCancel('${x.o.id}')">요청 취소</button>` : ""}</td></tr>`).join("")}
+    ${W.map(x=>`<tr data-uns="${x.o.id}"><td class="l"><b>${xh(x.p?.name || x.o.product_name || "")}</b><br><span class="hint" style="padding:0;font-size:11.5px">${xh(x.o.machine || "")} · ${xh(x.r.by || "")} ${dtFull(x.r.at)}${x.o.work_date !== T ? ` · ${String(x.o.work_date).slice(5)}` : ""}</span></td>
+      <td class="c"><b class="kbig" style="font-size:17px">${xh(x.o.serial || "—")}</b></td><td class="c"><b>${fmt(x.n)}</b>${Number(x.r.req_qty) > 0 && Number(x.r.req_qty) !== x.n ? `<br><span class="tag bad" style="font-size:10.5px">요청 ${fmt(x.r.req_qty)}</span>` : ""}</td>
+      <td class="c">${ed ? `<input type="number" inputmode="numeric" min="0" id="unsq-${x.o.id}" value="${x.n}" style="width:76px;height:36px;text-align:center;font-weight:700">` : "—"}</td>
+      <td class="c">${ed ? `<button class="btn primary" style="height:36px;font-weight:800" onclick="unsRecv('${x.o.id}')">받음</button>` : `<span class="hint" style="padding:0">수령 대기</span>`}</td></tr>`).join("")}
+    ${R.map(x=>`<tr data-uns-done="${x.o.id}" style="opacity:.75"><td class="l">${xh(x.p?.name || x.o.product_name || "")}<br><span class="hint" style="padding:0;font-size:11.5px">받음 ${xh(x.r.recv_by || "")} ${dtFull(x.r.recv_at)}</span></td>
+      <td class="c"><b>${xh(x.o.serial || "—")}</b></td><td class="c">${fmt(x.n)}</td><td class="c"><b>${fmt(x.r.recv_qty)}</b>${Number(x.r.recv_qty) !== x.n ? ` <span class="tag bad" style="font-size:10.5px">${Number(x.r.recv_qty) - x.n > 0 ? "+" : ""}${fmt(Number(x.r.recv_qty) - x.n)}</span>` : ""}</td>
+      <td class="c">${ed ? `<button class="btn" style="height:32px;font-size:12px" onclick="unsRecvUndo('${x.o.id}')" title="받음 표시만 되돌립니다 — 분쇄 줄에 들어간 일련번호는 [변경]에서 고칩니다">받음 취소</button>` : `<span class="tag ok">받음</span>`}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+/* [받음] — 받은 수량 · 받은 사람을 적고, 그날 그 품목의 분쇄 전 줄에 일련번호를 넣는다 (비어 있는 수량만큼 · 이미 정한 번호는 건드리지 않는다) */
+async function unsRecv(id){
+  const o = ordById(id), rec = unsRec(o); if (!o || !rec) return;
+  if (!(can("work") || can("plan") || isManager())) return deny("work");
+  const raw = String($("unsq-" + id)?.value ?? "").trim(), q = raw === "" ? unsQty(o) : Math.round(Number(raw));
+  if (!(q >= 0)) return toast("받은 수량을 숫자로 적으십시오");
+  if (!(await requireUser({ ask:"미실링 받음", station:"grind" }))) return;
+  const r = await unsSave(o, { ...rec, recv_qty:q, recv_by:CURRENT_USER || "", recv_at:nowISO() }); if (r && r.ok === false) return renderAll();
+  let put = 0;
+  try { const sn = String(o.serial || "").trim(), d = grindDay(); let left = q;
+    if (sn && left > 0) (DB.grind_tallies||[]).filter(t=>t.date === d && t.product_id === o.product_id && !t.done_at).forEach(t=>{ if (left <= 0) return;
+      const cur = gsnOf(t), room = Math.round(Number(t.qty)||0) - cur.reduce((a,x)=>a + x.qty, 0); if (room <= 0) return;
+      const take = Math.min(room, left), hit = cur.find(x=>x.sn === sn); if (hit) hit.qty += take; else cur.push({ sn, qty:take });
+      t.note = gsnText(cur); gsnSave(t); left -= take; put += take; }); } catch(e){ errQuiet(e); }
+  logAudit("미실링 받음", o.order_no || o.id, `${prodById(o.product_id)?.name || o.product_name || ""} · 일련번호 ${o.serial || "—"} · 보냄 ${fmt(unsQty(o))} → 받음 ${fmt(q)}`);
+  renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast(`미실링 ${fmt(q)}개 받음${put ? ` — 일련번호 ${o.serial} 을 분쇄 줄에 ${fmt(put)}개 넣었습니다` : " — 오늘 이 품목의 분쇄 줄에 빈 자리가 없어 일련번호는 넣지 않았습니다 (분쇄 줄의 [지정]에서 고를 수 있습니다)"}`);
+}
+async function unsRecvUndo(id){
+  const o = ordById(id), rec = unsRec(o); if (!o || !rec || !rec.recv_at) return;
+  if (!(can("work") || can("plan") || isManager())) return deny("work");
+  if (!(await ask(`${prodById(o.product_id)?.name || o.product_name || ""} · 일련번호 ${o.serial || "—"}
+
+받음 표시를 되돌립니다 — 다시 「미실링 받을 것」에 나옵니다.
+분쇄 줄에 들어간 일련번호는 그대로이니, 필요하면 분쇄 줄의 [변경]에서 고치십시오.`, { title:"받음 취소", yes:"되돌리기" }))) return;
+  const n = { ...rec }; delete n.recv_qty; delete n.recv_by; delete n.recv_at; await unsSave(o, n); renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); }
+}
 const OLOT_PFX = "olot.";
 const ordLotRec = o => { const v = o && SETTINGS[OLOT_PFX + o.id]; return (v && typeof v === "object" && Array.isArray(v.rows)) ? v : null; };
 const ordLotRows = o => (ordLotRec(o)?.rows || []).filter(r=>r && String(r.lot||"").trim());
@@ -24199,6 +24313,10 @@ function finishDialog(o, p, ctx){
           <input id="finGood" type="number" inputmode="numeric" min="0" value="${ctx.good0 ?? plan}" style="width:96px;height:44px;font-size:20px;text-align:center;font-weight:700">
           <button class="btn" data-g="1" style="${btnS}">+1</button><button class="btn" data-g="10" style="${btnS}">+10</button>
         </div>
+        ${unsCanShow(p) ? `<div id="finUnsBox" style="margin:10px 0 0;border:1.5px dashed var(--warn,#d97706);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <b>그중 미실링 (분쇄용)</b><input id="finUns" type="number" inputmode="numeric" min="0" value="${unsRec(o) ? Math.round(Number(unsRec(o).qty)) : (unsReq(o) ? Math.min(unsReq(o), Math.round(ctx.good0 ?? plan)) : 0)}" style="width:80px;height:40px;font-size:17px;text-align:center;font-weight:700">
+          ${unsReq(o) ? `<span class="tag warn" id="finUnsReq">분쇄 요청 ${fmt(unsReq(o))}개 · ${esc(unsRaw(o).req_by || "")}</span>` : ""}
+          <span class="hint" id="finUnsTxt" style="padding:0">실링하지 않고 분쇄로 보내는 수량 — 없으면 0</span></div>` : ""}
         <div style="font-weight:600;margin:14px 0 4px">부적합 수량 (전체) <span class="hint" style="padding:0">${Number(o.qty_ng||0) ? `<b style="color:var(--bad)">생산 중 [부적합 등록] ${fmt(o.qty_ng)}개가 이미 반영되어 있습니다</b> — 추가 발생분은 이 수량에 더하여 입력하십시오 (별도 합산 없음)` : "찢어짐 · 중량 불량 등 — 해당 시 부적합 유형을 선택하십시오"}</span></div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <button class="btn" data-n="-1" style="${btnS}">−1</button>
@@ -24336,13 +24454,19 @@ function finishDialog(o, p, ctx){
          시작한 사람이 선택된 채로 열린다 — 다른 사람이 마무리했으면 이름을 눌러 바꾼다 · 시작 기록이 없는 지시(검수에서 바로 완료 등)는 전처럼 골라야 한다 */
     { const sb0 = o.status === "생산중" ? [...ov.querySelectorAll(".finWhoBtn")].find(b=>b.dataset.who === o.started_by) : null;
       if (sb0) { sb0.click(); ov.querySelector("#finWhoTxt").innerHTML = `작업자 <b>${esc(o.started_by)}</b> <span style="font-weight:400">· 생산 시작 때 선택 — 다르면 이름을 눌러 변경</span>`; } }
+    { const U = ov.querySelector("#finUns"), UT = ov.querySelector("#finUnsTxt");
+      const us = () => { if (!U) return; const u = Math.max(0, Math.round(num(U))), g = num(G);
+        UT.innerHTML = u > 0 ? (u > g ? `<b style="color:var(--bad)">양품 수량(${fmt(g)})보다 많습니다</b>` : `검수로 가는 실링 수량 <b style="color:var(--ink)">${fmt(g - u)}개</b> · 미실링 ${fmt(u)}개는 분쇄 화면에 뜹니다`) : "실링하지 않고 분쇄로 보내는 수량 — 없으면 0"; };
+      if (U) { U.addEventListener("input", us); G.addEventListener("input", us); ov.addEventListener("click", ()=>setTimeout(us, 0)); us(); } }
     ov.querySelector("#finOk").onclick = () => {
       const good = num(G), ng = num(N);
+      const UNS = ov.querySelector("#finUns"), uns = UNS ? Math.max(0, Math.round(num(UNS))) : 0;
+      if (uns > good) { W.textContent = "미실링 수량이 양품 수량보다 많습니다"; UNS.focus(); return; }
       if (!WH.value) { W.textContent = "작업자를 선택하십시오 — 선택해야 완료할 수 있습니다"; WB.style.borderColor = "var(--bad)";
         WB.scrollIntoView({ block:"center", behavior:"smooth" }); WB.animate?.([{transform:"translateX(0)"},{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"translateX(0)"}], { duration:260 }); return; }
       if (good <= 0) { W.textContent = "양품 수량을 입력하십시오"; G.focus(); return; }
       const left = 0; if (manual && ctx._use != null) ctx.manualInput = ctx._use;
-      done({ good, ng, ngType: ng > 0 ? T.value : null, leftover: left, inputKg: manual ? ctx._use : null, who: ov.querySelector("#finWho")?.value || "", carry: ctx._carry || null, bagLoss: BGL ? Math.max(0, Math.round(num(BGL))) : 0 });
+      done({ good, ng, ngType: ng > 0 ? T.value : null, leftover: left, inputKg: manual ? ctx._use : null, who: ov.querySelector("#finWho")?.value || "", carry: ctx._carry || null, bagLoss: BGL ? Math.max(0, Math.round(num(BGL))) : 0, uns });
     };
   });
 }
@@ -24579,6 +24703,12 @@ async function finishWork(id, preset){
                { title:"완료하지 못했습니다", yes:"확인", only:true });
   }
   if (!sb) DB.order_workers.filter(w=>w.order_id===o.id && !w.out_at).forEach(w=>{ w.out_at = nowISO(); save("order_workers", w); });
+  /* ★ 2026-12-02 미실링(분쇄용) 수량 — 적었으면 남기고, 전에 적은 것이 있는데 이번에 0 이면 지운다 */
+  if (!r.replayed) { const u = Math.max(0, Math.round(Number(F.uns)||0)), o2 = ordById(o.id) || o;
+    const pv = unsRaw(o2) || {}, rq = Number(pv.req_qty) > 0 ? { req_qty:pv.req_qty, req_by:pv.req_by || "", req_at:pv.req_at || "" } : {};      // 분쇄의 요청 기록은 남긴다
+    if (u > 0) { await unsSave(o2, { ...rq, qty:u, pid:o.product_id, sn:r.serial || o.serial || "", date:o.work_date, by:who || "", at:nowISO() }); F._unsMsg = ` · 미실링 ${fmt(u)}개 → 분쇄`; }
+    else if (Number(pv.qty) > 0) await unsSave(o2, { ...rq, qty:0 });
+    if (!u && rq.req_qty) F._unsMsg = ` · 분쇄가 미실링 ${fmt(rq.req_qty)}개를 요청했는데 0 으로 완료했습니다`; }
   /* ★ 잔량 원두 → 다음 배치로 이월 (배치 kg 를 실제로 옮기고 이력 두 줄) */
   if (!r.replayed && F.carry && F.carry.to) {
     const cr = await carryBatchKg(F.carry.from, F.carry.to, F.carry.kg, r.serial || o.serial || "");
@@ -24608,7 +24738,7 @@ async function finishWork(id, preset){
   if (quietFin) return true;
   toast(r.replayed
     ? `이미 처리된 건입니다 (일련번호 ${r.serial}) — 중복 처리하지 않았습니다`
-    : `생산 완료 — 검수 대기로 이관됩니다 (일련번호 ${r.serial})${LZ.leftover>0 ? ` · 봉지에 ${fmt(LZ.leftover)}kg 잔여` : ""}${LZ.flag!=="ok" && LZ.flag!=="open" ? ` · 로스 ${LZ.loss_pct}% — 관리자 확인 필요` : ` · 로스 ${LZ.loss_pct}%`}${F._carryMsg ? ` · ${F._carryMsg}` : ""}`);
+    : `생산 완료 — 검수 대기로 이관됩니다 (일련번호 ${r.serial})${F._unsMsg || ""}${LZ.leftover>0 ? ` · 봉지에 ${fmt(LZ.leftover)}kg 잔여` : ""}${LZ.flag!=="ok" && LZ.flag!=="open" ? ` · 로스 ${LZ.loss_pct}% — 관리자 확인 필요` : ` · 로스 ${LZ.loss_pct}%`}${F._carryMsg ? ` · ${F._carryMsg}` : ""}`);
 }
 
 /* 실측 투입량을 물을지 — 기본은 안 묻는다 (Q-8).
@@ -25161,7 +25291,7 @@ function qcQtyHint(id, v){
   const o = ordById(id); if (!o) return;
   const el = $(`qcd-${id}`); if (!el) return;
   if (String(v).trim() === "") { el.textContent = "—"; el.style.color = ""; return; }
-  const d = Number(v) - Number(o.qty_done||0);
+  const d = Number(v) + unsQty(o) - Number(o.qty_done||0);            // ★ 2026-12-02 미실링은 분쇄로 갔으므로 센 수량에 더해서 비교
   el.textContent = `${d > 0 ? "+" : ""}${fmt(d)} EA`;
   el.style.color = d === 0 ? "" : "var(--bad)";
 }
@@ -25234,15 +25364,16 @@ async function qcDone0(id){
   if (isCostcoProd(prodById(o.product_id)) && o.channel !== "코스트코") rpc("set_order_ship", { p_order_id:id, p_channel:"코스트코", p_ship_note:"", p_user_name:CURRENT_USER }, ()=>{ o.channel = "코스트코"; save("orders", o); return { ok:true }; }, { quiet:true }).then(r=>{ if (r && r.ok) o.channel = "코스트코"; });
   if (!qcOK(o)) return toast("체크하지 않은 항목이 있습니다 — 모두 확인하십시오");
   const raw = ($(`qcq-${id}`)?.value ?? "").trim();
-  const rcv = raw === "" ? null : Number(raw);
-  if (rcv != null && !(rcv >= 0)) return toast("확인수량을 숫자로 입력하십시오");
+  const uns = unsQty(o), rcvS = raw === "" ? null : Number(raw);       // ★ 2026-12-02 rcvS = 검수가 센 실링분 · rcv = 미실링을 더한 전체 (서버 · 실적은 전체 수량으로)
+  if (rcvS != null && !(rcvS >= 0)) return toast("확인수량을 숫자로 입력하십시오");
+  const rcv = rcvS == null ? null : rcvS + uns;
   const d = rcv == null ? 0 : rcv - Number(o.qty_done||0);
   /* ★ 2026-11-01 — 검수에서 센 수량이 다르면 그 수량으로 고쳐서 넘긴다 (Lee "29개 생산 · 검수 28개인데 29개로 출고로 넘어가면 안 됨")
      생산실적 · 지시 · 완제품 재고를 센 수량으로 · 원두 투입은 그대로(로스로 잡힘) · 서버 064 */
   if (d !== 0) {
     /* ★ 2026-11-11 — 수량이 다르면 바로 고치지 않고 현장에 확인을 요청한다 (Lee "현장이 확인해야 검수 완료")
          관리자만 현장 확인 없이 바로 고칠 수 있다 (현장이 자리에 없을 때) */
-    const pick = await ask(`생산완료 ${fmt(o.qty_done)}개\n검수 확인 수량 ${fmt(rcv)}개\n차이 ${d>0?"+":""}${fmt(d)}개\n\n` +
+    const pick = await ask(`생산완료 ${fmt(o.qty_done)}개${uns ? ` (실링 ${fmt(Number(o.qty_done) - uns)} + 미실링 ${fmt(uns)})` : ""}\n검수 확인 수량 ${uns ? `실링 ${fmt(rcvS)}개 + 미실링 ${fmt(uns)}개 = ` : ""}${fmt(rcv)}개\n차이 ${d>0?"+":""}${fmt(d)}개\n\n` +
       `[현장에 확인 요청] — 현장작업 화면에서 해당 카드가 적색으로 점멸합니다. 작업자가 [확인]을 누르면 ${fmt(rcv)}개로 정정되고 검수 완료·출고 대기로 전환됩니다.`,
       { title:"⚠ 수량 불일치", choices:[ { label:"현장에 확인 요청", v:"flag", cls:"primary" },
         ...(isManager() ? [{ label:`현장 확인 없이 ${fmt(rcv)}개로 정정 후 완료 (관리자)`, v:"fix" }] : []), { label:"수량 재확인", v:null } ] });
@@ -26782,6 +26913,7 @@ function renderWork(){
       ${(()=>{ if (rjd || stIdx(o) >= 2) return ""; const rd = ordReady(o); if (!rd.msgs.length) return "";
         return `<div class="rdy ${rd.noStart?"none":""}">${rd.msgs.map((t,i)=>`<span class="${(rd.beanNone && i===0) || /미입고/.test(t) ? "b" : "w"}">⚠ ${t}</span>`).join("")}${rd.noStart?`<span class="t">생산 시작 불가</span>`:""}</div>`; })()}
       ${kInfoHTML(p?.bean, o)}
+      ${unsReqTagHTML(o)}
       ${rjd ? `<div class="big"><b style="color:var(--bad)">${fmt(o.qty_done)}</b> <span>개 반려 — 재작업</span></div>` : `<div class="big"><b>${fmt(o.qty_done)}</b> <span>/ ${fmt(ordPlan(o))} 개</span></div>`}
       ${(()=>{ const sp = ordNeedSplit(o); if (!sp.buf) return "";
         const ok = Number(o.qty_done||0) >= sp.need;
@@ -26905,6 +27037,7 @@ function renderWork(){
           <div class="hd"><div class="nm">${specChip(specOf(o))}${p?.name||o.product_name||"품목 없음"}</div>
             <div class="sub">${late?`<span class="tag bad" style="font-size:11px">${o.work_date.slice(5).replace("-","/")} 생산 · ${late}일 경과</span> `:""}${o.machine||"설비 미지정"}${o.serial?` · 일련번호 ${o.serial}`:""}</div></div>
           <div class="big"><b>${fmt(o.qty_done)}</b> <span>개 생산 완료</span></div>
+          ${unsQty(o) ? `<div class="meta">${unsTagHTML(o)}</div>` : ""}
           <div class="meta">⏳ 검수 대기 · 완료 ${dtFull(o.done_at)}${o.done_by?` · ${o.done_by}`:""}${qcFlow(o)==="재검수 대기"?` · <span class="warn">재검수</span>`:""}</div>
         </div>`; }).join("")}</div></div>`;
   /* ★ 2026-11-13 [검수 대기] 칸을 위로 (Lee "대기 열은 위로 올라 왔으면") — 순서: 수량 다름(빨강) → 검수 대기 → 반려 → 기계별 할 일 */
@@ -27079,10 +27212,13 @@ function renderQc(){
         ${(()=>{ const rs = lastEv(o,"qc_resubmit"), rj = lastEv(o,"qc_reject"); if (!rs || !rj) return "";
           return `<div style="grid-column:1/-1"><span>반려 → 조치</span><b>${dtFull(rj.at)} ${rj.user_name||""} — ${rj.note||""}<br>조치 ${dtFull(rs.at)} ${rs.user_name||""} — ${rs.note||""}</b></div>`; })()}
       </div>
+      ${unsQty(o) ? `<div class="unsBox" style="border:2px solid var(--warn,#d97706);background:rgba(245,158,11,.10);border-radius:10px;padding:8px 10px;margin:6px 0">
+          <b>미실링 ${fmt(unsQty(o))}개는 분쇄로 갔습니다</b> <span class="tag ${unsRec(o).recv_at ? "ok" : "warn"}">${unsRec(o).recv_at ? `분쇄에서 받음 ${fmt(unsRec(o).recv_qty)}개` : "분쇄 수령 대기"}</span>
+          <div class="hint" style="padding:2px 0 0">여기서 확인할 실링 제품은 <b style="color:var(--ink)">${fmt(Number(o.qty_done) - unsQty(o))}개</b>입니다 (생산 ${fmt(o.qty_done)} − 미실링 ${fmt(unsQty(o))})</div></div>` : ""}
       <div class="info" style="background:var(--soft);border-radius:8px;padding:8px 10px;margin:6px 0">
-        <div><span>생산완료수량</span><b>${fmt(o.qty_done)} EA</b></div>
-        <div><span>실제 확인수량</span>
-          <input type="number" id="qcq-${o.id}" value="${typed[o.id] !== undefined ? typed[o.id] : (qtyFixOf(o)?.to ?? o.qty_done ?? "")}" min="0"
+        <div><span>생산완료수량</span><b>${fmt(o.qty_done)} EA</b>${unsQty(o) ? `<span class="hint" style="padding:0;font-size:11px;display:block">실링 ${fmt(Number(o.qty_done) - unsQty(o))} + 미실링 ${fmt(unsQty(o))}</span>` : ""}</div>
+        <div><span>실제 확인수량${unsQty(o) ? " (실링분)" : ""}</span>
+          <input type="number" id="qcq-${o.id}" value="${typed[o.id] !== undefined ? typed[o.id] : (((qtyFixOf(o)?.to ?? o.qty_done) != null) ? Number(qtyFixOf(o)?.to ?? o.qty_done) - unsQty(o) : "")}" min="0"
             style="width:92px;text-align:right;font-weight:700"
             oninput="qcQtyHint('${o.id}', this.value)"></div>
         <div ${isCostcoProd(p)?"":'style="grid-column:1/-1"'}><span>차이</span><b id="qcd-${o.id}">0 EA</b></div>
