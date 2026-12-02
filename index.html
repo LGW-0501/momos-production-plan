@@ -2323,7 +2323,7 @@ details.wkTool #wkToolSw .swb{height:38px}
   </div>
   <div class="body">
     <h2 class="page">출고<small id="asof-ship"></small></h2>
-    <div class="guide"><b>검수가 완료된 건만 표시됩니다.</b> 출고처별로 분류되어 있으며, 출고장으로 이동한 건에 [출고 완료]를 누르면 <b>출고장 재고(CFE)에 반영됩니다</b> (제조일자별) · 당일 주문 수량은 아래 <b>[오늘 출고 확정]</b>에서 제조일자가 빠른 순으로 차감합니다.</div>
+    <div class="guide"><b>검수가 완료된 건만 표시됩니다.</b> 출고처별로 분류되어 있으며, 출고장으로 이동한 건에 [확인 완료]를 누르면 <b>출고장 재고(CFE)에 반영됩니다</b> · <b>컬리 · 코스트코는 검수에서 확인합니다</b> (제조일자별) · 당일 주문 수량은 아래 <b>[오늘 출고 확정]</b>에서 제조일자가 빠른 순으로 차감합니다.</div>
     <div id="shBoard"></div>
     <div class="panel" id="yardPanel">
       <div class="panel-h">출고장 재고 (CFE) · 오늘 출고 확정 <span class="r hint" id="yardInfo"></span></div>
@@ -2338,7 +2338,7 @@ details.wkTool #wkToolSw .swb{height:38px}
       <div id="yardHist" style="padding:6px 14px 12px"></div>
     </div>
     <div class="panel">
-      <div class="panel-h">출고 완료 내역</div>
+      <div class="panel-h">확인 완료 내역</div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)">
         <b style="white-space:nowrap">출고일</b>
         <input type="date" id="shDay" style="height:34px;font-size:14px" onkeydown="if(event.key==='Enter')shDayGo()">
@@ -8914,6 +8914,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-02", "출고 — [확인 완료]로 · 컬리 · 코스트코는 검수에서 확인", "① 출고 화면의 [출고 완료]를 [확인 완료]로 바꿨습니다 (버튼 · 확인 창 · 안내 · 「확인 완료 내역」 · 확인 일시 · 확인자 · [확인 취소]) — 하는 일(출고장 재고 반영)과 다른 화면의 상태 이름(출고완료)은 그대로입니다 ② 컬리 · 코스트코 출고처에는 「검수에서 확인」 표시가 붙고, 버튼은 [검수 확인 완료] · 작업자 선택 창에는 검수 파트 사람이 나옵니다 · 출고팀 계정에서는 그 줄에 버튼 대신 「검수에서 확인합니다」가 보이고 [전량 확인 완료]에서도 빠집니다"],
   ["2026-12-02", "미실링 요청 — 분쇄에서 현장으로", "분쇄 화면 「미실링」 칸의 [＋ 미실링 요청]을 누르면, 오늘 생산 전 · 생산 중인 홀빈 지시 목록에서 지시를 골라 수량을 적어 요청합니다 (품목마다 오늘 분쇄 전 수량이 버튼으로 보이고, 누르면 그 수량이 들어감) · 현장 작업 카드에 「분쇄 요청 — 미실링 N개」가 뜨고, [생산 완료] 창의 미실링 칸에 그 수량이 미리 들어갑니다 (현장이 고칠 수 있음) · 요청한 것은 분쇄 화면에 「요청함 · 생산 완료 대기」로 보이고 [요청 취소] 가능 · 보낸 수량이 요청과 다르면 받을 것 목록에 요청 수량이 같이 표시됩니다"],
   ["2026-12-02", "미실링(분쇄용) — 현장이 적고 · 검수가 알고 · 분쇄가 받음", "실링하지 않고 분쇄로 바로 보내는 원두를 전산에 남깁니다. ① 현장 작업 [생산 완료] 창에 「그중 미실링 (분쇄용)」 칸 — 양품 수량 안에서 분쇄로 보내는 수량을 적습니다 (없으면 0) ② 검수 카드에 「미실링 N개는 분쇄로 갔습니다 — 확인할 실링 제품은 M개」가 뜨고, 실제 확인수량 칸은 실링분만 적습니다 (미실링을 더해 생산 수량과 맞으면 그대로 검수 완료 · 다르면 전처럼 수량 확인) ③ 분쇄 화면 맨 위 「미실링 받을 것」 — 받은 수량을 확인하고 [받음]을 누르면 그 일련번호가 그날 그 품목의 분쇄 줄에 자동으로 들어갑니다 (분쇄 메뉴 숫자에도 포함 · [받음 취소] 가능) ④ 생산 수량 · 완제품 재고 · 출고장 입고 수량은 전과 같습니다 — 분쇄분은 분쇄 · 재포장되어 같은 품목으로 돌아오기 때문입니다 · 서버 112_unsealed.sql 을 같이 실행해야 현장 · 검수 계정에서 저장됩니다"],
   ["2026-12-02", "검수 — 설비별 생산 현황 (생산 중 · 다음 예정)", "검수 화면 위쪽에 「설비별 생산 현황」이 생겼습니다 — 설비마다 지금 생산 중인 것과 다음에 만들 것(3개 또는 5개)을 일련번호와 함께 보여 줍니다 · 다음 예정은 현장 작업에서 정한 순서 그대로입니다 · 보기만 하는 칸이고, 머리줄을 누르면 접힙니다 (접어도 생산 중 건수와 원두 이름은 보임) · 접기와 3개/5개는 기기마다 기억합니다"],
@@ -25499,48 +25500,60 @@ async function qcReject(id){
 }
 
 /* ── 출고 ── */
+/* ★ 2026-12-02 출고 화면 — ① [출고 완료] → [확인 완료] (Lee "출고완료가 아닌 출고팀에서 확인하는 거니깐 확인완료로")
+   ② 컬리 · 코스트코는 검수에서 확인한다 (Lee "컬리와 코스트코는 출고에서 검수에서 확인해야해") — 그 출고처의 줄은 작업자 선택이 검수 파트로 나오고, 출고팀 계정은 누를 수 없다
+   저장되는 상태 이름(출고완료)과 재고 반영은 그대로 — 화면의 말만 바꾼다 */
+const SHIP_QC_CH = ["컬리","코스트코"];
+const shipByQc = ch => SHIP_QC_CH.includes(chBucket(ch)) || SHIP_QC_CH.includes(chBucket(chName(ch)));
+const shipStation = ch => shipByQc(ch) ? "qc" : "ship";
+const shipBlocked = ch => shipByQc(ch) && ROLE === "ship";
+const shipBlockMsg = ch => `${chName(ch)} 출고분은 검수에서 확인합니다 — 출고팀 계정으로는 확인 완료할 수 없습니다`;
 async function shipDone(id){
-  if (!(await requireUser({ ask:"출고 완료", station:"ship" }))) return;
   const o = ordById(id); if(!o) return;
+  if (shipBlocked(ordShipCh(o))) return toast(shipBlockMsg(ordShipCh(o)));
+  if (!(await requireUser({ ask:"확인 완료", station:shipStation(ordShipCh(o)) }))) return;
   const p = prodById(o.product_id); if(!p) return;
-  if (!(await ask(`${chName(ordShipCh(o))} · ${p.name} ${fmt(o.qty_done)}EA 를 출고 완료 처리합니다.\n출고장 재고(CFE)에 반영됩니다 — 제조일자 ${mfgDateOf(o)||"—"}.`,
-    {title:"출고 완료", yes:"출고"}))) return;
+  if (!(await ask(`${chName(ordShipCh(o))} · ${p.name} ${fmt(o.qty_done)}EA 를 확인 완료 처리합니다.\n출고장 재고(CFE)에 반영됩니다 — 제조일자 ${mfgDateOf(o)||"—"}.`,
+    {title:"확인 완료", yes:"확인 완료"}))) return;
   const r = await mesShipOrder({ order_id:id, idem:`ship-${id}-${uid()}` });
   if (r && r.ok) { yardLocalIn(o); await loadYard(); await yardAutoBuf(o); await loadYard(); }
-  await mesTell(r, `${chName(ordShipCh(o))} 출고 완료 — 출고장 재고로`);
+  await mesTell(r, `${chName(ordShipCh(o))} 확인 완료 — 출고장 재고로`);
 }
 /* 나눈 출고의 한 부분 — 표시만 해 두고, 마지막 부분이 나갈 때 지시 전체를 출고(재고 차감)한다 */
 async function shipPart(id, ch, quiet){
-  if (!quiet && !(await requireUser({ ask:"출고", station:"ship" }))) return { ok:false };
+  if (shipBlocked(ch)) { if (!quiet) toast(shipBlockMsg(ch)); return { ok:false, message:"검수에서 확인하는 출고처" }; }
   const o = ordById(id); if (!o) return { ok:false };
   const ps = shipParts(o);
+  if (ps.length > 1 && !quiet && !(await requireUser({ ask:"확인 완료", station:shipStation(ch) }))) return { ok:false };      // 한 곳으로만 나가는 지시는 shipDone 이 묻는다
   if (ps.length <= 1) { if (quiet) { const r0 = await mesShipOrder({ order_id:id, idem:`ship-${id}-${uid()}` }); if (r0 && r0.ok) { yardLocalIn(o); await loadYard(); await yardAutoBuf(o); } return r0; } return shipDone(id); }
   const pt = ps.find(x=>x.ch===ch); if (!pt) return { ok:false };
   const left = ps.filter(x=>!x.shipped_at && x !== pt);
-  if (!quiet && !(await ask(`${chName(ch)} · ${o.product_name||prodById(o.product_id)?.name||""} ${fmt(pt.qty)}개 출고 완료로 처리합니다.` +
+  if (!quiet && !(await ask(`${chName(ch)} · ${o.product_name||prodById(o.product_id)?.name||""} ${fmt(pt.qty)}개 확인 완료로 처리합니다.` +
       (left.length ? `\n\n잔여 출고: ${left.map(x=>`${chName(x.ch)} ${fmt(x.qty)}개`).join(" · ")}\n(출고장 재고에는 잔여 출고까지 완료되면 ${fmt(shipQtyOf(o))}개가 일괄 반영됩니다)` : `\n\n마지막 출고처 — 출고장 재고로 ${fmt(shipQtyOf(o))}개가 반영됩니다.`),
-      { title:"출고 완료", yes:"출고" }))) return { ok:false };
+      { title:"확인 완료", yes:"확인 완료" }))) return { ok:false };
   if (!left.length) {
     const r = await mesShipOrder({ order_id:id, idem:`ship-${id}-${uid()}` });
     if (r && r.ok) { yardLocalIn(o); await loadYard(); await yardAutoBuf(o); }
-    if (!quiet) await mesTell(r, `${chName(ch)} 출고 완료 — 전량 출고`);
+    if (!quiet) await mesTell(r, `${chName(ch)} 확인 완료 — 전량`);
     return r;
   }
   const list = ps.map(x=>x === pt ? { ...x, shipped_at:nowISO(), shipped_by:CURRENT_USER||"" } : x);
   const r = await saveShipSplit(o, list);
-  if (r && r.ok) { logAudit("부분 출고", o.serial||o.order_no||"", `${o.product_name||""} ${chName(ch)} ${fmt(pt.qty)}개`); if (!quiet) toast(`${chName(ch)} ${fmt(pt.qty)}개 출고 — 잔여 ${left.map(x=>`${chName(x.ch)} ${fmt(x.qty)}`).join(" · ")}`); }
+  if (r && r.ok) { logAudit("부분 출고", o.serial||o.order_no||"", `${o.product_name||""} ${chName(ch)} ${fmt(pt.qty)}개`); if (!quiet) toast(`${chName(ch)} ${fmt(pt.qty)}개 확인 완료 — 잔여 ${left.map(x=>`${chName(x.ch)} ${fmt(x.qty)}`).join(" · ")}`); }
   return r;
 }
 async function shipRun(items, title){
-  if (!(await requireUser({ ask:"출고 완료", station:"ship" }))) return;
-  if (!items.length) return toast("출고 대상이 없습니다");
+  { const n0 = items.length; items = items.filter(x=>!shipBlocked(x.ch)); if (n0 && !items.length) return toast("컬리 · 코스트코 출고분은 검수에서 확인합니다");
+    if (items.length < n0) title += `\n(컬리 · 코스트코 ${n0 - items.length}건은 검수에서 확인하므로 빼고 진행합니다)`; }
+  if (!items.length) return toast("확인할 대상이 없습니다");
+  if (!(await requireUser({ ask:"확인 완료", station: items.some(x=>shipByQc(x.ch)) ? "qc" : "ship" }))) return;
   const q = items.reduce((t,x)=>t+x.qty,0);
-  if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 출고장 재고(CFE)에 반영됩니다.`, { title:"전량 출고", yes:"전체 출고" }))) return;
-  const busy = setBusy(`출고 중… (${items.length}건)`); const fail = [];
+  if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 출고장 재고(CFE)에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
+  const busy = setBusy(`확인 완료 처리 중… (${items.length}건)`); const fail = [];
   for (const x of items) { const r = await shipPart(x.id, x.ch, true); if (!r || !r.ok) fail.push(`${x.name} ${x.serial||""} — ${r?.message||"실패"}`); }
   busy(); await loadYard(); quickRender(); try { renderShip(); } catch(_){ errQuiet(_); }
-  if (fail.length) return ask(`${items.length - fail.length}건 출고 · ${fail.length}건 실패\n\n${fail.join("\n")}`, { title:"전량 출고", yes:"확인", only:true });
-  toast(`전량 출고 완료 — ${items.length}건 · ${fmt(q)}개`);
+  if (fail.length) return ask(`${items.length - fail.length}건 확인 완료 · ${fail.length}건 실패\n\n${fail.join("\n")}`, { title:"전량 확인 완료", yes:"확인", only:true });
+  toast(`전량 확인 완료 — ${items.length}건 · ${fmt(q)}개`);
 }
 function shipItems(filterCh){
   const out = [];
@@ -25548,8 +25561,8 @@ function shipItems(filterCh){
     out.push({ id:o.id, ch:pt.ch, qty:pt.qty, name:o.product_name||prodById(o.product_id)?.name||"", serial:o.serial }); }));
   return out;
 }
-const shipAll = () => shipRun(shipItems(), "출고 대기 건 전체를 출고 완료 처리합니다.");
-const shipGroup = ch => shipRun(shipItems(ch), `${ch} 출고 대기 건 전체를 출고 완료 처리합니다.`);
+const shipAll = () => shipRun(shipItems(), "확인 대기 건 전체를 확인 완료 처리합니다.");
+const shipGroup = ch => shipRun(shipItems(ch), `${ch} 확인 대기 건 전체를 확인 완료 처리합니다.`);
 async function shipBack(id){
   const o = ordById(id); if(!o) return;
   if (!(await ask(`${o.product_name||prodById(o.product_id)?.name||""} ${fmt(o.qty_done||0)}개 출고를 취소하고 재고를 복원합니다.\n` +
@@ -27537,16 +27550,16 @@ function renderShip(){
   const goneAll = DB.orders.filter(o=>o.status==="출고완료").sort((a,b)=>String(b.ship_at).localeCompare(String(a.ship_at)));
   const gone = SD === "all" ? goneAll.slice(0,300) : goneAll.filter(o=>ymdLocal(o.ship_at) === SD);
   if ($("shDayInfo")) $("shDayInfo").innerHTML = `${SD==="all"?`전체 (최근 ${fmt(gone.length)}건)`:`${SD.slice(5).replace("-","/")} — ${gone.length}건`} · ${fmt(gone.reduce((t,o)=>t+Number(o.qty_done||0),0))}개`;
-  $("shInfo").innerHTML = ready.length ? `출고 대기 <b>${ready.length}</b>건` : "출고 대기가 없습니다";
+  $("shInfo").innerHTML = ready.length ? `확인 대기 <b>${ready.length}</b>건` : "확인 대기가 없습니다";
 
   /* ★ 2026-11-02 출고처별 — 나눈 수량(예 태경 15 · 온라인 266)은 각 출고처에 그 수량으로 · [전량 출고] */
   const by = {};
   ready.forEach(o=>{ const ps = shipParts(o);
     ps.forEach(pt=>{ if (pt.shipped_at) return; const c = chName(pt.ch); (by[c] = by[c] || []).push({ o, pt, multi: ps.length > 1, ps }); }); });
-  const allIt = shipItems(), allN = allIt.length, allQ = allIt.reduce((t,x)=>t+x.qty,0);
-  $("shBoard").innerHTML = Object.keys(by).length ? (allN > 1 ? `<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn primary" style="height:44px;padding:0 18px;font-size:15px;font-weight:800" onclick="shipAll()">전량 출고 — ${allN}건 · ${fmt(allQ)}개</button></div>` : "") + `<div class="board">` + Object.entries(by).map(([ch,its])=>`
-    <div class="rc"><div class="h"><div class="nm">${ch}</div>
-      <div class="sub">${its.length}건 · ${fmt(its.reduce((t,x)=>t+x.pt.qty,0))}개${its.length>1?` <button class="btn" style="height:28px;padding:0 10px;margin-left:8px;font-size:12px;font-weight:800" onclick="shipGroup('${ch}')">이 출고처 전량 출고</button>`:""}</div></div>
+  const allIt = shipItems().filter(x=>!shipBlocked(x.ch)), allN = allIt.length, allQ = allIt.reduce((t,x)=>t+x.qty,0);
+  $("shBoard").innerHTML = Object.keys(by).length ? (allN > 1 ? `<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn primary" style="height:44px;padding:0 18px;font-size:15px;font-weight:800" onclick="shipAll()">전량 확인 완료 — ${allN}건 · ${fmt(allQ)}개</button></div>` : "") + `<div class="board">` + Object.entries(by).map(([ch,its])=>`
+    <div class="rc" data-ch="${xh(ch)}"><div class="h"><div class="nm">${ch}${shipByQc(ch) ? ` <span class="tag warn shipQcTag" style="font-size:11px" title="컬리 · 코스트코 출고분은 검수 담당이 확인합니다">검수에서 확인</span>` : ""}</div>
+      <div class="sub">${its.length}건 · ${fmt(its.reduce((t,x)=>t+x.pt.qty,0))}개${its.length>1 && !shipBlocked(ch)?` <button class="btn" style="height:28px;padding:0 10px;margin-left:8px;font-size:12px;font-weight:800" onclick="shipGroup('${ch}')">이 출고처 전량 확인</button>`:""}</div></div>
       <div class="items">${its.map(({o,pt,multi,ps})=>{ const p=prodById(o.product_id);
         const others = multi ? ps.filter(x=>x!==pt).map(x=>`${chName(x.ch)} ${fmt(x.qty)}${x.shipped_at?" ✓":""}`).join(" · ") : "";
         return `<div class="item" data-co="${o.id}"><div class="top"><b style="flex:1">${p?.name||""}</b>
@@ -27554,17 +27567,17 @@ function renderShip(){
           <div class="row">수량 <b>${fmt(pt.qty)}</b> 개${multi?` <span class="hint" style="padding:0;font-size:11px">(전체 ${fmt(shipQtyOf(o))} 중 · ${others})</span>`:""} <span class="calc">검수 ${o.qc_by||"—"} ${dtFull(o.qc_at)}</span></div>
           ${pt.note?`<div class="row" style="font-weight:700">비고 · ${pt.note}</div>`:(!multi&&o.ship_note&&!pt.rest?`<div class="row" style="font-weight:700">비고 · ${o.ship_note}</div>`:"")}
           <div class="row"><span class="calc">생산 완료 ${dtFull(o.done_at)} ${o.done_by||""}</span></div>
-          <div class="mv"><button onclick="shipPart('${o.id}','${pt.ch}')">출고 완료</button> <button class="btn" style="height:30px;color:var(--bad);font-weight:800" onclick="shipReject('${o.id}')" title="출고 단계 문제 발생 — 현장 반려로 전환">반려</button></div></div>`; }).join("")}</div>
+          <div class="mv">${shipBlocked(pt.ch) ? `<span class="hint shipQcWait" style="padding:0;font-weight:700">검수에서 확인합니다</span>` : `<button onclick="shipPart('${o.id}','${pt.ch}')">${shipByQc(pt.ch) ? "검수 확인 완료" : "확인 완료"}</button>`} <button class="btn" style="height:30px;color:var(--bad);font-weight:800" onclick="shipReject('${o.id}')" title="출고 단계 문제 발생 — 현장 반려로 전환">반려</button></div></div>`; }).join("")}</div>
     </div>`).join("") + `</div>`
     : `<div class="wempty">출고 대상이 없습니다<br><span>검수가 완료되면 출고처별로 이 목록에 표시됩니다</span></div>`;
 
-  tbl("shTbl", ["출고 일시","출고처","품목","수량","일련번호","LOT","생산 완료","검수 완료","출고자",""],
+  tbl("shTbl", ["확인 일시","출고처","품목","수량","일련번호","LOT","생산 완료","검수 완료","확인자",""],
     sorted("shTbl", gone).map(o=>{ const p=prodById(o.product_id);
       return `<tr data-co="${o.id}"><td class="c">${dtFull(o.ship_at)}</td><td class="c">${(()=>{ const ps = shipParts(o); return ps.length > 1 ? ps.map(x=>`<span class="tag">${chName(x.ch)} ${fmt(x.qty)}</span>`).join(" ") : `<span class="tag">${chName(ps[0]?.ch||ordShipCh(o))}</span>`; })()}${o.ship_note?`<br><span class="hint" style="padding:0;font-size:11px">${o.ship_note}</span>`:""}</td>
         <td class="l">${p?.name||""}</td><td>${fmt(o.qty_done)}</td>
         <td class="l">${o.serial||"—"}</td><td class="l">${ordLotRows(o).length?lotRowsText(ordLotRows(o)):(o.lot||"—")}</td>
         <td class="c" style="font-size:12px">${dtFull(o.done_at)}<br>${o.done_by||"—"}</td><td class="c" style="font-size:12px">${dtFull(o.qc_at)}<br>${o.qc_by||"—"}</td><td class="c">${o.ship_by||"—"}</td>
-        <td class="c"><button class="btn" onclick="shipBack('${o.id}')">출고취소</button></td></tr>`; }),
+        <td class="c"><button class="btn" onclick="shipBack('${o.id}')">확인 취소</button></td></tr>`; }),
     `<td colspan="3" class="c">${SD==="all"?"최근":SD.slice(5).replace("-","/")} ${gone.length}건</td><td>${fmt(gone.reduce((s,o)=>s+Number(o.qty_done||0),0))}</td><td colspan="6"></td>`);
 }
 
