@@ -6781,7 +6781,7 @@ async function mesAddOrder(a){
       const d = a.date || today();
       return localTx(T => {
         const o = { id:uid(), order_no:orderNo(d), work_date:d, product_id:p.id, ...pSnap(p),
-          qty_plan:0, channel:p.channel||"일반", machine:DB.machines[0]?.name||"",
+          qty_plan:0, channel:p.channel||"일반", machine:defMachFor(p)?.name||"", machine_id:defMachFor(p)?.id||null,
           priority:DB.orders.filter(x=>x.work_date===d).length+1,
           status:"대기", qty_done:0, qty_ng:0, lot:"", serial:"", log_id:null,
           started_by:null, started_at:null, done_by:null, done_at:null,
@@ -8902,6 +8902,8 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-02", "이카가 아닌 품목이 이카로 잡히던 것", "작업지시를 [수기추가] · 엑셀로 올릴 때 설비를 따로 적지 않으면 설비 목록의 첫 줄이 그대로 들어가, 100g · 싱글 같은 품목도 이카로 잡혔습니다 — 이제 품목에 맞는 설비만 들어갑니다 (이카전용 품목 → 이카 설비 · 그 밖의 품목 → 이카가 아닌 설비 · 맞는 설비가 없으면 비워 둠) · 생산계획 자동 배분도 이름에 이카 · ICA 가 들어간 설비는 「이카전용」 체크가 빠져 있어도 이카 설비로 봅니다 · 서버 111_order_default_machine.sql 을 같이 실행해야 합니다 · 이미 이카로 잡힌 지시는 카드의 [설비 이동]으로 옮기십시오"],
+  ["2026-12-01", "출고팀 화면 — 다른 화면이 전부 보이던 것 · CFE 완제품 실사 작업자는 출고 파트", "메뉴의 [다른 화면 (보기)]를 한 번 펼치면 그 기기에서 계속 펼쳐진 채로 남아, 출고팀이나 [이 사람 화면]으로 볼 때 모든 화면이 보였습니다 — 이제 새로 열거나 역할이 바뀌면 접힌 채로 시작합니다 (출고팀 = 출고 · 재고 실사 · 마감 · 문의) · 재고 실사의 CFE 완제품을 [반영]할 때 작업자 선택 창에 현장(자동 · 수동) 대신 출고 파트 사람이 나옵니다"],
   ["2026-12-01", "재고 실사 — 차이를 한눈에 (모자람 · 많음 + 계산식)", "재고 실사 표의 「차이」 칸에 숫자만 있던 것을 크게 쓰고, 「349개 모자람」 · 「561개 많음」 표시와 계산식(실제 103 − 재고 452)을 같이 적습니다 · 「예상 잔여 재고」 칸에도 무엇에서 무엇을 뺐는지(실제 103 − 출고 203) 적습니다 — 계산은 그대로이고 보이는 것만 바꿨습니다"],
   ["2026-12-01", "배치 · 일련번호 선택 창 — 남는 것이 없는 배치는 빼고 보임", "카드의 일련번호 [변경] 창에서, 다른 지시가 잔여를 전부 잡아 「남는 kg」가 0 인 배치는 목록에서 뺐습니다 — 지금 이 지시의 배치와 묶기로 표시한 배치는 남습니다 · 오른쪽 위 [다 잡힌 배치 N개 보기]를 누르면 전처럼 전부 나오고, 일련번호를 검색하면 숨긴 배치도 찾습니다"],
   ["2026-12-01", "부자재 입고 — 행 추가 · 봉투 LOT 적기 · 중복은 한 줄로", "① [＋ 행 추가] — 목록에 없는 부자재를 종류 · 이름 · 1묶음 수량만 적어 만듭니다 (이미 있는 이름이면 만들지 않고 그 줄을 보여 줌) · 현장 계정도 가능 ② LOT 칸 — 봉투 · 풀패키지 등은 지금 쓰는 LOT 과 LOT 이 안 적힌 수량이 보이고, [LOT 적기]로 그 재고에 LOT 번호 · 수량을 적습니다 (입고할 때는 전처럼 수량과 함께 LOT 을 물음) ③ 이름 · 종류가 같은 자재가 여러 줄이면 한 줄로 모아 보입니다 — 보유는 합계 · 입고는 대표 줄로 · 기준정보 권한이 있으면 [합치기]로 실제로 한 줄로 만듭니다 (합친 뒤 실사 보정 · LOT 적기 가능) · 서버 110_material_add_floor.sql 실행 필요"],
@@ -10698,8 +10700,13 @@ const maxEa = m => Math.max(0, Number(m.max_ea||0));   // 한 품목당 최대 �
 let planAlloc = {};
 let lastPlanRows = [];
 /* 이 기계로 이 품목을 만들 수 있는가 (이카전용·분쇄·규격별 속도) */
+/* ★ 2026-12-02 이카 설비 판정을 한 곳으로 (Lee "이카 전용을 만들었는데 100g이랑 다른 싱글들이 왜 이카로 잡히지?")
+   이카전용 체크가 있거나, 이름에 이카 · ICA 가 들어간 설비 = 이카 설비 — 이카전용 품목만 받는다 (체크를 빠뜨린 새 설비 · [설비 이동]과 같은 기준)
+   defMachFor — 작업지시를 새로 만들 때 기본 설비: 전에는 설비 목록의 첫 줄(이카)이 그대로 들어갔다 → 품목에 맞는 설비 중 첫 줄, 없으면 비워 둔다 */
+const isIcaMach = m => !!m && (!!m.ica_only || machKind(m.name) === "이카");
+const defMachFor = p => DB.machines.find(m=>m.active !== false && (p && p.ica ? isIcaMach(m) : !isIcaMach(m))) || null;
 const canRun = (m, p) =>
-  (p.ica ? !!m.ica_only : !m.ica_only) &&
+  (p.ica ? isIcaMach(m) : !isIcaMach(m)) &&
   (!isGround(p.grind) || !!m.can_grind) &&
   effSpeed(m, p) > 0;
 
@@ -10730,7 +10737,7 @@ function allocate(rows){
   rows.filter(r=>!r.manual).forEach(r=>{
     r.alloc = {}; r.flag = {}; r.overEa = 0;
     let left = r.ea;
-    const cands = (r.p.ica ? DB.machines.filter(m=>m.ica_only) : DB.machines.filter(m=>!m.ica_only))
+    const cands = (r.p.ica ? DB.machines.filter(isIcaMach) : DB.machines.filter(m=>!isIcaMach(m)))
       .filter(m=>(!isGround(r.p.grind) || m.can_grind) && effSpeed(m, r.p) > 0);
 
     const put = (m, want, flag) => {
@@ -12082,7 +12089,7 @@ function renderPlan(){
         <td class="c">${minEa(m)?`${fmt(minEa(m))} EA 이상`:"—"}</td>
         <td class="c">${maxEa(m)?`${fmt(maxEa(m))} EA까지`:"—"}</td>
         <td class="c">${sp}</td><td class="c">${lab?`${lab}초/EA`:"—"}</td>
-        <td class="c">${m.can_grind?'<span class="tag ok">분쇄가능</span> ':''}${m.ica_only?'<span class="tag warn">이카전용</span>':''}</td></tr>`;
+        <td class="c">${m.can_grind?'<span class="tag ok">분쇄가능</span> ':''}${isIcaMach(m)?'<span class="tag warn">이카전용</span>':''}</td></tr>`;
     }));
 
   const mh = DB.machines.map(m=>
@@ -26498,7 +26505,7 @@ async function wkgMove(key, onlyId, list){
   const ms = (list || wkgMembers(key)).filter(o=>wkMoveOk(o) && (!onlyId || o.id === onlyId)).sort((a,b)=>specOf(b) - specOf(a));
   if (!ms.length) return toast("넘길 수 있는 대기 지시가 없습니다 — 생산 중인 중량은 [따로 보기]에서 대기 전환 후 넘기십시오");
   const cur = ms[0].machine || "", ica = !!prodById(ms[0].product_id)?.ica;
-  const cands = DB.machines.filter(m=>m.active !== false && m.name !== cur && (ica ? (!!m.ica_only || machKind(m.name) === "이카") : !(m.ica_only || machKind(m.name) === "이카")));      // 이카 전용 설비는 이카 품목만
+  const cands = DB.machines.filter(m=>m.active !== false && m.name !== cur && (ica ? isIcaMach(m) : !isIcaMach(m)));      // 이카 전용 설비는 이카 품목만
   if (!cands.length) return toast("넘길 수 있는 다른 설비가 없습니다");
   /* 그 설비가 그 중량을 포장할 수 있는지 (규격별 EA/h 가 0 이면 불가) */
   const canPack = (m, o) => { const g = specOf(o), k = g >= 1000 ? "s1000" : g >= 500 ? "s500" : g >= 200 ? "s200" : "s100"; return !(k in m) || m[k] == null || Number(m[k]) > 0; };
@@ -29277,7 +29284,7 @@ async function cntApplyRow(r, why){
   return res;
 }
 async function cntApplyOne(key){
-  if (!(await requireUser({ ask:"실사 적용" }))) return;
+  if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 고른다 (Lee)
   const r = cntRows().find(x=>x.key===key); if (!r || r.act == null) return;
   let why = null;
   if (r.act !== r.app) { const w = await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", [r]); if (!w) return; why = w[r.key]; }
@@ -29286,7 +29293,7 @@ async function cntApplyOne(key){
   cntDone(cntType, key, r.act, r.app); renderAll(); toast(`${r.name} → ${fmt(r.act)}${r.unit} 반영${why?` — ${why.reason}`:""}`);
 }
 async function cntApplyAll(){
-  if (!(await requireUser({ ask:"실사 적용" }))) return;
+  if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 고른다 (Lee)
   const diffs = cntRows().filter(r=>r.act != null && (r.act !== r.app || r.mfgDiff));
   if (!diffs.length) return toast("차이 나는 항목이 없습니다");
   if (!(await ask(`${diffs.length}건의 장부를 실사 수량으로 조정합니다:\n` + diffs.slice(0,8).map(r=>`· ${r.name}  ${fmt(r.app)} → ${fmt(r.act)} (${r.act-r.app>0?"+":""}${fmt(r.act-r.app)})${r.mfg ? ` · 제조 ${cntMfgText(r.mfg)}` : ""}`).join("\n") + (diffs.length>8?`\n… 외 ${diffs.length-8}건`:"") + `\n\n조정 이력에 ${CURRENT_USER} 명의로 기록됩니다.`, { title:"차이 전체 반영", yes:`${diffs.length}건 반영` }))) return;
@@ -29722,7 +29729,7 @@ function renderDashWO(){
           <span class="tag ${MS_TAG[st]||""}" style="margin-left:6px">${st}</span></td>
         <td class="c">${m.state_at?String(m.state_at).slice(0,16).replace("T"," "):"—"}</td>
         <td>${ea?fmt(ea):"—"}</td>
-        <td class="c">${m.can_grind?'<span class="tag ok">분쇄가능</span> ':''}${m.ica_only?'<span class="tag warn">이카전용</span>':''}</td></tr>`;
+        <td class="c">${m.can_grind?'<span class="tag ok">분쇄가능</span> ':''}${isIcaMach(m)?'<span class="tag warn">이카전용</span>':''}</td></tr>`;
     }));
 }
 
@@ -29744,8 +29751,9 @@ const ROLES = { admin:"관리자", lead:"현장 관리자", floor:"현장 작업
 const HOME  = { admin:"dash", lead:"order", floor:"work", qc:"qc", ship:"ship" };
 const MENU_ONLY = { floor:1, ship:1 };                         // 자기 화면만 보이는 역할
 const menuOnly = () => { try { return !!MENU_ONLY[ROLE]; } catch(_) { return false; } };
-let MENU_MORE = (()=>{ try { return localStorage.getItem("momos.menu.more") === "1"; } catch(_){ return false; } })();
-function menuMoreToggle(){ MENU_MORE = !MENU_MORE; try { localStorage.setItem("momos.menu.more", MENU_MORE ? "1" : "0"); } catch(_){ errQuiet(_); } applyRoleLock(); try { accApply(); } catch(_){ errQuiet(_); } try { renderMNav(); } catch(_){ errQuiet(_); } }
+/* ★ 2026-12-01 펼침은 기기에 남기지 않는다 — 한 번 펼치면 그 기기에서 누가 들어와도(출고팀 · [이 사람 화면]) 전부 보이던 문제 (Lee "출고로 봤는데 다 보이는데") · 새로 열거나 역할이 바뀌면 접힌다 */
+let MENU_MORE = false; try { localStorage.removeItem("momos.menu.more"); } catch(_){}
+function menuMoreToggle(){ MENU_MORE = !MENU_MORE; applyRoleLock(); try { accApply(); } catch(_){ errQuiet(_); } try { renderMNav(); } catch(_){ errQuiet(_); } }
 
 /* 누가 무엇을 "고칠 수 있는지"만 정한다 — 보는 것은 전원 전체 공개 */
 /* 기본 권한표 — 기준정보 > 권한설정 에서 바꿀 수 있고, 바꾼 값은 DB.perms 에 저장된다.
@@ -29926,6 +29934,7 @@ function setPerm(id, v){
   toast(`${w.name} → ${ROLES[w.perm]}`);
 }
 function setRole(r, quiet){
+  { const nr = ROLES[r] ? r : "admin"; if (nr !== ROLE) MENU_MORE = false; }      // ★ 2026-12-01 역할이 바뀌면 [다른 화면]은 접힌 채로 시작
   ROLE = ROLES[r] ? r : "admin";
   try { localStorage.setItem("momos_role", ROLE); } catch(e){}
   const sel = $("roleSel"); if (sel) sel.value = ROLE;
