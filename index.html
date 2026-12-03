@@ -2961,7 +2961,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     <div class="subpane" id="rp-shelf">
     <div class="panel" id="shelfWrap">
       <div class="panel-h">⏰ 상미기한별 배치
-        <span class="r hint" style="display:flex;gap:8px;align-items:center"><span id="shelfRule"></span><button class="btn" id="shelfCfgBtn" style="height:28px;font-size:12px" onclick="editShelfCfg()" title="원두 상미기한 일수와 임박 기준을 바꿉니다 — 모든 기기 공통">기준 변경</button></span></div>
+        <span class="r hint" style="display:flex;gap:8px;align-items:center"><span id="shelfRule"></span><button class="btn" id="bhOpenBtn" style="height:28px;font-size:12px;font-weight:800" onclick="openBatchHist()" title="배치마다 입고 · 생산 사용 · 이월 · 로스 이력을 봅니다 — 재고가 0 인 배치도 찾을 수 있습니다">배치 이력 조회</button><button class="btn" id="shelfCfgBtn" style="height:28px;font-size:12px" onclick="editShelfCfg()" title="원두 상미기한 일수와 임박 기준을 바꿉니다 — 모든 기기 공통">기준 변경</button></span></div>
       <div class="cond" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--d-tint,#FBFCFE)" id="shelfBtn"></div>
       <div class="panel-b"><table id="shelfTbl"></table></div>
     </div>
@@ -8916,6 +8916,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-03", "남은 원두 — 이 배치에 남기기 · 배치 이력 조회 · 이력에서 로스 취소", "① [생산 완료] 창의 남은 원두 처리가 버튼 세 개가 됐습니다 — [이 배치에 남기기] / [다른 배치로 이월] / [로스 처리 (남은 것 없음)] · 전에는 처음부터 「다음 배치로 이월」이 골라져 있어 그대로 완료하면 남은 원두가 그 배치에서 빠졌습니다 · 이제 그 배치를 쓰는 다른 지시가 있으면 [이 배치에 남기기]가 먼저 골라집니다 ② 「배치 이력」 창 — 로스팅 › 상미기한별 배치의 [배치 이력 조회], 현장 작업 카드 배치 중량 옆 [이력], 배치 고르는 창의 [배치 이력 조회] · 재고가 0 인 배치도 일련번호 · 원두 · 날짜로 찾아, 입고 · 생산 사용(어느 지시 · 누가) · 이월(어디로 / 어디서) · 로스 · 생산 외 사용을 시간 순서로 봅니다 ③ 이력의 로스 · 생산 외 사용 줄에서 [취소 · 복구] — 사유를 꼭 적어야 하고, 그 배치 재고로 되돌아가며, 처음 기록 + 취소한 사람 · 일시 · 사유 · 복구 kg 이 줄에 남습니다 (재고 권한 계정) · 서버 SQL 은 그대로"],
   ["2026-12-03", "배치 묶음 합치기 — 다음 배치까지 걸쳐 잡은 지시도 합침", "5 · 6 · 7번을 합쳤는데 7번 지시가 남던 것 — 한 배치로 모자라 다음 배치(8번)까지 걸쳐 잡은 지시는 「배치가 전부 묶음 안」이 아니라서 합칠 대상에서 빠졌습니다 · 이제 그 지시의 첫 배치(일련번호의 배치)가 묶음 안에 있으면 합칩니다 · 생산 중 · 출고처가 다른 지시처럼 합칠 수 없는 것은 조용히 남기지 않고 창에 까닭을 적습니다 · 남아 있는 7번 지시는 묶은 지시의 [묶기 · 변경] → [묶어서 정하기] → 「한 지시로 합치기」를 한 번 더 누르면 합쳐집니다 (서버 SQL 은 그대로)"],
   ["2026-12-03", "배치 묶음 — 그 배치의 다른 지시를 한 지시로 합치기", "이카에서 배치를 묶을 때(예: 5 · 6 · 7번), 그 배치를 이미 잡고 있는 같은 품목의 다른 지시(6번 · 7번 지시)가 따로 남던 것을 고쳤습니다 — [묶어서 정하기]를 누르면 「한 지시로 합치기 (174개)」 / 「묶기만 (따로 남김)」을 묻고, 합치면 묶은 지시의 수량에 더해지고 그 지시들은 없어집니다 · 합치는 것은 같은 날 · 같은 품목 · 같은 출고처의 아직 시작 전 지시뿐입니다 · 이미 묶어 둔 지시는 [묶기 · 변경]을 다시 열어 [묶어서 정하기]를 누르면 합칠 수 있습니다 · 서버 113_bundle_orders.sql 을 같이 실행해야 합니다"],
   ["2026-12-02", "재고 실사 — [재고표 붙여넣기] (재고현황 엑셀 양식 그대로)", "재고 실사 위쪽 줄의 [재고표 붙여넣기]를 누르면 작업지시의 엑셀 붙여넣기처럼 표가 뜹니다 — 재고현황 엑셀의 [품목코드 · 품목명 · 실재고 · 29 · 30 · 1 · 기타] 를 제목 줄째 붙여넣거나 [엑셀 파일]로 올리면 날짜 칸이 그 표에 맞춰 바뀌고, 줄마다 확인 · 수정한 뒤 [저장]하면 「실제」 칸에 제조일자별로 들어갑니다 (장부는 [반영]을 눌러야 바뀜) · 날짜를 일(29 · 30 · 1)만 적은 제목도 읽습니다 — 실사일에서 가장 가까운 그 날짜 · 완제품창고 · 재고차이 · 비고 칸은 읽지 않습니다 · 실재고가 날짜 칸 합보다 많으면 나머지는 기타(제조일자 없음)로 · [엑셀 붙여넣기] · [엑셀 업로드]도 같은 양식을 읽습니다 · 앞서 만든 [생산계획 양식 붙여넣기]는 [도구 ▾] 안으로 옮겼습니다"],
@@ -24267,6 +24268,79 @@ function nextBatchFor(o, p, fromId){
     const m = DB.mms.find(m=>m.bean===p.bean && m.id!==fromId && !isHeld(m) && fulls.includes(batchFull(m))); if (m) return m; }
   return freeBatches(p.bean).find(m=>m.id!==fromId) || null;
 }
+/* ══ ★ 2026-12-03 배치 이력 (Lee "재고가 0kg이어도 기존 배치에서 처리 이력 조회 · 누가 언제 어떤 작업에서 몇 kg 을 이월 · 로스 · 이월은 어디로 · 잘못한 로스는 이력에서 취소")
+   한 배치에 일어난 일을 시간 순서로: 입고 · 생산 사용(어느 지시 · 누가) · 잔량 이월(어디로 / 어디서) · 로스 · 생산 외 사용 · 이동 · 실측 맞춤
+   재고가 0 인 배치도 검색된다 · 로스 · 생산 외 사용 줄의 [취소]는 사유를 꼭 적게 하고, 처음 기록 + 취소한 사람 · 일시 · 사유 · 복구 kg 을 같은 줄에 남긴다 (서버는 전부터 있던 undo_use — 재고 권한) */
+function batchHistRows(m){
+  const E = [], T = v => { const t = Date.parse(v || ""); return isNaN(t) ? 0 : t; }, r3_ = v => Math.round(Number(v || 0) * 1000) / 1000;
+  if (Number(m.in_kg) > 0) E.push({ t:T(m.created_at) || T(m.roast_date), at:m.created_at || m.roast_date, kind:"입고", cls:"ok", text:`로스팅 입고 (로스팅 ${m.roast_date} · ${Number(m.batch)}번)`, kg:r3_(m.in_kg), who:m.user || m.entered_by || "" });
+  (DB.consumptions||[]).filter(c=>c.mms_id === m.id).forEach(c=>{ const l = DB.logs.find(x=>x.id === c.log_id), live = !!l && logLive(l), o = l && l.order_id ? ordById(l.order_id) : null;
+    const lo = l && l.leftover_to ? ` · 남은 원두 ${fmt(l.leftover_kg)}kg → ${({ next:"다음 생산에 합산", loss:"이 건의 로스", keep:"배치에 남김" })[l.leftover_to] || ""}` : "";
+    E.push({ t:T(l && l.created_at) || T(c.work_date), at:(l && l.created_at) || c.work_date, kind:"생산 사용", cls:"", text:`${(l && l.product_name) || c.product_name || ""}${l ? ` ${fmt(l.qty_ea)}개` : ""}${(l && l.machine) || (o && o.machine) ? ` · ${(l && l.machine) || o.machine}` : ""}${l && l.serial ? ` · 일련번호 ${l.serial}` : ""}${lo}`,
+      kg:-r3_(c.used_kg), who:(l && (l.worker || l.entered_by)) || "", off: !live ? "생산실적이 취소되어 재고로 돌아감" : "" }); });
+  (DB.adjust||[]).filter(a=>a.ref_id === m.id).forEach(a=>{ const out = a.kind === "잔량 이월(출)", inn = a.kind === "잔량 이월(입)";
+    E.push({ t:T(a.at) || T(a.adj_date), at:a.at || a.adj_date, kind: out ? "이월 나감" : inn ? "이월 들어옴" : (a.kind || "조정"), cls: out ? "warn" : inn ? "ok" : "",
+      text: (out || inn) ? String(a.note || "") : `${a.kind || "조정"} — ${fmt(a.before)} → ${fmt(a.after)}kg${a.note ? ` · ${a.note}` : ""}`, kg:r3_(a.delta), who:a.user || "" }); });
+  (DB.usages||[]).filter(u=>u.mms_id === m.id).forEach(u=>{ const loss = /로스/.test(u.reason || "");
+    E.push({ t:T(u.at) || T(u.use_date), at:u.at || u.use_date, kind: loss ? "로스" : (u.reason || "생산 외 사용"), cls:"bad", text:`${u.reason || ""}${u.note ? ` — ${u.note}` : ""}`, kg:-r3_(u.kg), who:u.user || "",
+      usage:u.id, off: u.cancelled_at ? `취소됨 — ${u.cancelled_by_name || ""} ${dtFull(u.cancelled_at)} · 사유: ${u.cancel_reason || "(안 적음)"} · ${fmt(u.kg)}kg 복구` : "" }); });
+  return E.sort((a, b)=>a.t - b.t);
+}
+function batchHistHTML(m){
+  const E = batchHistRows(m), sum = f => Math.round(E.filter(f).reduce((t, e)=>t + e.kg, 0) * 1000) / 1000, live = e => !e.off;
+  const used = -sum(e=>e.kind === "생산 사용" && live(e)), cOut = -sum(e=>e.kind === "이월 나감"), cIn = sum(e=>e.kind === "이월 들어옴"), lost = -sum(e=>e.usage && live(e));
+  const canUndo = can("stock") || isManager(), st = Number(m.stock_kg) || 0;
+  const box = (l, v, c) => `<div style="flex:1 1 100px;border:1px solid var(--line-2);border-radius:10px;padding:6px 10px"><div class="hint" style="padding:0;font-size:11.5px">${l}</div><b style="font-size:16px;${c ? `color:var(--${c})` : ""}">${v}</b></div>`;
+  return `<div id="bhOne" data-id="${m.id}"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn" id="bhBack" style="height:34px">← 목록</button>
+      <b style="font-size:17px">${xh(m.bean)} · ${batchShort(m)}</b> <span class="hint" style="padding:0">${batchFull(m)} · 로스팅 ${m.roast_date}</span>
+      <span class="tag ${st > 0.0005 ? "ok" : "bad"}">${st > 0.0005 ? `지금 ${fmt(st)}kg` : "재고 0kg"}</span>${isHeld(m) ? ` <span class="tag bad">보류</span>` : ""}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${box("입고", `${fmt(m.in_kg || 0)}kg`)}${box("생산 사용", `${fmt(used)}kg`)}${box("이월 나감", `${fmt(cOut)}kg`, cOut ? "warn" : "")}${box("이월 들어옴", `${fmt(cIn)}kg`, cIn ? "ok" : "")}${box("로스 · 생산 외", `${fmt(lost)}kg`, lost ? "bad" : "")}${box("지금 남은 것", `${fmt(st)}kg`, st > 0.0005 ? "ok" : "bad")}</div>
+    <div style="overflow-x:auto"><table class="wkgT" style="width:100%;min-width:640px"><thead><tr><th style="width:118px">일시</th><th style="width:92px">구분</th><th class="l">내용</th><th style="width:84px">kg</th><th style="width:84px">처리자</th><th style="width:96px"></th></tr></thead><tbody>
+    ${E.length ? E.map(e=>`<tr class="${e.off ? "bhOff" : ""}" ${e.usage ? `data-usage="${e.usage}"` : ""}><td class="c" style="white-space:nowrap;font-size:12px">${dtFull(e.at)}</td><td class="c"><span class="tag ${e.cls}">${xh(e.kind)}</span></td>
+      <td class="l"><span style="${e.off ? "text-decoration:line-through;opacity:.6" : ""}">${xh(e.text)}</span>${e.off ? `<br><b style="color:var(--bad);font-size:12px">${xh(e.off)}</b>` : ""}</td>
+      <td class="c"><b style="${e.off ? "text-decoration:line-through;opacity:.6" : `color:var(--${e.kg < 0 ? "bad" : "ok"})`}">${e.kg > 0 ? "+" : ""}${fmt(e.kg)}</b></td><td class="c" style="font-size:12.5px">${xh(e.who || "—")}</td>
+      <td class="c">${e.usage && !e.off ? (canUndo ? `<button class="btn" style="height:32px;font-size:12px" onclick="batchHistUndo('${e.usage}')" title="이 기록을 취소하고 ${fmt(-e.kg)}kg 을 이 배치의 재고로 되돌립니다">취소 · 복구</button>` : `<span class="hint" style="padding:0;font-size:11px">취소는 재고 권한</span>`) : ""}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="c hint" style="padding:18px">이 배치에 남아 있는 기록이 없습니다</td></tr>`}</tbody></table></div>
+    <div class="hint" style="padding:8px 0 0">이월은 「어디로 / 어디서」가 내용에 적힙니다 · 취소한 기록은 지우지 않고 줄을 그어 남깁니다 (취소한 사람 · 일시 · 사유 · 복구 kg)</div></div>`;
+}
+function openBatchHist(pick){
+  let ov = $("bhDlg"); if (ov) ov.remove();
+  ov = document.createElement("div"); ov.id = "bhDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px"><div style="font-size:19px;font-weight:800;flex:1">배치 이력</div><button class="btn" id="bhClose">닫기</button></div>
+    <div id="bhBody" style="overflow:auto;padding:0 20px 18px;flex:1"></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#bhClose").onclick = () => ov.remove();
+  let q = "", zero = false;
+  const one = m => { ov.querySelector("#bhBody").innerHTML = batchHistHTML(m); ov.querySelector("#bhBack").onclick = list; };
+  const list = () => { const B = ov.querySelector("#bhBody");
+    B.innerHTML = `<input type="search" id="bhFind" placeholder="일련번호 · 원두 이름 · 날짜로 찾기 (예: 0306 · 디카페인 · 12-03)" value="${xh(q)}" style="width:100%;height:42px;font-size:15px">
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0;cursor:pointer"><input type="checkbox" id="bhZero" ${zero ? "checked" : ""} style="width:20px;height:20px"> 재고가 0 인 배치만 보기</label><div id="bhList"></div>`;
+    const draw = () => { const w = q.trim().toLowerCase().replace(/[./]/g, "-").split(/\s+/).filter(Boolean);
+      const rows = DB.mms.filter(m=>{ if (zero && Number(m.stock_kg) > 0.0005) return false; if (!w.length) return true;
+        const hay = `${batchShort(m)} ${batchFull(m)} ${m.bean} ${m.roast_date} ${String(m.roast_date).slice(5)} ${Number(m.batch)}번`.toLowerCase(); return w.every(x=>hay.includes(x)); })
+        .sort((a, b)=>String(b.roast_date).localeCompare(String(a.roast_date)) || Number(b.batch) - Number(a.batch));
+      $("bhList").innerHTML = rows.length ? `<table class="wkgT" style="width:100%"><thead><tr><th style="width:84px">일련번호</th><th class="l">원두</th><th style="width:104px">로스팅일</th><th style="width:74px">입고 kg</th><th style="width:84px">지금 kg</th><th style="width:70px"></th></tr></thead><tbody>${rows.slice(0, 60).map(m=>`<tr data-id="${m.id}" style="cursor:pointer"><td class="c"><b class="kbig" style="font-size:16px">${batchShort(m)}</b></td><td class="l">${xh(m.bean)}</td><td class="c">${m.roast_date}</td><td class="c">${fmt(m.in_kg || 0)}</td>
+          <td class="c">${Number(m.stock_kg) > 0.0005 ? `<b>${fmt(m.stock_kg)}</b>` : `<span class="tag bad">0</span>`}</td><td class="c"><button class="btn" style="height:30px;font-size:12px">이력</button></td></tr>`).join("")}</tbody></table>${rows.length > 60 ? `<div class="hint">… 외 ${rows.length - 60}개 — 검색어를 더 적으십시오</div>` : ""}`
+        : `<div class="hint" style="padding:18px;text-align:center">해당 배치가 없습니다</div>`;
+      $("bhList").querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick = () => { const m = DB.mms.find(x=>x.id === tr.dataset.id); if (m) one(m); }); };
+    $("bhFind").oninput = e => { q = e.target.value; draw(); }; $("bhZero").onchange = e => { zero = e.target.checked; draw(); }; draw(); };
+  const m0 = pick && (DB.mms.find(x=>x.id === pick) || null);
+  if (m0) one(m0); else { if (typeof pick === "string" && pick && !m0) q = pick; list(); }
+}
+/* 이력에서 로스 · 생산 외 사용 취소 → 그 배치 재고로 복구 · 사유는 꼭 적는다 */
+async function batchHistUndo(uidv){
+  const u = DB.usages.find(x=>x.id === uidv); if (!u || u.cancelled_at) return;
+  if (!(can("stock") || isManager())) return deny("stock");
+  if (!(await requireUser({ ask:"로스 취소" }))) return;
+  const why = await askText(`${u.batch_code || u.bean} · ${u.reason} ${fmt(u.kg)}kg (${u.user || ""} ${dtFull(u.at)})\n\n이 기록을 취소하고 ${fmt(u.kg)}kg 을 그 배치의 재고로 되돌립니다.\n취소 사유를 적으십시오 (꼭 적어야 합니다 — 이력에 남습니다)`, "", "로스 · 사용 취소");
+  if (why === null) return; if (!String(why).trim()) return toast("취소 사유를 적어야 합니다");
+  const r = await mesUndoUse({ usage_id:u.id, reason:String(why).trim(), idem:`uu-${u.id}-${uid()}` });
+  if (!r || r.ok === false) return toast(`취소하지 못했습니다 — ${r?.message || ""}`);
+  if (sb) { try { await Promise.all([pullWhere("mms", "id", u.mms_id), pullWhere("usages", "id", u.id)]); } catch(_){ errQuiet(_); } }
+  renderAll(); const m = DB.mms.find(x=>x.id === u.mms_id), dlg = $("bhDlg");
+  if (dlg && m) { dlg.querySelector("#bhBody").innerHTML = batchHistHTML(m); const bk = dlg.querySelector("#bhBack"); if (bk) bk.onclick = () => openBatchHist(); }
+  toast(`${fmt(u.kg)}kg 을 ${m ? batchShort(m) : ""} 배치 재고로 복구했습니다`);
+}
 const carryIn  = m => DB.adjust.filter(a=>a.ref_id===m.id && a.kind==="잔량 이월(입)");
 const carryOut = m => DB.adjust.filter(a=>a.ref_id===m.id && a.kind==="잔량 이월(출)");
 async function carryBatchKg(fromId, toId, kg, ref){
@@ -24413,14 +24487,23 @@ function finishDialog(o, p, ctx){
           const live = m => Number(m.stock_kg) > 0.0005 && daysLeft(m.roast_date, m.bean) >= 0;
           const cands = DB.mms.filter(m=>m.bean===p.bean && m.id!==lr.m.id && !isHeld(m) && live(m) && !AL.rows.some(x=>x.m.id===m.id && x.after <= 0.0005));
           const nb0 = nextBatchFor(o, p, lr.m.id), nb = nb0 && live(nb0) ? nb0 : null;
-          const cur = ctx._carryPick !== undefined ? ctx._carryPick : (nb ? nb.id : "");
+          /* ★ 2026-12-03 남은 원두 처리 — 세 가지를 버튼으로 (Lee "남은 원두를 기존 배치에 보관 … ‘해당 배치에 잔량 남기기’")
+             전에는 고르는 칸이 처음부터 [다음 배치로 이월]이고 「이월하지 않음」은 목록 맨 아래에 있었다 → 그대로 완료하면 남은 원두가 이 배치에서 빠져, 같은 배치를 쓰는 다음 작업(리팩 → 수동 · 이카)이 「원두 없음」이 됐다
+             · 처음 고른 것: 이 배치를 쓰는 다른 대기 · 생산 중 지시가 있으면 [이 배치에 남기기] · 없으면 전처럼 [다음 배치로 이월] */
+          const othersHere = (()=>{ try { return (batchHolds(new Set([o.id]))[lr.m.id] || []).length; } catch(_){ return 0; } })();
+          const cur = ctx._carryPick !== undefined ? ctx._carryPick : (othersHere ? "" : (nb ? nb.id : ""));
           const list = sortBatches(cands); if (nb && !list.some(m=>m.id===nb.id)) list.unshift(nb);
           const tgt = list.find(m=>m.id===cur);
           const nx = tgt ? carryNextOrd(o, tgt, lk) : null, nxOk = !!(nx && nx.ex.n > 0 && can("plan"));
           const nxNm = nx ? `${String(nx.x.order_no||"").slice(-3)}번 ${esc(nx.x.product_name || prodById(nx.x.product_id)?.name || "")}` : "";
           ctx._carry = tgt ? { from:lr.m.id, to:tgt.id, kg:lk, add: nxOk && !ctx._carryAddOff ? { id:nx.x.id, n:nx.ex.n } : null } : null;
           CR.style.display = "";
-          CR.innerHTML = `잔량 원두 <b>${fmt(lk)}kg</b> (${batchShort(lr.m)}) →
+          CR.innerHTML = `<div style="font-weight:800;margin-bottom:6px">남은 원두 ${fmt(lk)}kg (${batchShort(lr.m)}) — 어떻게 할까요?</div>
+            <div id="finRestBtns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+              <button type="button" class="btn ${!tgt ? "primary" : ""}" id="finKeepBtn" style="flex:1 1 150px;height:46px;font-weight:800" title="이 배치의 재고로 그대로 둡니다 — 다음 작업에서 같은 배치를 그대로 씁니다">${!tgt ? "✓ " : ""}이 배치에 남기기</button>
+              <button type="button" class="btn ${tgt ? "primary" : ""}" id="finCarryBtn" style="flex:1 1 150px;height:46px;font-weight:800" ${list.length ? "" : "disabled"} title="남은 원두를 다른 배치로 옮깁니다 — 이 배치는 0 이 됩니다">${tgt ? "✓ " : ""}다른 배치로 이월</button>
+              <button type="button" class="btn" id="finLossBtn" style="flex:1 1 150px;height:46px;font-weight:800" title="남은 원두가 실제로는 없을 때 — 전량 사용으로 바꿔 이 생산의 로스로 잡습니다">로스 처리 (남은 것 없음)</button></div>
+            ${!tgt ? `<div><b>${batchShort(lr.m)}</b> 배치에 <b style="color:var(--ok)">${fmt(lk)}kg</b> 이 그대로 남습니다 — 다음 작업에서 이 배치를 그대로 쓸 수 있습니다${othersHere ? ` <span style="color:var(--soft)">(이 배치를 쓰는 다른 지시 ${othersHere}건)</span>` : ""}</div>` : `이월할 곳 →`}
             <select id="finCarrySel" style="height:34px;font-weight:700;max-width:100%">${list.map(m=>`<option value="${m.id}" ${m.id===cur?"selected":""}>${batchShort(m)} 배치로 이월 (${fmt(m.stock_kg)} → ${fmt(Math.round((Number(m.stock_kg||0)+lk)*1000)/1000)}kg)${nb&&m.id===nb.id?" · 다음 배치":""}</option>`).join("")}
               <option value="" ${!cur?"selected":""}>이월하지 않음 — ${batchShort(lr.m)} 에 유지</option></select>
             ${tgt ? `<br><b>${batchShort(tgt)}</b> 사용 가능 ${fmt(tgt.stock_kg)}kg + 이월 ${fmt(lk)}kg = <b>${fmt(Math.round((Number(tgt.stock_kg||0)+lk)*1000)/1000)}kg</b>` : ""}
@@ -24431,7 +24514,11 @@ function finishDialog(o, p, ctx){
               : nx.ex.n > 0 ? `다음 지시 ${nxNm} <b>＋${fmt(nx.ex.n)}개 추가 가능</b> <span style="color:var(--soft)">— '생산계획·작업지시' 권한이 있는 계정에서 추가할 수 있습니다</span>`
               : `<span style="color:var(--soft)">다음 지시 ${nxNm} 목표 ${fmt(nx.x.qty_plan)}개 — 이월해도 추가 없음${nx.ex.per ? ` (이월 후 최대 ${fmt(nx.ex.max)}개${nx.ex.lack > 0 ? ` · ＋1개까지 ${fmt(nx.ex.lack)}kg 부족` : ""})` : ""}</span>`}</div>`}`;
           const ADD = CR.querySelector("#finCarryAdd"); if (ADD) ADD.onchange = () => { ctx._carryAddOff = !ADD.checked; sync(); };
-          const SEL = CR.querySelector("#finCarrySel"); if (SEL) SEL.onchange = () => { ctx._carryPick = SEL.value; sync(); };
+          const SEL = CR.querySelector("#finCarrySel"); if (SEL) { SEL.onchange = () => { ctx._carryPick = SEL.value; sync(); }; if (!tgt) SEL.style.display = "none"; }
+          const KB = CR.querySelector("#finKeepBtn"), CB = CR.querySelector("#finCarryBtn"), LB = CR.querySelector("#finLossBtn");
+          if (KB) KB.onclick = () => { ctx._carryPick = ""; sync(); };
+          if (CB) CB.onclick = () => { ctx._carryPick = (nb && list.some(m=>m.id === nb.id)) ? nb.id : (list[0] ? list[0].id : ""); sync(); };
+          if (LB) LB.onclick = () => { ctx._carryPick = ""; BA.click(); };
         }
       }
     };
@@ -25121,10 +25208,11 @@ function batchPickDialog(a){
         <span class="hint" style="padding:0;${a.noSerial ? "display:none" : ""}">목록에 없는 번호</span>
         <input type="text" id="bpSerial" placeholder="일련번호 직접 입력" value="${a.serial||""}" style="width:140px;height:36px;${a.noSerial ? "display:none" : ""}">
         <button class="btn" id="bpSerialOk" style="${a.noSerial ? "display:none" : ""}">번호만 변경</button>
-        <span style="flex:1"></span><button class="btn" id="bpCancel">닫기</button></div></div>`;
+        <span style="flex:1"></span><button class="btn" id="bpHist" title="재고가 0 인 배치까지 — 누가 언제 이월 · 로스 처리했는지 봅니다">배치 이력 조회</button><button class="btn" id="bpCancel">닫기</button></div></div>`;
     document.body.appendChild(wrap);
     let day = "", showFull = false;
     const done = v => { wrap.remove(); res(v); };
+    { const hb = wrap.querySelector("#bpHist"); if (hb) hb.onclick = () => openBatchHist(a.bean || ""); }
     const sel = new Set(a.pre || []);
     /* ★ 2026-12-01 남는 것이 없는 배치는 목록에서 뺀다 (Lee "묶기가 없는 배치는 빼줬으면") — 다른 지시가 잔여를 전부 잡아 남는 kg 가 0 인 배치
        지금 이 지시의 배치 · 이미 묶기로 표시한 배치는 남긴다 · [다 잡힌 배치 N개 보기]를 누르면 전처럼 전부 나온다 · 검색하면 숨긴 것도 찾는다 */
@@ -27006,7 +27094,7 @@ function renderWork(){
           const useRow = (()=>{ if (!exS || !exS.per || rjd) return "";
             const mine = Math.round(needKg(p, exS.todo)*100)/100, sum = Math.round((mine + exS.othersKg)*100)/100, df = Math.round((left - sum)*100)/100;
             return `<div class="buse"><span>원두 사용</span><b style="white-space:nowrap">이 지시 ${fmt(mine)}kg</b> <span class="hint" style="padding:0;min-width:0;flex-shrink:1">${share ? `+ ${exS.list.map(y=>`${specLabel(Number(y.p.spec_g)||0)}${isGround(y.p.grind)?` ${y.p.grind}`:""}${ordShipCh(y.x) !== "일반" ? `(${ordShipCh(y.x)})` : ""} ${fmt(y.todo)}개 ${fmt(y.kg)}kg`).join(" + ")} = <b>${fmt(sum)}kg</b> ` : ""}/ 배치 ${fmt(left)}kg · ${df >= 0 ? `<b class="ok">${fmt(df)}kg 남음</b>` : `<b class="bad">${fmt(-df)}kg 부족</b>`}</span></div>`; })();
-          return `<div><span>배치 중량</span><b>${tot!=null?`총 ${fmt(tot)}kg`:"총 —"}${ck>0?` <span style="color:var(--ok)">+ 이월 ${fmt(ck)}kg</span>`:""}</b> <span class="hint" style="padding:0">· 사용 가능 <b>${fmt(left)}kg</b>${ck>0?` (← ${from})`:""}${isHeld(m)?' · <b class="bad">보류</b>':""}</span></div>${stIdx(o) < 2 && shelfState(m.roast_date, m.bean)==="due" ? `<div><span>상미기한</span><b><span class="tag due" style="white-space:normal">${DUE_TEXT}</span></b></div>` : stIdx(o) < 2 && shelfState(m.roast_date, m.bean)==="bad" ? `<div><span>상미기한</span><b><span class="tag bad" style="white-space:normal">${shelfLabel(m.roast_date, m.bean)} — 출고 불가</span></b></div>` : ""}
+          return `<div><span>배치 중량</span><b>${tot!=null?`총 ${fmt(tot)}kg`:"총 —"}${ck>0?` <span style="color:var(--ok)">+ 이월 ${fmt(ck)}kg</span>`:""}</b> <span class="hint" style="padding:0">· 사용 가능 <b>${fmt(left)}kg</b>${ck>0?` (← ${from})`:""}${isHeld(m)?' · <b class="bad">보류</b>':""}</span> <button class="btn bhLink" style="height:24px;padding:0 8px;font-size:11.5px" onclick="event.stopPropagation();openBatchHist('${m.id}')" title="이 배치의 입고 · 생산 사용 · 이월 · 로스 이력">이력</button></div>${stIdx(o) < 2 && shelfState(m.roast_date, m.bean)==="due" ? `<div><span>상미기한</span><b><span class="tag due" style="white-space:normal">${DUE_TEXT}</span></b></div>` : stIdx(o) < 2 && shelfState(m.roast_date, m.bean)==="bad" ? `<div><span>상미기한</span><b><span class="tag bad" style="white-space:normal">${shelfLabel(m.roast_date, m.bean)} — 출고 불가</span></b></div>` : ""}
             ${useRow || (canEa != null && stIdx(o) < 2) ? `<div class="wkUseT"><span>원두 계산</span><button class="btn" data-use="${o.id}" onclick="event.stopPropagation();wkUseToggle('${o.id}')" title="원두 사용 · 생산 가능 수량 계산을 펼치거나 접습니다">${WK_USE_OPEN.has(o.id) ? "접기 ▴" : "원두 사용 · 생산 가능 수량 ▾"}</button></div>` : ""}${WK_USE_OPEN.has(o.id) ? useRow : ""}${canEa != null && stIdx(o) < 2 ? `<div${WK_USE_OPEN.has(o.id) ? "" : ' style="display:none"'}><span>생산 가능 수량</span><b class="${canEa < todo ? "bad" : ""}" style="white-space:nowrap">약 ${fmt(canEa)}개</b> <span class="hint" style="padding:0;min-width:0;flex-shrink:1">(${share ? `이 배치 ${fmt(left)}kg − 다른 지시 ${fmt(exS.othersKg)}kg = ${fmt(exS.left)}kg` : `이 배치 ${fmt(left)}kg`} ÷ 1개 ${fmt(per)}kg${Number(o.qty_ng||0)?` · 부적합 ${fmt(o.qty_ng)}개`:""}${canEa < todo ? ` · 잔여 ${fmt(todo)}개 중 ${fmt(todo-canEa)}개는 다음 배치에서` : ""})</span></div>${(()=>{ const ex = extraEa(o); if (rjd) return "";
               if (ex.n > 0 && can("plan")) return `<div class="xqty"><span>잔여 원두</span><button class="btn" onclick="event.stopPropagation();addExtraQty('${o.id}')" title="이 배치의 잔여 원두만큼 목표 수량을 증량합니다${ex.others?` · 동일 배치를 사용하는 다른 지시 ${fmt(ex.others)}개분은 제외했습니다`:""}">＋${fmt(ex.n)}개 추가 → 목표 ${fmt(ordPlan(o)+ex.n)}개</button></div>`;
               if (ex.n > 0) return `<div class="xqty"><span>잔여 원두</span><b class="xwhy">＋${fmt(ex.n)}개 추가 가능</b> <span class="hint" style="padding:0;min-width:0;flex-shrink:1">'생산계획·작업지시' 권한이 있는 계정에서 추가할 수 있습니다</span></div>`;
