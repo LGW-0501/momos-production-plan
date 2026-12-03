@@ -697,10 +697,25 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .kinfo b{font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums;}
   .kinfo b.bad{color:var(--bad);}
   /* ★ 2026-12-01 일련번호 · 제조일자는 다른 글자보다 크게 · 눈에 띄는 색으로 (Lee) — 현장 작업 · 검수 카드 */
-  .aggT{width:100%;border-collapse:collapse;font-size:13.5px} .aggT th{font-size:11.5px;color:var(--ink-3,#667194);padding:6px 8px;border-bottom:2px solid var(--line-2);text-align:right;white-space:nowrap} .aggT th.l,.aggT td.l{text-align:left} .aggT th.c,.aggT td.c{text-align:center}
+  .aggT{width:100%;border-collapse:collapse;font-size:13.5px}
+#s-agg thead th, body:not(.mobile) #s-agg .panel-b table thead th{position:static !important}   /* 머리글이 두 줄이라 위에 붙이면 서로 겹쳐서 따로 움직인다 — 이 화면은 붙이지 않는다 */ .aggT th{font-size:11.5px;color:var(--ink-3,#667194);padding:6px 8px;border-bottom:2px solid var(--line-2);text-align:right;white-space:nowrap} .aggT th.l,.aggT td.l{text-align:left} .aggT th.c,.aggT td.c{text-align:center}
   .aggT td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle} .aggT .aggL{border-left:2px solid var(--line-2)} .aggT tr.aggGrp td{background:rgba(29,78,216,.07);font-weight:900;text-align:left}
   .aggT tr.aggOn td{background:rgba(29,78,216,.08)} .aggLack{display:block;color:var(--warn,#b45309);font-size:11px;font-weight:800} .aggMut{display:block;color:var(--ink-3,#8a93b0);font-size:11px;font-weight:500}
-  .aggBarS{display:flex;height:14px;border-radius:5px;overflow:hidden;min-width:160px;border:1px solid var(--line-2)} .aggBarS i{display:block;height:100%}
+  .aggBarS{display:flex;height:12px;border-radius:6px;overflow:hidden;min-width:160px;background:rgba(120,128,150,.16);margin-bottom:4px} .aggBarS i{display:block;height:100%}
+  #s-agg .aggMix .panel-b{padding:12px 14px} #s-agg .aggMix .panel-h{flex-wrap:wrap}
+  .aggMix{display:grid;grid-template-columns:minmax(360px,470px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px}
+  .aggR{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:12px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:10px}
+  .aggR:hover, .aggAll:hover{background:rgba(120,128,150,.07)} .aggR.aggOn, .aggAll.aggOn{background:rgba(29,78,216,.10);outline:1px solid var(--brand,#1d4ed8);border-bottom-color:transparent}
+  .aggAll{padding:12px 10px;border-radius:10px;cursor:pointer;font-size:15px} .aggN{margin-bottom:4px} .aggN b{font-size:14px} .aggGrp{font-weight:900;font-size:12.5px;padding:12px 10px 5px;color:var(--ink-3,#667194)}
+  .aggL1{display:flex;align-items:center;gap:8px;margin:3px 0} .aggL1 > span{width:24px;flex:none} .aggL1 > b{width:48px;text-align:right;font-size:12.5px;flex:none;font-variant-numeric:tabular-nums} .aggTr{flex:1;height:9px;background:rgba(120,128,150,.16);border-radius:5px;overflow:hidden} .aggTr i{display:block;height:100%;border-radius:5px}
+  .aggRing{width:66px;height:66px;border-radius:50%;border:5px solid var(--ok);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none} .aggRing b{font-size:18px;line-height:1} .aggRing span{font-size:10.5px;color:var(--ink-3,#8a93b0);margin-top:2px}
+  .aggRing.sm{width:54px;height:54px;border-width:4px} .aggRing.sm b{font-size:15px} .aggRing.sm span{font-size:9.5px} .aggRing.bad{border-color:var(--bad)} .aggRing.bad b{color:var(--bad)} .aggRing.none{border-color:var(--line-2)}
+  .aggK4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px} .aggKv{font-size:28px;font-weight:900;margin:3px 0;font-variant-numeric:tabular-nums} .aggKv small{font-size:13px;font-weight:600;color:var(--ink-3,#8a93b0)} .aggK4 .aggMut b{font-weight:700;color:var(--ink,inherit)}
+  .aggPcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px} .aggPc{border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;min-width:0;cursor:pointer;transition:box-shadow .12s, border-color .12s} .aggPc:hover{border-color:var(--brand,#1d4ed8);box-shadow:0 4px 14px rgba(29,78,216,.16)} .aggPcN{font-weight:800;font-size:14px;margin-bottom:2px}
+  #aggSheet .panel-b{padding:12px 14px} .aggHm td{font-variant-numeric:tabular-nums}
+  .aggTwo2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+  @media (max-width:1250px){ .aggMix{grid-template-columns:1fr} } @media (max-width:900px){ .aggTwo2{grid-template-columns:1fr} .aggK4{grid-template-columns:1fr 1fr} }
+  body.mobile .aggMix, body.mobile .aggTwo2{grid-template-columns:1fr} body.mobile .aggK4{grid-template-columns:1fr 1fr}
   .aggCols{display:flex;align-items:flex-end;gap:5px;height:150px;border-bottom:2px solid var(--line-2);padding:0 4px} .aggCol{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;height:100%;min-width:0} .aggCol b{display:block;width:30%;max-width:14px;border-radius:3px 3px 0 0;min-height:0}
   .aggX{display:flex;gap:5px;padding:4px 4px 10px;font-size:10.5px;color:var(--ink-3,#667194)} .aggX span{flex:1;text-align:center;min-width:0;line-height:1.25}
   .aggTwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px} .aggSub{font-weight:800;margin-bottom:6px} .aggDot{display:inline-block;width:11px;height:11px;border-radius:2px;margin-left:8px}
@@ -2579,9 +2594,10 @@ details.wkTool #wkToolSw .swb{height:38px}
   <div class="cond" style="flex-wrap:wrap;gap:10px" id="aggBar"></div>
   <div class="body">
     <h2 class="page">생산 · 출고 집계<small id="asof-agg"></small></h2>
-    <div class="guide"><b>원두별로 하루에 얼마나 만들고 얼마나 나가는지, 지금 완제품 재고가 며칠 치인지 봅니다.</b> 출고량은 출고 화면에서 [확인 완료]한 기록입니다 — 실제 판매량이 아닙니다 · 여유분을 몇 kg 둘지 판단하는 자료이고, 이 화면에서 바뀌는 것은 없습니다 · 원두 줄을 누르면 아래에 그 원두의 날짜별 · 요일별 · 출고처별 흐름이 나옵니다</div>
-    <div class="panel"><div class="panel-h" id="aggHead">원두별 집계</div><div class="panel-b" style="overflow-x:auto" id="aggTbl"></div></div>
-    <div id="aggOne"></div>
+    <div class="guide"><b>원두별로 하루에 얼마나 만들고 얼마나 나가는지, 지금 완제품 재고가 며칠 치인지 봅니다.</b> 출고량은 출고 화면에서 [확인 완료]한 기록입니다 — 실제 판매량이 아닙니다 · 여유분을 몇 kg 둘지 판단하는 자료이고, 이 화면에서 바뀌는 것은 없습니다 · 왼쪽 목록에서 「∑ 전체」 또는 원두를 누르면 오른쪽에 날짜별 · 요일별 · 출고처별 흐름이 나옵니다</div>
+    <div class="aggMix"><div class="panel" style="margin:0"><div class="panel-h" id="aggHead">원두별 집계</div><div class="panel-b" id="aggTbl"></div></div>
+      <div id="aggOne"></div></div>
+    <div id="aggSheetBox"></div>
     <div class="panel"><div class="panel-h">코스트코 납품 물량 <span class="hint" style="padding:0;font-weight:500">일상 출고와 따로</span></div><div class="panel-b" style="overflow-x:auto" id="aggCos"></div></div>
   </div>
 </section>
@@ -8934,6 +8950,11 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-03", "집계 화면 — 플랫폼 카드를 누르면 상세", "판매 플랫폼별 출고량의 플랫폼 카드(자사몰 · 네이버 · 매장 · B2B …)를 누르면 그 플랫폼의 날짜별 막대, 원두별 순위(규격별 수량), 요일별 하루 평균, 품목 구분별 수량이 창으로 뜹니다. 창 위쪽 버튼으로 다른 플랫폼으로 바로 넘어갈 수 있고, 원두 줄을 누르면 화면이 그 원두로 바뀝니다."],
+  ["2026-12-03", "집계 화면 — 출고지시서 올리기 · 판매 플랫폼별 집계", "생산 · 출고 집계 화면 아래쪽에 「판매 플랫폼별 출고량」이 생겼습니다. [출고지시서 올리기]로 출고지시서 엑셀을 여러 개 한 번에 올리면 마스터파일을 읽어 자사몰(아임웹) · 네이버(스마트스토어) · 29CM · 컬리 · 카카오 · 매장(온천장 · 도모헌 · 영도 · 마린) · B2B 로 나눠 플랫폼별 · 요일별 · 주차별로 보여줍니다. 왼쪽에서 원두를 고르면 그 원두만 봅니다. 같은 날짜 · 차수를 다시 올리면 덮어쓰고, 수령자 · 전화 · 주소는 저장하지 않습니다. (SQL 115 필요 · 관리자 · 현장 관리자)"],
+  ["2026-12-03", "집계 화면 — 왼쪽 목록 + 오른쪽 상세 · 전체 합계", "생산 · 출고 집계 화면을 왼쪽 원두 목록(막대 · 동그라미)과 오른쪽 상세로 나눴습니다. 목록 맨 위 「∑ 전체」를 누르면 보이는 원두를 모두 합친 생산 · 출고 · 재고와 전체 요일별 평균 출고량이 나옵니다. 화면을 열면 전체부터 보입니다. 검색 칸은 목록 위로 옮겼습니다."],
+  ["2026-12-03", "집계 화면 — 원두 검색", "생산 · 출고 집계 화면 위쪽에 원두 이름 검색 칸이 생겼습니다. 글자를 치면 맞는 원두만 남고, Enter 를 누르면 맨 위 원두의 날짜별 · 요일별 상세로 내려갑니다. Esc 또는 [지우기]로 되돌립니다."],
+  ["2026-12-03", "집계 화면 디자인 — 막대 비교형", "생산 · 출고 집계 화면을 표 대신 막대로 바꿨습니다. 원두마다 생산 · 출고 7일 평균을 위아래 막대로, 재고가 며칠 치인지는 동그라미로 보여줍니다. 14일 · 28일 평균은 막대 아래 작은 글씨로 남아 있습니다."],
   ["2026-12-03", "생산 · 출고 집계 화면 (1단계)", "메뉴 › 생산·출고 집계 (관리자 · 현장 관리자) — 조회만 하는 화면입니다. ① 원두별 하루 평균 생산량 · 출고량(kg 또는 개)을 7 · 14 · 28일로 — 기록(11/23부터)이 모자란 칸은 「N일 치 평균」 또는 「집계 기간 부족」 ② 지금 완제품(출고장) 재고가 며칠 치인지, 출고 가능 기한별(오늘까지 · 내일~모레 · 3일 뒤부터) 재고, 먼저 나가야 하는 양 ③ 코스트코는 [빼고 보기 / 같이 보기 / 코스트코만], 품목군은 [블렌드 4종 / 싱글] ④ 원두 줄을 누르면 날짜별 생산 · 출고 막대, 요일별 평균과 표본 수, 출고처별 출고량(3PL = 출고처 네이버), 월중 구간 ⑤ 코스트코 납품 물량과 앞으로 올라온 코스트코 지시 · 출고량은 출고 화면의 [확인 완료] 기록이며 실제 판매량이 아닙니다"],
   ["2026-12-03", "다시 생산한 지시가 「반려 — 현장 재작업」 칸에 0개로 남던 것 · 카드에서 바로 삭제", "① [처음부터 다시 생산]으로 돌린 지시를 [생산 시작]하면 다시 「반려 — 현장 재작업」 칸에 「0개 반려 — 재작업」으로 떴습니다 (앞의 수정은 시작 전 카드만 고쳤습니다) — 이제 설비 칸의 보통 생산 중 카드로 나옵니다 ② 그런 지시의 카드에 관리자 계정에서만 [이 지시 삭제 (관리자)] 버튼이 보입니다 — 다시 만들 필요가 없으면 그 지시 하나만 지웁니다 (서버 114 필요)"],
   ["2026-12-03", "다시 생산으로 돌린 지시 — 삭제가 안 되던 것", "검수 반려 후 [처음부터 다시 생산]으로 대기로 돌린 지시를 작업지시에서 삭제하면 「실적·출고·수불이 연결되어 있어 삭제할 수 없습니다」가 떴습니다 — 실적은 이미 취소됐는데 취소된 기록까지 실적으로 세었기 때문입니다 · 이제 살아 있는 실적이 없으면 삭제됩니다 (취소된 실적 기록은 생산실적 화면에 그대로 남음) · 서버 114_delete_order_voided.sql 을 같이 실행해야 합니다"],
@@ -14413,7 +14434,7 @@ function miFlash(id){ setTimeout(()=>{ const tr = document.querySelector(`#miTbl
    출고 가능 기한 = 상미기한 계산(daysLeftOn)과 같은 기준: 오늘까지 / 내일~모레 / 3일 뒤부터
    나중(출고지시서를 올리면): 판매 플랫폼(29CM · 카카오선물하기 · 네이버 · 자사몰 · 컬리)별 집계는 출고처와 다른 축으로 따로 둔다 — 출고처 '네이버'는 3PL 물량의 기준으로 남긴다 */
 const AGG_START = "2026-11-23", AGG_BLEND = ["에스쇼콜라","프루티봉봉","부산","므쵸베리"], AGG_WD = ["일","월","화","수","목","금","토"];
-let AGG = { unit:"kg", cos:"ex", grp:"all", bean:"" };
+let AGG = { unit:"kg", cos:"ex", grp:"all", bean:"", sm:"" };
 const aggIsCos = ch => chBucket(ch) === "코스트코" || String(ch || "") === "코스트코";
 const aggChLabel = ch => String(ch || "일반") === "네이버" ? "3PL (네이버)" : String(ch || "일반");
 const aggGrpOf = bean => costcoOnlyBean(bean) ? "코스트코 전용" : AGG_BLEND.some(b=>String(bean || "").includes(b)) ? "블렌드 4종" : "싱글 · 그 밖";
@@ -14447,11 +14468,155 @@ function aggStock(bean){
     else { const q = v(Math.max(0, Number(p.cfe) || 0)); out.tot += q; out.d3 += q; } });
   return out;
 }
+/* ★ 2026-12-03 출고지시서(마스터파일) 자료 — 판매 플랫폼별 집계 (Lee "이 마스터 파일을 우리 웹앱에 데이터화를 해야하잖아")
+   · 출고지시서 엑셀을 올리면 브라우저가 「마스터파일」 시트만 읽어 날짜 · 차수 · 플랫폼별로 합친 숫자를 서버 표(ship_sheet)에 넣는다 — 수령자 · 전화 · 주소는 읽지도 보내지도 않는다
+   · 같은 날짜 · 차수를 다시 올리면 덮어쓴다 (두 번 세지 않게). 앱의 출고 [확인 완료] 기록과는 따로 보여 준다 (앱의 출고처 「네이버」 = 3PL 과 판매 플랫폼 「네이버」 는 다른 것) */
+var SHEET = [], SHEET_OK = null;
+const SHEET_PL = ["자사몰","네이버","29CM","컬리","카카오","매장","B2B","기타(수기·거래처)"];      // 맨 끝은 매장 · B2B 로 나누기 전에 올린 자료용 (다시 올리면 없어진다)
+const SHEET_MANUAL = ["매장","B2B","기타(수기·거래처)"];                                                  // 손으로 넣은 출고 — 주문번호가 없어 주문 건수를 세지 않는다
+const SHEET_STORE = /(온천장|도모헌|영도|마린)\s*매장/;                                                    // ★ 2026-12-03 Lee "매장(온천장, 도모헌, 영도, 마린)으로 된것들은 매장으로 빼주고 나머지는 b2b"
+const SHEET_KIND = { DRB:"드립백", CSU:"캡슐", TEB:"티백", CBB:"콜드브루", CBC:"콜드브루", CBP:"콜드브루", STI:"스틱", GDS:"기물", SET:"세트" };
+const sheetPlat = (m, rcv) => { m = String(m == null ? "" : m).trim(); return m === "아임웹" ? "자사몰" : m === "스마트스토어" ? "네이버" : /^29\s*cm$/i.test(m) ? "29CM" : m === "컬리" ? "컬리" : /^카카오/.test(m) ? "카카오"
+  : (SHEET_STORE.test(String(rcv == null ? "" : rcv)) || SHEET_STORE.test(m)) ? "매장" : "B2B"; };       // 쇼핑몰 칸이 비었거나 메모인 줄: 수령자명(또는 그 칸)에 「○○ 매장」이 있으면 매장, 나머지는 B2B
+const sheetNorm = t => String(t || "").replace(/\s+/g, "").toLowerCase();
+async function loadSheet(){
+  if (!sb) { SHEET_OK = true; return; }
+  try { const since = addDaysStr(today(), -200), all = [];
+    for (let from = 0; from < 20000; from += 1000) { const r = await sb.from(tb("ship_sheet")).select("*").gte("ship_date", since).order("ship_date").range(from, from + 999); if (r.error) throw r.error; all.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break; }
+    SHEET = all; SHEET_OK = true;
+  } catch(e){ SHEET_OK = "missing"; }
+}
+/* 파일 이름 "…_2026(11-02)-1차.xlsx" → 날짜 · 차수 */
+function sheetFileKey(name){ const m = String(name || "").normalize("NFC").match(/(20\d\d)\s*\(\s*(\d{1,2})\s*-\s*(\d{1,2})\s*\)\s*(?:-\s*(\d)\s*차)?/); return m ? { date:`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`, round:Number(m[4]) || 1 } : null; }
+function sheetBeanOf(sku, name){
+  const p = DB.products.find(x=>x.code && String(x.code).trim().toLowerCase() === String(sku).trim().toLowerCase() && x.bean); if (p) return p.bean;
+  const raw = String(name || "").replace(/\[[^\]]*\]/g, "").trim().replace(/^원두\s*/, "").replace(/\s*\d+(\.\d+)?\s*(kg|g)\b.*$/i, "").trim(), n = sheetNorm(raw);
+  const hit = DB.products.find(x=>x.bean && sheetNorm(x.bean) === n); return hit ? hit.bean : raw; }
+const sheetGrams = (name, inv) => { let m = String(name || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)\b/i) || String(inv || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)/i); return m ? Number(m[1]) * (m[2].toLowerCase() === "kg" ? 1000 : 1) : 0; };
+/* 「마스터파일」 시트(2차원 배열) → 플랫폼별 합계 줄 */
+function sheetParse(grid){
+  const hi = grid.findIndex(r=>r && r.some(c=>String(c).trim() === "SKU코드") && r.some(c=>String(c).trim() === "쇼핑몰")); if (hi < 0) return null;
+  const H = grid[hi].map(c=>String(c == null ? "" : c).trim()), ix = k => H.indexOf(k), iO = ix("주문번호"), iM = ix("쇼핑몰"), iS = ix("SKU코드"), iN = ix("SKU상품명"), iQ = ix("주문수량"), iI = ix("재고관리코드"), iR = ix("수령자명");        // 수령자명은 매장인지 가리는 데만 쓰고 저장하지 않는다
+  if (iQ < 0) return null; const by = {}, ords = {}; let lines = 0;
+  grid.slice(hi + 1).forEach(r=>{ if (!r) return; const q = Number(r[iQ]), sku = String(r[iS] == null ? "" : r[iS]).trim(), nm = iN >= 0 ? String(r[iN] == null ? "" : r[iN]).trim() : ""; if (!(q > 0) || (!sku && !nm)) return;
+    const pl = sheetPlat(r[iM], iR >= 0 ? r[iR] : ""), a = by[pl] || (by[pl] = { platform:pl, orders:0, qty:0, bean_qty:0, kg:0, beans:{}, kinds:{} }); lines++; a.qty += q;
+    const on = iO >= 0 ? String(r[iO] == null ? "" : r[iO]).trim() : ""; if (on && !SHEET_MANUAL.includes(pl)) { const S = ords[pl] || (ords[pl] = new Set()); S.add(on); }
+    const isBean = /^CFE/i.test(sku), kind = isBean ? "원두" : (SHEET_KIND[sku.slice(0, 3).toUpperCase()] || "기타"); a.kinds[kind] = (a.kinds[kind] || 0) + q;
+    if (isBean) { const g = sheetGrams(nm, iI >= 0 ? r[iI] : ""), kg = g * q / 1000, b = sheetBeanOf(sku, nm) || "(이름 없음)", B = a.beans[b] || (a.beans[b] = { kg:0, qty:0, s:{} });
+      a.bean_qty += q; a.kg += kg; B.kg += kg; B.qty += q; if (g) B.s[g] = (B.s[g] || 0) + q; } });
+  const r3 = v => Math.round(v * 1000) / 1000;
+  return { lines, rows:Object.values(by).map(a=>({ ...a, orders:(ords[a.platform] || new Set()).size, kg:r3(a.kg), beans:Object.fromEntries(Object.entries(a.beans).map(([k, v])=>[k, { ...v, kg:r3(v.kg) }])) })) };
+}
+async function mesSheetUpload(a){
+  return rpc("ship_sheet_upload", { p_date:a.date, p_round:a.round, p_rows:a.rows, p_file_name:a.file || null, p_user_name:CURRENT_USER || null },
+    () => { if (!(isManager() || ROLE === "lead")) return MES_ERR("forbidden", "출고지시서 올리기는 관리자 · 현장 관리자가 합니다");
+      SHEET = SHEET.filter(x=>!(x.ship_date === a.date && Number(x.round) === Number(a.round))).concat(a.rows.map(r=>({ ...r, id:uid(), ship_date:a.date, round:a.round, file_name:a.file || "", by_name:CURRENT_USER || "", at:nowISO() }))); return { ok:true, rows:a.rows.length }; });
+}
+async function mesSheetDelete(date, round){
+  return rpc("ship_sheet_delete", { p_date:date, p_round:round == null ? null : round },
+    () => { const n = SHEET.length; SHEET = SHEET.filter(x=>!(x.ship_date === date && (round == null || Number(x.round) === Number(round)))); return { ok:true, rows:n - SHEET.length }; });
+}
+/* [출고지시서 올리기] — 파일 여러 개를 한 번에. 읽은 내용을 먼저 보여 주고 확인을 받은 뒤 올린다 */
+async function sheetUpload(filesIn){
+  if (!(isManager() || ROLE === "lead")) { toast("출고지시서 올리기는 관리자 · 현장 관리자가 합니다"); return; }
+  if (SHEET_OK === "missing") { ask("출고지시서 자료를 넣을 표가 아직 없습니다.\n\nSupabase 에서 115_ship_sheet.sql 을 한 번 실행한 뒤 다시 눌러 주십시오.", { title:"SQL 115 실행 필요", only:true }); return; }
+  const files = filesIn || await new Promise(res=>{ const el = $("aggFile"); el.value = ""; el.onchange = () => res([...el.files]); el.click(); }); if (!files || !files.length) return;
+  toast(`출고지시서 ${files.length}개 읽는 중…`); try { await loadXLSX(); } catch(e){ toast("엑셀을 읽는 도구를 불러오지 못했습니다 — 인터넷 연결을 확인하십시오"); return; }
+  const got = [], bad = [];
+  for (const f of files) { try { const key = sheetFileKey(f.name); if (!key) { bad.push(`${f.name} — 파일 이름에서 날짜를 읽지 못함 (예: …_2026(11-02)-1차.xlsx)`); continue; }
+      const wb = XLSX.read(await f.arrayBuffer(), { sheets:"마스터파일" }), ws = wb.Sheets["마스터파일"]; if (!ws) { bad.push(`${f.name} — 「마스터파일」 시트가 없음`); continue; }
+      const P = sheetParse(XLSX.utils.sheet_to_json(ws, { header:1, defval:"" })); if (!P || !P.rows.length) { bad.push(`${f.name} — 읽을 줄이 없음`); continue; }
+      got.push({ ...key, file:f.name, rows:P.rows, lines:P.lines }); } catch(e){ bad.push(`${f.name} — ${String(e && e.message || e).slice(0, 60)}`); } }
+  if (!got.length) { ask(`올릴 수 있는 파일이 없습니다.\n\n${bad.join("\n")}`, { title:"출고지시서 올리기", only:true }); return; }
+  got.sort((a, b)=>a.date.localeCompare(b.date) || a.round - b.round);
+  const tot = {}; got.forEach(g=>g.rows.forEach(r=>{ tot[r.platform] = (tot[r.platform] || 0) + r.kg; }));
+  const dup = got.filter(g=>SHEET.some(x=>x.ship_date === g.date && Number(x.round) === g.round)).length, days = new Set(got.map(g=>g.date)).size;
+  const okGo = await ask(`파일 ${got.length}개 · ${got[0].date.slice(5).replace("-","/")} ~ ${got[got.length - 1].date.slice(5).replace("-","/")} (${days}일)\n\n원두 kg — ${SHEET_PL.filter(p=>tot[p]).map(p=>`${p} ${fmt(Math.round(tot[p]))}`).join(" · ")}\n\n${dup ? `이미 올라와 있는 날짜 · 차수 ${dup}개는 새 파일로 바꿉니다 (두 번 세지 않습니다).\n` : ""}${bad.length ? `\n읽지 못한 파일 ${bad.length}개:\n${bad.slice(0, 6).join("\n")}\n` : ""}\n수령자 · 전화 · 주소는 올리지 않고, 플랫폼별로 합친 숫자만 저장합니다 (수령자명은 매장 출고인지 가리는 데만 씁니다).`, { title:"출고지시서 올리기", yes:"올리기" });
+  if (!okGo) return; let done = 0; const fail = [];
+  for (const g of got) { const r = await mesSheetUpload(g); if (r && r.ok) done++; else fail.push(`${g.file} — ${(r && r.message) || "실패"}`); if (done % 6 === 0) toast(`출고지시서 올리는 중… ${done} / ${got.length}`); }
+  if (sb) await loadSheet(); AGG.sm = ""; renderAgg();
+  if (fail.length) ask(`${done}개를 올렸고 ${fail.length}개는 올리지 못했습니다.\n\n${fail.slice(0, 8).join("\n")}`, { title:"출고지시서 올리기", only:true }); else toast(`출고지시서 ${done}개를 올렸습니다`);
+}
+async function sheetDelDate(date){ if (!(isManager() || ROLE === "lead")) return;
+  if (!await ask(`${date} 출고지시서 자료(1차 · 2차)를 지웁니다.\n\n앱의 생산 · 출고 기록은 바뀌지 않습니다. 파일을 다시 올리면 다시 생깁니다.`, { title:"출고지시서 자료 지우기", yes:"지우기" })) return;
+  const r = await mesSheetDelete(date, null); if (r && r.ok) { if (sb) await loadSheet(); renderAgg(); toast(`${date} 자료를 지웠습니다`); } }
+/* ★ 2026-12-03 플랫폼 카드를 누르면 뜨는 상세 (Lee "누르면 뜨게 해줘") — 그 플랫폼의 날짜별 · 원두별(규격별 수량) · 요일별 · 품목 구분. 화면에서 고른 원두 · 월 · 단위를 그대로 따른다 */
+function openSheetPl(pl){
+  let ov = $("shDlg"); if (ov) ov.remove(); const B = AGG.bean || "", nb = sheetNorm(B), U = AGG.unit === "kg" ? "kg" : "개";
+  const L = SHEET.filter(x=>x.platform === pl && (!AGG.sm || String(x.ship_date).slice(0, 7) === AGG.sm)), allD = [...new Set(SHEET.filter(x=>!AGG.sm || String(x.ship_date).slice(0, 7) === AGG.sm).map(x=>String(x.ship_date)))].sort();
+  const bv = (x, k) => { const v = (x.beans || {})[k]; return v ? (AGG.unit === "kg" ? Number(v.kg) || 0 : Number(v.qty) || 0) : 0; };
+  const val = x => { if (!B) return AGG.unit === "kg" ? Number(x.kg) || 0 : Number(x.bean_qty) || 0; const k = Object.keys(x.beans || {}).find(k=>sheetNorm(k) === nb); return k ? bv(x, k) : 0; };
+  const tot = L.reduce((t, x)=>t + val(x), 0), byD = {}; L.forEach(x=>{ byD[x.ship_date] = (byD[x.ship_date] || 0) + val(x); }); const dmx = Math.max(1e-9, ...allD.map(d=>byD[d] || 0));
+  const beans = {}; L.forEach(x=>Object.entries(x.beans || {}).forEach(([k, v])=>{ if (B && sheetNorm(k) !== nb) return; const o = beans[k] || (beans[k] = { kg:0, qty:0, s:{} }); o.kg += Number(v.kg) || 0; o.qty += Number(v.qty) || 0; Object.entries(v.s || {}).forEach(([g, n])=>{ o.s[g] = (o.s[g] || 0) + Number(n); }); }));
+  const BL = Object.entries(beans).map(([k, v])=>({ k, ...v, v:AGG.unit === "kg" ? v.kg : v.qty })).filter(x=>x.v > 0).sort((a, b)=>b.v - a.v), specs = [...new Set(BL.flatMap(x=>Object.keys(x.s)))].map(Number).sort((a, b)=>a - b), bmx = Math.max(1e-9, ...BL.map(x=>x.v));
+  const gl = g => g >= 1000 ? `${g / 1000}kg` : `${g}g`, wdOf = d => new Date(d + "T00:00:00").getDay(), wdN = {}, wdV = {}; allD.forEach(d=>{ const i = wdOf(d); wdN[i] = (wdN[i] || 0) + 1; wdV[i] = (wdV[i] || 0) + (byD[d] || 0); });
+  const wds = [1,2,3,4,5,6,0].filter(i=>wdN[i]), wmx = Math.max(1e-9, ...wds.map(i=>wdV[i] / wdN[i])), kinds = {}; L.forEach(x=>Object.entries(x.kinds || {}).forEach(([k, n])=>{ kinds[k] = (kinds[k] || 0) + Number(n); }));
+  const ords = L.reduce((t, x)=>t + (Number(x.orders) || 0), 0), man = SHEET_MANUAL.includes(pl), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  const kpi = (lab, v, sub) => `<div><div class="aggMut">${lab}</div><div class="aggKv" style="font-size:24px">${v}</div><div class="aggMut">${sub || ""}</div></div>`;
+  ov = document.createElement("div"); ov.id = "shDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1040px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800" id="shDlgT">${xh(pl)}</div><span class="tag">${B ? xh(B) : "전체 원두"}</span><span class="hint" style="padding:0">${allD.length ? `${md(allD[0])} ~ ${md(allD[allD.length - 1])} · 출고일 ${allD.length}일` : ""} · 출고지시서 기준</span><span style="flex:1"></span>
+      ${SHEET_PL.filter(p=>p !== pl && SHEET.some(x=>x.platform === p)).map(p=>`<button class="btn" style="height:30px;padding:0 10px;font-size:12px" onclick="openSheetPl('${p}')">${xh(p)}</button>`).join("")}<button class="btn primary" id="shDlgX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 20px;flex:1">
+      <div class="aggK4" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${kpi(`합계 (${U})`, `<span id="shDlgTot">${aggF1(tot)}</span>`, `하루 평균 ${aggF1(tot / Math.max(1, allD.length))}${U}`)}${B ? "" : kpi("주문 건수", man ? "—" : fmt(ords), man ? "손으로 넣은 출고라 세지 않음" : `하루 평균 ${aggF1(ords / Math.max(1, allD.length))}건`)}${kpi("원두 종류", `${BL.length}<small> 종</small>`, BL[0] ? `1위 ${xh(BL[0].k)}` : "")}${B ? "" : kpi("모든 품목 수량", `${fmt(L.reduce((t, x)=>t + (Number(x.qty) || 0), 0))}<small> 개</small>`, "드립백 · 캡슐 · 기물 포함")}</div>
+      <div class="aggSub">날짜별 (${U})</div>
+      <div class="aggCols" style="height:120px">${allD.map(d=>`<div class="aggCol" title="${d} · ${aggF1(byD[d] || 0)}${U}"><b style="height:${Math.round((byD[d] || 0) / dmx * 100)}%;background:var(--brand,#1d4ed8);width:60%;max-width:22px"></b></div>`).join("")}</div>
+      <div class="aggX">${allD.map(d=>`<span>${+d.slice(8, 10)}<br>${AGG_WD[wdOf(d)]}</span>`).join("")}</div>
+      <div class="aggTwo2" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);margin-top:6px"><div><div class="aggSub">원두별 <span class="hint" style="padding:0;font-weight:500">규격 칸 = 수량(개) · 원두 줄을 누르면 화면이 그 원두로 바뀝니다</span></div>
+          <div style="overflow-x:auto"><table class="aggT" id="shDlgB"><thead><tr><th class="l">원두</th><th>${U}</th><th>비중</th>${specs.map(g=>`<th>${gl(g)}</th>`).join("")}<th class="l" style="width:18%"></th></tr></thead><tbody>${BL.length ? BL.map(x=>`<tr data-bean="${xh(x.k)}" style="cursor:pointer" onclick="$('shDlg').remove();aggSet({bean:(DB.products.find(p=>p.bean&&sheetNorm(p.bean)===sheetNorm(this.dataset.bean))||{}).bean||''})"><td class="l" style="white-space:normal"><b>${xh(x.k)}</b></td><td><b>${aggF1(x.v)}</b></td><td>${tot ? Math.round(x.v / tot * 1000) / 10 : 0}%</td>${specs.map(g=>`<td>${x.s[g] ? fmt(x.s[g]) : ""}</td>`).join("")}<td class="l"><div style="height:10px;border-radius:4px;background:var(--brand,#1d4ed8);width:${Math.round(x.v / bmx * 100)}%"></div></td></tr>`).join("") : `<tr><td colspan="${4 + specs.length}" class="c hint" style="padding:14px">원두 출고가 없습니다</td></tr>`}</tbody></table></div></div>
+        <div><div class="aggSub">요일별 하루 평균 (${U})</div>
+          <table class="aggT" id="shDlgW"><thead><tr><th class="l">요일</th><th class="c">표본</th><th>하루 평균</th><th class="l" style="width:34%"></th></tr></thead><tbody>${wds.map(i=>`<tr><td class="l"><b>${AGG_WD[i]}요일</b></td><td class="c">${wdN[i]}일</td><td><b>${aggF1(wdV[i] / wdN[i])}</b></td><td class="l"><div style="height:10px;border-radius:4px;background:var(--brand,#1d4ed8);width:${Math.round(wdV[i] / wdN[i] / wmx * 100)}%"></div></td></tr>`).join("")}</tbody></table>
+          ${B ? "" : `<div class="aggSub" style="margin-top:14px">품목 구분별 수량 (개)</div><div style="display:flex;flex-wrap:wrap;gap:6px" id="shDlgK">${Object.entries(kinds).sort((a, b)=>b[1] - a[1]).map(([k, n])=>`<span class="tag" style="font-size:12.5px">${xh(k)} <b>${fmt(n)}</b></span>`).join("")}</div>`}</div></div></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#shDlgX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const esc = e => { if (e.key === "Escape") { ov.remove(); document.removeEventListener("keydown", esc); } }; document.addEventListener("keydown", esc);
+}
+/* 집계 화면 오른쪽 아래 — 판매 플랫폼별 (출고지시서). B = 고른 원두 ("" = 전체) */
+function sheetPanelHTML(B){
+  const adm = isManager() || ROLE === "lead", U = AGG.unit === "kg" ? "kg" : "개";
+  const upBtn = adm ? `<button class="btn primary" id="aggUpBtn" style="height:32px" onclick="sheetUpload()">출고지시서 올리기</button><input type="file" id="aggFile" accept=".xlsx,.xls" multiple style="display:none">` : "";
+  const head = extra => `<div class="panel" id="aggSheet" style="margin:0 0 14px"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">판매 플랫폼별 출고량 <span class="hint" style="padding:0;font-weight:500">출고지시서(마스터파일) 기준 · 앱의 출고 기록과는 따로</span><span style="flex:1"></span>${extra || ""}${upBtn}</div><div class="panel-b">`;
+  if (SHEET_OK === "missing") return head() + `<div class="hint" style="padding:10px 0">출고지시서 자료를 넣을 표가 아직 없습니다 — Supabase 에서 <b>115_ship_sheet.sql</b> 을 한 번 실행하면 [출고지시서 올리기]를 쓸 수 있습니다</div></div></div>`;
+  if (SHEET_OK == null || SHEET_OK === "loading") return head() + `<div class="hint" style="padding:10px 0">출고지시서 자료를 불러오는 중…</div></div></div>`;
+  if (!SHEET.length) return head() + `<div class="hint" style="padding:10px 0">아직 올라온 출고지시서가 없습니다${adm ? " — [출고지시서 올리기]로 엑셀 파일을 여러 개 한 번에 올릴 수 있습니다 (파일 이름 예: 01-플토 출고지시서_2026(11-02)-1차.xlsx)" : ""}</div></div></div>`;
+  const months = [...new Set(SHEET.map(x=>String(x.ship_date).slice(0, 7)))].sort(); if (AGG.sm && !months.includes(AGG.sm)) AGG.sm = "";
+  const L = SHEET.filter(x=>!AGG.sm || String(x.ship_date).slice(0, 7) === AGG.sm), dates = [...new Set(L.map(x=>String(x.ship_date)))].sort(), nb = sheetNorm(B);
+  const val = x => { if (!B) return AGG.unit === "kg" ? Number(x.kg) || 0 : Number(x.bean_qty) || 0; const k = Object.keys(x.beans || {}).find(k=>sheetNorm(k) === nb), v = k ? x.beans[k] : null; return v ? (AGG.unit === "kg" ? Number(v.kg) || 0 : Number(v.qty) || 0) : 0; };
+  const sumBy = f => { const o = {}; L.forEach(x=>{ const k = f(x); if (k == null) return; (o[k] || (o[k] = {}))[x.platform] = ((o[k] || {})[x.platform] || 0) + val(x); }); return o; };
+  const pls = SHEET_PL.filter(p=>L.some(x=>x.platform === p)), totP = {}; L.forEach(x=>{ totP[x.platform] = (totP[x.platform] || 0) + val(x); }); const grand = pls.reduce((t, p)=>t + (totP[p] || 0), 0);
+  const ordP = {}; L.forEach(x=>{ ordP[x.platform] = (ordP[x.platform] || 0) + (Number(x.orders) || 0); });
+  const wdOf = d => new Date(d + "T00:00:00").getDay(), wkOf = d => addDaysStr(d, -((wdOf(d) + 6) % 7)), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  const byWd = sumBy(x=>wdOf(String(x.ship_date))), byWk = sumBy(x=>wkOf(String(x.ship_date))), wdN = {}; dates.forEach(d=>{ wdN[wdOf(d)] = (wdN[wdOf(d)] || 0) + 1; });
+  const wds = [1,2,3,4,5,6,0].filter(i=>wdN[i]), wks = Object.keys(byWk).sort(), th = `${pls.map(p=>`<th>${xh(p)}</th>`).join("")}<th>합계</th>`;
+  const heat = (rowsO, div) => { const mx = Math.max(1e-9, ...rowsO.flatMap(([o, d])=>pls.map(p=>((o || {})[p] || 0) / (d || 1)))); return ([o, d]) => { const t = pls.reduce((a, p)=>a + ((o || {})[p] || 0), 0);
+      return `${pls.map(p=>{ const v = ((o || {})[p] || 0) / (d || 1); return `<td style="background:rgba(59,100,235,${Math.round(Math.min(.5, v / mx * .5) * 100) / 100})">${aggF1(v)}</td>`; }).join("")}<td><b>${aggF1(t / (d || 1))}</b></td>`; }; };
+  const hW = heat(wds.map(i=>[byWd[i], wdN[i]])), hK = heat(wks.map(w=>[byWk[w], 1]));
+  const mSel = months.length > 1 ? `<select id="aggSm" onchange="aggSet({sm:this.value})" style="height:32px"><option value="">전체 기간</option>${months.map(m=>`<option value="${m}" ${AGG.sm === m ? "selected" : ""}>${m.slice(0, 4)}년 ${+m.slice(5)}월</option>`).join("")}</select>` : "";
+  const dl = [...new Set(SHEET.map(x=>String(x.ship_date)))].sort(), pmx = Math.max(1e-9, ...pls.map(q=>totP[q] || 0)), ordT = pls.reduce((t, p)=>t + (SHEET_MANUAL.includes(p) ? 0 : ordP[p] || 0), 0);
+  return head(mSel) + `<div class="hint" style="padding:0 0 10px"><b>${B ? xh(B) : "∑ 전체 원두"}</b> · ${dates.length ? `${md(dates[0])} ~ ${md(dates[dates.length - 1])} · 출고일 ${dates.length}일` : "자료 없음"} · 합계 <b id="aggShTot">${aggF1(grand)}</b>${U} · 하루 평균 ${aggF1(grand / Math.max(1, dates.length))}${U}${B ? "" : ` · 주문 ${fmt(ordT)}건`} · 단위 ${U === "kg" ? "원두 kg (규격 × 수량)" : "원두 수량(개)"} · 세트 안의 원두 · 드립백 · 캡슐은 넣지 않음 · 매장 = 온천장 · 도모헌 · 영도 · 마린 · B2B = 그 밖에 손으로 넣은 출고 · 위쪽 코스트코 · 품목군 버튼과는 상관없이 출고지시서 전체를 봅니다</div>
+    ${grand > 0 ? `<div class="aggPcs" id="aggShP">${pls.map(p=>{ const v = totP[p] || 0; return `<div class="aggPc" onclick="openSheetPl(this.dataset.pl)" title="누르면 ${xh(p)} 상세" data-pl="${xh(p)}" data-v="${aggF1(v)}" data-ord="${SHEET_MANUAL.includes(p) ? "" : ordP[p] || 0}"><div class="aggPcN">${xh(p)}</div><div class="aggKv" style="font-size:22px">${aggF1(v)}<small> ${U}</small></div>
+          <div class="aggMut">${grand ? Math.round(v / grand * 1000) / 10 : 0}% · 하루 ${aggF1(v / Math.max(1, dates.length))}${U}${B || SHEET_MANUAL.includes(p) ? "" : ` · 주문 ${fmt(ordP[p] || 0)}`}</div><div class="aggTr" style="margin-top:8px;height:7px"><i style="width:${Math.round(v / pmx * 100)}%;background:var(--brand,#1d4ed8)"></i></div></div>`; }).join("")}</div>
+      <div class="aggTwo2" style="grid-template-columns:repeat(auto-fit,minmax(520px,1fr));margin-top:14px"><div><div class="aggSub">요일별 하루 평균 (${U}) <span class="hint" style="padding:0;font-weight:500">진할수록 많음 · 표본 = 그 요일의 출고일 수 · 월요일에는 주말 주문이 함께</span></div>
+          <div style="overflow-x:auto"><table class="aggT aggHm" id="aggShW"><thead><tr><th class="l">요일</th><th class="c">표본</th>${th}</tr></thead><tbody>${wds.map(i=>`<tr data-wd="${AGG_WD[i]}"><td class="l"><b>${AGG_WD[i]}요일</b></td><td class="c">${wdN[i]}일${wdN[i] < 3 ? ` <span class="aggLack" style="display:inline">부족</span>` : ""}</td>${hW([byWd[i], wdN[i]])}</tr>`).join("")}</tbody></table></div></div>
+        <div><div class="aggSub">주차별 합계 (${U}) <span class="hint" style="padding:0;font-weight:500">진할수록 많음 · 월요일부터 한 주 · 괄호 = 그 주의 출고일 수</span></div>
+          <div style="overflow-x:auto"><table class="aggT aggHm" id="aggShK"><thead><tr><th class="l">주</th>${th}</tr></thead><tbody>${wks.map(w=>`<tr data-wk="${w}"><td class="l"><b>${md(w)} 주</b> <span class="aggMut" style="display:inline">(${dates.filter(d=>wkOf(d) === w).length}일)</span></td>${hK([byWk[w], 1])}</tr>`).join("")}</tbody></table></div></div></div>`
+      : `<div class="hint" style="padding:10px 0">${B ? `「${xh(B)}」 이름으로 올라온 출고지시서 자료가 없습니다 — 출고지시서의 상품명과 앱의 원두 이름이 다르면 여기서 못 찾습니다` : "이 기간에 원두 출고가 없습니다"}</div>`}
+    <details style="margin-top:12px"><summary class="hint" style="padding:0;cursor:pointer">올라와 있는 날짜 ${dl.length}일 보기${adm ? " · 잘못 올린 날짜 지우기" : ""}</summary><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:8px">${dl.map(d=>`<span class="tag" style="font-size:12px">${md(d)} (${AGG_WD[wdOf(d)]}) · ${[...new Set(SHEET.filter(x=>String(x.ship_date) === d).map(x=>x.round))].sort().join("·")}차${adm ? ` <a href="#" onclick="sheetDelDate('${d}');return false" style="color:var(--bad);margin-left:4px">지우기</a>` : ""}</span>`).join("")}</div></details></div></div>`;
+}
+/* ★ 2026-12-03 원두 검색 (Lee) — 글자를 칠 때마다 화면을 다시 그리면 한글 입력이 끊기므로, 줄만 숨겼다 보였다 한다. Enter = 맨 위 원두 고르기 · Esc = 지우기 */
+function aggFind(v, quiet){ AGG.q = String(v || ""); const q = AGG.q.replace(/\s+/g, "").toLowerCase(), box = $("aggTbl"); if (!box) return;
+  let n = 0; box.querySelectorAll(".aggR").forEach(r=>{ const hit = !q || String(r.dataset.bean || "").replace(/\s+/g, "").toLowerCase().includes(q); r.style.display = hit ? "" : "none"; if (hit) n++; });
+  box.querySelectorAll(".aggGrp").forEach(g=>{ let e = g.nextElementSibling, any = false; while (e && e.classList.contains("aggR")) { if (e.style.display !== "none") any = true; e = e.nextElementSibling; } g.style.display = any ? "" : "none"; });
+  let no = $("aggNoHit"); if (!no && box.querySelector(".aggR")) { no = document.createElement("div"); no.id = "aggNoHit"; no.className = "hint"; no.style.cssText = "padding:22px;text-align:center"; box.insertBefore(no, box.firstChild); }
+  if (no) { no.style.display = q && !n ? "" : "none"; no.textContent = `「${AGG.q}」(으)로 찾은 원두가 없습니다 — 지금 고른 품목군 · 코스트코 조건 안에서만 찾습니다`; }
+  if ($("aggQx")) $("aggQx").style.display = q ? "" : "none"; }
+function aggFindPick(){ const r = [...document.querySelectorAll("#aggTbl .aggR")].find(x=>x.style.display !== "none"); if (!r) return; aggSet({ bean:r.dataset.bean }); const i = $("aggQ"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } setTimeout(()=>$("aggOneP")?.scrollIntoView({ behavior:"smooth", block:"start" }), 60); }
 function renderAgg(){
   if (!$("aggTbl")) return;
+  if (SHEET_OK == null) { SHEET_OK = "loading"; loadSheet().then(()=>{ if (document.querySelector(".screen.on")?.id === "s-agg") renderAgg(); }).catch(errQuiet); }
   const F = aggFacts(), U = AGG.unit === "kg" ? "kg" : "개", T = F.to;
   if ($("asof-agg")) $("asof-agg").textContent = `${T.replace(/-/g, ".")} 기준`;
   const chip = (k, v, l) => `<button class="btn ${AGG[k] === v ? "primary" : ""}" style="height:34px" onclick="aggSet({${k}:'${v}'})">${l}</button>`;
+  const qFocus = document.activeElement && document.activeElement.id === "aggQ", qPos = qFocus ? document.activeElement.selectionStart : 0;      // 실시간 갱신으로 다시 그려져도 치던 검색어 · 커서를 잃지 않게
   $("aggBar").innerHTML = `<span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">단위</span>${chip("unit","kg","kg")}${chip("unit","ea","개")}</span>
     <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">코스트코</span>${chip("cos","ex","빼고 보기")}${chip("cos","all","같이 보기")}${chip("cos","only","코스트코만")}</span>
     <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">품목군</span>${chip("grp","all","전체")}${chip("grp","블렌드 4종","블렌드 4종")}${chip("grp","싱글 · 그 밖","싱글 · 그 밖")}</span>
@@ -14464,7 +14629,7 @@ function renderAgg(){
     const a7 = s7.from || F.from, shipDays = new Set(S.filter(f=>f.d >= a7).map(f=>f.d)).size;
     return { bean, g, s:[s7, s14, s28], p:[p7, p14, p28], st, base, cover, shipDays, any:S.length || P.length || st.tot > 0 }; })
     .filter(r=>r.any && (AGG.grp === "all" || r.g === AGG.grp)).sort((a, b)=>["블렌드 4종","싱글 · 그 밖","코스트코 전용"].indexOf(a.g) - ["블렌드 4종","싱글 · 그 밖","코스트코 전용"].indexOf(b.g) || (b.base || 0) - (a.base || 0) || a.bean.localeCompare(b.bean, "ko"));
-  if (!rows.some(r=>r.bean === AGG.bean)) AGG.bean = rows[0] ? rows[0].bean : "";
+  if (!rows.some(r=>r.bean === AGG.bean)) AGG.bean = "";                    // "" = ∑ 전체 (화면을 열면 전체부터)
   const rng = a => a && a.from ? `${a.from.slice(5).replace("-","/")}~${a.to.slice(5).replace("-","/")}` : "";
   const cell = (a, extra) => a.v == null ? `<td class="c"><span class="aggLack">집계 기간 부족</span></td>` : `<td><b ${a.full ? "" : 'style="font-weight:600"'}>${aggF1(a.v)}</b>${a.full ? "" : `<span class="aggLack">${a.n}일 치 평균</span>`}${extra || ""}</td>`;
   const first = rows[0], h7 = first ? rng(first.s[0]) : "";
@@ -14478,21 +14643,32 @@ function renderAgg(){
     return st.tot > 0 ? `<span class="tag ok">무리 없음</span>` : `<span class="hint" style="padding:0">재고 없음</span>`; };
   const bar = st => { const t = st.tot || 1, w = v => `${Math.round(v / t * 1000) / 10}%`;
     return st.tot > 0 ? `<div class="aggBarS">${st.exp ? `<i style="width:${w(st.exp)};background:#7f1d1d"></i>` : ""}<i style="width:${w(st.d0)};background:var(--bad)"></i><i style="width:${w(st.d12)};background:var(--warn,#d97706)"></i><i style="width:${w(st.d3)};background:var(--ok)"></i></div><span class="aggMut">${st.exp ? `초과 ${aggF1(st.exp)} · ` : ""}오늘까지 ${aggF1(st.d0)} · 내일~모레 ${aggF1(st.d12)} · 3일 뒤~ ${aggF1(st.d3)}</span>` : `<span class="aggMut">—</span>`; };
+  /* ★ 2026-12-03 ④+⑤ 섞은 안 (Lee 선택) — 왼쪽: 원두 목록 (생산 · 출고 막대 + 며칠 치 동그라미, 맨 위 「∑ 전체」) · 오른쪽: 고른 것의 요약 · 날짜별 · 요일별 · 출고처별.
+     「∑ 전체」 = 지금 조건(코스트코 · 품목군)에 보이는 원두를 모두 합친 것 */
   let lastG = "";
-  const body = rows.map(r=>{ const head = r.g !== lastG ? `<tr class="aggGrp"><td colspan="11">${r.g}${r.g === "싱글 · 그 밖" ? ` <span class="hint" style="padding:0;font-weight:500">블렌드 4종이 아닌 원두 전부 · 출고가 띄엄띄엄이라 「출고한 날 수」를 같이 적음</span>` : ""}</td></tr>` : ""; lastG = r.g;
-    const cv = r.cover == null ? `<span class="aggMut">—</span>` : `<b style="font-size:16px;${r.cover < 1 ? "color:var(--bad)" : ""}">${aggF1(r.cover)}일</b>`;      // 적정 보유 일수를 아직 정하지 않았으므로 색으로 판단하지 않는다 (하루 치 미만만 빨강)
-    return head + `<tr data-bean="${xh(r.bean)}" class="${r.bean === AGG.bean ? "aggOn" : ""}" onclick="aggSet({bean:this.dataset.bean})" style="cursor:pointer"><td class="l"><b>${xh(r.bean)}</b></td>
-      ${cell(r.p[0])}${cell(r.p[1])}${cell(r.p[2])}${cell(r.s[0], r.g === "싱글 · 그 밖" && r.s[0].v != null ? `<span class="aggMut">${r.s[0].n}일 중 ${r.shipDays}일 출고</span>` : "")}${cell(r.s[1])}${cell(r.s[2])}
-      <td><b style="font-size:16px">${aggF1(r.st.tot)}</b></td><td class="c">${cv}</td><td class="l">${bar(r.st)}</td><td class="l" style="white-space:normal;min-width:190px">${need(r)}</td></tr>`; }).join("");
-  $("aggHead").innerHTML = `원두별 집계 <span class="hint" style="padding:0;font-weight:500">완제품 수량 × 표준 중량으로 kg 환산 · ${AGG.cos === "ex" ? "코스트코 출고 · 코스트코 품목 재고는 뺀 숫자" : AGG.cos === "only" ? "코스트코 출고 · 코스트코 품목만" : "코스트코 포함"} · 오늘(${T.slice(5).replace("-","/")})은 지금까지의 기록</span>`;
-  $("aggTbl").innerHTML = rows.length ? `<table class="aggT"><thead><tr><th class="l" rowspan="2">원두</th><th colspan="3" class="c aggL">하루 평균 생산량 (${U})</th><th colspan="3" class="c aggL">하루 평균 출고량 (${U})</th><th rowspan="2" class="aggL">지금 완제품<br>재고 (${U})</th><th rowspan="2" class="c">며칠 치</th><th rowspan="2" class="l">출고 가능 기한별 재고</th><th rowspan="2" class="l">먼저 나가야 하는 것</th></tr>
-      <tr><th class="aggL">7일<span class="aggMut">${h7}</span></th><th>14일</th><th>28일</th><th class="aggL">7일<span class="aggMut">${h7}</span></th><th>14일</th><th>28일</th></tr></thead><tbody>${body}</tbody></table>
-      <div class="hint" style="padding:8px 4px 0"><b>며칠 치</b> = 지금 완제품 재고 ÷ 7일 하루 평균 출고량 · <span class="tag bad">빨강</span> 오늘까지 출고해야 하는 재고 · <span class="tag warn">주황</span> 내일~모레 · <span class="tag ok">초록</span> 3일 뒤부터 · 평균은 달력 날짜 수로 나눕니다 (쉬는 날 포함) · 원두 줄을 누르면 아래가 그 원두로 바뀝니다</div>`
-    : `<div class="hint" style="padding:22px;text-align:center">${F.n < 1 ? "아직 집계할 기록이 없습니다" : "이 조건에 해당하는 기록이 없습니다"}</div>`;
-  /* ── 고른 원두 — 날짜별 · 요일별 · 출고처별 · 월중 구간 */
-  const B = AGG.bean, one = $("aggOne");
-  if (!B) one.innerHTML = ""; else {
-    const S = F.ship.filter(f=>f.bean === B), P = F.prod.filter(f=>f.bean === B && aggCosOk(f)), Sn = S.filter(aggCosOk);
+  const gmax = {}; rows.forEach(r=>{ gmax[r.g] = Math.max(gmax[r.g] || 0, r.p[0].v || 0, r.s[0].v || 0); });       // 막대 길이는 같은 품목군 안에서 비교
+  const ringH = (cover, cls) => cover == null ? `<div class="aggRing none ${cls || ""}"><b data-k="cover">—</b><span>일 치</span></div>` : `<div class="aggRing ${cover < 1 ? "bad" : ""} ${cls || ""}"><b data-k="cover">${aggF1(cover)}</b><span>일 치</span></div>`;
+  const body = rows.map(r=>{ const head = r.g !== lastG ? `<div class="aggGrp">${r.g}${r.g === "싱글 · 그 밖" ? ` <span class="hint" style="padding:0;font-weight:500">블렌드 4종이 아닌 원두 전부</span>` : ""}</div>` : ""; lastG = r.g;
+    const mx = gmax[r.g] || 1, w = v => `${v > 0 ? Math.max(1.5, Math.round(v / mx * 1000) / 10) : 0}%`, p7 = r.p[0], s7 = r.s[0];
+    const line = (lab, a, col, k) => `<div class="aggL1"><span class="aggMut" style="display:inline">${lab}</span><div class="aggTr"><i style="width:${w(a.v || 0)};background:${col}"></i></div><b data-k="${k}">${a.v == null ? "—" : aggF1(a.v)}</b></div>`;
+    return head + `<div class="aggR ${r.bean === AGG.bean ? "aggOn" : ""}" data-bean="${xh(r.bean)}" onclick="aggSet({bean:this.dataset.bean})">
+      <div><div class="aggN"><b>${xh(r.bean)}</b> <span class="aggMut" style="display:inline" data-k="days">${s7.v != null ? `${s7.n}일 중 ${r.shipDays}일 출고` : ""}</span></div>${line("생산", p7, "#93a8e8", "p7")}${line("출고", s7, "var(--brand,#1d4ed8)", "s7")}</div>${ringH(r.cover, "sm")}</div>`; }).join("");
+  const beanSet = new Set(rows.map(r=>r.bean)), inRows = f => beanSet.has(f.bean);
+  const allS = F.ship.filter(f=>inRows(f) && aggCosOk(f)), allP = F.prod.filter(f=>inRows(f) && aggCosOk(f));
+  const t7 = aggAvg(allS, F, 7, false), t14 = aggAvg(allS, F, 14, !t7.full), t28 = aggAvg(allS, F, 28, !t7.full || !t14.full), q7 = aggAvg(allP, F, 7, false), q14 = aggAvg(allP, F, 14, !q7.full), q28 = aggAvg(allP, F, 28, !q7.full || !q14.full);
+  const tst = rows.reduce((t, r)=>{ ["tot","exp","d0","d12","d3"].forEach(k=>t[k] += r.st[k]); t.ok = t.ok && r.st.ok; return t; }, { tot:0, exp:0, d0:0, d12:0, d3:0, ok:true });
+  const ALL = { bean:"", all:true, s:[t7, t14, t28], p:[q7, q14, q28], st:tst, base:t7.v != null ? t7.v : null, cover:t7.v > 0 ? tst.tot / t7.v : null };
+  $("aggHead").innerHTML = `원두별 집계 <span class="hint" style="padding:0;font-weight:500">막대 = 7일 하루 평균 (${U})${first && h7 ? ` · ${h7}` : ""} · 길이는 같은 묶음 안에서 비교</span>`;
+  $("aggTbl").innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="text" id="aggQ" placeholder="🔍 원두 이름 검색" value="${xh(AGG.q || "")}" oninput="aggFind(this.value)" onkeydown="if(event.key==='Enter'){aggFindPick()}else if(event.key==='Escape'){this.value='';aggFind('')}" style="height:36px;flex:1;min-width:0"><button class="btn" id="aggQx" style="height:34px;${AGG.q ? "" : "display:none"}" onclick="$('aggQ').value='';aggFind('');$('aggQ').focus()">지우기</button></div>` + (rows.length ? `<div class="aggAll ${AGG.bean ? "" : "aggOn"}" id="aggAllRow" onclick="aggSet({bean:''})"><b>∑ 전체</b> <span class="aggMut" style="display:inline">원두 ${rows.length}종 합계 · 하루 출고 ${t7.v == null ? "—" : aggF1(t7.v)}${U}</span></div>${body}
+      <div class="hint" style="padding:10px 4px 0"><b>동그라미(며칠 치)</b> = 지금 완제품 재고 ÷ 7일 하루 평균 출고량 · 하루 치 미만이면 빨강 · 생산 막대가 출고보다 길면 재고가 쌓이는 중</div>`
+    : `<div class="hint" style="padding:22px;text-align:center">${F.n < 1 ? "아직 집계할 기록이 없습니다" : "이 조건에 해당하는 기록이 없습니다"}</div>`);
+  aggFind(AGG.q || "", true); if (qFocus && $("aggQ")){ $("aggQ").focus(); try { $("aggQ").setSelectionRange(qPos, qPos); } catch(e){} }
+  /* ── 오른쪽 — 「∑ 전체」 또는 고른 원두: 요약 · 날짜별 · 요일별 · 출고처별 · 월중 구간 */
+  const B = AGG.bean, one = $("aggOne"), R = B ? rows.find(r=>r.bean === B) : ALL;
+  if ($("aggSheetBox")) $("aggSheetBox").innerHTML = sheetPanelHTML(rows.length && R ? AGG.bean : "");      // ★ 전체 폭 (오른쪽 칸에만 두면 왼쪽 아래가 비어 치우쳐 보인다 — Lee)
+  if (!rows.length || !R) one.innerHTML = ""; else {
+    const sel = f => B ? f.bean === B : inRows(f), cosTxt = AGG.cos === "ex" ? "코스트코 뺌" : AGG.cos === "only" ? "코스트코만" : "코스트코 포함";
+    const S = F.ship.filter(sel), P = F.prod.filter(f=>sel(f) && aggCosOk(f)), Sn = S.filter(aggCosOk);
     const d0 = F.n > 28 ? addDaysStr(T, -27) : F.from, days = []; for (let d = d0; d <= T; d = addDaysStr(d, 1)) days.push(d);
     const sum = (L, d, f) => L.filter(x=>x.d === d && (!f || f(x))).reduce((t, x)=>t + aggVal(x), 0);
     const D = days.map(d=>({ d, p:sum(P, d), s:sum(S, d, x=>!x.cos), c:sum(S, d, x=>x.cos) })), mx = Math.max(1, ...D.map(x=>Math.max(x.p, x.s, x.c)));
@@ -14503,18 +14679,31 @@ function renderAgg(){
     const chs = [...new Set(S.map(f=>f.ch))].map(ch=>{ const L = S.filter(f=>f.ch === ch); return { ch, kg:L.reduce((t, f)=>t + f.kg, 0), qty:L.reduce((t, f)=>t + f.qty, 0), days:new Set(L.map(f=>f.d)).size, cos:aggIsCos(ch) }; }).sort((a, b)=>b.kg - a.kg);
     const seg = [["월초 (1~10일)", 1, 10], ["중순 (11~20일)", 11, 20], ["월말 (21일~)", 21, 31]].map(([nm, a, b])=>{ const inS = d => { const n = +d.slice(8, 10); return n >= a && n <= b; }; const ds = []; for (let d = F.from; d <= T; d = addDaysStr(d, 1)) if (inS(d)) ds.push(d);
       const months = new Set(ds.map(d=>d.slice(0, 7))).size; return { nm, n:ds.length, months, avg: ds.length ? Sn.filter(f=>inS(f.d)).reduce((t, f)=>t + aggVal(f), 0) / ds.length : 0 }; });
-    one.innerHTML = `<div class="panel" id="aggOneP"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${xh(B)} — 날짜별 생산 · 출고 (${U}) <span class="tag">${d0.slice(5).replace("-","/")} ~ ${T.slice(5).replace("-","/")}</span><span style="flex:1"></span>
-        <span style="font-size:12px;font-weight:700"><i class="aggDot" style="background:#93a8e8"></i> 생산 <i class="aggDot" style="background:var(--brand,#1d4ed8)"></i> 출고 <i class="aggDot" style="background:var(--bad)"></i> 코스트코 출고</span></div>
-      <div class="panel-b"><div class="aggCols">${D.map(x=>`<div class="aggCol" title="${x.d} · 생산 ${aggF1(x.p)} · 출고 ${aggF1(x.s)}${x.c ? ` · 코스트코 ${aggF1(x.c)}` : ""}"><b style="height:${hgt(x.p)};background:#93a8e8"></b><b style="height:${hgt(x.s)};background:var(--brand,#1d4ed8)"></b>${x.c ? `<b style="height:${hgt(x.c)};background:var(--bad)"></b>` : ""}</div>`).join("")}</div>
-        <div class="aggX">${D.map(x=>`<span>${+x.d.slice(8, 10)}<br>${AGG_WD[new Date(x.d + "T00:00:00").getDay()]}</span>`).join("")}</div>
-        <div class="aggTwo"><div><div class="aggSub">요일별 하루 평균 출고량 (${U}) <span class="hint" style="padding:0;font-weight:500">${AGG.cos === "ex" ? "코스트코 뺌" : AGG.cos === "only" ? "코스트코만" : "코스트코 포함"} · 표본 = 그 요일이 기록에 있는 날 수</span></div>
-            <table class="aggT" id="aggWd"><thead><tr><th class="l">요일</th><th>하루 평균</th><th class="c">표본</th><th class="c">출고한 날</th><th class="l" style="width:45%"></th></tr></thead><tbody>${ord.map(i=>{ const w = wd[i], lack = w.n < 3;
-              return `<tr data-wd="${w.nm}"><td class="l"><b>${w.nm}요일</b></td><td><b style="${lack ? "opacity:.45" : ""}">${w.n ? aggF1(w.avg) : "—"}</b></td><td class="c">${w.n}일${lack ? ` <span class="aggLack" style="display:inline">집계 기간 부족</span>` : ""}</td><td class="c">${w.out}일</td><td class="l"><div style="height:12px;border-radius:4px;background:var(--brand,#1d4ed8);opacity:${lack ? .3 : 1};width:${Math.round(w.avg / wmx * 100)}%"></div></td></tr>`; }).join("")}</tbody></table>
-            <div class="aggSub" style="margin-top:12px">월중 구간별 하루 평균 출고량 (${U})</div>
-            <table class="aggT" id="aggSeg"><tbody>${seg.map(g=>`<tr><td class="l"><b>${g.nm}</b></td><td>${g.months >= 2 ? `<b>${aggF1(g.avg)}</b>` : `<span class="aggLack" style="display:inline">집계 기간 부족</span>`}</td><td class="l"><span class="aggMut" style="display:inline">${g.n}일 · ${g.months}개월 치${g.months < 2 ? " — 같은 구간이 두 달 이상 쌓이면 표시" : ""}</span></td></tr>`).join("")}</tbody></table></div>
-          <div><div class="aggSub">출고처별 출고량 <span class="hint" style="padding:0;font-weight:500">기록 전체 기간 · 3PL 은 앱의 출고처 「네이버」</span></div>
-            <table class="aggT" id="aggCh"><thead><tr><th class="l">출고처</th><th>kg</th><th>개</th><th>하루 평균 (kg)</th><th class="c">출고한 날</th></tr></thead><tbody>${chs.length ? chs.map(c=>`<tr data-ch="${xh(c.ch)}"><td class="l"><b>${xh(aggChLabel(c.ch))}</b>${c.cos ? ` <span class="tag bad" style="font-size:10.5px">코스트코</span>` : ""}</td><td><b>${aggF1(c.kg)}</b></td><td>${fmt(c.qty)}</td><td>${aggF1(c.kg / Math.max(1, F.n))}</td><td class="c">${c.days}일 / ${F.n}일</td></tr>`).join("") : `<tr><td colspan="5" class="c hint" style="padding:14px">출고 기록이 없습니다</td></tr>`}</tbody></table>
-            <div class="hint" style="padding:8px 0 0">판매 플랫폼(29CM · 카카오선물하기 · 네이버 · 자사몰 · 컬리)별 집계는 출고지시서 자료를 올릴 수 있게 된 뒤에 이 자리에 추가됩니다 — 출고처 「네이버」(3PL)와는 따로 셉니다</div></div></div></div></div>`;
+    const lackS = `<span class="aggLack" style="display:inline">집계 기간 부족</span>`;
+    const sub = (n, a, k) => `${n}일 <span data-k="${k}">${a.v == null ? lackS : `<b>${aggF1(a.v)}</b>${a.full ? "" : ` <span class="aggLack" style="display:inline">${a.n}일 치 평균</span>`}`}</span>`;
+    const low = rows.filter(r=>r.cover != null && r.cover < 1).length;
+    const tagH = B ? need(R) : (!tst.ok ? `<span class="hint" style="padding:0">출고장 재고를 쓰지 않아 기한을 나눌 수 없음</span>` : `${tst.exp > 0 ? `<span class="tag bad">상미 초과 ${aggF1(tst.exp)}${U}</span> ` : ""}${tst.d0 > 0 ? `<span class="tag bad">오늘까지 ${aggF1(tst.d0)}${U}</span> ` : ""}${low ? `<span class="tag bad">재고 하루 치 미만 원두 ${low}종</span>` : `<span class="tag ok">하루 치 미만 원두 없음</span>`}`);
+    const kpi = (lab, a, k, subs) => `<div><div class="aggMut">${lab}</div><div class="aggKv"><span data-k="${k}">${a.v == null ? "—" : aggF1(a.v)}</span></div><div class="aggMut">${subs}</div></div>`;
+    one.innerHTML = `<div class="panel" id="aggOneP" style="margin:0 0 14px"><div class="panel-b">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><b style="font-size:19px" id="aggOneT">${B ? xh(B) : `∑ 전체 <span style="font-size:14px;font-weight:700">(원두 ${rows.length}종 합계)</span>`}</b><span data-k="need" style="line-height:1.9">${tagH}</span><span style="flex:1"></span><span class="hint" style="padding:0">${cosTxt}${AGG.grp !== "all" ? ` · ${AGG.grp}` : ""}</span></div>
+        <div class="aggK4">${kpi(`하루 평균 생산 (7일 · ${U})`, R.p[0], "p7", `${sub(14, R.p[1], "p14")} · ${sub(28, R.p[2], "p28")}`)}${kpi(`하루 평균 출고 (7일 · ${U})`, R.s[0], "s7", `${sub(14, R.s[1], "s14")} · ${sub(28, R.s[2], "s28")}`)}
+          <div><div class="aggMut">지금 완제품 재고</div><div class="aggKv"><span data-k="stock">${aggF1(R.st.tot)}</span><small> ${U}</small></div><div class="aggMut">${AGG.cos === "ex" ? "코스트코 품목 뺌" : AGG.cos === "only" ? "코스트코 품목만" : "코스트코 품목 포함"}</div></div>
+          <div><div class="aggMut">며칠 치</div><div class="aggKv" style="${R.cover != null && R.cover < 1 ? "color:var(--bad)" : ""}"><span data-k="cover">${R.cover == null ? "—" : aggF1(R.cover)}</span><small> 일</small></div><div class="aggMut">재고 ÷ 7일 평균 출고</div></div></div>
+        <div data-k="due">${bar(R.st)}</div>
+        <div class="hint" style="padding:6px 0 0">기한 막대 <span class="tag bad">빨강</span> 오늘까지 출고해야 하는 재고 · <span class="tag warn">주황</span> 내일~모레 · <span class="tag ok">초록</span> 3일 뒤부터 · 평균은 달력 날짜 수로 나눕니다 (쉬는 날 포함) · 오늘(${T.slice(5).replace("-","/")})은 지금까지의 기록</div></div></div>
+      <div class="aggTwo2"><div class="panel" style="margin:0"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">날짜별 생산 · 출고 (${U}) <span class="tag">${d0.slice(5).replace("-","/")} ~ ${T.slice(5).replace("-","/")}</span><span style="flex:1"></span>
+          <span style="font-size:12px;font-weight:700"><i class="aggDot" style="background:#93a8e8"></i> 생산 <i class="aggDot" style="background:var(--brand,#1d4ed8)"></i> 출고 <i class="aggDot" style="background:var(--bad)"></i> 코스트코 출고</span></div>
+        <div class="panel-b"><div class="aggCols">${D.map(x=>`<div class="aggCol" title="${x.d} · 생산 ${aggF1(x.p)} · 출고 ${aggF1(x.s)}${x.c ? ` · 코스트코 ${aggF1(x.c)}` : ""}"><b style="height:${hgt(x.p)};background:#93a8e8"></b><b style="height:${hgt(x.s)};background:var(--brand,#1d4ed8)"></b>${x.c ? `<b style="height:${hgt(x.c)};background:var(--bad)"></b>` : ""}</div>`).join("")}</div>
+          <div class="aggX">${D.map(x=>`<span>${+x.d.slice(8, 10)}<br>${AGG_WD[new Date(x.d + "T00:00:00").getDay()]}</span>`).join("")}</div>
+          <div class="aggSub" style="margin-top:6px">월중 구간별 하루 평균 출고량 (${U})</div>
+          <table class="aggT" id="aggSeg"><tbody>${seg.map(g=>`<tr><td class="l"><b>${g.nm}</b></td><td>${g.months >= 2 ? `<b>${aggF1(g.avg)}</b>` : `<span class="aggLack" style="display:inline">집계 기간 부족</span>`}</td><td class="l"><span class="aggMut" style="display:inline">${g.n}일 · ${g.months}개월 치${g.months < 2 ? " — 두 달 이상 쌓이면 표시" : ""}</span></td></tr>`).join("")}</tbody></table></div></div>
+        <div class="panel" style="margin:0"><div class="panel-h">요일별 하루 평균 출고량 (${U}) <span class="hint" style="padding:0;font-weight:500">${B ? "이 원두만" : "전체 합계"} · ${cosTxt}</span></div>
+          <div class="panel-b"><table class="aggT" id="aggWd"><thead><tr><th class="l">요일</th><th>하루 평균</th><th class="c">표본</th><th class="c">출고한 날</th><th class="l" style="width:34%"></th></tr></thead><tbody>${ord.map(i=>{ const w = wd[i], lack = w.n < 3;
+              return `<tr data-wd="${w.nm}"><td class="l"><b>${w.nm}요일</b></td><td><b style="${lack ? "opacity:.45" : ""}">${w.n ? aggF1(w.avg) : "—"}</b></td><td class="c">${w.n}일${lack ? ` <span class="aggLack" style="display:inline">부족</span>` : ""}</td><td class="c">${w.out}일</td><td class="l"><div style="height:12px;border-radius:4px;background:var(--brand,#1d4ed8);opacity:${lack ? .3 : 1};width:${Math.round(w.avg / wmx * 100)}%"></div></td></tr>`; }).join("")}</tbody></table>
+            <div class="hint" style="padding:6px 0 0">표본 = 그 요일이 기록에 있는 날 수 · 3일이 안 되면 「부족」(집계 기간 부족)으로 흐리게 표시</div></div></div></div>
+      <div class="panel" style="margin:14px 0 0"><div class="panel-h">출고처별 출고량 <span class="hint" style="padding:0;font-weight:500">기록 전체 기간 · 3PL 은 앱의 출고처 「네이버」</span></div>
+        <div class="panel-b"><table class="aggT" id="aggCh"><thead><tr><th class="l">출고처</th><th>kg</th><th>개</th><th>하루 평균 (kg)</th><th class="c">출고한 날</th></tr></thead><tbody>${chs.length ? chs.map(c=>`<tr data-ch="${xh(c.ch)}"><td class="l"><b>${xh(aggChLabel(c.ch))}</b>${c.cos ? ` <span class="tag bad" style="font-size:10.5px">코스트코</span>` : ""}</td><td><b>${aggF1(c.kg)}</b></td><td>${fmt(c.qty)}</td><td>${aggF1(c.kg / Math.max(1, F.n))}</td><td class="c">${c.days}일 / ${F.n}일</td></tr>`).join("") : `<tr><td colspan="5" class="c hint" style="padding:14px">출고 기록이 없습니다</td></tr>`}</tbody></table>
+          <div class="hint" style="padding:8px 0 0">여기는 앱에서 [확인 완료]한 출고 기록입니다 — 출고처 「네이버」는 3PL 이고, 판매 플랫폼 「네이버」(스마트스토어)는 아래 「판매 플랫폼별 출고량」에서 따로 셉니다</div></div></div>`;
   }
   /* ── 코스트코 납품 */
   const C = F.ship.filter(f=>f.cos).sort((a, b)=>a.d.localeCompare(b.d)), cd = [...new Set(C.map(f=>f.d))];
