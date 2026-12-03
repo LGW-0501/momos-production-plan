@@ -8950,6 +8950,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-03", "집계 화면 — 출고지시서 월별 합계 · 저장 표시", "올린 출고지시서 자료는 서버에 계속 저장됩니다 (전에도 저장되고 있었지만 화면에 표시가 없었습니다). 「판매 플랫폼별 출고량」 맨 위에 저장된 기간과 마지막으로 올린 때가 보이고, 월별 합계 표가 항상 나옵니다 — 달 줄을 누르면 아래 카드 · 요일 · 주차가 그 달만 보입니다. 오래된 달도 사라지지 않게 전체 기간을 불러옵니다."],
   ["2026-12-03", "집계 화면 — 플랫폼 카드를 누르면 상세", "판매 플랫폼별 출고량의 플랫폼 카드(자사몰 · 네이버 · 매장 · B2B …)를 누르면 그 플랫폼의 날짜별 막대, 원두별 순위(규격별 수량), 요일별 하루 평균, 품목 구분별 수량이 창으로 뜹니다. 창 위쪽 버튼으로 다른 플랫폼으로 바로 넘어갈 수 있고, 원두 줄을 누르면 화면이 그 원두로 바뀝니다."],
   ["2026-12-03", "집계 화면 — 출고지시서 올리기 · 판매 플랫폼별 집계", "생산 · 출고 집계 화면 아래쪽에 「판매 플랫폼별 출고량」이 생겼습니다. [출고지시서 올리기]로 출고지시서 엑셀을 여러 개 한 번에 올리면 마스터파일을 읽어 자사몰(아임웹) · 네이버(스마트스토어) · 29CM · 컬리 · 카카오 · 매장(온천장 · 도모헌 · 영도 · 마린) · B2B 로 나눠 플랫폼별 · 요일별 · 주차별로 보여줍니다. 왼쪽에서 원두를 고르면 그 원두만 봅니다. 같은 날짜 · 차수를 다시 올리면 덮어쓰고, 수령자 · 전화 · 주소는 저장하지 않습니다. (SQL 115 필요 · 관리자 · 현장 관리자)"],
   ["2026-12-03", "집계 화면 — 왼쪽 목록 + 오른쪽 상세 · 전체 합계", "생산 · 출고 집계 화면을 왼쪽 원두 목록(막대 · 동그라미)과 오른쪽 상세로 나눴습니다. 목록 맨 위 「∑ 전체」를 누르면 보이는 원두를 모두 합친 생산 · 출고 · 재고와 전체 요일별 평균 출고량이 나옵니다. 화면을 열면 전체부터 보입니다. 검색 칸은 목록 위로 옮겼습니다."],
@@ -14471,7 +14472,8 @@ function aggStock(bean){
 /* ★ 2026-12-03 출고지시서(마스터파일) 자료 — 판매 플랫폼별 집계 (Lee "이 마스터 파일을 우리 웹앱에 데이터화를 해야하잖아")
    · 출고지시서 엑셀을 올리면 브라우저가 「마스터파일」 시트만 읽어 날짜 · 차수 · 플랫폼별로 합친 숫자를 서버 표(ship_sheet)에 넣는다 — 수령자 · 전화 · 주소는 읽지도 보내지도 않는다
    · 같은 날짜 · 차수를 다시 올리면 덮어쓴다 (두 번 세지 않게). 앱의 출고 [확인 완료] 기록과는 따로 보여 준다 (앱의 출고처 「네이버」 = 3PL 과 판매 플랫폼 「네이버」 는 다른 것) */
-var SHEET = [], SHEET_OK = null;
+var SHEET = [], SHEET_M = [], SHEET_OK = null;
+const sheetAll = () => sb ? SHEET_M : SHEET;                 // 전체 기간(합계만). 연결 없이 쓸 때는 SHEET 하나뿐
 const SHEET_PL = ["자사몰","네이버","29CM","컬리","카카오","매장","B2B","기타(수기·거래처)"];      // 맨 끝은 매장 · B2B 로 나누기 전에 올린 자료용 (다시 올리면 없어진다)
 const SHEET_MANUAL = ["매장","B2B","기타(수기·거래처)"];                                                  // 손으로 넣은 출고 — 주문번호가 없어 주문 건수를 세지 않는다
 const SHEET_STORE = /(온천장|도모헌|영도|마린)\s*매장/;                                                    // ★ 2026-12-03 Lee "매장(온천장, 도모헌, 영도, 마린)으로 된것들은 매장으로 빼주고 나머지는 b2b"
@@ -14481,9 +14483,12 @@ const sheetPlat = (m, rcv) => { m = String(m == null ? "" : m).trim(); return m 
 const sheetNorm = t => String(t || "").replace(/\s+/g, "").toLowerCase();
 async function loadSheet(){
   if (!sb) { SHEET_OK = true; return; }
-  try { const since = addDaysStr(today(), -200), all = [];
-    for (let from = 0; from < 20000; from += 1000) { const r = await sb.from(tb("ship_sheet")).select("*").gte("ship_date", since).order("ship_date").range(from, from + 999); if (r.error) throw r.error; all.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break; }
-    SHEET = all; SHEET_OK = true;
+  /* ★ 2026-12-03 월별 자료는 계속 남아 있어야 한다 (Lee) — 서버 표에는 올린 것이 전부 남는다. 화면은 두 가지로 받는다:
+       SHEET_M = 처음부터 지금까지 전부 (날짜 · 플랫폼 합계만 — 가볍다) → 월별 표 · 플랫폼 카드 · 요일 · 주차
+       SHEET   = 최근 400일 (원두별 · 규격별까지) → 원두를 골랐을 때 · 플랫폼 상세 창 */
+  const page = async (cols, since) => { const all = []; for (let from = 0; from < 60000; from += 1000) { let q = sb.from(tb("ship_sheet")).select(cols); if (since) q = q.gte("ship_date", since); const r = await q.order("ship_date").order("round").order("platform").range(from, from + 999); if (r.error) throw r.error; all.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break; } return all; };
+  try { const [m, f] = await Promise.all([page("ship_date,round,platform,orders,qty,bean_qty,kg,by_name,at"), page("*", addDaysStr(today(), -400))]);
+    SHEET_M = m; SHEET = f; SHEET_OK = true;
   } catch(e){ SHEET_OK = "missing"; }
 }
 /* 파일 이름 "…_2026(11-02)-1차.xlsx" → 날짜 · 차수 */
@@ -14530,12 +14535,12 @@ async function sheetUpload(filesIn){
   if (!got.length) { ask(`올릴 수 있는 파일이 없습니다.\n\n${bad.join("\n")}`, { title:"출고지시서 올리기", only:true }); return; }
   got.sort((a, b)=>a.date.localeCompare(b.date) || a.round - b.round);
   const tot = {}; got.forEach(g=>g.rows.forEach(r=>{ tot[r.platform] = (tot[r.platform] || 0) + r.kg; }));
-  const dup = got.filter(g=>SHEET.some(x=>x.ship_date === g.date && Number(x.round) === g.round)).length, days = new Set(got.map(g=>g.date)).size;
+  const dup = got.filter(g=>sheetAll().some(x=>x.ship_date === g.date && Number(x.round) === g.round)).length, days = new Set(got.map(g=>g.date)).size;
   const okGo = await ask(`파일 ${got.length}개 · ${got[0].date.slice(5).replace("-","/")} ~ ${got[got.length - 1].date.slice(5).replace("-","/")} (${days}일)\n\n원두 kg — ${SHEET_PL.filter(p=>tot[p]).map(p=>`${p} ${fmt(Math.round(tot[p]))}`).join(" · ")}\n\n${dup ? `이미 올라와 있는 날짜 · 차수 ${dup}개는 새 파일로 바꿉니다 (두 번 세지 않습니다).\n` : ""}${bad.length ? `\n읽지 못한 파일 ${bad.length}개:\n${bad.slice(0, 6).join("\n")}\n` : ""}\n수령자 · 전화 · 주소는 올리지 않고, 플랫폼별로 합친 숫자만 저장합니다 (수령자명은 매장 출고인지 가리는 데만 씁니다).`, { title:"출고지시서 올리기", yes:"올리기" });
   if (!okGo) return; let done = 0; const fail = [];
   for (const g of got) { const r = await mesSheetUpload(g); if (r && r.ok) done++; else fail.push(`${g.file} — ${(r && r.message) || "실패"}`); if (done % 6 === 0) toast(`출고지시서 올리는 중… ${done} / ${got.length}`); }
   if (sb) await loadSheet(); AGG.sm = ""; renderAgg();
-  if (fail.length) ask(`${done}개를 올렸고 ${fail.length}개는 올리지 못했습니다.\n\n${fail.slice(0, 8).join("\n")}`, { title:"출고지시서 올리기", only:true }); else toast(`출고지시서 ${done}개를 올렸습니다`);
+  if (fail.length) ask(`${done}개를 올렸고 ${fail.length}개는 올리지 못했습니다.\n\n${fail.slice(0, 8).join("\n")}`, { title:"출고지시서 올리기", only:true }); else toast(`출고지시서 ${done}개를 저장했습니다 — 서버에 남아 다음에도 보입니다`);
 }
 async function sheetDelDate(date){ if (!(isManager() || ROLE === "lead")) return;
   if (!await ask(`${date} 출고지시서 자료(1차 · 2차)를 지웁니다.\n\n앱의 생산 · 출고 기록은 바뀌지 않습니다. 파일을 다시 올리면 다시 생깁니다.`, { title:"출고지시서 자료 지우기", yes:"지우기" })) return;
@@ -14577,9 +14582,10 @@ function sheetPanelHTML(B){
   const head = extra => `<div class="panel" id="aggSheet" style="margin:0 0 14px"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">판매 플랫폼별 출고량 <span class="hint" style="padding:0;font-weight:500">출고지시서(마스터파일) 기준 · 앱의 출고 기록과는 따로</span><span style="flex:1"></span>${extra || ""}${upBtn}</div><div class="panel-b">`;
   if (SHEET_OK === "missing") return head() + `<div class="hint" style="padding:10px 0">출고지시서 자료를 넣을 표가 아직 없습니다 — Supabase 에서 <b>115_ship_sheet.sql</b> 을 한 번 실행하면 [출고지시서 올리기]를 쓸 수 있습니다</div></div></div>`;
   if (SHEET_OK == null || SHEET_OK === "loading") return head() + `<div class="hint" style="padding:10px 0">출고지시서 자료를 불러오는 중…</div></div></div>`;
-  if (!SHEET.length) return head() + `<div class="hint" style="padding:10px 0">아직 올라온 출고지시서가 없습니다${adm ? " — [출고지시서 올리기]로 엑셀 파일을 여러 개 한 번에 올릴 수 있습니다 (파일 이름 예: 01-플토 출고지시서_2026(11-02)-1차.xlsx)" : ""}</div></div></div>`;
-  const months = [...new Set(SHEET.map(x=>String(x.ship_date).slice(0, 7)))].sort(); if (AGG.sm && !months.includes(AGG.sm)) AGG.sm = "";
-  const L = SHEET.filter(x=>!AGG.sm || String(x.ship_date).slice(0, 7) === AGG.sm), dates = [...new Set(L.map(x=>String(x.ship_date)))].sort(), nb = sheetNorm(B);
+  const ALLR = sheetAll(), SRC = B ? SHEET : ALLR;            // 전체 원두 = 전체 기간 자료 · 원두를 골랐을 때 = 원두별 자료가 있는 최근 400일
+  if (!ALLR.length) return head() + `<div class="hint" style="padding:10px 0">아직 올라온 출고지시서가 없습니다${adm ? " — [출고지시서 올리기]로 엑셀 파일을 여러 개 한 번에 올릴 수 있습니다 (파일 이름 예: 01-플토 출고지시서_2026(11-02)-1차.xlsx)" : ""}</div></div></div>`;
+  const months = [...new Set(ALLR.map(x=>String(x.ship_date).slice(0, 7)))].sort(); if (AGG.sm && !months.includes(AGG.sm)) AGG.sm = "";
+  const L = SRC.filter(x=>!AGG.sm || String(x.ship_date).slice(0, 7) === AGG.sm), dates = [...new Set(L.map(x=>String(x.ship_date)))].sort(), nb = sheetNorm(B);
   const val = x => { if (!B) return AGG.unit === "kg" ? Number(x.kg) || 0 : Number(x.bean_qty) || 0; const k = Object.keys(x.beans || {}).find(k=>sheetNorm(k) === nb), v = k ? x.beans[k] : null; return v ? (AGG.unit === "kg" ? Number(v.kg) || 0 : Number(v.qty) || 0) : 0; };
   const sumBy = f => { const o = {}; L.forEach(x=>{ const k = f(x); if (k == null) return; (o[k] || (o[k] = {}))[x.platform] = ((o[k] || {})[x.platform] || 0) + val(x); }); return o; };
   const pls = SHEET_PL.filter(p=>L.some(x=>x.platform === p)), totP = {}; L.forEach(x=>{ totP[x.platform] = (totP[x.platform] || 0) + val(x); }); const grand = pls.reduce((t, p)=>t + (totP[p] || 0), 0);
@@ -14590,9 +14596,17 @@ function sheetPanelHTML(B){
   const heat = (rowsO, div) => { const mx = Math.max(1e-9, ...rowsO.flatMap(([o, d])=>pls.map(p=>((o || {})[p] || 0) / (d || 1)))); return ([o, d]) => { const t = pls.reduce((a, p)=>a + ((o || {})[p] || 0), 0);
       return `${pls.map(p=>{ const v = ((o || {})[p] || 0) / (d || 1); return `<td style="background:rgba(59,100,235,${Math.round(Math.min(.5, v / mx * .5) * 100) / 100})">${aggF1(v)}</td>`; }).join("")}<td><b>${aggF1(t / (d || 1))}</b></td>`; }; };
   const hW = heat(wds.map(i=>[byWd[i], wdN[i]])), hK = heat(wks.map(w=>[byWk[w], 1]));
-  const mSel = months.length > 1 ? `<select id="aggSm" onchange="aggSet({sm:this.value})" style="height:32px"><option value="">전체 기간</option>${months.map(m=>`<option value="${m}" ${AGG.sm === m ? "selected" : ""}>${m.slice(0, 4)}년 ${+m.slice(5)}월</option>`).join("")}</select>` : "";
-  const dl = [...new Set(SHEET.map(x=>String(x.ship_date)))].sort(), pmx = Math.max(1e-9, ...pls.map(q=>totP[q] || 0)), ordT = pls.reduce((t, p)=>t + (SHEET_MANUAL.includes(p) ? 0 : ordP[p] || 0), 0);
-  return head(mSel) + `<div class="hint" style="padding:0 0 10px"><b>${B ? xh(B) : "∑ 전체 원두"}</b> · ${dates.length ? `${md(dates[0])} ~ ${md(dates[dates.length - 1])} · 출고일 ${dates.length}일` : "자료 없음"} · 합계 <b id="aggShTot">${aggF1(grand)}</b>${U} · 하루 평균 ${aggF1(grand / Math.max(1, dates.length))}${U}${B ? "" : ` · 주문 ${fmt(ordT)}건`} · 단위 ${U === "kg" ? "원두 kg (규격 × 수량)" : "원두 수량(개)"} · 세트 안의 원두 · 드립백 · 캡슐은 넣지 않음 · 매장 = 온천장 · 도모헌 · 영도 · 마린 · B2B = 그 밖에 손으로 넣은 출고 · 위쪽 코스트코 · 품목군 버튼과는 상관없이 출고지시서 전체를 봅니다</div>
+  const mSel = `<select id="aggSm" onchange="aggSet({sm:this.value})" style="height:32px"><option value="">전체 기간</option>${months.slice().reverse().map(m=>`<option value="${m}" ${AGG.sm === m ? "selected" : ""}>${m.slice(0, 4)}년 ${+m.slice(5)}월</option>`).join("")}</select>`;
+  /* 월별 합계 — 항상 보인다. 줄을 누르면 그 달만 */
+  const plsA = SHEET_PL.filter(p=>SRC.some(x=>x.platform === p)), byM = {}, dM = {}; SRC.forEach(x=>{ const m = String(x.ship_date).slice(0, 7); (byM[m] || (byM[m] = {}))[x.platform] = ((byM[m] || {})[x.platform] || 0) + val(x); (dM[m] || (dM[m] = new Set())).add(String(x.ship_date)); });
+  const mmx = Math.max(1e-9, ...months.flatMap(m=>plsA.map(p=>(byM[m] || {})[p] || 0))), mRow = (m, lab) => { const o = byM[m] || {}, t = plsA.reduce((a, p)=>a + (o[p] || 0), 0), n = (dM[m] || new Set()).size, has = !!byM[m];
+    return `<tr data-m="${m}" class="${AGG.sm === m ? "aggOn" : ""}" style="cursor:pointer" onclick="aggSet({sm:AGG.sm==='${m}'?'':'${m}'})"><td class="l"><b>${lab}</b></td><td class="c">${has ? n + "일" : "—"}</td>${plsA.map(p=>has ? `<td style="background:rgba(59,100,235,${Math.round(Math.min(.5, (o[p] || 0) / mmx * .5) * 100) / 100})">${aggF1(o[p] || 0)}</td>` : `<td class="aggMut" style="display:table-cell">—</td>`).join("")}<td><b>${has ? aggF1(t) : "—"}</b></td><td>${has && n ? aggF1(t / n) : "—"}</td></tr>`; };
+  const lastUp = ALLR.reduce((a, x)=>!a || String(x.at || "") > String(a.at || "") ? x : a, null), dAll = [...new Set(ALLR.map(x=>String(x.ship_date)))].sort();
+  const saved = `<div class="hint" id="aggShSaved" style="padding:0 0 10px"><span class="tag ok">저장됨</span> 올린 출고지시서는 서버에 계속 남습니다 — 다른 기기 · 다음 날에도 그대로 보입니다 · 지금 저장된 자료 <b>${months.length}개월 · 출고일 ${dAll.length}일</b> (${dAll[0]} ~ ${dAll[dAll.length - 1]})${lastUp && lastUp.at ? ` · 마지막으로 올린 때 ${dtFull(lastUp.at)}${lastUp.by_name ? ` (${xh(lastUp.by_name)})` : ""}` : ""}</div>`;
+  const monthT = `<div class="aggSub">월별 합계 (${U}) <span class="hint" style="padding:0;font-weight:500">${B ? xh(B) + " · " : ""}줄을 누르면 아래가 그 달만 보입니다 (다시 누르면 전체 기간)${B ? " · 원두별 자료는 최근 400일 치만 불러옵니다" : ""}</span></div>
+    <div style="overflow-x:auto;margin-bottom:14px"><table class="aggT aggHm" id="aggShM"><thead><tr><th class="l">월</th><th class="c">출고일</th>${plsA.map(p=>`<th>${xh(p)}</th>`).join("")}<th>합계</th><th>하루 평균</th></tr></thead><tbody>${months.slice().reverse().map(m=>mRow(m, `${m.slice(0, 4)}년 ${+m.slice(5)}월`)).join("")}</tbody></table></div>`;
+  const dl = dAll, pmx = Math.max(1e-9, ...pls.map(q=>totP[q] || 0)), ordT = pls.reduce((t, p)=>t + (SHEET_MANUAL.includes(p) ? 0 : ordP[p] || 0), 0);
+  return head(mSel) + saved + monthT + `<div class="hint" style="padding:0 0 10px"><b>${B ? xh(B) : "∑ 전체 원두"}</b> · <b>${AGG.sm ? `${AGG.sm.slice(0, 4)}년 ${+AGG.sm.slice(5)}월` : "전체 기간"}</b> · ${dates.length ? `${md(dates[0])} ~ ${md(dates[dates.length - 1])} · 출고일 ${dates.length}일` : "자료 없음"} · 합계 <b id="aggShTot">${aggF1(grand)}</b>${U} · 하루 평균 ${aggF1(grand / Math.max(1, dates.length))}${U}${B ? "" : ` · 주문 ${fmt(ordT)}건`} · 단위 ${U === "kg" ? "원두 kg (규격 × 수량)" : "원두 수량(개)"} · 세트 안의 원두 · 드립백 · 캡슐은 넣지 않음 · 매장 = 온천장 · 도모헌 · 영도 · 마린 · B2B = 그 밖에 손으로 넣은 출고 · 위쪽 코스트코 · 품목군 버튼과는 상관없이 출고지시서 전체를 봅니다</div>
     ${grand > 0 ? `<div class="aggPcs" id="aggShP">${pls.map(p=>{ const v = totP[p] || 0; return `<div class="aggPc" onclick="openSheetPl(this.dataset.pl)" title="누르면 ${xh(p)} 상세" data-pl="${xh(p)}" data-v="${aggF1(v)}" data-ord="${SHEET_MANUAL.includes(p) ? "" : ordP[p] || 0}"><div class="aggPcN">${xh(p)}</div><div class="aggKv" style="font-size:22px">${aggF1(v)}<small> ${U}</small></div>
           <div class="aggMut">${grand ? Math.round(v / grand * 1000) / 10 : 0}% · 하루 ${aggF1(v / Math.max(1, dates.length))}${U}${B || SHEET_MANUAL.includes(p) ? "" : ` · 주문 ${fmt(ordP[p] || 0)}`}</div><div class="aggTr" style="margin-top:8px;height:7px"><i style="width:${Math.round(v / pmx * 100)}%;background:var(--brand,#1d4ed8)"></i></div></div>`; }).join("")}</div>
       <div class="aggTwo2" style="grid-template-columns:repeat(auto-fit,minmax(520px,1fr));margin-top:14px"><div><div class="aggSub">요일별 하루 평균 (${U}) <span class="hint" style="padding:0;font-weight:500">진할수록 많음 · 표본 = 그 요일의 출고일 수 · 월요일에는 주말 주문이 함께</span></div>
@@ -14600,7 +14614,7 @@ function sheetPanelHTML(B){
         <div><div class="aggSub">주차별 합계 (${U}) <span class="hint" style="padding:0;font-weight:500">진할수록 많음 · 월요일부터 한 주 · 괄호 = 그 주의 출고일 수</span></div>
           <div style="overflow-x:auto"><table class="aggT aggHm" id="aggShK"><thead><tr><th class="l">주</th>${th}</tr></thead><tbody>${wks.map(w=>`<tr data-wk="${w}"><td class="l"><b>${md(w)} 주</b> <span class="aggMut" style="display:inline">(${dates.filter(d=>wkOf(d) === w).length}일)</span></td>${hK([byWk[w], 1])}</tr>`).join("")}</tbody></table></div></div></div>`
       : `<div class="hint" style="padding:10px 0">${B ? `「${xh(B)}」 이름으로 올라온 출고지시서 자료가 없습니다 — 출고지시서의 상품명과 앱의 원두 이름이 다르면 여기서 못 찾습니다` : "이 기간에 원두 출고가 없습니다"}</div>`}
-    <details style="margin-top:12px"><summary class="hint" style="padding:0;cursor:pointer">올라와 있는 날짜 ${dl.length}일 보기${adm ? " · 잘못 올린 날짜 지우기" : ""}</summary><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:8px">${dl.map(d=>`<span class="tag" style="font-size:12px">${md(d)} (${AGG_WD[wdOf(d)]}) · ${[...new Set(SHEET.filter(x=>String(x.ship_date) === d).map(x=>x.round))].sort().join("·")}차${adm ? ` <a href="#" onclick="sheetDelDate('${d}');return false" style="color:var(--bad);margin-left:4px">지우기</a>` : ""}</span>`).join("")}</div></details></div></div>`;
+    <details style="margin-top:12px"><summary class="hint" style="padding:0;cursor:pointer">저장된 날짜 ${dl.length}일 보기${adm ? " · 잘못 올린 날짜 지우기" : ""}</summary><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:8px">${dl.map(d=>`<span class="tag" style="font-size:12px">${md(d)} (${AGG_WD[wdOf(d)]}) · ${[...new Set(ALLR.filter(x=>String(x.ship_date) === d).map(x=>x.round))].sort().join("·")}차${adm ? ` <a href="#" onclick="sheetDelDate('${d}');return false" style="color:var(--bad);margin-left:4px">지우기</a>` : ""}</span>`).join("")}</div></details></div></div>`;
 }
 /* ★ 2026-12-03 원두 검색 (Lee) — 글자를 칠 때마다 화면을 다시 그리면 한글 입력이 끊기므로, 줄만 숨겼다 보였다 한다. Enter = 맨 위 원두 고르기 · Esc = 지우기 */
 function aggFind(v, quiet){ AGG.q = String(v || ""); const q = AGG.q.replace(/\s+/g, "").toLowerCase(), box = $("aggTbl"); if (!box) return;
