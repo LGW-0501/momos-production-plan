@@ -697,6 +697,13 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .kinfo b{font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums;}
   .kinfo b.bad{color:var(--bad);}
   /* ★ 2026-12-01 일련번호 · 제조일자는 다른 글자보다 크게 · 눈에 띄는 색으로 (Lee) — 현장 작업 · 검수 카드 */
+  .aggT{width:100%;border-collapse:collapse;font-size:13.5px} .aggT th{font-size:11.5px;color:var(--ink-3,#667194);padding:6px 8px;border-bottom:2px solid var(--line-2);text-align:right;white-space:nowrap} .aggT th.l,.aggT td.l{text-align:left} .aggT th.c,.aggT td.c{text-align:center}
+  .aggT td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle} .aggT .aggL{border-left:2px solid var(--line-2)} .aggT tr.aggGrp td{background:rgba(29,78,216,.07);font-weight:900;text-align:left}
+  .aggT tr.aggOn td{background:rgba(29,78,216,.08)} .aggLack{display:block;color:var(--warn,#b45309);font-size:11px;font-weight:800} .aggMut{display:block;color:var(--ink-3,#8a93b0);font-size:11px;font-weight:500}
+  .aggBarS{display:flex;height:14px;border-radius:5px;overflow:hidden;min-width:160px;border:1px solid var(--line-2)} .aggBarS i{display:block;height:100%}
+  .aggCols{display:flex;align-items:flex-end;gap:5px;height:150px;border-bottom:2px solid var(--line-2);padding:0 4px} .aggCol{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;height:100%;min-width:0} .aggCol b{display:block;width:30%;max-width:14px;border-radius:3px 3px 0 0;min-height:0}
+  .aggX{display:flex;gap:5px;padding:4px 4px 10px;font-size:10.5px;color:var(--ink-3,#667194)} .aggX span{flex:1;text-align:center;min-width:0;line-height:1.25}
+  .aggTwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px} .aggSub{font-weight:800;margin-bottom:6px} .aggDot{display:inline-block;width:11px;height:11px;border-radius:2px;margin-left:8px}
   .qclG{display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;}
   .qclM{border:1px solid var(--line-2); border-radius:10px; padding:8px 10px; min-width:0;}
   .qclH{display:flex; align-items:baseline; gap:6px; margin-bottom:6px; font-size:14px;}
@@ -2160,6 +2167,7 @@ details.wkTool #wkToolSw .swb{height:38px}
     <button data-s="loss" data-r="admin"><span class="ico">▽</span><span class="lb">로스관리</span></button>
     <button data-s="matuse" data-r="admin,lead"><span class="ico">▨</span><span class="lb">부자재 사용·로스</span></button>
     <button data-s="capa" data-r="admin,lead"><span class="ico">◔</span><span class="lb">생산분석</span></button>
+    <button data-s="agg" data-r="admin,lead"><span class="ico">∑</span><span class="lb">생산·출고 집계</span></button>
     <button data-s="cal" data-r="admin"><span class="ico">▩</span><span class="lb">캘린더</span></button>
     <button data-s="base" data-r="admin"><span class="ico">◇</span><span class="lb">기준정보</span></button>
     <div class="grp" data-r="admin,qc,floor,lead,ship" data-t="기타"></div>
@@ -2567,6 +2575,16 @@ details.wkTool #wkToolSw .swb{height:38px}
 </section>
 
 <!-- ══════ 부자재 입고 (2026-12-01) — 라벨 · 봉투 등 들어온 수량 적기 · 실사 보정만 모은 화면 (현장 계정도) ══════ -->
+<section class="screen" id="s-agg">
+  <div class="cond" style="flex-wrap:wrap;gap:10px" id="aggBar"></div>
+  <div class="body">
+    <h2 class="page">생산 · 출고 집계<small id="asof-agg"></small></h2>
+    <div class="guide"><b>원두별로 하루에 얼마나 만들고 얼마나 나가는지, 지금 완제품 재고가 며칠 치인지 봅니다.</b> 출고량은 출고 화면에서 [확인 완료]한 기록입니다 — 실제 판매량이 아닙니다 · 여유분을 몇 kg 둘지 판단하는 자료이고, 이 화면에서 바뀌는 것은 없습니다 · 원두 줄을 누르면 아래에 그 원두의 날짜별 · 요일별 · 출고처별 흐름이 나옵니다</div>
+    <div class="panel"><div class="panel-h" id="aggHead">원두별 집계</div><div class="panel-b" style="overflow-x:auto" id="aggTbl"></div></div>
+    <div id="aggOne"></div>
+    <div class="panel"><div class="panel-h">코스트코 납품 물량 <span class="hint" style="padding:0;font-weight:500">일상 출고와 따로</span></div><div class="panel-b" style="overflow-x:auto" id="aggCos"></div></div>
+  </div>
+</section>
 <section class="screen" id="s-matin">
   <div class="cond" style="flex-wrap:wrap;gap:6px">
     <span id="miKinds" style="display:flex;gap:6px;flex-wrap:wrap"></span>
@@ -8916,6 +8934,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-03", "생산 · 출고 집계 화면 (1단계)", "메뉴 › 생산·출고 집계 (관리자 · 현장 관리자) — 조회만 하는 화면입니다. ① 원두별 하루 평균 생산량 · 출고량(kg 또는 개)을 7 · 14 · 28일로 — 기록(11/23부터)이 모자란 칸은 「N일 치 평균」 또는 「집계 기간 부족」 ② 지금 완제품(출고장) 재고가 며칠 치인지, 출고 가능 기한별(오늘까지 · 내일~모레 · 3일 뒤부터) 재고, 먼저 나가야 하는 양 ③ 코스트코는 [빼고 보기 / 같이 보기 / 코스트코만], 품목군은 [블렌드 4종 / 싱글] ④ 원두 줄을 누르면 날짜별 생산 · 출고 막대, 요일별 평균과 표본 수, 출고처별 출고량(3PL = 출고처 네이버), 월중 구간 ⑤ 코스트코 납품 물량과 앞으로 올라온 코스트코 지시 · 출고량은 출고 화면의 [확인 완료] 기록이며 실제 판매량이 아닙니다"],
   ["2026-12-03", "다시 생산한 지시가 「반려 — 현장 재작업」 칸에 0개로 남던 것 · 카드에서 바로 삭제", "① [처음부터 다시 생산]으로 돌린 지시를 [생산 시작]하면 다시 「반려 — 현장 재작업」 칸에 「0개 반려 — 재작업」으로 떴습니다 (앞의 수정은 시작 전 카드만 고쳤습니다) — 이제 설비 칸의 보통 생산 중 카드로 나옵니다 ② 그런 지시의 카드에 관리자 계정에서만 [이 지시 삭제 (관리자)] 버튼이 보입니다 — 다시 만들 필요가 없으면 그 지시 하나만 지웁니다 (서버 114 필요)"],
   ["2026-12-03", "다시 생산으로 돌린 지시 — 삭제가 안 되던 것", "검수 반려 후 [처음부터 다시 생산]으로 대기로 돌린 지시를 작업지시에서 삭제하면 「실적·출고·수불이 연결되어 있어 삭제할 수 없습니다」가 떴습니다 — 실적은 이미 취소됐는데 취소된 기록까지 실적으로 세었기 때문입니다 · 이제 살아 있는 실적이 없으면 삭제됩니다 (취소된 실적 기록은 생산실적 화면에 그대로 남음) · 서버 114_delete_order_voided.sql 을 같이 실행해야 합니다"],
   ["2026-12-03", "[처음부터 다시 생산]한 지시가 「0개 반려」 카드로 남던 것", "검수 반려 건을 [처음부터 다시 생산]으로 돌리면 실적이 지워지고 대기로 돌아가는데, 카드는 계속 「검수 반려 — 확인 필요 · 0개 반려 — 재작업」으로 남아 [재작업 완료 → 재검수 요청]만 보였습니다 — 이제 보통 대기 카드로 돌아가 [생산 시작]부터 다시 합니다 (반려 횟수는 이력에 그대로 남음) · 이미 그렇게 남아 있는 카드도 새 파일을 올리면 바로 고쳐집니다"],
@@ -10191,7 +10210,7 @@ function renderOne(s){
   ({ dash:renderDash, plan:renderPlan, roast:renderRoast, req:renderReq, log:renderLog,
      stock:renderStock, pqc:renderPqc, cal:renderCal, loss:renderLoss, base:renderBase,
      work:renderWork, qc:renderQc, ship:renderShip, order:renderOrder, trace:renderTrace,
-     rw:renderRw, mt:renderMt, close:renderClose, count:renderCount, help:renderHelp, approve:renderApprove, capa:renderCapa, find:renderFind, grind:renderGrind, home:renderHome, ready:renderReady, matuse:renderMatUse, matin:renderMatIn })[s]?.();
+     rw:renderRw, mt:renderMt, close:renderClose, count:renderCount, help:renderHelp, approve:renderApprove, capa:renderCapa, find:renderFind, grind:renderGrind, home:renderHome, ready:renderReady, matuse:renderMatUse, matin:renderMatIn, agg:renderAgg })[s]?.();
 }
 /* ★ 기준 순서 — 품목은 CFE 코드 번호, 원두는 MMS 코드 번호, 부자재는 구분→코드→이름 순.
      표·카드·계획·집계·여유분·재고 세기 전부 이 순서를 따른다 (머리글 정렬을 누르면 그게 우선) */
@@ -14387,6 +14406,124 @@ async function miAdd(){ if (!canMatIn()) return toast("행 추가는 재고 · �
   MI_KIND = ""; if ($("miQ")) $("miQ").value = ""; if ($("miLow")) $("miLow").checked = false; renderAll(); renderMatIn(); miFlash(r.id);
   toast(`${name} — 만들었습니다 · [입고]로 수량을 적으십시오`); }
 function miFlash(id){ setTimeout(()=>{ const tr = document.querySelector(`#miTbl tr[data-mi="${id}"], #miTbl tr[data-mig~="${id}"]`); if (!tr) return; tr.scrollIntoView({ behavior:"smooth", block:"center" }); tr.style.outline = "3px solid var(--blue-600)"; setTimeout(()=>{ tr.style.outline = ""; }, 1800); }, 120); }
+/* ══ ★ 2026-12-03 생산 · 출고 집계 — 1단계 (Lee "생산계획 및 로스팅 요청 기능 검토 · 단계별로 · 우선 1단계 집계 화면")
+   그의 답: 출고 [확인 완료] 기록 기준 · 화면 말은 '출고량' · 11/23 부터 · 7 · 14 · 28일 평균에 실제 집계 기간 · 모자라면 '집계 기간 부족'
+            싱글 · 블렌드 4종(에스쇼콜라 · 프루티봉봉 · 부산 · 므쵸베리) · 코스트코를 한 화면에서 · 코스트코는 따로도 · 요일별 · 출고처별 + 표본 수 · 3PL = 출고처 '네이버'
+   조회만 한다 (바꾸는 것 없음) · kg = 완제품 수량 × 표준 중량 · 평균의 분모는 달력 날짜 수 · 며칠 치 = 지금 출고장 재고 ÷ 7일 하루 평균 출고량
+   출고 가능 기한 = 상미기한 계산(daysLeftOn)과 같은 기준: 오늘까지 / 내일~모레 / 3일 뒤부터
+   나중(출고지시서를 올리면): 판매 플랫폼(29CM · 카카오선물하기 · 네이버 · 자사몰 · 컬리)별 집계는 출고처와 다른 축으로 따로 둔다 — 출고처 '네이버'는 3PL 물량의 기준으로 남긴다 */
+const AGG_START = "2026-11-23", AGG_BLEND = ["에스쇼콜라","프루티봉봉","부산","므쵸베리"], AGG_WD = ["일","월","화","수","목","금","토"];
+let AGG = { unit:"kg", cos:"ex", grp:"all", bean:"" };
+const aggIsCos = ch => chBucket(ch) === "코스트코" || String(ch || "") === "코스트코";
+const aggChLabel = ch => String(ch || "일반") === "네이버" ? "3PL (네이버)" : String(ch || "일반");
+const aggGrpOf = bean => costcoOnlyBean(bean) ? "코스트코 전용" : AGG_BLEND.some(b=>String(bean || "").includes(b)) ? "블렌드 4종" : "싱글 · 그 밖";
+const aggF1 = v => (Math.round(Number(v || 0) * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits:1 });
+const aggDays = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000) + 1;
+function aggSet(p){ AGG = { ...AGG, ...p }; renderAgg(); }
+/* 기간 안의 사실들 — 출고(확인 완료) · 생산(살아 있는 실적) */
+function aggFacts(){
+  const to = today(), from = AGG_START;
+  const ship = shipFacts(from, to).map(f=>{ const p = prodById(f.key); return { d:f.d, bean:(p && p.bean) || "", ch:f.ch || "일반", cos:aggIsCos(f.ch), qty:f.qty, kg:f.kg, name:f.name }; }).filter(f=>f.bean);
+  const prod = DB.logs.filter(l=>logLive(l) && !l.rework && l.work_date >= from && l.work_date <= to && Number(l.qty_ea) > 0).map(l=>{ const p = prodById(l.product_id), o = l.order_id ? ordById(l.order_id) : null;
+    return p && p.bean ? { d:l.work_date, bean:p.bean, cos:aggIsCos((o && o.channel) || p.channel), qty:Number(l.qty_ea), kg:stdKg(p, l.qty_ea) } : null; }).filter(Boolean);
+  return { from, to, n:Math.max(0, aggDays(from, to)), ship, prod };
+}
+const aggCosOk = f => AGG.cos === "all" ? true : AGG.cos === "only" ? !!f.cos : !f.cos;
+const aggVal = f => AGG.unit === "kg" ? f.kg : f.qty;
+/* N일 평균 — 기록이 N일에 못 미치면: 가장 짧은 모자란 구간만 "있는 날 수 평균"으로 보여 주고 그보다 긴 구간은 비운다 */
+function aggAvg(list, F, N, prevLack){
+  if (F.n >= N) { const a = addDaysStr(F.to, -(N - 1)); return { v:list.filter(f=>f.d >= a).reduce((t, f)=>t + aggVal(f), 0) / N, from:a, to:F.to, n:N, full:true }; }
+  if (prevLack || F.n < 1) return { lack:true };
+  return { v:list.reduce((t, f)=>t + aggVal(f), 0) / F.n, from:F.from, to:F.to, n:F.n, full:false, lack:true };
+}
+/* 지금 완제품 재고 — 출고장 재고(제조일자별) · 출고 가능 기한으로 나눔 */
+function aggStock(bean){
+  const T = today(), out = { tot:0, exp:0, d0:0, d12:0, d3:0, ok:YARD_OK === true };
+  DB.products.filter(p=>p.bean === bean && p.active !== false).forEach(p=>{ const pc = aggIsCos(p.channel) || costcoOnlyBean(bean);
+    if (AGG.cos === "ex" && pc) return; if (AGG.cos === "only" && !pc) return;
+    const v = q => AGG.unit === "kg" ? stdKg(p, q) : Number(q) || 0;
+    if (YARD_OK === true) YARD_LOTS.filter(l=>l.product_id === p.id && Number(l.left_qty) > 0).forEach(l=>{ const q = v(l.left_qty), L = l.mfg_date ? daysLeftOn(l.mfg_date, T, bean) : 99;
+      out.tot += q; if (L < 0) out.exp += q; else if (L === 0) out.d0 += q; else if (L <= 2) out.d12 += q; else out.d3 += q; });
+    else { const q = v(Math.max(0, Number(p.cfe) || 0)); out.tot += q; out.d3 += q; } });
+  return out;
+}
+function renderAgg(){
+  if (!$("aggTbl")) return;
+  const F = aggFacts(), U = AGG.unit === "kg" ? "kg" : "개", T = F.to;
+  if ($("asof-agg")) $("asof-agg").textContent = `${T.replace(/-/g, ".")} 기준`;
+  const chip = (k, v, l) => `<button class="btn ${AGG[k] === v ? "primary" : ""}" style="height:34px" onclick="aggSet({${k}:'${v}'})">${l}</button>`;
+  $("aggBar").innerHTML = `<span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">단위</span>${chip("unit","kg","kg")}${chip("unit","ea","개")}</span>
+    <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">코스트코</span>${chip("cos","ex","빼고 보기")}${chip("cos","all","같이 보기")}${chip("cos","only","코스트코만")}</span>
+    <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">품목군</span>${chip("grp","all","전체")}${chip("grp","블렌드 4종","블렌드 4종")}${chip("grp","싱글 · 그 밖","싱글 · 그 밖")}</span>
+    <span style="flex:1"></span><span class="tag" id="aggSpan" style="font-size:12.5px">기록 ${F.from.slice(5).replace("-","/")} ~ ${T.slice(5).replace("-","/")} · ${F.n}일 치</span>
+    <span class="tag warn" style="font-size:12.5px">출고량 = 출고 [확인 완료] 기록 (실제 판매량 아님)</span>`;
+  const beans = [...new Set([...F.ship.map(f=>f.bean), ...F.prod.map(f=>f.bean), ...DB.products.filter(p=>p.active !== false && p.bean && (YARD_OK === true ? YARD_LOTS.some(l=>l.product_id === p.id && Number(l.left_qty) > 0) : Number(p.cfe) > 0)).map(p=>p.bean)])];
+  const rows = beans.map(bean=>{ const g = aggGrpOf(bean), S = F.ship.filter(f=>f.bean === bean && aggCosOk(f)), P = F.prod.filter(f=>f.bean === bean && aggCosOk(f));
+    const s7 = aggAvg(S, F, 7, false), s14 = aggAvg(S, F, 14, !s7.full), s28 = aggAvg(S, F, 28, !s7.full || !s14.full), p7 = aggAvg(P, F, 7, false), p14 = aggAvg(P, F, 14, !p7.full), p28 = aggAvg(P, F, 28, !p7.full || !p14.full);
+    const st = aggStock(bean), base = s7.v != null ? s7.v : null, cover = base > 0 ? st.tot / base : null;
+    const a7 = s7.from || F.from, shipDays = new Set(S.filter(f=>f.d >= a7).map(f=>f.d)).size;
+    return { bean, g, s:[s7, s14, s28], p:[p7, p14, p28], st, base, cover, shipDays, any:S.length || P.length || st.tot > 0 }; })
+    .filter(r=>r.any && (AGG.grp === "all" || r.g === AGG.grp)).sort((a, b)=>["블렌드 4종","싱글 · 그 밖","코스트코 전용"].indexOf(a.g) - ["블렌드 4종","싱글 · 그 밖","코스트코 전용"].indexOf(b.g) || (b.base || 0) - (a.base || 0) || a.bean.localeCompare(b.bean, "ko"));
+  if (!rows.some(r=>r.bean === AGG.bean)) AGG.bean = rows[0] ? rows[0].bean : "";
+  const rng = a => a && a.from ? `${a.from.slice(5).replace("-","/")}~${a.to.slice(5).replace("-","/")}` : "";
+  const cell = (a, extra) => a.v == null ? `<td class="c"><span class="aggLack">집계 기간 부족</span></td>` : `<td><b ${a.full ? "" : 'style="font-weight:600"'}>${aggF1(a.v)}</b>${a.full ? "" : `<span class="aggLack">${a.n}일 치 평균</span>`}${extra || ""}</td>`;
+  const first = rows[0], h7 = first ? rng(first.s[0]) : "";
+  const need = r => { const st = r.st, a = r.base || 0, u = U;
+    if (!st.ok) return `<span class="hint" style="padding:0">출고장 재고를 쓰지 않아 기한을 나눌 수 없음</span>`;
+    if (st.exp > 0) return `<span class="tag bad">상미 초과 ${aggF1(st.exp)}${u}</span>`;
+    if (st.d0 > 0) return a > 0 && st.d0 > a ? `<span class="tag bad">오늘 ${aggF1(st.d0)}${u}</span> <b style="color:var(--bad);font-size:12.5px">하루 출고(${aggF1(a)})보다 많음 — 여유분 추가 금지</b>` : `<span class="tag bad">오늘 ${aggF1(st.d0)}${u}</span> <span class="hint" style="padding:0">하루 출고보다 적음 — 무리 없음</span>`;
+    if (a > 0 && st.d12 > a * 2) return `<span class="tag warn">모레까지 ${aggF1(st.d12)}${u}</span> <span class="hint" style="padding:0">이틀 출고(${aggF1(a * 2)})보다 많음</span>`;
+    if (a > 0 && st.tot < a) return `<span class="tag warn">재고 하루 치 미만</span>`;
+    if (st.d12 > 0) return `<span class="tag warn">모레까지 ${aggF1(st.d12)}${u}</span>`;
+    return st.tot > 0 ? `<span class="tag ok">무리 없음</span>` : `<span class="hint" style="padding:0">재고 없음</span>`; };
+  const bar = st => { const t = st.tot || 1, w = v => `${Math.round(v / t * 1000) / 10}%`;
+    return st.tot > 0 ? `<div class="aggBarS">${st.exp ? `<i style="width:${w(st.exp)};background:#7f1d1d"></i>` : ""}<i style="width:${w(st.d0)};background:var(--bad)"></i><i style="width:${w(st.d12)};background:var(--warn,#d97706)"></i><i style="width:${w(st.d3)};background:var(--ok)"></i></div><span class="aggMut">${st.exp ? `초과 ${aggF1(st.exp)} · ` : ""}오늘까지 ${aggF1(st.d0)} · 내일~모레 ${aggF1(st.d12)} · 3일 뒤~ ${aggF1(st.d3)}</span>` : `<span class="aggMut">—</span>`; };
+  let lastG = "";
+  const body = rows.map(r=>{ const head = r.g !== lastG ? `<tr class="aggGrp"><td colspan="11">${r.g}${r.g === "싱글 · 그 밖" ? ` <span class="hint" style="padding:0;font-weight:500">블렌드 4종이 아닌 원두 전부 · 출고가 띄엄띄엄이라 「출고한 날 수」를 같이 적음</span>` : ""}</td></tr>` : ""; lastG = r.g;
+    const cv = r.cover == null ? `<span class="aggMut">—</span>` : `<b style="font-size:16px;${r.cover < 1 ? "color:var(--bad)" : ""}">${aggF1(r.cover)}일</b>`;      // 적정 보유 일수를 아직 정하지 않았으므로 색으로 판단하지 않는다 (하루 치 미만만 빨강)
+    return head + `<tr data-bean="${xh(r.bean)}" class="${r.bean === AGG.bean ? "aggOn" : ""}" onclick="aggSet({bean:this.dataset.bean})" style="cursor:pointer"><td class="l"><b>${xh(r.bean)}</b></td>
+      ${cell(r.p[0])}${cell(r.p[1])}${cell(r.p[2])}${cell(r.s[0], r.g === "싱글 · 그 밖" && r.s[0].v != null ? `<span class="aggMut">${r.s[0].n}일 중 ${r.shipDays}일 출고</span>` : "")}${cell(r.s[1])}${cell(r.s[2])}
+      <td><b style="font-size:16px">${aggF1(r.st.tot)}</b></td><td class="c">${cv}</td><td class="l">${bar(r.st)}</td><td class="l" style="white-space:normal;min-width:190px">${need(r)}</td></tr>`; }).join("");
+  $("aggHead").innerHTML = `원두별 집계 <span class="hint" style="padding:0;font-weight:500">완제품 수량 × 표준 중량으로 kg 환산 · ${AGG.cos === "ex" ? "코스트코 출고 · 코스트코 품목 재고는 뺀 숫자" : AGG.cos === "only" ? "코스트코 출고 · 코스트코 품목만" : "코스트코 포함"} · 오늘(${T.slice(5).replace("-","/")})은 지금까지의 기록</span>`;
+  $("aggTbl").innerHTML = rows.length ? `<table class="aggT"><thead><tr><th class="l" rowspan="2">원두</th><th colspan="3" class="c aggL">하루 평균 생산량 (${U})</th><th colspan="3" class="c aggL">하루 평균 출고량 (${U})</th><th rowspan="2" class="aggL">지금 완제품<br>재고 (${U})</th><th rowspan="2" class="c">며칠 치</th><th rowspan="2" class="l">출고 가능 기한별 재고</th><th rowspan="2" class="l">먼저 나가야 하는 것</th></tr>
+      <tr><th class="aggL">7일<span class="aggMut">${h7}</span></th><th>14일</th><th>28일</th><th class="aggL">7일<span class="aggMut">${h7}</span></th><th>14일</th><th>28일</th></tr></thead><tbody>${body}</tbody></table>
+      <div class="hint" style="padding:8px 4px 0"><b>며칠 치</b> = 지금 완제품 재고 ÷ 7일 하루 평균 출고량 · <span class="tag bad">빨강</span> 오늘까지 출고해야 하는 재고 · <span class="tag warn">주황</span> 내일~모레 · <span class="tag ok">초록</span> 3일 뒤부터 · 평균은 달력 날짜 수로 나눕니다 (쉬는 날 포함) · 원두 줄을 누르면 아래가 그 원두로 바뀝니다</div>`
+    : `<div class="hint" style="padding:22px;text-align:center">${F.n < 1 ? "아직 집계할 기록이 없습니다" : "이 조건에 해당하는 기록이 없습니다"}</div>`;
+  /* ── 고른 원두 — 날짜별 · 요일별 · 출고처별 · 월중 구간 */
+  const B = AGG.bean, one = $("aggOne");
+  if (!B) one.innerHTML = ""; else {
+    const S = F.ship.filter(f=>f.bean === B), P = F.prod.filter(f=>f.bean === B && aggCosOk(f)), Sn = S.filter(aggCosOk);
+    const d0 = F.n > 28 ? addDaysStr(T, -27) : F.from, days = []; for (let d = d0; d <= T; d = addDaysStr(d, 1)) days.push(d);
+    const sum = (L, d, f) => L.filter(x=>x.d === d && (!f || f(x))).reduce((t, x)=>t + aggVal(x), 0);
+    const D = days.map(d=>({ d, p:sum(P, d), s:sum(S, d, x=>!x.cos), c:sum(S, d, x=>x.cos) })), mx = Math.max(1, ...D.map(x=>Math.max(x.p, x.s, x.c)));
+    const hgt = v => `${Math.round(v / mx * 100)}%`;
+    const wd = AGG_WD.map((nm, i)=>{ const ds = []; for (let d = F.from; d <= T; d = addDaysStr(d, 1)) if (new Date(d + "T00:00:00").getDay() === i) ds.push(d); const tot = Sn.filter(f=>ds.includes(f.d)).reduce((t, f)=>t + aggVal(f), 0);
+      return { nm, n:ds.length, avg: ds.length ? tot / ds.length : 0, out:new Set(Sn.filter(f=>ds.includes(f.d)).map(f=>f.d)).size }; });
+    const wmx = Math.max(1, ...wd.map(x=>x.avg)), ord = [1,2,3,4,5,6,0];
+    const chs = [...new Set(S.map(f=>f.ch))].map(ch=>{ const L = S.filter(f=>f.ch === ch); return { ch, kg:L.reduce((t, f)=>t + f.kg, 0), qty:L.reduce((t, f)=>t + f.qty, 0), days:new Set(L.map(f=>f.d)).size, cos:aggIsCos(ch) }; }).sort((a, b)=>b.kg - a.kg);
+    const seg = [["월초 (1~10일)", 1, 10], ["중순 (11~20일)", 11, 20], ["월말 (21일~)", 21, 31]].map(([nm, a, b])=>{ const inS = d => { const n = +d.slice(8, 10); return n >= a && n <= b; }; const ds = []; for (let d = F.from; d <= T; d = addDaysStr(d, 1)) if (inS(d)) ds.push(d);
+      const months = new Set(ds.map(d=>d.slice(0, 7))).size; return { nm, n:ds.length, months, avg: ds.length ? Sn.filter(f=>inS(f.d)).reduce((t, f)=>t + aggVal(f), 0) / ds.length : 0 }; });
+    one.innerHTML = `<div class="panel" id="aggOneP"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${xh(B)} — 날짜별 생산 · 출고 (${U}) <span class="tag">${d0.slice(5).replace("-","/")} ~ ${T.slice(5).replace("-","/")}</span><span style="flex:1"></span>
+        <span style="font-size:12px;font-weight:700"><i class="aggDot" style="background:#93a8e8"></i> 생산 <i class="aggDot" style="background:var(--brand,#1d4ed8)"></i> 출고 <i class="aggDot" style="background:var(--bad)"></i> 코스트코 출고</span></div>
+      <div class="panel-b"><div class="aggCols">${D.map(x=>`<div class="aggCol" title="${x.d} · 생산 ${aggF1(x.p)} · 출고 ${aggF1(x.s)}${x.c ? ` · 코스트코 ${aggF1(x.c)}` : ""}"><b style="height:${hgt(x.p)};background:#93a8e8"></b><b style="height:${hgt(x.s)};background:var(--brand,#1d4ed8)"></b>${x.c ? `<b style="height:${hgt(x.c)};background:var(--bad)"></b>` : ""}</div>`).join("")}</div>
+        <div class="aggX">${D.map(x=>`<span>${+x.d.slice(8, 10)}<br>${AGG_WD[new Date(x.d + "T00:00:00").getDay()]}</span>`).join("")}</div>
+        <div class="aggTwo"><div><div class="aggSub">요일별 하루 평균 출고량 (${U}) <span class="hint" style="padding:0;font-weight:500">${AGG.cos === "ex" ? "코스트코 뺌" : AGG.cos === "only" ? "코스트코만" : "코스트코 포함"} · 표본 = 그 요일이 기록에 있는 날 수</span></div>
+            <table class="aggT" id="aggWd"><thead><tr><th class="l">요일</th><th>하루 평균</th><th class="c">표본</th><th class="c">출고한 날</th><th class="l" style="width:45%"></th></tr></thead><tbody>${ord.map(i=>{ const w = wd[i], lack = w.n < 3;
+              return `<tr data-wd="${w.nm}"><td class="l"><b>${w.nm}요일</b></td><td><b style="${lack ? "opacity:.45" : ""}">${w.n ? aggF1(w.avg) : "—"}</b></td><td class="c">${w.n}일${lack ? ` <span class="aggLack" style="display:inline">집계 기간 부족</span>` : ""}</td><td class="c">${w.out}일</td><td class="l"><div style="height:12px;border-radius:4px;background:var(--brand,#1d4ed8);opacity:${lack ? .3 : 1};width:${Math.round(w.avg / wmx * 100)}%"></div></td></tr>`; }).join("")}</tbody></table>
+            <div class="aggSub" style="margin-top:12px">월중 구간별 하루 평균 출고량 (${U})</div>
+            <table class="aggT" id="aggSeg"><tbody>${seg.map(g=>`<tr><td class="l"><b>${g.nm}</b></td><td>${g.months >= 2 ? `<b>${aggF1(g.avg)}</b>` : `<span class="aggLack" style="display:inline">집계 기간 부족</span>`}</td><td class="l"><span class="aggMut" style="display:inline">${g.n}일 · ${g.months}개월 치${g.months < 2 ? " — 같은 구간이 두 달 이상 쌓이면 표시" : ""}</span></td></tr>`).join("")}</tbody></table></div>
+          <div><div class="aggSub">출고처별 출고량 <span class="hint" style="padding:0;font-weight:500">기록 전체 기간 · 3PL 은 앱의 출고처 「네이버」</span></div>
+            <table class="aggT" id="aggCh"><thead><tr><th class="l">출고처</th><th>kg</th><th>개</th><th>하루 평균 (kg)</th><th class="c">출고한 날</th></tr></thead><tbody>${chs.length ? chs.map(c=>`<tr data-ch="${xh(c.ch)}"><td class="l"><b>${xh(aggChLabel(c.ch))}</b>${c.cos ? ` <span class="tag bad" style="font-size:10.5px">코스트코</span>` : ""}</td><td><b>${aggF1(c.kg)}</b></td><td>${fmt(c.qty)}</td><td>${aggF1(c.kg / Math.max(1, F.n))}</td><td class="c">${c.days}일 / ${F.n}일</td></tr>`).join("") : `<tr><td colspan="5" class="c hint" style="padding:14px">출고 기록이 없습니다</td></tr>`}</tbody></table>
+            <div class="hint" style="padding:8px 0 0">판매 플랫폼(29CM · 카카오선물하기 · 네이버 · 자사몰 · 컬리)별 집계는 출고지시서 자료를 올릴 수 있게 된 뒤에 이 자리에 추가됩니다 — 출고처 「네이버」(3PL)와는 따로 셉니다</div></div></div></div></div>`;
+  }
+  /* ── 코스트코 납품 */
+  const C = F.ship.filter(f=>f.cos).sort((a, b)=>a.d.localeCompare(b.d)), cd = [...new Set(C.map(f=>f.d))];
+  const next = DB.orders.filter(o=>aggIsCos(o.channel) && o.work_date >= T && !["출고완료","폐기"].includes(o.status)).sort((a, b)=>String(a.work_date).localeCompare(String(b.work_date)));
+  const gap = cd.length > 1 ? Math.round((aggDays(cd[0], cd[cd.length - 1]) - 1) / (cd.length - 1) * 10) / 10 : null;
+  $("aggCos").innerHTML = (C.length ? `<table class="aggT"><thead><tr><th class="l">출고일</th><th class="l">품목</th><th>수량</th><th>kg</th><th class="l">원두</th></tr></thead><tbody>${C.map(f=>`<tr><td class="l">${f.d.slice(5).replace("-","/")} (${AGG_WD[new Date(f.d + "T00:00:00").getDay()]})</td><td class="l">${xh(f.name)}</td><td>${fmt(f.qty)}개</td><td><b>${aggF1(f.kg)}</b></td><td class="l">${xh(f.bean)}</td></tr>`).join("")}
+      <tr><td class="l" colspan="3"><b>기간 합계 (${cd.length}일)</b></td><td><b>${aggF1(C.reduce((t, f)=>t + f.kg, 0))}</b></td><td class="l"><span class="aggMut" style="display:inline">출고한 날 하루 평균 ${aggF1(C.reduce((t, f)=>t + f.kg, 0) / Math.max(1, cd.length))}kg${gap != null ? ` · 평균 ${gap}일 간격` : ""}</span></td></tr></tbody></table>` : `<div class="hint" style="padding:14px">이 기간에 [확인 완료]한 코스트코 출고가 없습니다</div>`)
+    + `<div class="aggSub" style="margin-top:12px">앞으로 올라와 있는 코스트코 지시</div>` + (next.length ? `<table class="aggT"><tbody>${next.map(o=>{ const p = prodById(o.product_id); return `<tr><td class="l">${String(o.work_date).slice(5).replace("-","/")} (${AGG_WD[new Date(o.work_date + "T00:00:00").getDay()]})</td><td class="l">${xh((p && p.name) || o.product_name || "")}</td><td>${fmt(ordPlan(o))}개</td><td><b>${p ? aggF1(stdKg(p, ordPlan(o))) : "—"}</b> kg</td><td class="l"><span class="tag">${xh(o.status || "대기")}</span></td></tr>`; }).join("")}</tbody></table>` : `<div class="hint" style="padding:6px 0">작업지시에 올라온 코스트코 지시가 없습니다</div>`);
+}
 function renderMatIn(){
   if (!$("miTbl")) return; const T = today(), ed = canMatIn(), q = String($("miQ")?.value || "").trim().toLowerCase(), low = !!$("miLow")?.checked;
   if ($("asof-matin")) $("asof-matin").textContent = `${T.replace(/-/g,".")} 기준`;
