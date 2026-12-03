@@ -8916,6 +8916,7 @@ const CHANGELOG = [
   ["2026-11-03", "재고 세기 CFE — 센 날짜 기준 재고", "센 날짜를 지난 날로 고르면 그 날까지 포장(생산 완료)한 묶음만 보임 — 제조일자(라벨)는 원두 로스팅일이라 기준이 아님 (11/01 제조분이 10/30 에 보이던 것 고침) · 그 날 뒤에 나간 수량은 다시 더해서 그날 남아 있던 수량으로 · 제조일자별 칸·여유분도 같은 기준"],
   ["2026-11-03", "현장 작업 — 이카운트 표로 생산 완료 한 번에", "현장 작업 위 [📋 이카운트 표로 생산 완료] — 생산입고 표를 복사해 붙여넣거나 캡처 사진 → 줄마다 품목(CFE 코드·품목명)·일련번호(적요 11/01-08 → 0108 · 배치코드)·만든 수량을 읽고 대기/생산중 지시를 찾음(일련번호 → 그 작업일 → 가까운 날) → 미리보기에서 품목·번호·수량 고칠 수 있음 → [N건 생산 완료]: 시작 → 완료(원두 차감·로스·봉투 LOT 기록) → 검수로"],
   ["2026-11-03", "작업지시 날짜 = 생산계획 날짜 (076 SQL)", "작업지시를 만들 때 작업지시 화면 날짜(보통 오늘)가 아니라 생산계획 집계 날짜로 만듦 · 그날 집계가 없는데 대기 지시가 있으면 \"계획과 다른 대기 지시 — 빠질 것\" (전부 지우자는 띠) 대신 \"11/02 계획으로 만든 것 같습니다 [지시를 11/02 로 옮기기]\" — 시작 안 한 대기 지시만 옮기고 작업일·WO 번호도 그 날짜로"],
+  ["2026-12-03", "배치 묶음 — 그 배치의 다른 지시를 한 지시로 합치기", "이카에서 배치를 묶을 때(예: 5 · 6 · 7번), 그 배치를 이미 잡고 있는 같은 품목의 다른 지시(6번 · 7번 지시)가 따로 남던 것을 고쳤습니다 — [묶어서 정하기]를 누르면 「한 지시로 합치기 (174개)」 / 「묶기만 (따로 남김)」을 묻고, 합치면 묶은 지시의 수량에 더해지고 그 지시들은 없어집니다 · 합치는 것은 같은 날 · 같은 품목 · 같은 출고처의 아직 시작 전 지시뿐입니다 · 이미 묶어 둔 지시는 [묶기 · 변경]을 다시 열어 [묶어서 정하기]를 누르면 합칠 수 있습니다 · 서버 113_bundle_orders.sql 을 같이 실행해야 합니다"],
   ["2026-12-02", "재고 실사 — [재고표 붙여넣기] (재고현황 엑셀 양식 그대로)", "재고 실사 위쪽 줄의 [재고표 붙여넣기]를 누르면 작업지시의 엑셀 붙여넣기처럼 표가 뜹니다 — 재고현황 엑셀의 [품목코드 · 품목명 · 실재고 · 29 · 30 · 1 · 기타] 를 제목 줄째 붙여넣거나 [엑셀 파일]로 올리면 날짜 칸이 그 표에 맞춰 바뀌고, 줄마다 확인 · 수정한 뒤 [저장]하면 「실제」 칸에 제조일자별로 들어갑니다 (장부는 [반영]을 눌러야 바뀜) · 날짜를 일(29 · 30 · 1)만 적은 제목도 읽습니다 — 실사일에서 가장 가까운 그 날짜 · 완제품창고 · 재고차이 · 비고 칸은 읽지 않습니다 · 실재고가 날짜 칸 합보다 많으면 나머지는 기타(제조일자 없음)로 · [엑셀 붙여넣기] · [엑셀 업로드]도 같은 양식을 읽습니다 · 앞서 만든 [생산계획 양식 붙여넣기]는 [도구 ▾] 안으로 옮겼습니다"],
   ["2026-12-02", "재고 실사 — CFE 완제품을 생산계획 양식으로 붙여넣기", "재고 실사 화면에 [생산계획 양식 붙여넣기]가 생겼습니다 — 작업지시의 [엑셀 붙여넣기]와 같은 표(날짜 · 품목명 · 배치 · MK · kg · 1kg · 500g · 200g · 100g)에 생산계획 엑셀을 그대로 붙여넣거나 [엑셀 파일]로 올리고 [저장]하면, 수량을 적은 중량마다 그 완제품의 「실제」 칸에 제조일자 · 일련번호별로 들어갑니다 · 장부는 [반영]을 눌러야 바뀝니다 · 같은 품목 · 제조일자 · 일련번호는 새 수량으로 바꾸고 넣지 않은 기존 줄은 그대로 둡니다 · 코드 · 수량 표를 붙이는 [엑셀 붙여넣기]도 그대로 있습니다"],
   ["2026-12-02", "출고 — [확인 완료]로 · 컬리 · 코스트코는 검수에서 확인", "① 출고 화면의 [출고 완료]를 [확인 완료]로 바꿨습니다 (버튼 · 확인 창 · 안내 · 「확인 완료 내역」 · 확인 일시 · 확인자 · [확인 취소]) — 하는 일(출고장 재고 반영)과 다른 화면의 상태 이름(출고완료)은 그대로입니다 ② 컬리 · 코스트코 출고처에는 「검수에서 확인」 표시가 붙고, 버튼은 [검수 확인 완료] · 작업자 선택 창에는 검수 파트 사람이 나옵니다 · 출고팀 계정에서는 그 줄에 버튼 대신 「검수에서 확인합니다」가 보이고 [전량 확인 완료]에서도 빠집니다"],
@@ -25002,16 +25003,42 @@ async function mesSetOrderBatches(a){
         const r = { ok:true }; idemPut(T, a.idem, "set_order_batches", o.id, r); return r; });
     });
 }
+/* ★ 2026-12-03 배치를 묶을 때, 그 배치를 잡고 있던 같은 품목 지시를 한 지시로 합친다 (Lee "5~7번이 묶였어 근데 6번과 7번은 그대로 남아있어서")
+   생산계획은 배치마다 한 줄(지시 하나)인데 이카는 여러 배치를 한 번에 돌린다 — 묶은 지시의 수량에 더하고 그 지시들은 지운다 (서버 113 bundle_orders 가 한 번에 처리)
+   합칠 수 있는 지시 = 같은 날 · 같은 품목 · 같은 출고처 · 아직 시작 전(대기 · 실적 없음) · 그 지시의 배치가 전부 이번에 묶는 배치 안에 있음 · 출고처를 나눠 둔 지시는 제외 */
+function bundleAbsorbCands(o, ms){
+  const fulls = new Set(ms.map(batchFull));
+  return DB.orders.filter(x=>x.id !== o.id && x.work_date === o.work_date && x.product_id === o.product_id && (x.status || "대기") === "대기" && !x.log_id && !(Number(x.qty_done) > 0)
+    && (x.channel || "일반") === (o.channel || "일반") && !(Array.isArray(x.ship_split) && x.ship_split.length) && !/^\[반려 삭제/.test(String(x.note||""))
+    && (()=>{ const ps = batchParts(x.batch_plan); return ps.length > 0 && ps.every(b=>fulls.has(b.full)); })());
+}
+async function mesBundleOrders(a){
+  return rpc("bundle_orders",
+    { p_order_id:a.order_id, p_absorb:a.absorb, p_batch_plan:a.batch_plan, p_serial:a.serial, p_serial_full:a.serial_full, p_idempotency:a.idem },
+    () => {
+      const hit = idemHit(a.idem); if (hit) return hit;
+      const o = ordById(a.order_id); if (!o) return MES_ERR("no_order", "작업지시를 찾을 수 없습니다");
+      if (!["대기","생산중"].includes(o.status) || o.log_id) return MES_ERR("bad_status", `${o.status} 상태에서는 배치를 바꿀 수 없습니다`);
+      if (!batchPlanner() && !canFloorBatch(o)) return MES_ERR("denied", "이카 설비의 오늘 지시만 현장에서 배치를 바꿀 수 있습니다");
+      const xs = (a.absorb||[]).map(ordById);
+      if (xs.some(x=>!x || x.product_id !== o.product_id || x.work_date !== o.work_date || (x.status || "대기") !== "대기" || x.log_id || Number(x.qty_done) > 0)) return MES_ERR("bad_absorb", "합칠 수 없는 지시가 있습니다 — 이미 시작했거나 다른 품목입니다");
+      return localTx(T => { const add = xs.reduce((t, x)=>t + (Number(x.qty_plan)||0), 0);
+        T.upd(o, { batch_plan:a.batch_plan, serial:a.serial, serial_full:a.serial_full, qty_plan:(Number(o.qty_plan)||0) + add }); save("orders", o);
+        xs.forEach(x=>{ DB.order_events.filter(e=>e.order_id === x.id).forEach(e=>T.del("order_events", e)); T.del("orders", x); del("orders", x.id); });
+        const r = { ok:true, qty_plan:o.qty_plan, absorbed:xs.length }; idemPut(T, a.idem, "bundle_orders", o.id, r); return r; });
+    });
+}
 async function pickOrderBatch(id){
   if (!(await requireUser())) return;
   const o = ordById(id); if (!o || !canPickBatch(o)) return;
   const p = prodById(o.product_id); const bean = p?.bean;
-  const need = p ? needKg(p, Number(o.qty_plan)||0) : 0;
+  let need = p ? needKg(p, Number(o.qty_plan)||0) : 0, absorb = [];
   const cur = batchParts(o.batch_plan)[0], curAll = batchParts(o.batch_plan).map(x=>x.full), multi = ordIca(o);
   /* ★ 2026-11-19 다른 지시가 잡은 양 · 남는 양을 같이 (beanPool 과 같은 기준 — 이 지시 자신은 빼고 센다) */
   const HX = batchHolds(new Set([o.id])), dWork = o.work_date && o.work_date > today() ? o.work_date : today();
   const list = sortBatches(DB.mms.filter(m=>m.bean===bean && Number(m.stock_kg)>0)).map(m=>{ const hs = HX[m.id] || [], held = r3(hs.reduce((t,x)=>t+x.kg, 0));
-    return { m, used:hs.length, held, free:Math.max(0, r3(Number(m.stock_kg) - held)), expired: daysLeftOn(m.roast_date, dWork, m.bean) < 0, now: curAll.includes(batchFull(m)) }; });
+    return { m, used:hs.length, held, free:Math.max(0, r3(Number(m.stock_kg) - held)), expired: daysLeftOn(m.roast_date, dWork, m.bean) < 0, now: curAll.includes(batchFull(m)),
+      mergeable: multi && hs.length > 0 && hs.every(h=>h.o.product_id === o.product_id && h.o.work_date === o.work_date && (h.o.status || "대기") === "대기") }; });      // ★ 2026-12-03 같은 품목의 대기 지시만 잡고 있는 배치 = 묶으면서 합칠 수 있다 → 목록에서 숨기지 않는다
   /* ★ 2026-11-01 — 고르는 창을 표 + 검색으로 (Lee "보는 게 너무 불편 — 검색 창") */
   const pick = await batchPickDialog({ title:`배치 · 일련번호 선택`, sub:`${p?.name||o.product_name||""} ${fmt(o.qty_plan)}개 · 필요 원두 약 ${fmt(Math.round(need*100)/100)}kg · 현재 일련번호 ${o.serial||"—"}`, list, serial:o.serial||"", bean, multi, need, noSerial: !batchPlanner(), pre: multi && curAll.length > 1 ? list.filter(x=>x.now).map(x=>x.m.id) : [] });
   if (!pick) return;
@@ -25020,10 +25047,17 @@ async function pickOrderBatch(id){
     /* ★ 2026-11-27 배치 묶음 — 고른 배치를 오래된 순으로 묶어 한 일련번호로 */
     const ms = sortBundle((pick.value||[]).map(id=>DB.mms.find(x=>x.id===id)).filter(Boolean)); if (ms.length < 2) return toast("묶을 배치를 둘 이상 고르십시오");
     const its = ms.map(m=>list.find(x=>x.m.id === m.id) || { m, held:0, free:Number(m.stock_kg), expired:false, used:0 });
+    { const cs = bundleAbsorbCands(o, ms);
+      if (cs.length) { const add = cs.reduce((t, x)=>t + (Number(x.qty_plan)||0), 0), q0 = Number(o.qty_plan)||0;
+        const pk = await ask(`묶으려는 배치를 이미 잡고 있는 같은 품목 지시가 ${cs.length}건 있습니다.\n\n${cs.map(x=>`· 일련번호 ${x.serial || "—"} · ${fmt(x.qty_plan)}개${x.machine && x.machine !== o.machine ? ` · ${x.machine}` : ""}`).join("\n")}\n\n한 지시로 합치면 이 지시가 ${fmt(q0)} + ${fmt(add)} = ${fmt(q0 + add)}개가 되고, 위 ${cs.length}건은 없어집니다.\n묶기만 하면 위 지시는 지금처럼 따로 남습니다.`,
+          { title:"배치 묶음 — 같은 배치의 다른 지시", choices:[ { v:"merge", label:`한 지시로 합치기 (${fmt(q0 + add)}개)`, cls:"primary" }, { v:"keep", label:"묶기만 (따로 남김)" }, { v:null, label:"취소" } ] });
+        if (!pk) return;
+        if (pk === "merge") { absorb = cs; need = p ? needKg(p, q0 + add) : need; } } }
+    const absIds = new Set(absorb.map(x=>x.id)), usedOf = x => (HX[x.m.id] || []).filter(h=>!absIds.has(h.o.id));
     const warn = [];
     ms.filter(isHeld).forEach(m=>warn.push(`· ${batchShort(m)} — 보류 중 (${m.hold_why||"사유 미기재"})`));
     its.filter(x=>x.expired).forEach(x=>warn.push(`· ${batchShort(x.m)} — 상미기한 초과 (${shelfLabel(x.m.roast_date, x.m.bean)})`));
-    its.filter(x=>x.used && !x.now).forEach(x=>warn.push(`· ${batchShort(x.m)} — 다른 지시 ${x.used}건이 ${fmt(Math.round(x.held*100)/100)}kg 을 이미 잡고 있음`));
+    its.filter(x=>usedOf(x).length && !x.now).forEach(x=>warn.push(`· ${batchShort(x.m)} — 다른 지시 ${usedOf(x).length}건이 ${fmt(Math.round(usedOf(x).reduce((t,h)=>t+h.kg,0)*100)/100)}kg 을 이미 잡고 있음`));
     const tot = r3(ms.reduce((t,m)=>t+Number(m.stock_kg||0), 0));
     if (tot + 0.0001 < need) warn.push(`· 고른 배치 합계 ${fmt(Math.round(tot*100)/100)}kg — 필요량 ${fmt(Math.round(need*100)/100)}kg 보다 적습니다 (부족분은 완료 때 다른 배치에서 차감)`);
     if (warn.length && !(await ask(`묶으려는 배치에 확인할 것이 있습니다.\n\n${warn.join("\n")}\n\n이대로 묶으시겠습니까?`, { title:"배치 묶음 — 확인", yes:"이대로 묶기", danger:true }))) return;
@@ -25045,14 +25079,18 @@ async function pickOrderBatch(id){
     const bp = batchParts(text)[0];
     patch = { batch_plan:text, serial:bp?.short || batchShort(m), serial_full:bp?.full || batchFull(m) };
   }
-  const r = batchPlanner() ? await mesEditOrder({ order_id:o.id, patch, idem:`ob-${o.id}-${uid()}` })
+  const q0 = Number(o.qty_plan)||0, sn0 = o.serial;
+  const r = absorb.length ? await mesBundleOrders({ order_id:o.id, absorb:absorb.map(x=>x.id), batch_plan:patch.batch_plan, serial:patch.serial, serial_full:patch.serial_full, idem:`obm-${o.id}-${uid()}` })
+    : batchPlanner() ? await mesEditOrder({ order_id:o.id, patch, idem:`ob-${o.id}-${uid()}` })
     : await mesSetOrderBatches({ order_id:o.id, batch_plan:patch.batch_plan, serial:patch.serial, serial_full:patch.serial_full, idem:`ob-${o.id}-${uid()}` });
+  if (absorb.length && (!r || r.ok === false) && /bundle_orders|schema cache|PGRST20|function/i.test(String(r?.message || r?.code || "")))
+    return ask("지시를 합치는 서버 기능이 아직 설치되지 않았습니다.\n\nSupabase SQL Editor 에서 113_bundle_orders.sql 을 실행한 후 다시 시도하십시오.\n(그 전에는 [묶기만]으로 묶을 수 있습니다)", { title:"배치 묶음", yes:"확인", only:true });
   if (!batchPlanner() && (!r || r.ok === false) && /set_order_batches|schema cache|PGRST20|function/i.test(String(r?.message || r?.code || "")))
     return ask("현장에서 배치를 바꾸는 서버 기능이 아직 설치되지 않았습니다.\n\nSupabase SQL Editor 에서 096_shelf_day_floor_bundle.sql 을 실행한 후 다시 시도하십시오.\n(그 전에는 계획 권한이 있는 계정에서 묶을 수 있습니다)", { title:"배치 · 일련번호", yes:"확인", only:true });
   if (!r || r.ok === false) return ask(/serial/.test(r?.message||"") ? "서버에 일련번호 수정 기능이 설치되지 않았습니다.\n\nSupabase SQL Editor 에서 063_edit_order_serial.sql 을 실행한 후 다시 시도하십시오." : `변경하지 못했습니다 — ${r?.message||""}`, { title:"배치 · 일련번호", yes:"확인", only:true });
-  logAudit("배치·일련번호 변경", p?.name||"", `${o.serial||"—"} → ${patch.serial}${patch.batch_plan?` · 배치 ${patch.batch_plan}`:""}`);
-  if (sb) await pullOrder(o.id);
-  renderAll(); toast(`일련번호 ${patch.serial}${patch.batch_plan?` · 배치 ${patch.batch_plan}`:""} 로 변경했습니다`);
+  logAudit("배치·일련번호 변경", p?.name||"", `${sn0||"—"} → ${patch.serial}${patch.batch_plan?` · 배치 ${patch.batch_plan}`:""}${absorb.length ? ` · 지시 ${absorb.length}건 합침 (${fmt(q0)} → ${fmt(r.qty_plan ?? q0)}개)` : ""}`);
+  if (sb) { await pullOrder(o.id); if (absorb.length) { const gone = new Set(absorb.map(x=>x.id)); DB.orders = DB.orders.filter(x=>!gone.has(x.id)); } }
+  renderAll(); toast(absorb.length ? `지시 ${absorb.length}건을 합쳐 ${fmt(ordById(o.id)?.qty_plan ?? r.qty_plan)}개 · 일련번호 ${patch.serial} 로 묶었습니다` : `일련번호 ${patch.serial}${patch.batch_plan?` · 배치 ${patch.batch_plan}`:""} 로 변경했습니다`);
 }
 /* 배치 고르는 창 — 검색칸 · 표(일련번호 · 로스팅일 · 배치 · 총 · 남은 · 상미 · 비고) · 줄을 누르면 고름 · 아래에 일련번호 직접 적기 */
 function batchPickDialog(a){
@@ -25078,7 +25116,7 @@ function batchPickDialog(a){
     const sel = new Set(a.pre || []);
     /* ★ 2026-12-01 남는 것이 없는 배치는 목록에서 뺀다 (Lee "묶기가 없는 배치는 빼줬으면") — 다른 지시가 잔여를 전부 잡아 남는 kg 가 0 인 배치
        지금 이 지시의 배치 · 이미 묶기로 표시한 배치는 남긴다 · [다 잡힌 배치 N개 보기]를 누르면 전처럼 전부 나온다 · 검색하면 숨긴 것도 찾는다 */
-    const isFull = x => x.free != null && x.free <= 0.0005 && !x.now && !sel.has(x.m.id);
+    const isFull = x => x.free != null && x.free <= 0.0005 && !x.now && !sel.has(x.m.id) && !x.mergeable;
     const vis = x => showFull || !isFull(x);
     const bundleDraw = () => { if (!a.multi) return;
       const ms = sortBundle([...sel].map(id=>a.list.find(x=>x.m.id === id)?.m).filter(Boolean)), tot = ms.reduce((t,m)=>t+Number(m.stock_kg||0), 0), ok = ms.length >= 2;
@@ -25101,7 +25139,7 @@ function batchPickDialog(a){
           <td>${m.in_kg!=null?fmt(m.in_kg):"—"}</td><td><b>${fmt(m.stock_kg)}</b></td>
           <td>${x.free != null ? `<b class="${x.free <= 0.0005 ? "bad" : ""}">${fmt(Math.round(x.free*100)/100)}</b>` : "—"}</td>
           <td class="c ${st}">${shelfLabel(m.roast_date, m.bean)}</td>
-          <td class="l">${x.now?'<span class="tag ok">현재</span> ':""}${isHeld(m)?`<span class="tag bad">보류</span> `:""}${x.used?`<span class="tag warn">다른 지시 ${x.used}건${x.held ? ` · ${fmt(Math.round(x.held*100)/100)}kg` : ""}</span>`:""}${x.expired?` <span class="tag bad">기한 초과</span>`:""}</td></tr>`; }).join("")
+          <td class="l">${x.now?'<span class="tag ok">현재</span> ':""}${isHeld(m)?`<span class="tag bad">보류</span> `:""}${x.used?(x.mergeable?`<span class="tag ok bpMerge" title="같은 품목의 대기 지시가 잡고 있는 배치 — 묶으면서 한 지시로 합칠 수 있습니다">같은 품목 지시 ${x.used}건 · 묶으면 합칠 수 있음</span>`:`<span class="tag warn">다른 지시 ${x.used}건${x.held ? ` · ${fmt(Math.round(x.held*100)/100)}kg` : ""}</span>`):""}${x.expired?` <span class="tag bad">기한 초과</span>`:""}</td></tr>`; }).join("")
         : `<tr><td colspan="${a.multi ? 9 : 8}" class="c hint" style="padding:20px">${a.list.length ? (a.list.some(isFull) && !showFull ? "남는 원두가 있는 배치가 없습니다 — 위의 [다 잡힌 배치 보기]를 누르면 전부 나옵니다" : "해당 배치가 없습니다") : `${a.bean||"이 원두"} 의 잔여 배치가 없습니다`}</td></tr>`;
       $("bpBody").querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick = e => { if (e.target.closest(".bpCk")) return; done({ type:"batch", value:tr.dataset.id }); });
       $("bpBody").querySelectorAll("input[data-ck]").forEach(c=>c.onchange = () => { c.checked ? sel.add(c.dataset.ck) : sel.delete(c.dataset.ck); bundleDraw(); });
