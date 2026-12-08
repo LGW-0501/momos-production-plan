@@ -8803,6 +8803,8 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-08", "화면 여는 속도 — 실적이 쌓일수록 느려지던 것 수정", "화면을 그릴 때 실적 한 건마다 실적 전체를 다시 확인하는 계산이 있어, 생산실적이 쌓일수록 화면 여는 시간이 급격히 늘었습니다 (실사용 이후 매일 늘어나는 구조) · 같은 문제가 있던 세 곳을 고쳤습니다 — ① 취소된 실적 확인 ② 생산 속도 계산(현장 작업의 예상 시간) ③ 날짜별 원두 보유량(재고 화면) · 한 번 묶어 두고 찾기만 하도록 변경했으며 표시되는 값은 그대로입니다 · 시험 자료(실적 15,000건 · 지시 4,100건 · 배치 3,000건) 기준 현장 작업 약 4.4초 → 0.6초, 재고 약 6.3초 → 0.06초, 대시보드 약 0.65초 → 0.06초"],
+  ["2026-12-08", "연결이 끊겼을 때 자료를 전부 다시 받던 것 수정", "인터넷이 잠깐 끊겨 자료 받기가 실패하면(Safari 의 「Load failed」 등) 앱이 「최근 90일 받기 실패 — 전부 받습니다」로 넘어가 전체 자료를 요청하고, 일부 표는 그 뒤로 계속 순서 없이 받도록 바뀌었습니다 — 끊긴 회선에서 더 무거운 요청을 보내 더 느려지고 전송량만 늘었습니다 · 이제 연결 오류는 같은 범위(최근 90일)를 잠시 뒤 한 번만 다시 받고, 전부 받기로 넘어가지 않습니다 · 서버가 조건을 거부한 경우의 동작은 그대로입니다"],
   ["2026-12-08", "부자재 입고 — LOT 현황 창에서 행을 추가해 입고", "부자재 입고의 [입고]를 누르면 수량 창 · LOT 창이 차례로 뜨는 대신 LOT 현황 창이 열립니다 — 지금 LOT 목록(상태 · 입고 수량 · 사용 수량 · 잔량) 바로 아래의 「입고 등록」에서 LOT 번호 · 입고일 · 입고 수량을 한 행으로 입력하고 [입고 저장] · 여러 박스는 [＋ 행 추가]로 한꺼번에 저장합니다 · 합계와 입고 후 재고가 바로 표시됩니다 · [LOT 현황] 버튼으로 열어도 같은 입력 행이 있습니다 · LOT 이 불명확하면 비워 둘 수 있습니다(LOT 미등록 재고로 표시) · 라벨 · 스티커처럼 LOT 을 관리하지 않는 자재는 수량만 입력합니다"],
   ["2026-12-08", "출고지시서 자동 저장 — 가볍게 · 생산계획 저장을 기다리게 하지 않음", "생산계획에서 출고지시서를 올릴 때의 집계 자동 저장이 ① 누적된 자료 전체를 불러오지 않습니다 (그 날짜 · 차수가 이미 있는지만 한 줄 조회) ② 저장 뒤에도 전체를 다시 받지 않습니다 ③ 조회 8초 · 저장 20초 안에 응답이 없으면 「저장 실패」로 끝납니다 · 집계 저장은 생산계획 저장이 끝난 뒤 뒤에서 따로 진행되므로, 느리거나 실패해도 생산계획 저장과 작업지시 생성에는 영향이 없습니다"],
   ["2026-12-08", "출고지시서 — 생산계획에서 올리면 집계에도 자동 저장 · 저장 현황", "① 생산계획의 [집계] 업로드에 사용한 출고지시서 엑셀 파일이 생산 · 출고 집계에도 자동으로 저장됩니다 (집계 화면에서 다시 올릴 필요 없음) — 같은 날짜 · 차수는 기존 자료를 교체하며 두 번 집계되지 않습니다 · 결과는 「신규 저장 / 기존 자료 교체 / 저장 실패」로 표시되고, 실패하면 사유가 표시됩니다 · 날짜와 차수는 파일 이름(…_2026(11-02)-1차.xlsx)에서 읽으므로 파일로 올린 경우에만 저장됩니다 (붙여넣기는 저장되지 않음) · 저장은 관리자 · 현장 관리자 계정에서 가능합니다 ② 생산 · 출고 집계 화면의 출고지시서 영역에 [저장 현황] 버튼 — 월별 저장 기간 · 저장 일수 · 누락 날짜(평일) · 이전 기준(원두 외 품목 포함)으로 저장된 날짜 · 자동 저장 기록"],
@@ -13743,21 +13745,23 @@ function csvPlan(){
    현재잔량 + 그 이후 사용분 − 그 이후 입고분 − 그 이후 조정분
    ══════════════════════════════════════════════════════════════ */
 const inDateOf = m => m.in_date || m.roast_date || "";
+/* ★ 2026-12-08 속도 — 전에는 배치마다 사용 기록 · 기타 사용 · 조정 전체를 다시 훑었다(배치 수 × 기록 수 × 날짜 수) → 배치별로 한 번 묶어 두고 그 배치의 기록만 본다 · 결과는 전과 같다 */
+const SAO_IX = { at:0, key:"", c:null, u:null, a:null };
+function stockAsOfIx(){ const X = SAO_IX, now = Date.now(), key = [DB.consumptions.length, DB.usages.length, DB.adjust.length, DB.logs.length].join("|");
+  if (X.c && X.key === key && now - X.at <= 300) return X; X.at = now; X.key = key; X.c = new Map(); X.u = new Map(); X.a = new Map();
+  const put = (M, k, v) => { let a = M.get(k); if (!a) M.set(k, a = []); a.push(v); };
+  DB.consumptions.forEach(c=>{ if (consLive(c)) put(X.c, c.mms_id, c); }); DB.usages.forEach(u=>put(X.u, u.mms_id, u)); DB.adjust.forEach(a=>put(X.a, a.ref_id, a)); return X; }
 function stockAsOf(dateStr){
-  const D = dateStr || today();
+  const D = dateStr || today(), X = stockAsOfIx();
   const out = [];
   DB.mms.forEach(m=>{
     const inD = inDateOf(m);
     if (inD > D) return;                                  // 그날엔 아직 없던 배치
     let v = Number(m.stock_kg||0);
-    DB.consumptions.filter(c=>consLive(c) && c.mms_id===m.id && c.work_date > D)
-      .forEach(c=>{ v += Number(c.used_kg||0); });         // 이후 생산 사용분 되돌림
-    DB.usages.filter(u=>u.mms_id===m.id && u.use_date > D)
-      .forEach(u=>{ v += Number(u.kg||0); });              // 이후 기타 사용분 되돌림
-    DB.usages.filter(u=>u.mms_id===m.id && useCancelDate(u) && useCancelDate(u) > D)
-      .forEach(u=>{ v -= Number(u.kg||0); });              // 이후 사용취소분도 되돌림
-    DB.adjust.filter(a=>a.ref_id===m.id && a.adj_date > D)
-      .forEach(a=>{ v -= Number(a.delta||0); });           // 이후 조정분 되돌림
+    (X.c.get(m.id) || []).forEach(c=>{ if (c.work_date > D) v += Number(c.used_kg||0); });         // 이후 생산 사용분 되돌림
+    (X.u.get(m.id) || []).forEach(u=>{ if (u.use_date > D) v += Number(u.kg||0);                    // 이후 기타 사용분 되돌림
+      const cd = useCancelDate(u); if (cd && cd > D) v -= Number(u.kg||0); });                      // 이후 사용취소분도 되돌림
+    (X.a.get(m.id) || []).forEach(a=>{ if (a.adj_date > D) v -= Number(a.delta||0); });             // 이후 조정분 되돌림
     out.push({ m, kg: Math.round(v*100)/100 });
   });
   return out;
@@ -18941,8 +18945,13 @@ function qcHistory(orderId){
   return [...a, ...b].sort((x,y) => String(x.at).localeCompare(String(y.at)));
 }
 
-const logLive = l => !l.void_of && statusOf(l) !== "void"
-                  && !DB.logs.some(x => x.void_of === l.id);
+/* ★ 2026-12-08 속도 — 전에는 실적 한 건을 볼 때마다 실적 전체를 다시 훑어(취소 전표가 있는지) 실적이 쌓일수록 화면 여는 시간이 제곱으로 늘었다 (Lee "화면 여는 속도가 현저히 느려졌어")
+   → 취소된 실적 번호를 표로 한 번 만들어 두고(실적이 늘거나 0.25초가 지나면 다시 만듦) 거기서 찾기만 한다 · 결과는 전과 같다 */
+const LOG_VOID = { arr:null, n:-1, at:0, set:new Set() };
+function logVoidSet(){ const L = DB.logs, V = LOG_VOID, now = Date.now();
+  if (V.arr !== L || V.n !== L.length || now - V.at > 250) { V.arr = L; V.n = L.length; V.at = now; const S = new Set(); for (let i = 0; i < L.length; i++) { const v = L[i].void_of; if (v) S.add(v); } V.set = S; }
+  return V.set; }
+const logLive = l => !l.void_of && statusOf(l) !== "void" && !logVoidSet().has(l.id);
 function statusBadge(l){
   const s = ST[statusOf(l)] || ST.pending;
   const d = Number(l.qty_diff||0);
@@ -21747,12 +21756,18 @@ function seedBadge(){
    · 멱등키 표는 서버 연결 중에는 쓰지 않으므로 받지 않습니다 (계속 쌓이는 표라 가장 무거움) */
 const LOAD_SKIP = ["idempotency_keys"];
 const NO_ORDER = new Set();
+/* ★ 2026-12-08 인터넷이 끊겨서 난 오류인지 (Lee 의 오류 기록 — Safari "TypeError: Load failed" 가 반복)
+   전에는 연결이 잠깐 끊긴 것도 "서버가 조건을 거부" 로 보고 ① 순서 없이 다시 받고(그 뒤로 그 표는 계속 순서 없이 받음) ② 최근 90일 대신 전부 받았다
+   → 끊긴 회선에서 훨씬 무거운 요청을 한 번 더 보내 더 느려지고, 전송량(egress)만 늘었다. 연결 오류는 같은 요청을 잠깐 뒤에 한 번만 다시 보낸다 */
+const isLoadNetErr = e => { const m = String((e && (e.message || e.details || e.code)) || e || ""); return (e instanceof TypeError) || /Load failed|Failed to fetch|NetworkError|network (connection|request)|ERR_(INTERNET|NETWORK|CONNECTION|NAME)|timed? ?out|안에 오지 않았습니다|fetch failed/i.test(m); };
+const netWait = ms => new Promise(r=>setTimeout(r, ms));
 async function fetchTable(t){
   const out = [];
   for (let from = 0; ; from += 1000) {
     /* ★ 2026-11-19 순서를 정하지 않고 1000줄씩 나눠 받으면, 받는 사이에 순서가 바뀌어 줄이 빠지거나 겹칠 수 있다 → id 순서로 받는다 */
     let { data, error } = await sb.from(tb(t)).select("*").order("id").range(from, from + 999);
-    if (error && from === 0) { const r2 = await sb.from(tb(t)).select("*").range(0, 999);        // 순서 지정을 서버가 받지 못하는 표면 전처럼 순서 없이 받는다 (앱이 안 열리는 일은 없게)
+    if (error && isLoadNetErr(error)) { await netWait(900); const r1 = await sb.from(tb(t)).select("*").order("id").range(from, from + 999); data = r1.data; error = r1.error; }      // 연결 오류 — 같은 요청을 한 번만 다시 (순서 없이 받기로 바꾸지 않는다)
+    else if (error && from === 0) { const r2 = await sb.from(tb(t)).select("*").range(0, 999);        // 순서 지정을 서버가 받지 못하는 표면 전처럼 순서 없이 받는다 (앱이 안 열리는 일은 없게)
       if (!r2.error) { console.warn(`[MES] 표 ${tb(t)} — 순서 없이 받음`, error.message); NO_ORDER.add(t); data = r2.data; error = null; } }
     else if (NO_ORDER.has(t)) { const r2 = await sb.from(tb(t)).select("*").range(from, from + 999); data = r2.data; error = r2.error; }
     if (error) { if (OPTIONAL_TABLES.includes(t)) { if (!MISSING_TABLES.includes(t)) MISSING_TABLES.push(t); console.warn(`[MES] 표 ${tb(t)} 없음 — 빈 표로 둠`, error.message); return out; } throw error; }
@@ -21777,7 +21792,9 @@ let LOAD_WIN_ERR = "";
 async function loadTables(onProgress){
   if (loadAllWanted()) { LOAD_WIN_ERR = ""; return loadTablesRun(onProgress, true); }
   try { const r = await loadTablesRun(onProgress, false); LOAD_WIN_ERR = ""; return r; }
-  catch(e){ LOAD_WIN_ERR = String(e?.message || e); console.warn("[MES] 최근 90일 받기 실패 — 전부 받습니다", e); return loadTablesRun(onProgress, true); }
+  catch(e){ LOAD_WIN_ERR = String(e?.message || e);
+    if (isLoadNetErr(e)) { console.warn("[MES] 최근 90일 받기 실패 — 연결 오류, 잠시 뒤 같은 범위로 한 번 다시 받습니다 (전부 받지 않음)", e); await netWait(1500); const r = await loadTablesRun(onProgress, false); LOAD_WIN_ERR = ""; return r; }
+    console.warn("[MES] 최근 90일 받기 실패 — 전부 받습니다", e); return loadTablesRun(onProgress, true); }
 }
 async function loadTablesRun(onProgress, full){
   const t0 = performance.now();
@@ -29048,8 +29065,14 @@ function capaShift(dir){
   capaSetRange(f); renderCapa();
 }
 /* 생산 건 → 시간·수량·중량·설비·규격·작업자 */
+/* ★ 2026-12-08 속도 — 전에는 실적마다 지시 전체 · 작업자 기록 전체를 다시 찾았다 → 실적 번호 · 지시 번호로 한 번 묶어 둔다 · 결과는 전과 같다 */
+const CAPA_IX = { at:0, key:"", o:null, w:null };
+function capaIx(){ const X = CAPA_IX, now = Date.now(), key = DB.orders.length + "|" + DB.order_workers.length;
+  if (X.o && X.key === key && now - X.at <= 300) return X; X.at = now; X.key = key; X.o = new Map(); X.w = new Map();
+  DB.orders.forEach(x=>{ if (!x.log_id) return; const cur = X.o.get(x.log_id); if (!cur || (cur.split_from && !x.split_from)) X.o.set(x.log_id, x); });      // 나뉜 지시보다 원래 지시를 먼저 (전과 같은 순서)
+  DB.order_workers.forEach(w=>{ let a = X.w.get(w.order_id); if (!a) X.w.set(w.order_id, a = []); a.push(w); }); return X; }
 function capaRow(l){
-  const o = DB.orders.find(x=>x.log_id===l.id && !x.split_from) || DB.orders.find(x=>x.log_id===l.id);
+  const IX = capaIx(), o = IX.o.get(l.id) || null;
   const p = prodById(l.product_id); const t = o ? workTime(o) : null;
   if (!p) return null;
   const qty = Number(l.qty_ea)||0, kg = Math.round(qty * Number(p.spec_g||0) / 1000 * 100) / 100;
@@ -29057,7 +29080,7 @@ function capaRow(l){
   const machine = l.machine || o?.machine || "미기록";
   /* 작업자 투입 — 참여 기록이 있으면 그것, 없으면 시작한 사람 1명이 실제 생산시간만큼 */
   let workers = [];
-  if (o) { const ws = DB.order_workers.filter(w=>w.order_id===o.id);
+  if (o) { const ws = IX.w.get(o.id) || [];
     if (ws.length) workers = ws.map(w=>({ name:w.worker_name, sec: secOf(w.in_at, w.out_at || o.done_at || nowISO()) }));
     else if (t && !t.running) workers = [{ name: o.started_by || l.worker || "—", sec: t.active }]; }
   const manSec = workers.reduce((s,w)=>s+w.sec, 0);
