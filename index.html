@@ -1677,6 +1677,10 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   .chprod{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:10px 0 2px}
   .chprod .cp{border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--card,transparent); min-width:0}
   .chprod .cp.off{opacity:.45}
+  .chstage .ct{font-size:12px; margin-top:6px; color:var(--muted,#667194)} .chstage .ct b{color:var(--ink)}
+  .chstage .cg{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:6px} .chstage .cs{border:1px solid var(--line); border-radius:8px; padding:4px 6px; text-align:center; min-width:0}
+  .chstage .cs span{display:block; font-size:11px; color:var(--muted,#667194)} .chstage .cs b{display:block; font-size:15px} .chstage .cs em{display:block; font-style:normal; font-size:11px; font-weight:800}
+  .chstage .cs em.w{color:var(--warn,#b45309)} .chstage .cs em.z{color:var(--muted,#99a); font-weight:500}
   .chprod .cp .k{display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11.5px}
   .chprod .cp .k em{font-style:normal; color:var(--soft); font-size:11px}
   .chprod .cp .v{margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -2808,6 +2812,7 @@ details.wkTool #wkToolSw .swb{height:38px}
           <select id="tallyChIn" onchange="setTallyCh(this.value)" style="font-weight:800" title="지금 넣는 집계가 어느 채널 주문인지 — 작업지시가 채널별로 따로 생성됩니다"></select>
           <input type="search" id="tallyQ" placeholder="검색 — 품목 · 코드 · 원두 · 채널" oninput="tallyFilter()" title="집계 표와 아래 입력 내역에서 찾습니다 — 띄어 쓰면 모두 들어 있는 줄만 (예: 부산 200)" style="width:210px">
           <button class="btn primary" onclick="openPaste('tally')">엑셀로 집계 추가</button>
+          <button class="btn" id="chInBtn" onclick="chInOpen()" title="네이버 · 컬리 발주서 표를 붙여넣어 채널 집계로 입력합니다 — 생산계획 · 작업지시에 반영">네이버 · 컬리 발주 입력</button>
           <button class="btn" onclick="addTallyPick()" title="품목을 찾아서 골라 수량과 함께 추가합니다 — 여러 품목을 한 번에">직접 추가</button>
           <button class="btn" onclick="csvTally()">엑셀 다운로드</button></span></div>
       <div class="hint"><b>차수를 선택한 후 입력하면 해당 차수로 누적됩니다 — 덮어쓰지 않습니다.</b>
@@ -8803,6 +8808,9 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-08","네이버 · 컬리 발주 입력","생산계획 › 집계에 [네이버 · 컬리 발주 입력] 추가 — 발주서 표를 엑셀에서 복사하여 붙여넣으면 품목코드 · 품목명으로 품목을 찾아 그 채널의 집계로 입력합니다. 출고일자를 인식하여 전날을 생산일로 제안하고, 같은 채널 · 같은 출고일 발주를 다시 입력하면 기존 자료를 교체합니다."],
+  ["2026-12-08","완제품 재고 반영 비교 (기본 꺼짐) · 로스팅 계획 판매 종료 원두 제외","생산계획 위쪽에 [재고 반영 비교] 추가 — 출고장 재고(전일까지 입고 · 채널 출고 가능 기한 충족 · 다른 출고 건 미배정)를 반영한 예상 수량과 기존 수량을 나란히 표시하고, 반영된 묶음을 확인합니다. 차감은 관리자 · 파트장이 사용으로 변경하기 전까지 계획 수량에 적용되지 않습니다. 주간 로스팅 계획에서 원두별 판매 종료일을 지정하면 종료일 다음 날부터 계획에서 제외됩니다."],
+  ["2026-12-08", "대시보드 — 포장 진척률 기준 변경 · 채널별 단계 현황", "① 생산 진척: 포장 진척률 = 포장 완료 수량 ÷ 확정된 오늘 생산 목표 — 목표는 오늘 작업지시 수량 합계로 고정되며(작업지시가 없으면 생산계획 수량 · 미확정 표시), 남은 생산량과 「출고지시 ○개 + 여유분 ○개」가 함께 표시됩니다 · 전에는 분모가 남은 계획이라 생산이 진행될수록 진척률이 실제보다 높게 표시되었습니다 ② 채널별 생산: 컬리 · 네이버(3PL) · 코스트코 · 기타별로 출고지시 수량 · 생산 목표(여유분 포함)와 포장 · 검수 · 출고 각각의 완료 수량 · 대기 수량이 표시됩니다 — 포장은 끝났지만 검수나 출고가 남은 물량을 확인할 수 있습니다"],
   ["2026-12-08", "화면 여는 속도 — 실적이 쌓일수록 느려지던 것 수정", "화면을 그릴 때 실적 한 건마다 실적 전체를 다시 확인하는 계산이 있어, 생산실적이 쌓일수록 화면 여는 시간이 급격히 늘었습니다 (실사용 이후 매일 늘어나는 구조) · 같은 문제가 있던 세 곳을 고쳤습니다 — ① 취소된 실적 확인 ② 생산 속도 계산(현장 작업의 예상 시간) ③ 날짜별 원두 보유량(재고 화면) · 한 번 묶어 두고 찾기만 하도록 변경했으며 표시되는 값은 그대로입니다 · 시험 자료(실적 15,000건 · 지시 4,100건 · 배치 3,000건) 기준 현장 작업 약 4.4초 → 0.6초, 재고 약 6.3초 → 0.06초, 대시보드 약 0.65초 → 0.06초"],
   ["2026-12-08", "연결이 끊겼을 때 자료를 전부 다시 받던 것 수정", "인터넷이 잠깐 끊겨 자료 받기가 실패하면(Safari 의 「Load failed」 등) 앱이 「최근 90일 받기 실패 — 전부 받습니다」로 넘어가 전체 자료를 요청하고, 일부 표는 그 뒤로 계속 순서 없이 받도록 바뀌었습니다 — 끊긴 회선에서 더 무거운 요청을 보내 더 느려지고 전송량만 늘었습니다 · 이제 연결 오류는 같은 범위(최근 90일)를 잠시 뒤 한 번만 다시 받고, 전부 받기로 넘어가지 않습니다 · 서버가 조건을 거부한 경우의 동작은 그대로입니다"],
   ["2026-12-08", "부자재 입고 — LOT 현황 창에서 행을 추가해 입고", "부자재 입고의 [입고]를 누르면 수량 창 · LOT 창이 차례로 뜨는 대신 LOT 현황 창이 열립니다 — 지금 LOT 목록(상태 · 입고 수량 · 사용 수량 · 잔량) 바로 아래의 「입고 등록」에서 LOT 번호 · 입고일 · 입고 수량을 한 행으로 입력하고 [입고 저장] · 여러 박스는 [＋ 행 추가]로 한꺼번에 저장합니다 · 합계와 입고 후 재고가 바로 표시됩니다 · [LOT 현황] 버튼으로 열어도 같은 입력 행이 있습니다 · LOT 이 불명확하면 비워 둘 수 있습니다(LOT 미등록 재고로 표시) · 라벨 · 스티커처럼 LOT 을 관리하지 않는 자재는 수량만 입력합니다"],
@@ -10588,11 +10596,13 @@ function renderDash(){
       ["재확인", `${fixN}`, fixN?"warn":"ok"]]);
 
   // ── 도넛 게이지 3종 ──
-  const planned2 = planRows().reduce((s,r)=>s+r.ea,0);
-  const donePct2 = planned2 ? Math.min(100, todayEA/planned2*100) : (todayEA?100:0);
+  /* ★ 2026-12-08 포장 진척률 = 포장 완료 수량 ÷ 확정된 오늘 생산 목표 (Lee)
+     전에는 분모가 「남은 계획」(집계 + 여유분 − 이미 만든 수량)이라 생산이 진행될수록 분모가 줄어 진척률이 실제보다 높게 나왔다 (1,000개 중 600개 → 100%)
+     확정된 목표 = 오늘 작업지시 수량 합계(작업지시를 생성한 시점에 고정 · 계획을 수정해 다시 생성하면 함께 변경) · 작업지시가 아직 없으면 생산계획 수량(미확정) */
+  const G = dashTarget(today()), donePct2 = G.target ? Math.min(100, G.done / G.target * 100) : (G.done ? 100 : 0);
   $("gProgress").innerHTML = gauge(donePct2, donePct2>=100?tc("#17A06B","#3DD598"):tc("#1B4FD8","#7FA8FF"),
-    donePct2>=100?"계획 달성":"생산 진행 중", `계획 ${fmt(planned2)} EA · 실적 ${fmt(todayEA)} EA`, "완료",
-    chip(`건수 ${tl.length}`) + chip(`투입 ${fmt(tl.reduce((s,l)=>s+Number(l.input_kg||0),0))}kg`,"ok"));
+    donePct2>=100?"목표 달성":"포장 진행 중", `오늘 생산 목표 ${fmt(G.target)}개${G.fixed ? "" : " (미확정)"} · 포장 완료 ${fmt(G.done)}개`, "포장",
+    chip(`남은 생산량 ${fmt(G.left)}개`, G.left ? "" : "ok") + (G.tally ? chip(G.ded > 0 ? `출고 부족분 ${fmt(Math.max(0, G.tally - G.ded))}개 (출고지시 ${fmt(G.tally)} − 완제품 재고 ${fmt(G.ded)})${G.extra > 0 ? ` + 여유분 ${fmt(G.extra)}개` : ""}` : `출고지시 ${fmt(G.tally)}개${G.extra > 0 ? ` + 여유분 ${fmt(G.extra)}개` : ""}`) : "") + chip(`실적 ${tl.length}건`));
 
   const okCnt = PRODS().filter(p=>shortage(p)<=0).length;
   const safePct = PRODS().length ? okCnt/PRODS().length*100 : 0;
@@ -10781,13 +10791,39 @@ function tallyByCh(pid, d){
 }
 /* 지시를 낼 때 채널별로 떼어 줄 순서표 — 채널 집계에서 그 채널로 이미 만든 수량을 뺀 만큼씩, 나머지(여유분 포함)는 품목의 기본 채널 */
 function chQueue(p, d){
-  const def = prodChan(p), T = tallyByCh(p.id, d), M = {};
+  const def = prodChan(p), T = tallyByCh(p.id, d), M = {}, U = finUseCh(p.id, d);      // U = 채널에 배정된 완제품 재고 (차감 사용 중일 때만)
   DB.orders.filter(o=>o.work_date===d && o.product_id===p.id && o.status!=="폐기").forEach(o=>{ const c = o.channel||"일반"; M[c] = (M[c]||0) + Number(o.qty_done||0); });
   const ord = c => { const i = ["코스트코","컬리","네이버"].indexOf(c); return i < 0 ? 9 : i; };
   return { def, buf:Math.max(0, Math.round(planCalc(p, d).buf || 0)), q:Object.keys(T).filter(c=>c !== def && !swChOff(c)).sort((a,b)=>ord(a)-ord(b) || a.localeCompare(b))
-    .map(c=>({ ch:c, left:Math.max(0, Math.round(T[c] - (M[c]||0))) })).filter(x=>x.left > 0) };
+    .map(c=>({ ch:c, left:Math.max(0, Math.round(T[c] - (U[c]||0) - (M[c]||0))) })).filter(x=>x.left > 0) };
 }
 /* 오늘 생산을 채널 네 칸으로 — 지시의 출고처 기준 */
+/* ★ 2026-12-08 오늘 생산 목표 · 포장 완료 — 대시보드 진척률용. fixed = 작업지시가 생성되어 목표가 확정됨 */
+function dashTarget(d){
+  const os = ordsOf(d).filter(o=>o.status !== "폐기"), tally = tallyProds(d).reduce((t, p)=>t + tallyQty(p.id, undefined, d), 0);
+  let ded = 0; try { if (finOn()) ded = tallyProds(d).reduce((t, p)=>t + finUse(p.id, d), 0); } catch(e){ errQuiet(e); }      // ★ 2026-12-08 반영된 완제품 재고 (차감 사용 중일 때만)
+  if (!os.length) { const t = planRows().reduce((s, r)=>s + r.ea, 0); return { fixed:false, target:t, done:0, left:t, tally, ded, extra:Math.max(0, t - Math.max(0, tally - ded)) }; }
+  const target = os.reduce((t, o)=>t + ordPlan(o), 0), done = os.reduce((t, o)=>t + (Number(o.qty_done) || 0), 0);
+  return { fixed:true, target, done, left:Math.max(0, target - done), tally, ded, extra:Math.max(0, target - Math.max(0, tally - ded)) };
+}
+/* ★ 2026-12-08 채널별 진행 현황 — 출고지시 · 생산 목표 · 포장 / 검수 / 출고의 완료 · 대기 (Lee "포장은 끝났지만 검수나 출고가 남은 물량까지 한눈에")
+   포장 완료 = 생산 수량 · 검수 완료 = 검수완료 · 출고완료 지시의 수량 · 출고 완료 = 출고 처리된 수량 · 대기 = 앞 단계 완료 − 이 단계 완료 */
+function chStageSum(os, d){
+  const S = {}; CH_BUCKETS.forEach(b=>S[b] = { n:0, tally:0, plan:0, pack:0, insp:0, ship:0, stock:0 });
+  os.forEach(o=>{ const b = S[chBucket(ordShipCh(o))], q = Number(o.qty_done) || 0, i = stIdx(o); b.n++; b.plan += ordPlan(o); b.pack += q; if (i >= 3 && i <= 4) b.insp += q;
+    let sh = 0; if (o.status === "출고완료") sh = q; else { try { sh = shipParts(o).reduce((t, x)=>t + (x.shipped_at ? Number(x.qty) || 0 : 0), 0); } catch(_){ sh = 0; } } b.ship += Math.min(q, sh); });
+  try { tallyProds(d).forEach(p=>{ const T = tallyByCh(p.id, d), cos = isCostcoProd(p); Object.keys(T).forEach(c=>{ S[chBucket(cos ? "코스트코" : c)].tally += Number(T[c]) || 0; }); const U = finUseCh(p.id, d); Object.keys(U).forEach(c=>{ S[chBucket(cos ? "코스트코" : c)].stock += Number(U[c]) || 0; }); }); } catch(e){ errQuiet(e); }
+  return S;
+}
+function chStageHTML(os, d){
+  const S = chStageSum(os, d), cell = (lab, done, wait, cls) => `<div class="cs"><span>${lab}</span><b>${fmt(done)}</b><em class="${wait > 0 ? cls : "z"}">${wait > 0 ? `대기 ${fmt(wait)}` : "대기 없음"}</em></div>`;
+  return `<div class="chprod chstage">${CH_BUCKETS.map(b=>{ const x = S[b], pct = x.plan ? Math.min(100, Math.round(x.pack / x.plan * 100)) : 0;
+    const sw = (b === "코스트코" && !swOn("costco")) || (b === "컬리" && !swOn("kurly"));
+    return `<div class="cp ${x.n || x.tally ? "" : "off"} ${sw ? "swoff" : ""}" data-chs="${b}" ${sw ? `title="${b} 꺼짐 — 현장 작업 · 검수에서 숨겨져 있습니다"` : ""}><div class="k">${CH_STYLE[b] ? `<span style="${CH_STYLE[b]};font-weight:800;font-size:11.5px;padding:1px 7px;border-radius:6px">${b}${b === "네이버" ? " (3PL)" : ""}</span>` : `<span class="tag" style="font-size:11.5px">${b}</span>`}<em>${sw ? "꺼짐 · " : ""}${x.n}건</em></div>
+      <div class="v"><b>${fmt(x.pack)}</b><span>/ ${fmt(x.plan)} EA 포장 · ${pct}%</span></div><div class="pb"><i style="width:${pct}%"></i></div>
+      <div class="ct">출고지시 <b>${fmt(x.tally)}</b>${x.stock > 0 ? ` · 배정된 완제품 재고 <b data-k="stock">${fmt(x.stock)}</b>` : ""} · 생산 목표 <b>${fmt(x.plan)}</b>${x.plan > x.tally - x.stock && x.tally ? ` <span class="hint" style="padding:0">(여유분 ${fmt(x.plan - Math.max(0, x.tally - x.stock))} 포함)</span>` : ""}</div>
+      <div class="cg">${cell("포장", x.pack, Math.max(0, x.plan - x.pack), "w")}${cell("검수", x.insp, Math.max(0, x.pack - x.insp), "w")}${cell("출고", x.ship, Math.max(0, x.insp - x.ship), "w")}</div></div>`; }).join("")}</div>`;
+}
 function chProdSum(os){
   const S = {}; CH_BUCKETS.forEach(b=>S[b] = { plan:0, done:0, n:0 });
   os.forEach(o=>{ const b = S[chBucket(ordShipCh(o))]; b.plan += ordPlan(o); b.done += Number(o.qty_done||0); b.n++; });
@@ -12201,7 +12237,7 @@ function renderPlan(){
   planAllocKeep(); try { ordPlanBarDraw(manN); } catch(e){ errQuiet(e); }
   /* ★ 2026-11-20 생산계획 위쪽 줄 간략하게 (Lee "이 한페이지에 선택하는게 너무 많고 복잡하고 중복도 있어 간략하게 해줘")
      평소에는 안내 한 줄 + (필요할 때만) 계획 동기화 안내 · 기준 6가지는 [계획 설정 ▾], 가끔 쓰는 버튼 5개는 [도구 ▾] 안으로 */
-  if ($("planMode")) { const h = planSyncBar(tallyDay()); if ($("planMode").dataset.h !== h) { $("planMode").innerHTML = h; $("planMode").dataset.h = h; } }
+  if ($("planMode")) { const h = planSyncBar(tallyDay()) + finBarHTML(tallyDay()); if ($("planMode").dataset.h !== h) { $("planMode").innerHTML = h; $("planMode").dataset.h = h; } }
   planCfgTidy();
   if ($("planCfgSum")) $("planCfgSum").textContent = "계획 설정" + (safetyAuto() ? " · 안전재고 보충 켬" : "") + " ▾";
   if ($("planCfg") && !(document.activeElement && document.activeElement.tagName === "INPUT" && $("planCfg").contains(document.activeElement) && typingNow())) $("planCfg").innerHTML =
@@ -13690,6 +13726,69 @@ function setTally(id, k, v){
   if (t.product_id in planEA) delete planEA[t.product_id];
   planRenderSoon();
 }
+/* ══ ★ 2026-12-08 네이버 · 컬리 발주 입력 (Lee "네이버 컬리 발주 들어오는 거 작업지시서 + 생산계획에 넣을 수 있는 거가 필요") ══
+   발주서 표(M-Code · 품목코드 · 품목명 · 센터별 수량 · 총 수량)를 엑셀에서 복사하여 붙여넣으면 품목코드 → 품목명 순으로 품목을 찾아 그 채널의 집계로 입력한다.
+   집계에 입력되므로 생산계획 수량과 작업지시(채널별)가 기존 흐름대로 생성된다. 같은 채널 · 같은 출고일 발주를 다시 입력하면 기존 자료를 교체한다 (중복 누적 방지) */
+let CHIN = null;
+const chInNum = v => { const t = String(v == null ? "" : v).replace(/[,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const chInNote = (ch, ship) => `${ch} 발주 · 출고 ${ship ? `${+ship.slice(5, 7)}/${+ship.slice(8, 10)}` : "미정"}`;
+function chInFind(code, name, ch){
+  const suf = ch === "컬리" ? ["MK", ""] : ch === "네이버" ? ["NV", "N", ""] : [""]; let p = null;
+  if (code) for (const s of suf) { p = productByCode(code + s); if (p && !p.off) return p; }
+  const nk = s => String(s || "").replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/\s+/g, "").toLowerCase(), n0 = String(name || "").replace(/\s+/g, "").toLowerCase(), n1 = nk(name); if (!n1) return null;
+  const L = PRODS(); return L.find(x=>String(x.name || "").replace(/\s+/g, "").toLowerCase() === n0) || L.find(x=>nk(x.name) === n1 && chBucket(prodChan(x)) === ch) || L.find(x=>nk(x.name) === n1 && prodChan(x) === "일반") || L.find(x=>nk(x.name) === n1) || null; }
+function chInParse(text, ch){
+  const lines = String(text || "").split(/\r?\n/).map(l=>l.replace(/ /g, " ")).filter(l=>l.trim()), out = { ship:"", rows:[], skip:0 }; let ni = -1, qi = -1, ci = -1;
+  lines.forEach(l=>{ const cells = (l.includes("\t") ? l.split("\t") : l.trim().split(/\s{2,}/)).map(c=>c.trim());
+    const m = l.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || (/출고|납품|입고/.test(l) ? l.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/) : null);
+    if (m && !out.ship) { out.ship = `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`; if (cells.filter(Boolean).length <= 2) return; }
+    if (cells.some(c=>/^(품목명|상품명|품명)$/.test(c.replace(/\s/g, "")))) { ni = cells.findIndex(c=>/^(품목명|상품명|품명)$/.test(c.replace(/\s/g, ""))); qi = cells.findIndex(c=>/^총수량$|^합계$|^총합계$/.test(c.replace(/\s/g, ""))); if (qi < 0) qi = cells.findIndex(c=>/수량/.test(c)); ci = cells.findIndex(c=>/^(품목코드|상품코드|코드)$/.test(c.replace(/\s/g, ""))); return; }
+    let code = (ci >= 0 && /^CFE\d+/i.test(cells[ci] || "") ? cells[ci] : cells.find(c=>/^CFE\d+[A-Z]*$/i.test(c))) || "";
+    let name = ni >= 0 && cells[ni] && chInNum(cells[ni]) == null ? cells[ni] : cells.filter(c=>c && c !== code && chInNum(c) == null && c !== "-" && !/^M[K0]?\d{6,}$/i.test(c)).sort((a, b)=>b.length - a.length)[0] || "";
+    if (/^총\s*수량|^합\s*계|^총\s*합계/.test(name) && !code) return; if (!code && !name) return;
+    const nums = cells.map((c, i)=>({ i, v:c === "-" ? 0 : chInNum(c) })).filter(x=>x.v != null && cells[x.i] !== code);
+    const q = qi >= 0 && cells.length > qi && (cells[qi] === "-" || chInNum(cells[qi]) != null) ? (cells[qi] === "-" ? 0 : chInNum(cells[qi])) : (nums.length ? nums[nums.length - 1].v : null);
+    if (q == null) { out.skip++; return; } const p = chInFind(code.toUpperCase(), name, ch);
+    out.rows.push({ code:code.toUpperCase(), name, qty:Math.max(0, Math.round(q)), pid:p ? p.id : "" }); });
+  out.rows = out.rows.filter(r=>r.qty > 0); return out; }
+function chInOpen(){ if (!can("plan")) return deny("plan"); const d = tallyDay();
+  CHIN = { ch:"컬리", ship:"", day:d, round:tallyRound, text:"", rows:[], dayEdited:false }; chInDraw(); setTimeout(()=>{ const t = $("chInText"); if (t) t.focus(); }, 30); }
+function chInSet(patch){ if (!CHIN) return; const t = $("chInText"); if (t) CHIN.text = t.value; Object.assign(CHIN, patch); if ("day" in patch) CHIN.dayEdited = true;
+  if ("ch" in patch || "text" in patch) { const P = chInParse(CHIN.text, CHIN.ch); CHIN.rows = P.rows; CHIN.skip = P.skip; if (P.ship) { CHIN.ship = P.ship; if (!CHIN.dayEdited) { const y = addDaysStr(P.ship, -1); CHIN.day = y >= today() ? y : (P.ship >= today() ? today() : CHIN.day); } } } chInDraw(); }
+function chInPick(i, pid){ if (CHIN && CHIN.rows[i]) { CHIN.rows[i].pid = pid; chInDraw(); } }
+function chInQty(i, v){ if (CHIN && CHIN.rows[i]) { CHIN.rows[i].qty = Math.max(0, Math.round(Number(v) || 0)); chInDraw(); } }
+function chInDraw(){ if (!CHIN) return; let ov = $("chInDlg"); const txt = ov && $("chInText") ? $("chInText").value : CHIN.text; CHIN.text = txt; if (ov) ov.remove(); const C = CHIN, md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "—";
+  const ok = C.rows.filter(r=>r.pid && r.qty > 0), miss = C.rows.filter(r=>!r.pid), tot = ok.reduce((t, r)=>t + r.qty, 0), note = chInNote(C.ch, C.ship), old = DB.tallies.filter(t=>t.date === C.day && tallyChOf(t) === C.ch && t.note === note);
+  const chB = c => `<button class="btn ${C.ch === c ? "primary" : ""}" data-ch="${c}" style="height:34px" onclick="chInSet({ch:'${c}'})">${c}</button>`;
+  const opts = sel => `<option value="">품목 선택</option>` + PRODS().map(p=>`<option value="${xh(p.id)}" ${p.id === sel ? "selected" : ""}>${p.code ? `[${xh(p.code)}] ` : ""}${xh(p.name)}</option>`).join("");
+  const rows = C.rows.map((r, i)=>{ const p = r.pid ? prodById(r.pid) : null, had = p ? DB.tallies.filter(t=>t.date === C.day && t.product_id === p.id && tallyChOf(t) === C.ch && t.note !== note).reduce((s, t)=>s + Number(t.qty || 0), 0) : 0;
+    return `<tr data-i="${i}" ${p ? "" : `style="background:rgba(239,68,68,.07)"`}><td class="l">${xh(r.code) || "—"}</td><td class="l" style="white-space:normal">${xh(r.name)}</td><td><input type="number" min="0" step="1" value="${r.qty}" class="chInQ" style="width:84px;height:30px;text-align:right" onchange="chInQty(${i}, this.value)"></td>
+      <td class="l" style="white-space:normal">${p ? `<b>${xh(p.name)}</b> <span class="hint" style="padding:0">${xh(p.code || "")}</span>` : `<select class="chInSel" style="height:30px;max-width:320px" onchange="chInPick(${i}, this.value)">${opts("")}</select>`}</td><td class="l" style="font-size:12px">${p ? (had ? `<span class="tag warn">같은 날 ${xh(C.ch)} 집계 ${fmt(had)}개에 누적</span>` : `<span class="tag ok">입력 가능</span>`) : `<span class="tag bad">품목 선택 필요</span>`}${p ? ` <button class="btn" style="height:26px;padding:0 7px;font-size:11.5px" onclick="chInPick(${i}, '')">품목 변경</button>` : ""}</td></tr>`; }).join("");
+  ov = document.createElement("div"); ov.id = "chInDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1080px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">네이버 · 컬리 발주 입력</div><span class="hint" style="padding:0">발주서 표를 엑셀에서 복사하여 붙여넣으면 채널 집계로 입력됩니다 — 생산계획 · 작업지시에 반영</span><span style="flex:1"></span><button class="btn" id="chInX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 14px;flex:1">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:4px 0 10px"><span style="display:flex;gap:6px;align-items:center"><b style="font-size:12.5px">채널</b>${chB("컬리")}${chB("네이버")}</span>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">출고일자 <input type="date" id="chInShip" value="${C.ship}" style="height:34px" onchange="chInSet({ship:this.value})"></label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700" title="이 날짜의 집계로 입력됩니다 — 발주서의 출고일자 전날이 기본값입니다">생산일 (집계 일자) <input type="date" id="chInDay" value="${C.day}" style="height:34px" onchange="chInSet({day:this.value})"></label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">차수 <select id="chInRound" style="height:34px;font-weight:800" onchange="chInSet({round:this.value})">${TALLY_ROUNDS.map(r=>`<option ${r === C.round ? "selected" : ""}>${r}</option>`).join("")}</select></label></div>
+      <textarea id="chInText" placeholder="발주서 표를 여기에 붙여넣으십시오 (제목 줄 · 출고일자 줄 포함 가능)&#10;예) MK0000052565	CFE0002	원두 에스쇼콜라 200g [마켓컬리]	210	120	300	630" style="width:100%;height:${C.rows.length ? 84 : 190}px;font-family:inherit;font-size:13px;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical" onchange="chInSet({text:this.value})" onpaste="setTimeout(()=>chInSet({text:$('chInText').value}),0)">${xh(txt)}</textarea>
+      <div class="hint" style="padding:6px 0 8px">품목코드(CFE…) → 품목명 순으로 품목을 찾습니다 · 수량은 「총 수량」 칸(없으면 줄의 마지막 숫자)을 사용합니다 · 「총 수량」 합계 줄은 제외됩니다</div>
+      ${C.rows.length ? `<table class="aggT" id="chInT" style="width:100%"><thead><tr><th class="l" style="width:96px">품목코드</th><th class="l">발주서 품목명</th><th style="width:96px">수량</th><th class="l">연결된 품목</th><th class="l" style="width:230px">상태</th></tr></thead><tbody>${rows}
+        <tr id="chInTot" style="font-weight:800;border-top:2px solid var(--line)"><td class="l" colspan="2">합계 · ${C.rows.length}품목${miss.length ? ` (품목 선택 필요 ${miss.length}건 제외)` : ""}</td><td>${fmt(tot)}</td><td colspan="2" class="l"><span class="hint" style="padding:0">${md(C.day)} · ${xh(C.round)} · ${xh(C.ch)} 집계로 입력 · 비고 「${xh(note)}」</span></td></tr></tbody></table>
+        ${old.length ? `<div class="tag warn" id="chInOld" style="margin-top:8px;display:inline-block">이미 입력된 「${xh(note)}」 자료 ${old.length}건 · ${fmt(old.reduce((s, t)=>s + Number(t.qty || 0), 0))}개 — 입력하면 기존 자료를 교체합니다</div>` : ""}` : (txt.trim() ? `<div class="tag bad">인식된 품목이 없습니다 — 품목코드 또는 품목명과 수량이 포함되도록 복사하십시오</div>` : "")}</div>
+    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" onclick="chInSet({text:$('chInText').value})">다시 인식</button><button class="btn primary" id="chInOk" ${ok.length ? "" : "disabled"} onclick="chInApply()">${old.length ? "기존 자료 교체 후 입력" : "집계에 입력"}${ok.length ? ` · ${fmt(tot)}개` : ""}</button></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#chInX").onclick = () => { ov.remove(); CHIN = null; };
+}
+async function chInApply(){ const C = CHIN; if (!C) return; if (!can("plan")) return deny("plan"); if (!(await requireUser())) return; const ok = C.rows.filter(r=>r.pid && r.qty > 0), miss = C.rows.filter(r=>!r.pid); if (!ok.length) return;
+  if (!C.ship && !await ask("출고일자가 입력되지 않았습니다.\n\n출고일자 없이 입력하면 같은 발주를 다시 입력할 때 중복 여부를 확인할 수 없습니다.", { title:"출고일자 미입력", yes:"그대로 입력" })) return;
+  if (miss.length && !await ask(`품목이 선택되지 않은 ${miss.length}건은 입력되지 않습니다.\n\n${miss.slice(0, 5).map(r=>`· ${r.code} ${r.name} ${fmt(r.qty)}개`).join("\n")}`, { title:"품목 선택 필요", yes:"제외하고 입력" })) return;
+  const note = chInNote(C.ch, C.ship), old = DB.tallies.filter(t=>t.date === C.day && tallyChOf(t) === C.ch && t.note === note);
+  if (old.length) { const ids = new Set(old.map(t=>t.id)); DB.tallies = DB.tallies.filter(t=>!ids.has(t.id)); old.forEach(t=>{ try { del("tallies", t.id); } catch(e){ errQuiet(e); } if (t.product_id in planEA) delete planEA[t.product_id]; }); }
+  let n = 0, sum = 0; ok.forEach(r=>{ const p = prodById(r.pid); if (p && putTally(p, r.qty, C.round, C.day, note, C.ch)) { n++; sum += r.qty; } });
+  try { logAudit(`${C.ch} 발주 입력`, note, `${C.day} ${C.round} · ${n}품목 ${sum}개${old.length ? ` · 기존 ${old.length}건 교체` : ""}`); } catch(e){ errQuiet(e); }
+  const dlg = $("chInDlg"); if (dlg) dlg.remove(); CHIN = null; try { if (C.day !== tallyDay() && typeof setTallyDate === "function") setTallyDate(C.day); } catch(e){ errQuiet(e); } renderAll();
+  toast(`${C.ch} 발주 ${n}품목 · ${fmt(sum)}개를 ${+C.day.slice(5, 7)}/${+C.day.slice(8, 10)} 집계에 입력했습니다${old.length ? " (기존 자료 교체)" : ""}${miss.length ? ` · 제외 ${miss.length}건` : ""}`); }
 async function delTally(id){
   const t = DB.tallies.find(x=>x.id===id); if(!t) return;
   if (!(await requireUser())) return;
@@ -14902,9 +15001,19 @@ function rpForecast(){
 function rpStock(bean){ let fin = 0; DB.products.filter(p=>p.bean === bean && p.active !== false && !aggIsCos(p.channel)).forEach(p=>{ const q = YARD_OK === true ? YARD_LOTS.filter(l=>l.product_id === p.id && Number(l.left_qty) > 0).reduce((t, l)=>t + Number(l.left_qty), 0) : Math.max(0, Number(p.cfe) || 0); fin += stdKg(p, q); });
   let mms = 0; try { mms = mmsByBean(bean) || 0; } catch(e){} return { fin, mms, tot:fin + mms }; }
 /* 한 원두의 한 주 계획. f = 요일 평균(일~토), ws = 그 주 일요일 */
+/* ★ 2026-12-08 판매 종료 원두 — 종료일 다음 날부터 예상 출고를 0 으로 보고, 종료일이 그 주보다 앞이면 계획 표에서 제외한다 (Lee "판매 종료 상품 제외부터"). 출고지시서 기록은 그대로 둔다
+   SETTINGS.roast_end = { 원두명:{ d:"YYYY-MM-DD", by, at } } */
+const RP_END_KEY = "roast_end";
+const rpEndAll = () => (SETTINGS[RP_END_KEY] && typeof SETTINGS[RP_END_KEY] === "object") ? SETTINGS[RP_END_KEY] : {};
+const rpEndOf = bean => { const e = rpEndAll()[bean]; return e && e.d ? String(e.d) : ""; };
+function rpEndSet(bean, v){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); const all = { ...rpEndAll() }; v = String(v || "").trim();
+  if (v) all[bean] = { d:v, by:CURRENT_USER || "", at:nowISO() }; else delete all[bean]; SETTINGS[RP_END_KEY] = all; const r = saveSetting(RP_END_KEY, all); if (r && r.catch) r.catch(errQuiet);
+  try { logAudit(v ? "로스팅 계획 판매 종료 지정" : "로스팅 계획 판매 종료 해제", bean, v); } catch(e){ errQuiet(e); } renderRPlan(); toast(v ? `${bean} — ${+v.slice(5, 7)}/${+v.slice(8, 10)} 판매 종료로 지정했습니다` : `${bean} — 판매 종료를 해제했습니다`); }
 function rpPlan(bean, f, ws, rec, share){
+  const endD = rpEndOf(bean);
   const T = today(), cur = T >= ws && T <= addDaysStr(ws, 6), ti = cur ? aggDays(ws, T) - 1 : -1, dates = RP_DN.map((_, i)=>addDaysStr(ws, i)), off = dates.map(d=>rpOff(d, rec));
-  const fc = [0, 1, 2, 3, 4, 5].map(i=>i === 0 || off[i] ? 0 : f[i]), g = [...fc, f[1], f[2]], k = RP.days - 1;                 // g[6] · g[7] = 다음 주 월 · 화
+  const live = dt => !endD || dt <= endD;
+  const fc = [0, 1, 2, 3, 4, 5].map(i=>i === 0 || off[i] || !live(dates[i]) ? 0 : f[i]), g = [...fc, live(addDaysStr(ws, 8)) ? f[1] : 0, live(addDaysStr(ws, 9)) ? f[2] : 0], k = RP.days - 1;                 // g[6] · g[7] = 다음 주 월 · 화
   const tgt = i => { let a = 0, n = 0; for (let j = i + 1; j < g.length && n < 2; j++) { if (j <= 5 && (j === 0 || off[j])) continue; a += g[j] * (n === 0 ? 1 : k); n++; } return a; };
   const st0 = cur ? rpStock(bean) : null, start = cur ? st0.tot : (f[1] + f[2] * k), auto = [0, 0, 0, 0, 0, 0], past = i => cur && i < ti; let stock = start;
   for (let i = 1; i <= 5; i++) { if (past(i)) continue; const need = Math.max(0, fc[i] + tgt(i) - stock); stock = stock + need - fc[i];
@@ -14912,7 +15021,7 @@ function rpPlan(bean, f, ws, rec, share){
     if (i === 1 && !off[0] && !past(0)) { const a = need * (aggGrpOf(bean) === "블렌드 4종" ? (share != null ? share : (typeof RP.mon === "number" ? RP.mon : 0.5)) : 0); put(0, a); put(1, need - a); } else put(i, need); }      // ★ Lee "일요일은 블렌드 4종 위주로 로스팅" — 블렌드 4종만 일요일에 나눠 로스팅하고, 싱글 · 그 밖은 월요일에 (항목은 직접 수정할 수 있다)      // 월요일 몫: 일요일과 월요일에 나눠 로스팅한다 (일요일이 휴무일 · 지났으면 월요일에 전부)
   const ed = ((rec.edits || {})[bean]) || {}, roast = auto.map((v, i)=>ed[i] != null ? Number(ed[i]) || 0 : rpR(v)), end = []; let s2 = start;
   for (let i = 0; i <= 5; i++) { if (past(i)) { end.push(null); continue; } s2 += roast[i] - fc[i]; end.push(s2); }
-  return { bean, dates, off, fc, tgt:[0,1,2,3,4,5].map(tgt), auto:auto.map(rpR), roast, end, start, st0, cur, ti, ed, wk:fc.reduce((a, b)=>a + b, 0) };
+  return { bean, dates, off, fc, tgt:[0,1,2,3,4,5].map(tgt), auto:auto.map(rpR), roast, end, start, st0, cur, ti, ed, wk:fc.reduce((a, b)=>a + b, 0), endD };
 }
 function rpSet(p){ RP = { ...RP, ...p }; renderRPlan(); }
 function rpEdit(bean, i, v){ if (!(isManager() || ROLE === "lead")) return; const rec = rpRec(RP.ws), edits = { ...(rec.edits || {}) }, e = { ...(edits[bean] || {}) }, was = e[i]; v = String(v).trim();
@@ -14945,7 +15054,7 @@ function renderRPlan(){
   const xv = (kind, i, def) => (x[kind] || {})[i] != null ? Number(x[kind][i]) : (off[i] ? 0 : def);
   const pl3 = i => xv("pl3", i, i === 0 || i === 2 ? RP_PL3 : 0), kur = i => xv("kur", i, i === 1 || i === 4 ? rpR(kurwk / 2) : 0), cos = i => xv("cos", i, 0);
   /* 블렌드 4종 월요일 출고분을 일 · 월에 나누는 비율. "고르게" = 일요일(3PL)과 월요일(컬리 · 싱글)의 하루 합계가 비슷해지게 (Lee "반반 나누는것보다는 월요일과 목요일에는 컬리가 있으니깐 참고") */
-  const FB = Object.entries(F.beans).filter(([, o])=>o.wk >= 1); let share = typeof RP.mon === "number" ? RP.mon : 0.5;
+  const FB0 = Object.entries(F.beans).filter(([, o])=>o.wk >= 1), ended = FB0.filter(([b])=>rpEndOf(b) && rpEndOf(b) < ws), FB = FB0.filter(([b])=>!(rpEndOf(b) && rpEndOf(b) < ws)); let share = typeof RP.mon === "number" ? RP.mon : 0.5;
   if (RP.mon === "bal") { const pre = FB.map(([b, o])=>rpPlan(b, o.f, ws, rec, 1)), X = pre.filter(p=>aggGrpOf(p.bean) === "블렌드 4종").reduce((t, p)=>t + p.auto[0], 0), Ms = pre.filter(p=>aggGrpOf(p.bean) !== "블렌드 4종").reduce((t, p)=>t + p.auto[1], 0);
     share = X > 0 && !off[0] && !past(0) ? Math.max(0, Math.min(1, (X + kur(1) + Ms - pl3(0)) / (2 * X))) : 1; }
   const plans = FB.map(([b, o])=>rpPlan(b, o.f, ws, rec, share)).sort((a, b)=>(aggGrpOf(a.bean) === "블렌드 4종" ? 0 : 1) - (aggGrpOf(b.bean) === "블렌드 4종" ? 0 : 1) || b.wk - a.wk);
@@ -14955,10 +15064,10 @@ function renderRPlan(){
   const cell = (p, i) => past(i) ? `<td class="c aggMut" style="display:table-cell">지남</td>` : off[i] ? `<td class="c rpOffC">—</td>` : `<td class="c">${inp(p.roast[i], `rpEdit(this.closest('tr').dataset.bean, ${i}, this.value)`, p.ed[i] != null, !adm)}</td>`;
   let lastG = "";
   const rowsH = plans.map(p=>{ const g = aggGrpOf(p.bean), head = g !== lastG ? `<tr class="aggGrp"><td colspan="10">${g}</td></tr>` : ""; lastG = g; const low = p.end.some((e, i)=>e != null && i >= 1 && e < p.tgt[i] * 0.8 - 0.5), sum = p.roast.reduce((t, v, i)=>t + (past(i) ? 0 : v), 0);
-    return head + `<tr data-bean="${xh(p.bean)}" class="${p.bean === RP.bean ? "aggOn" : ""}"><td class="l" style="cursor:pointer;white-space:normal" onclick="rpSet({bean:this.parentElement.dataset.bean})"><b>${xh(p.bean)}</b>${low ? ` <span class="tag warn" style="font-size:10.5px">보유 부족</span>` : ""}</td>${[0,1,2,3,4,5].map(i=>cell(p, i)).join("")}<td><b data-k="sum">${fmt(rpR(sum))}</b></td><td>${fmt(rpR(p.wk))}</td><td>${p.cur ? `<b>${fmt(rpR(p.start))}</b>` : `<span class="aggMut" style="display:inline">${fmt(rpR(p.start))} 가정</span>`}</td></tr>`; }).join("");
+    return head + `<tr data-bean="${xh(p.bean)}" class="${p.bean === RP.bean ? "aggOn" : ""}"><td class="l" style="cursor:pointer;white-space:normal" onclick="rpSet({bean:this.parentElement.dataset.bean})"><b>${xh(p.bean)}</b>${p.endD ? ` <span class="tag bad" data-k="end" style="font-size:10.5px">${md(p.endD)} 판매 종료</span>` : ""}${low ? ` <span class="tag warn" style="font-size:10.5px">보유 부족</span>` : ""}</td>${[0,1,2,3,4,5].map(i=>cell(p, i)).join("")}<td><b data-k="sum">${fmt(rpR(sum))}</b></td><td>${fmt(rpR(p.wk))}</td><td>${p.cur ? `<b>${fmt(rpR(p.start))}</b>` : `<span class="aggMut" style="display:inline">${fmt(rpR(p.start))} 가정</span>`}</td></tr>`; }).join("");
   const xRow = (kind, lab, sub, fn, days) => `<tr data-x="${kind}"><td class="l" style="white-space:normal"><b>${lab}</b><span class="aggMut">${sub}</span></td>${[0,1,2,3,4,5].map(i=>past(i) ? `<td class="c aggMut" style="display:table-cell">지남</td>` : off[i] ? `<td class="c rpOffC">—</td>` : (days && !days.includes(i)) ? `<td class="c rpOffC"></td>` : `<td class="c">${inp(fn(i) || "", `rpExtra('${kind}', ${i}, this.value)`, (x[kind] || {})[i] != null, !adm, kind === "cos" ? "kg" : "")}</td>`).join("")}<td><b>${fmt(rpR([0,1,2,3,4,5].reduce((t, i)=>t + (past(i) ? 0 : fn(i)), 0)))}</b></td><td colspan="2" class="l"><span class="aggMut">${kind === "cos" ? "보통 주 10plt · 2,800kg 이상" : kind === "kur" ? `기본값 = 앱 컬리 출고 기록 주 평균 ${fmt(rpR(kurwk))}kg 을 월 · 목에 반씩` : `기본값 하루 ${RP_PL3}kg · 앱 3PL 출고 기록 주 평균 ${fmt(rpR(pl3wk))}kg`}</span></td></tr>`;
   const P = plans.find(p=>p.bean === RP.bean);
-  const det = !P ? "" : `<div class="panel" id="rpOne"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${xh(P.bean)} — 날짜별 계산 <span class="hint" style="padding:0;font-weight:500">로스팅 수량 = 그날 예상 출고 + 그날 밤 목표 재고 − 그 전까지의 재고 · 월요일 출고분은 ${aggGrpOf(P.bean) !== "블렌드 4종" ? "월요일에 (일요일은 블렌드 4종 위주)" : RP.mon === 1 ? "일요일에 전부" : RP.mon === 0 ? "월요일에 전부" : RP.mon === "bal" ? `일요일 ${Math.round(share * 100)}% · 월요일 ${100 - Math.round(share * 100)}% (일 · 월 하루 합계가 비슷해지게)` : "일 · 월에 반씩"}</span></div><div class="panel-b" style="padding:12px 14px">
+  const det = !P ? "" : `<div class="panel" id="rpOne"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${xh(P.bean)} — 날짜별 계산 <span id="rpEndBox" data-bean="${xh(P.bean)}" style="display:inline-flex;gap:6px;align-items:center;font-weight:500;font-size:12.5px"><span class="hint" style="padding:0">판매 종료일</span><input type="date" id="rpEndIn" value="${P.endD || ""}" ${adm ? "" : "disabled"} style="height:30px" onchange="rpEndSet(this.closest('#rpEndBox').dataset.bean, this.value)">${P.endD && adm ? `<button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="rpEndSet(this.closest('#rpEndBox').dataset.bean, '')">종료 해제</button>` : ""}</span> <span class="hint" style="padding:0;font-weight:500">로스팅 수량 = 그날 예상 출고 + 그날 밤 목표 재고 − 그 전까지의 재고 · 월요일 출고분은 ${aggGrpOf(P.bean) !== "블렌드 4종" ? "월요일에 (일요일은 블렌드 4종 위주)" : RP.mon === 1 ? "일요일에 전부" : RP.mon === 0 ? "월요일에 전부" : RP.mon === "bal" ? `일요일 ${Math.round(share * 100)}% · 월요일 ${100 - Math.round(share * 100)}% (일 · 월 하루 합계가 비슷해지게)` : "일 · 월에 반씩"}</span></div><div class="panel-b" style="padding:12px 14px">
       <div class="aggK4"><div><div class="aggMut">${P.cur ? "지금 재고 (완제품 + 로스팅하여 둔 원두)" : "주 시작 재고 (가정)"}</div><div class="aggKv" style="font-size:24px">${fmt(rpR(P.start))}<small> kg</small></div><div class="aggMut">${P.cur ? `완제품 ${fmt(rpR(P.st0.fin))} · 로스팅하여 둔 원두 ${fmt(rpR(P.st0.mms))}` : "전 주 금요일에 목표 재고를 맞췄다고 봄"}</div></div>
         <div><div class="aggMut">주간 예상 출고</div><div class="aggKv" style="font-size:24px">${fmt(rpR(P.wk))}<small> kg</small></div><div class="aggMut">출고지시서 요일 평균</div></div>
         <div><div class="aggMut">이 주 로스팅 합계</div><div class="aggKv" style="font-size:24px">${fmt(rpR(P.roast.reduce((t, v, i)=>t + (past(i) ? 0 : v), 0)))}<small> kg</small></div><div class="aggMut">${Object.keys(P.ed).length ? "직접 수정한 칸 있음" : "자동 계산"}</div></div>
@@ -14967,6 +15076,7 @@ function renderRPlan(){
         return `<tr data-i="${i}"><td class="l"><b>${RP_DN[i]}요일</b> <span class="aggMut" style="display:inline">${md(P.dates[i])}</span></td><td>${i === 0 ? `<span class="aggMut" style="display:inline">출고 없음</span>` : fmt(rpR(P.fc[i]))}</td><td>${i === 0 ? "—" : fmt(rpR(t))}</td><td>${past(i) ? "—" : fmt(P.auto[i])}</td><td><b>${past(i) ? "지남" : P.off[i] ? "휴무일" : fmt(P.roast[i])}</b></td><td>${e == null ? "—" : fmt(rpR(e))}</td><td class="l">${e == null || i === 0 ? "" : e < 0 ? `<span class="tag bad">출고 부족</span>` : e < t * 0.8 - 0.5 ? `<span class="tag warn">목표보다 적음</span>` : e > t * 1.3 + 0.5 ? `<span class="tag warn">목표보다 많음</span>` : `<span class="tag ok">적정</span>`}</td></tr>`; }).join("")}</tbody></table></div></div></div>`;
   box.innerHTML = `<div class="panel"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">요일별 로스팅량 (kg) <span class="hint" style="padding:0;font-weight:500">기준: 출고지시서 ${md(F.from)} ~ ${md(F.to)} · 출고일 ${F.n}일의 원두별 요일 평균 · ${RP.scope === "all" ? "매장 · B2B 포함" : "온라인 플랫폼만"} · 파란 테두리 = 직접 수정한 칸 (비우면 자동 계산으로)${adm ? " · 요일 이름을 누르면 휴무일" : ""}</span><span style="flex:1"></span>${adm && Object.keys(rec.edits || {}).length ? `<button class="btn" style="height:30px" onclick="rpReset()">자동 계산으로 복원</button>` : ""}</div>
       <div class="panel-b" style="overflow-x:auto"><table class="aggT rpT" id="rpTbl"><thead><tr><th class="l">원두</th>${th}<th>주 합계</th><th>예상 출고</th><th>${cur ? "지금 재고" : "시작 재고"}</th></tr></thead><tbody>${rowsH}
+        ${ended.length ? `<tr class="aggGrp" id="rpEndGrp"><td colspan="10">판매 종료 — 계획에서 제외 <span class="hint" style="padding:0;font-weight:500">종료일 다음 날부터 로스팅 수량 · 합계에 포함되지 않습니다 (출고지시서 기록은 유지)</span></td></tr>${ended.map(([b, o])=>`<tr data-end="${xh(b)}" style="opacity:.75"><td class="l" style="white-space:normal"><b>${xh(b)}</b> <span class="tag bad" style="font-size:10.5px">${md(rpEndOf(b))} 판매 종료</span></td><td colspan="6" class="l"><span class="aggMut" style="display:inline">종료 전 주간 평균 출고 ${fmt(rpR(o.wk))}kg · 지정 ${xh((rpEndAll()[b] || {}).by || "")}</span></td><td>—</td><td>—</td><td>${adm ? `<button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="rpEndSet(this.closest('tr').dataset.end, '')">종료 해제</button>` : ""}</td></tr>`).join("")}` : ""}
         <tr class="aggGrp"><td colspan="10">따로 더하는 물량 <span class="hint" style="padding:0;font-weight:500">위 원두별 계산에는 들어 있지 않습니다 — 직접 입력합니다</span></td></tr>
         ${xRow("pl3", "3PL (네이버)", "일 · 화 로스팅", pl3, [0, 2])}${xRow("kur", "컬리", "월 · 목 로스팅", kur, [1, 4])}${xRow("cos", "코스트코", "주마다 달라 직접 입력", cos)}
         <tr id="rpTot"><td class="l"><b>하루 로스팅 합계</b></td>${tot.map((v, i)=>`<td class="c"><b>${past(i) ? "—" : fmt(rpR(v))}</b></td>`).join("")}<td><b>${fmt(rpR(tot.reduce((a, b)=>a + b, 0)))}</b></td><td colspan="2"></td></tr></tbody></table>
@@ -17867,6 +17977,92 @@ function autoBufPick(bean, d, n){
 }
 const autoEA = (p, d) => { const n = autoBufOf(p.bean); return n > 0 && autoBufPick(p.bean, d, n) === p.id ? n : 0; };
 const bufCapSig = () => DB.mms.length + "|" + JSON.stringify(SETTINGS[BUF_KEY]||"")+"|"+JSON.stringify(SETTINGS[BUF_TODAY_KEY]||"")+"|"+JSON.stringify((SETTINGS[BEAN_CFG_KEY]||{}).items||"")+"|"+DB.tallies.length;
+/* ══ ★ 2026-12-08 완제품 재고 차감 — 기본 꺼짐 (Lee "완제품 재고 차감 기준은 출고장 재고로 · 전일까지 생산한 완제품 중 품목·규격이 일치하고, 해당 채널의 출고 가능 기한을 충족하며, 다른 출고 건에 배정되지 않은 수량만 · 당일 생산분은 포장 완료 실적으로 · 기본 OFF")
+   · 재고 = 출고장 재고 묶음(cfe_lots) 가운데 입고일이 계획일 전날까지인 묶음 — 계획일에 만든 수량은 재고가 아니라 실적(이미 만든 수량)으로만 센다 (중복 반영 방지)
+   · 다른 출고 건 배정 = 오늘 ~ 계획일 전날 집계 중 아직 출고 확정되지 않은 수량 — 오래된 묶음부터 먼저 뺀다
+   · 채널 배정 = 한 묶음은 한 번만. 채널 순서대로(같은 날이면 담당자가 순서 조정) · 채널마다 「출고일 기준 남아야 하는 기한」을 둘 수 있다
+   · 작업지시를 생성하는 시점의 재고를 적어 두고(fin_snap) 그 뒤로는 그 값으로만 계산한다 — 낮에 출고 확정으로 재고가 줄어도 목표가 변하지 않게
+   · 꺼져 있으면 계획 수량은 전과 같다. [재고 반영 비교] 창에서 기존 수량과 예상 수량, 반영된 묶음만 나란히 본다 */
+const FIN_KEY = "fin_deduct", FIN_SNAP_KEY = "fin_snap";
+const finCfg = () => { const c = SETTINGS[FIN_KEY], o = (c && typeof c === "object") ? c : {}; return { on:o.on === true, min:(o.min && typeof o.min === "object") ? o.min : {}, order:Array.isArray(o.order) ? o.order : null, by:o.by || "", at:o.at || "" }; };
+const finOn = () => finCfg().on;
+const finMinOf = ch => Math.max(0, Math.round(Number(finCfg().min[chBucket(ch || "일반")]) || 0));
+const finOrder = () => { const o = finCfg().order, def = ["코스트코","컬리","네이버","기타"]; return o && o.length === 4 && def.every(x=>o.includes(x)) ? o : def; };
+const finSnapAll = () => (SETTINGS[FIN_SNAP_KEY] && typeof SETTINGS[FIN_SNAP_KEY] === "object") ? SETTINGS[FIN_SNAP_KEY] : {};
+const finSnap = d => finSnapAll()[d] || null;
+const finLotIn = l => String(l.in_date || l.at || "").slice(0, 10);
+/* 지금 출고장 재고에서 계획일 전날까지 입고된 묶음 — 품목별 */
+function finLotsLive(d){ const M = {}; if (YARD_OK !== true) return M;
+  YARD_LOTS.forEach(l=>{ const q = Number(l.left_qty) || 0, i = finLotIn(l); if (!(q > 0) || !l.product_id || !i || i >= d) return; (M[l.product_id] = M[l.product_id] || []).push({ id:l.id, mfg:l.mfg_date || "", in:i, left:q }); });
+  Object.values(M).forEach(a=>a.sort((x, y)=>String(x.mfg || "9").localeCompare(String(y.mfg || "9")) || String(x.in).localeCompare(String(y.in)))); return M; }
+/* 다른 출고 건에 배정된 수량 — 오늘 ~ 계획일 전날의 집계 중 아직 출고 확정되지 않은 수량 */
+function finReservedLive(pid, d){ let r = 0; const T = today(); for (let x = T, n = 0; x < d && n < 14; x = addDaysStr(x, 1), n++) r += Math.max(0, tallyQty(pid, undefined, x) - yardOutQty(pid, x)); return r; }
+let FIN_MEMO = { sig:"", v:null };
+function finDay(d){
+  d = d || tallyDay(); const ts = talliesOf(d), snap = finSnap(d);
+  const sig = [d, ts.length, ts.reduce((t, x)=>t + (Number(x.qty) || 0), 0), YARD_OK, YARD_LOTS.length, YARD_LOTS.reduce((t, l)=>t + (Number(l.left_qty) || 0), 0), YARD_OUTS.length, JSON.stringify(SETTINGS[FIN_KEY] || ""), snap ? snap.at : "", JSON.stringify(SETTINGS[SW_KEY] || ""), DB.tallies.length, shelfLife()].join("|");
+  if (FIN_MEMO.sig === sig) return FIN_MEMO.v;
+  const live = snap ? null : finLotsLive(d), ord = finOrder(), rank = c => { const i = ord.indexOf(chBucket(c)); return i < 0 ? 9 : i; }, items = {};
+  tallyProds(d).forEach(p=>{ const T0 = tallyByCh(p.id, d), T = {}; Object.keys(T0).forEach(c=>{ if (!swChOff(c) && T0[c] > 0) T[c] = T0[c]; });
+    const free0 = isCostcoProd(p), src = (snap ? (snap.lots || {})[p.id] : live[p.id]) || [], res = snap ? Number((snap.res || {})[p.id]) || 0 : finReservedLive(p.id, d);
+    let r = res; const lots = src.map(l=>{ const left = Number(l.left) || 0, dl = l.mfg ? yardLeftOf(l.mfg, d) : null, o = { id:l.id, mfg:l.mfg, in:l.in, left, res:0, free:left, dl, uses:[], why:"" };
+      if (!free0 && !l.mfg) { o.why = "제조일자 미입력"; o.free = 0; return o; } if (!free0 && dl < 0) { o.why = "상미기한 초과"; o.free = 0; return o; }
+      const k = Math.min(o.free, r); o.res = k; o.free -= k; r -= k; return o; });
+    const byCh = {}; let use = 0;
+    Object.keys(T).sort((a, b)=>rank(a) - rank(b) || chRank(a) - chRank(b) || a.localeCompare(b)).forEach(c=>{ let need = T[c]; const min = free0 ? 0 : finMinOf(c), x = byCh[c] = { need:T[c], use:0, short:0, min };
+      lots.forEach(l=>{ if (need <= 0 || l.free <= 0) return; if (!free0 && l.dl < min) { l.low = l.low || []; if (!l.low.includes(c)) l.low.push(c); return; } const k = Math.min(l.free, need); l.free -= k; need -= k; x.use += k; l.uses.push({ ch:c, qty:k }); });
+      x.short = need; use += x.use; });
+    items[p.id] = { p, tally:Object.values(T).reduce((a, b)=>a + b, 0), use, byCh, lots, res, stock:lots.reduce((t, l)=>t + l.left, 0) }; });
+  const v = { d, snap, items, ok:!!snap || YARD_OK === true }; FIN_MEMO = { sig, v }; return v;
+}
+/* 켜져 있을 때 계획에서 빼는 수량 — 품목 전체 · 채널별 */
+const finUse = (pid, d) => { if (!finOn()) return 0; try { const x = finDay(d).items[pid]; return x ? x.use : 0; } catch(e){ errQuiet(e); return 0; } };
+const finUseCh = (pid, d) => { const o = {}; if (!finOn()) return o; try { const x = finDay(d).items[pid]; if (x) Object.keys(x.byCh).forEach(c=>o[c] = x.byCh[c].use); } catch(e){ errQuiet(e); } return o; };
+/* 품목 한 줄 — 기존 수량(재고 미반영) 과 재고를 반영한 예상 수량 */
+function finRow(p, d){ const on = finOn(), pc = planCalc(p, d), x = finDay(d).items[p.id] || { tally:0, use:0, byCh:{}, lots:[], res:0, stock:0 };
+  const t = pc.tally0 != null ? pc.tally0 : x.tally, ex = (pc.buf0 || 0) + (pc.auto0 || 0), made = pc.made0 || 0, was = Math.max(0, t + ex - made), est = Math.max(0, t - x.use + ex - made);
+  const ord = DB.orders.filter(o=>o.work_date === d && o.product_id === p.id && o.status !== "폐기").reduce((s, o)=>s + ordPlan(o), 0);
+  return { p, x, tally:t, use:x.use, short:Math.max(0, t - x.use), extra:ex, made, was, est, diff:est - was, ord, on }; }
+function finRows(d){ d = d || tallyDay(); return tallyProds(d).map(p=>finRow(p, d)).filter(r=>r.tally > 0); }
+/* 작업지시를 생성하는 시점의 재고를 적어 둔다 — 그날 처음 한 번만 */
+function finSnapTake(d){ try { if (finSnap(d) || YARD_OK !== true) return; const L = finLotsLive(d), lots = {}, res = {};
+    tallyProds(d).forEach(p=>{ if (L[p.id]) { lots[p.id] = L[p.id]; const r = finReservedLive(p.id, d); if (r > 0) res[p.id] = r; } });
+    const all = { ...finSnapAll() }, cut = addDaysStr(today(), -10); Object.keys(all).forEach(k=>{ if (k < cut) delete all[k]; });
+    all[d] = { at:nowISO(), by:CURRENT_USER || "", on:finOn(), lots, res }; SETTINGS[FIN_SNAP_KEY] = all; FIN_MEMO = { sig:"", v:null }; saveSetting(FIN_SNAP_KEY, all).catch(errQuiet); } catch(e){ errQuiet(e); } }
+const finCanEdit = () => isManager() || ROLE === "lead";
+function finSave(patch){ const c = { ...finCfg(), ...patch, by:CURRENT_USER || "", at:nowISO() }; SETTINGS[FIN_KEY] = c; FIN_MEMO = { sig:"", v:null }; const r = saveSetting(FIN_KEY, c); if (r && r.then) r.then(x=>{ if (x && x.ok === false) toast("완제품 재고 차감 설정 저장 실패 — " + (x.message || "서버 연결 확인")); }).catch(errQuiet); }
+async function finToggle(){ if (!finCanEdit()) return toast("관리자 · 파트장만 변경할 수 있습니다"); const on = !finOn();
+  if (!await ask(on ? "완제품 재고 차감을 사용합니다.\n\n지금부터 생산계획 수량이 「출고 부족분(출고지시 − 반영된 완제품 재고) + 여유분」으로 계산됩니다.\n이미 생성된 작업지시의 수량은 변경되지 않습니다." : "완제품 재고 차감을 해제합니다.\n\n생산계획 수량이 전과 같이 「출고지시 + 여유분」으로 계산됩니다.\n이미 생성된 작업지시의 수량은 변경되지 않습니다.", { title:"완제품 재고 차감", yes:on ? "사용" : "해제" })) return;
+  finSave({ on }); try { logAudit("완제품 재고 차감 " + (on ? "사용" : "해제")); } catch(e){ errQuiet(e); } renderAll(); if ($("finDlg")) finCompare(); toast(on ? "완제품 재고 차감을 사용합니다" : "완제품 재고 차감을 해제했습니다"); }
+function finSetMin(b, v){ if (!finCanEdit()) return; const min = { ...finCfg().min }, n = Math.max(0, Math.round(Number(v) || 0)); if (n) min[b] = n; else delete min[b]; finSave({ min }); renderAll(); finCompare(); }
+function finMove(b, k){ if (!finCanEdit()) return; const o = finOrder().slice(), i = o.indexOf(b), j = i + k; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; finSave({ order:o }); renderAll(); finCompare(); }
+let FIN_OPEN = {};
+function finOpenRow(pid){ FIN_OPEN[pid] = !FIN_OPEN[pid]; finCompare(); }
+/* 생산계획 위쪽 한 줄 */
+function finBarHTML(d){ try { if (!can("plan") && !isManager()) return ""; const on = finOn(); if (YARD_OK !== true && !finSnap(d)) return on ? ` <span class="tag warn" id="finBar">완제품 재고 차감 — 출고장 재고를 불러오지 못하여 반영되지 않았습니다</span>` : "";
+    const R = finRows(d); if (!R.length) return ""; const was = R.reduce((t, r)=>t + r.was, 0), est = R.reduce((t, r)=>t + r.est, 0), use = R.reduce((t, r)=>t + r.use, 0);
+    return ` <span id="finBar" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:6px"><span class="tag ${on ? "ok" : ""}" style="font-size:12px">완제품 재고 차감 ${on ? "사용 중" : "꺼짐"}</span><span class="hint" style="padding:0">${on ? `반영된 재고 <b>${fmt(use)}</b>개 · 계획 <b>${fmt(est)}</b>개 (미반영 시 ${fmt(was)}개)` : `기존 <b>${fmt(was)}</b>개 · 재고 반영 시 예상 <b>${fmt(est)}</b>개 (재고 ${fmt(use)}개)`}</span><button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="finCompare()">재고 반영 비교</button></span>`; } catch(e){ errQuiet(e); return ""; } }
+function finCompare(){
+  let ov = $("finDlg"); const sc = ov ? (ov.querySelector("#finScroll") || {}).scrollTop || 0 : 0; if (ov) ov.remove(); const d = tallyDay(), F = finDay(d), R = finRows(d), on = finOn(), ed = finCanEdit(), md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "—", snap = F.snap;
+  const sum = k => R.reduce((t, r)=>t + r[k], 0), chTag = c => `<span style="${CH_STYLE[chBucket(c)] || "background:var(--line);color:var(--ink)"};font-weight:700;font-size:11px;padding:1px 6px;border-radius:6px">${xh(c)}</span>`;
+  const lotRows = r => { const L = r.x.lots; if (!L.length) return `<tr class="finLot"><td colspan="9" class="l hint" style="padding:6px 14px 10px 34px">전일까지 입고된 출고장 재고가 없습니다</td></tr>`;
+    return `<tr class="finLot"><td colspan="9" style="padding:4px 10px 12px 34px"><table class="aggT" style="width:100%"><thead><tr><th class="l">제조일자</th><th class="l">출고장 입고일</th><th>잔량</th><th>다른 출고 배정</th><th>반영 수량</th><th class="l">배정 채널</th><th class="l">미반영 사유</th></tr></thead><tbody>${L.map(l=>{ const u = l.uses.reduce((t, x)=>t + x.qty, 0), rest = l.left - l.res - u;
+      const why = l.why || [l.low && l.low.length ? `${l.low.join(" · ")} 출고 가능 기한 미달 (잔여 ${l.dl}일)` : "", rest > 0 && !(l.low && l.low.length) ? `잔여 ${fmt(rest)}개 — 출고지시 수량 초과분` : ""].filter(Boolean).join(" · ");
+      return `<tr data-lot="${xh(String(l.id))}"><td class="l"><b>${md(l.mfg)}</b>${l.dl != null && !isCostcoProd(r.p) ? ` <span class="hint" style="padding:0">출고일 기준 잔여 ${l.dl}일</span>` : ""}</td><td class="l">${md(l.in)}</td><td>${fmt(l.left)}</td><td>${l.res ? fmt(l.res) : "—"}</td><td><b>${u ? fmt(u) : "—"}</b></td><td class="l">${l.uses.map(x=>`${chTag(x.ch)} ${fmt(x.qty)}`).join(" ") || "—"}</td><td class="l" style="white-space:normal;font-size:12px">${xh(why) || "—"}</td></tr>`; }).join("")}</tbody></table>
+      <div class="hint" style="padding:6px 0 0">채널별: ${Object.keys(r.x.byCh).map(c=>`${chTag(c)} 출고지시 ${fmt(r.x.byCh[c].need)} · 배정된 완제품 재고 ${fmt(r.x.byCh[c].use)} · 출고 부족분 ${fmt(r.x.byCh[c].short)}`).join(" &nbsp; ") || "—"}</div></td></tr>`; };
+  const rows = R.map(r=>`<tr data-pid="${xh(r.p.id)}" style="cursor:pointer" onclick="finOpenRow('${xh(r.p.id)}')"><td class="l" style="white-space:normal"><b>${FIN_OPEN[r.p.id] ? "▾" : "▸"} ${xh(r.p.name)}</b></td><td>${fmt(r.tally)}</td><td><b style="color:${r.use ? "var(--ok,#15803d)" : "inherit"}">${r.use ? fmt(r.use) : "—"}</b><span class="aggMut">재고 ${fmt(r.x.stock)}${r.x.res ? ` · 배정 ${fmt(r.x.res)}` : ""}</span></td><td>${fmt(r.short)}</td><td>${r.extra ? fmt(r.extra) : "—"}</td><td>${r.made ? fmt(r.made) : "—"}</td><td ${on ? "" : `style="background:rgba(59,130,246,.07)"`}><b>${fmt(r.was)}</b></td><td ${on ? `style="background:rgba(59,130,246,.07)"` : ""}><b>${fmt(r.est)}</b>${r.diff ? `<span class="aggMut" style="color:var(--ok,#15803d)">${r.diff > 0 ? "+" : "−"}${fmt(Math.abs(r.diff))}</span>` : ""}</td><td>${r.ord ? fmt(r.ord) : "—"}</td></tr>${FIN_OPEN[r.p.id] ? lotRows(r) : ""}`).join("");
+  const ordL = finOrder(), minIn = b => `<input type="number" min="0" step="1" class="finMin" data-b="${b}" value="${finCfg().min[b] || ""}" placeholder="0" ${ed ? "" : "disabled"} onchange="finSetMin('${b}', this.value)" style="width:54px;height:30px;text-align:center">`;
+  ov = document.createElement("div"); ov.id = "finDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1180px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">완제품 재고 반영 비교</div><span class="tag ${on ? "ok" : ""}" id="finState">${on ? "사용 중" : "꺼짐 — 계획 수량은 전과 같습니다"}</span><span class="hint" style="padding:0">계획일 ${md(d)}</span><span style="flex:1"></span>${ed ? `<button class="btn ${on ? "" : "primary"}" id="finTgl" onclick="finToggle()">${on ? "차감 해제" : "차감 사용"}</button>` : ""}<button class="btn" id="finX">닫기</button></div>
+    <div id="finScroll" style="overflow:auto;padding:6px 20px 18px;flex:1">
+      <div class="hint" style="padding:0 0 8px;line-height:1.7">· 재고 기준: <b>출고장 재고</b> 가운데 ${md(addDaysStr(d, -1))} 까지 입고된 수량 — ${snap ? `<b>작업지시 생성 시점(${dtFull(snap.at)}${snap.by ? ` · ${xh(snap.by)}` : ""})의 재고로 고정</b>되어 있습니다` : F.ok ? "<b>현재 재고</b>이며, 작업지시를 생성하는 시점에 고정됩니다" : `<b style="color:var(--bad)">출고장 재고를 불러오지 못했습니다</b>`}<br>· ${md(d)} 에 생산한 수량은 재고가 아니라 「이미 생산」으로만 반영합니다 · 상미기한 초과 · 제조일자 미입력 묶음과 다른 출고 건에 배정된 수량은 제외합니다</div>
+      <div id="finSet" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px"><b style="font-size:12.5px">재고 배정 순서 · 출고 가능 기한</b>${ordL.map((b, i)=>`<span data-ord="${b}" style="display:inline-flex;gap:4px;align-items:center"><span class="hint" style="padding:0">${i + 1}</span>${chTag(b === "기타" ? "일반 · 기타" : b)}${ed ? `<button class="btn" style="height:26px;padding:0 6px" ${i ? "" : "disabled"} onclick="finMove('${b}',-1)">◀</button><button class="btn" style="height:26px;padding:0 6px" ${i < ordL.length - 1 ? "" : "disabled"} onclick="finMove('${b}',1)">▶</button>` : ""}<span class="hint" style="padding:0">잔여</span>${minIn(b)}<span class="hint" style="padding:0">일 이상</span></span>`).join("")}<span class="hint" style="padding:0;flex-basis:100%">같은 날 출고하는 채널은 왼쪽부터 재고를 먼저 배정합니다 (한 묶음은 한 번만) · 「잔여 N일 이상」 = 출고일에 상미기한이 N일 이상 남은 묶음만 그 채널에 배정 (0 = 출고일까지 기한 내)</span></div>
+      <table class="aggT" id="finT" style="width:100%"><thead><tr><th class="l">품목 · 규격</th><th>출고지시</th><th>반영된 완제품 재고</th><th>출고 부족분</th><th>여유분</th><th>이미 생산</th><th>기존 수량<span class="aggMut">출고지시 + 여유분${on ? "" : " · 현재 적용"}</span></th><th>재고 반영 ${on ? "수량" : "예상 수량"}<span class="aggMut">출고 부족분 + 여유분${on ? " · 현재 적용" : ""}</span></th><th>작업지시 수량</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="c hint" style="padding:18px">${md(d)} 집계가 없습니다</td></tr>`}
+      ${R.length ? `<tr id="finTot" style="font-weight:800;border-top:2px solid var(--line)"><td class="l">합계 · ${R.length}품목</td><td>${fmt(sum("tally"))}</td><td>${fmt(sum("use"))}</td><td>${fmt(sum("short"))}</td><td>${fmt(sum("extra"))}</td><td>${fmt(sum("made"))}</td><td>${fmt(sum("was"))}</td><td>${fmt(sum("est"))}</td><td>${fmt(sum("ord"))}</td></tr>` : ""}</tbody></table>
+      <div class="hint" style="padding:8px 0 0">품목을 선택하면 반영된 재고 묶음(제조일자 · 수량 · 배정 채널)이 표시됩니다 · 수량 단위: 개</div></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#finX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; const s = ov.querySelector("#finScroll"); if (s) s.scrollTop = sc;
+}
 function planCalc(p, day){
   const d = day || tallyDay(), want = swOn("buf") ? bufEA(p, d) : 0;      // ★ 2026-11-18 여유분 스위치가 꺼져 있으면 더하지 않는다
   const buf = want > 0 ? (bufCapMap(d)[p.id] ?? want) : 0;
@@ -17879,9 +18075,10 @@ function planCalc(p, day){
   const offT = (()=>{ const T = tallyByCh(p.id, d); return Object.keys(T).filter(swChOff).reduce((t,c)=>t+T[c],0); })();
   const offM = offT || !swOn("costco") || !swOn("kurly") ? DB.orders.filter(o=>o.work_date===d && o.product_id===p.id && o.status!=="폐기" && swChOff(o.channel)).reduce((t,o)=>t+Number(o.qty_done||0),0) : 0;
   const tally = tallyQty(p.id, undefined, d) - offT, made = madeQty(p.id, d) - offM;
-  const need = Math.max(0, tally - made), auto = autoEA(p, d);
-  const total = Math.max(0, tally + buf + auto - made), extra = total - need, b2 = Math.min(buf, extra);
-  return { need, buf: b2, auto: extra - b2, want, cut: want - b2, total, mode:"tally" };     // 이미 만든 수량이 주문을 넘으면 기본 여유 → 여유분 순으로 빠진다
+  const ded = Math.min(Math.max(0, tally), finUse(p.id, d));      // ★ 2026-12-08 완제품 재고 차감 — 꺼져 있으면 0
+  const need = Math.max(0, tally - ded - made), auto = autoEA(p, d);
+  const total = Math.max(0, tally - ded + buf + auto - made), extra = total - need, b2 = Math.min(buf, extra);
+  return { need, buf: b2, auto: extra - b2, want, cut: want - b2, total, mode:"tally", ded, tally0:tally, made0:made, buf0:buf, auto0:auto };     // 이미 만든 수량이 주문을 넘으면 기본 여유 → 여유분 순으로 빠진다
 }
 
 function loadNeed(){
@@ -24377,6 +24574,7 @@ async function makeOrders(){
     toast(`${res.duplicates.map(x=>`${x.product_name} ${x.existing}건`).join(" · ")} 이(가) ` +
           `오늘 이미 대기 중입니다 — 추가로 발행했습니다`);
   }
+  finSnapTake(d);      // ★ 2026-12-08 작업지시 생성 시점의 출고장 재고를 적어 둔다 — 목표 고정 · 비교용
   if (specAuto()) await sortOrdersBySpec(d, { silent:true });   // 1kg → 500g → 200g → 100g
   await syncMatTasks(rows, d);                 // 라벨 작업지시도 같이 만든다
   const mt = mtOf(d).filter(t=>t.status!=="작업완료");
@@ -31215,7 +31413,7 @@ async function editCloseItems(){
 function renderDashWO(){
   if (!$("dashWO")) return;
   const list = ordViewSort(ordsOf(today()));
-  if ($("dashCh")) $("dashCh").innerHTML = list.some(o=>o.status !== "폐기") ? chProdHTML(list.concat(costcoCarry(today())).filter(o=>o.status !== "폐기")) : "";   // ★ 2026-11-17 채널별 생산 (컬리 · 네이버 · 코스트코 · 기타)
+  if ($("dashCh")) $("dashCh").innerHTML = list.some(o=>o.status !== "폐기") ? chStageHTML(list.concat(costcoCarry(today())).filter(o=>o.status !== "폐기"), today()) : "";   // ★ 2026-11-17 채널별 생산 (컬리 · 네이버 · 코스트코 · 기타)
   tbl("dashWO", ["일련번호","품목","출고처","설비","계획","생산","진행","상태","담당"],
     list.map(o=>{ const p = prodById(o.product_id);
       return `<tr><td class="l">${o.serial||"—"}</td><td class="l"><b>${p?.name||""}</b></td>
