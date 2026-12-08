@@ -8803,6 +8803,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-08", "부자재 입고 — LOT 현황 창에서 행을 추가해 입고", "부자재 입고의 [입고]를 누르면 수량 창 · LOT 창이 차례로 뜨는 대신 LOT 현황 창이 열립니다 — 지금 LOT 목록(상태 · 입고 수량 · 사용 수량 · 잔량) 바로 아래의 「입고 등록」에서 LOT 번호 · 입고일 · 입고 수량을 한 행으로 입력하고 [입고 저장] · 여러 박스는 [＋ 행 추가]로 한꺼번에 저장합니다 · 합계와 입고 후 재고가 바로 표시됩니다 · [LOT 현황] 버튼으로 열어도 같은 입력 행이 있습니다 · LOT 이 불명확하면 비워 둘 수 있습니다(LOT 미등록 재고로 표시) · 라벨 · 스티커처럼 LOT 을 관리하지 않는 자재는 수량만 입력합니다"],
   ["2026-12-08", "출고지시서 자동 저장 — 가볍게 · 생산계획 저장을 기다리게 하지 않음", "생산계획에서 출고지시서를 올릴 때의 집계 자동 저장이 ① 누적된 자료 전체를 불러오지 않습니다 (그 날짜 · 차수가 이미 있는지만 한 줄 조회) ② 저장 뒤에도 전체를 다시 받지 않습니다 ③ 조회 8초 · 저장 20초 안에 응답이 없으면 「저장 실패」로 끝납니다 · 집계 저장은 생산계획 저장이 끝난 뒤 뒤에서 따로 진행되므로, 느리거나 실패해도 생산계획 저장과 작업지시 생성에는 영향이 없습니다"],
   ["2026-12-08", "출고지시서 — 생산계획에서 올리면 집계에도 자동 저장 · 저장 현황", "① 생산계획의 [집계] 업로드에 사용한 출고지시서 엑셀 파일이 생산 · 출고 집계에도 자동으로 저장됩니다 (집계 화면에서 다시 올릴 필요 없음) — 같은 날짜 · 차수는 기존 자료를 교체하며 두 번 집계되지 않습니다 · 결과는 「신규 저장 / 기존 자료 교체 / 저장 실패」로 표시되고, 실패하면 사유가 표시됩니다 · 날짜와 차수는 파일 이름(…_2026(11-02)-1차.xlsx)에서 읽으므로 파일로 올린 경우에만 저장됩니다 (붙여넣기는 저장되지 않음) · 저장은 관리자 · 현장 관리자 계정에서 가능합니다 ② 생산 · 출고 집계 화면의 출고지시서 영역에 [저장 현황] 버튼 — 월별 저장 기간 · 저장 일수 · 누락 날짜(평일) · 이전 기준(원두 외 품목 포함)으로 저장된 날짜 · 자동 저장 기록"],
   ["2026-12-07", "분쇄 일련번호 — 같은 품목의 여러 분쇄 줄에 한 번에 지정", "분쇄 일련번호 창에 「같은 품목의 다른 분쇄 줄에도 함께 지정」이 생겼습니다 — 같은 날 · 같은 품목(예: 200g)의 다른 분쇄도 줄을 선택하거나 [전체 선택]하면 수량이 합쳐지고, 지정한 일련번호가 줄마다 순서대로 기록됩니다 · 분쇄 완료된 줄은 표시되지 않습니다 · 선택하지 않으면 기존과 같이 그 줄만 지정됩니다"],
@@ -14449,7 +14450,10 @@ const matKindsUse = () => MAT_KINDS.filter(k=>!MAT_KINDS_OFF.includes(k) || DB.m
 const canMatIn = () => can("stock") || can("work");
 let MI_KIND = "";
 function miSetKind(k){ MI_KIND = k; renderMatIn(); }
-async function miIn(id){ if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); await (inLabel.__orig || inLabel)(id); renderMatIn(); }      // 기준정보 권한으로 잠긴 겉 함수가 아니라 원래 처리를 부른다 — 이 화면의 권한은 위에서 확인
+async function miIn(id){ if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
+  /* ★ 2026-12-08 [입고]도 LOT 현황 창에서 — 지금 LOT 목록을 보면서 LOT 번호 · 입고일 · 수량을 한 행으로 입력한다 */
+  if (matById(id)) { MI_NEW.mid = ""; miLotView(id); miNewDraw("first"); const b = $("miNewBox"); if (b) { try { b.scrollIntoView({ block:"nearest" }); } catch(_){} } return; }
+  await (inLabel.__orig || inLabel)(id); renderMatIn(); }      // 기준정보 권한으로 잠긴 겉 함수가 아니라 원래 처리를 부른다 — 이 화면의 권한은 위에서 확인
 async function miFix(id){ if (!canMatIn()) return toast("실사 보정은 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); await (fixLabel.__orig || fixLabel)(id); renderMatIn(); }
 /* ★ 2026-12-01 부자재 입고 — 행 추가 · 봉투 LOT 등록 · 중복은 한 줄로 (Lee "행 추가 기능 및 봉투 lot 번호 기재 기능 추가 · 중복되는거 모아버리기")
    · [＋ 행 추가] = 종류 · 이름 · 1묶음 수량만 묻고 자재를 만든다 (이미 있는 이름이면 만들지 않고 그 줄을 알려 준다) — 서버 110_material_add_floor.sql
@@ -14986,9 +14990,50 @@ function miLotView(ids){
         <div><div class="aggMut">LOT 미등록 재고</div><div class="aggKv" style="font-size:24px;${noLot > 0 ? "color:var(--warn,#b45309)" : ""}">${f(noLot)}<small> ${u}</small></div><div class="aggMut">${noLot > 0 ? "[LOT 등록] 후 이 목록에 표시됩니다" : "전량 LOT 등록 완료"}</div></div></div>
       <table class="aggT" id="miLotTbl"><thead><tr><th class="c">상태</th><th class="l">LOT</th><th class="c">입고일</th><th>입고 수량</th><th>사용 수량</th><th>잔량</th><th>사용 예정</th><th class="l">${canAct ? "처리" : ""}</th></tr></thead>
         <tbody>${live.length ? live.map(row).join("") : `<tr><td colspan="8" class="c hint" style="padding:16px">잔여 LOT 이 없습니다${st > 0 ? " — 재고는 있으나 LOT 이 등록되지 않았습니다" : ""}</td></tr>`}${done.length ? `<tr><td colspan="8" class="l" style="padding:10px 8px 4px;font-weight:800;font-size:12.5px">소진 LOT (최근 ${done.length}건)</td></tr>` + done.map(row).join("") : ""}</tbody></table>
+      ${canAct ? `<div id="miNewBox" data-mid="${M.id}" style="margin-top:12px;border:1px solid var(--line-2);border-radius:12px;padding:10px 12px"></div>` : ""}
       <div class="hint" style="padding:10px 0 0">잔량 = 입고 수량 − 사용 수량 · 작업지시에 LOT 을 지정한 사용분은 해당 LOT 에서, 지정하지 않은 사용분은 선입선출로 차감합니다 (현장 작업의 LOT 변경 창과 동일한 기준) · 사용 예정 = 미완료 지시에 지정된 수량 · 실사 보정으로 재고 수량을 변경하면 잔량도 함께 조정됩니다<br><b>사용 지정</b> = 이 LOT 을 우선 사용합니다 (생산 카드의 봉투 LOT 에도 반영) · <b>보류</b> = 일시적으로 사용을 중지합니다 — 다음 LOT 이 사용 중으로 전환됩니다 · <b>소진 처리</b> = 실제로 전량 사용한 LOT 의 잔량을 0 으로 정리합니다 (재고 수량 변동 없음) · <b>로스 처리</b> = 잔량을 폐기합니다 — 재고 수량에서도 차감됩니다</div></div></div>`;
   document.body.appendChild(ov); ov.querySelector("#miLotX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
   const esc = e => { if (e.key === "Escape") { ov.remove(); document.removeEventListener("keydown", esc); } }; document.addEventListener("keydown", esc);
+  if (canAct) { if (MI_NEW.mid !== M.id) { MI_NEW.mid = M.id; MI_NEW.rows = [miNewRow()]; } miNewDraw(); }
+}
+/* ══ ★ 2026-12-08 LOT 현황 창에서 행을 추가해 입고 (Lee "해당 화면에 행 추가해서 입고 … 랏 번호도 따로 입력해야하고 한 눈에 안 보이는 경우가 많아")
+   전에는 [입고] → 수량 창 → LOT 창 → 확인 창을 차례로 거쳤다 → LOT 목록 바로 아래에서 LOT 번호 · 입고일 · 입고 수량을 한 행으로 입력하고, 여러 박스는 [행 추가]로 한꺼번에 저장한다 */
+const MI_NEW = { mid:"", rows:[], busy:false };
+const miNewRow = () => ({ lot:"", date:today(), qty:"" });
+function miNewDraw(focus){
+  const box = $("miNewBox"); if (!box) return; const M = matById(MI_NEW.mid); if (!M) return; const u = unitOf(M), hasLot = matHasLot(M), pk = Math.max(1, Math.round(Number(M.pack_qty) || 1));
+  const tot = MI_NEW.rows.reduce((t, r)=>t + (Math.round(numOf(r.qty)) > 0 ? Math.round(numOf(r.qty)) : 0), 0), n = MI_NEW.rows.filter(r=>Math.round(numOf(r.qty)) > 0).length;
+  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>입고 등록</b><span class="hint" style="padding:0">${hasLot ? "박스 · 봉투에 인쇄된 LOT 번호와 수량을 행마다 입력하십시오 — LOT 이 불명확하면 비워 둘 수 있습니다" : "이 자재는 LOT 을 관리하지 않습니다 — 수량만 입력하십시오"}${pk > 1 ? ` · 1묶음 ${fmt(pk)}${u}` : ""}</span></div>
+    <table style="width:100%" id="miNewTbl"><thead><tr>${hasLot ? `<th class="l">LOT 번호</th>` : ""}<th class="l" style="width:170px">입고일</th><th class="l" style="width:170px">입고 수량 (${u})</th><th style="width:60px"></th></tr></thead><tbody>
+    ${MI_NEW.rows.map((r, i)=>`<tr data-i="${i}">${hasLot ? `<td><input type="text" class="miNewLot" value="${xh(r.lot)}" placeholder="예: B270" style="width:100%;height:40px;font-size:15px;font-weight:800" autocomplete="off"></td>` : ""}
+      <td><input type="date" class="miNewDate" value="${xh(r.date)}" style="width:100%;height:40px"></td><td><input type="number" class="num miNewQty" value="${xh(r.qty)}" placeholder="수량" min="0" inputmode="numeric" style="width:100%;height:40px;font-size:15px;font-weight:800"></td>
+      <td class="c">${MI_NEW.rows.length > 1 ? `<button class="btn miNewDel" style="height:34px;padding:0 10px" title="이 행 삭제">×</button>` : ""}</td></tr>`).join("")}</tbody></table>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="miNewAdd" style="height:38px">＋ 행 추가</button><span style="flex:1"></span>
+      <b id="miNewTot">${n ? `${n}행 · 합계 ${fmt(tot)}${u} → 입고 후 재고 ${fmt(Math.round((Number(M.stock) || 0) + tot))}${u}` : ""}</b><button class="btn primary" id="miNewSave" style="height:42px;min-width:120px;font-size:15px" ${n && !MI_NEW.busy ? "" : "disabled"}>${MI_NEW.busy ? "저장 중…" : "입고 저장"}</button></div>`;
+  box.querySelectorAll("tbody tr").forEach(tr=>{ const r = MI_NEW.rows[Number(tr.dataset.i)], sync = () => { const L = tr.querySelector(".miNewLot"), D = tr.querySelector(".miNewDate"), Q = tr.querySelector(".miNewQty"); if (L) r.lot = L.value; r.date = D.value || today(); r.qty = Q.value;
+      const t2 = MI_NEW.rows.reduce((t, x)=>t + (Math.round(numOf(x.qty)) > 0 ? Math.round(numOf(x.qty)) : 0), 0), n2 = MI_NEW.rows.filter(x=>Math.round(numOf(x.qty)) > 0).length;
+      $("miNewTot").textContent = n2 ? `${n2}행 · 합계 ${fmt(t2)}${u} → 입고 후 재고 ${fmt(Math.round((Number(M.stock) || 0) + t2))}${u}` : ""; $("miNewSave").disabled = !n2 || MI_NEW.busy; };
+    tr.querySelectorAll("input").forEach(el=>{ el.oninput = sync; el.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (el.classList.contains("miNewQty")) $("miNewSave").click(); else (tr.querySelector(".miNewQty") || el).focus(); } }; });
+    const X = tr.querySelector(".miNewDel"); if (X) X.onclick = () => { MI_NEW.rows.splice(Number(tr.dataset.i), 1); miNewDraw(); }; });
+  $("miNewAdd").onclick = () => { MI_NEW.rows.push(miNewRow()); miNewDraw("last"); };
+  $("miNewSave").onclick = () => miNewSave();
+  if (focus) { const trs = box.querySelectorAll("tbody tr"), tr = trs[focus === "last" ? trs.length - 1 : 0], el = tr && (tr.querySelector(".miNewLot") || tr.querySelector(".miNewQty")); if (el) { try { el.focus(); } catch(_){} } }
+}
+async function miNewSave(){
+  const M = matById(MI_NEW.mid); if (!M || MI_NEW.busy) return; if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
+  const u = unitOf(M), hasLot = matHasLot(M), rows = MI_NEW.rows.map(r=>({ lot:hasLot ? String(r.lot || "").trim() : "", date:/^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : today(), qty:Math.round(numOf(r.qty)) })).filter(r=>r.qty > 0);
+  if (!rows.length) return toast("입고 수량을 입력하십시오"); if (rows.some(r=>r.date > today())) return toast("입고일이 오늘보다 뒤입니다 — 날짜를 확인하십시오");
+  if (!(await requireUser({ ask:"부자재 입고" }))) return;
+  const tot = rows.reduce((t, r)=>t + r.qty, 0), dupL = hasLot ? rows.filter(r=>r.lot && lotLedger(M).some(l=>l.lot === r.lot && l.left > 0)).map(r=>r.lot) : [];
+  if (!(await ask(`${M.name}\n\n${rows.map(r=>`· ${hasLot ? (r.lot ? `LOT ${r.lot}` : "LOT 없음") + " · " : ""}${r.date.slice(5)} · ${fmt(r.qty)}${u}`).join("\n")}\n\n합계 ${fmt(tot)}${u} · 재고 ${fmt(M.stock)} → ${fmt(Math.round((Number(M.stock) || 0) + tot))}${u}${dupL.length ? `\n\n이미 잔량이 있는 LOT 번호입니다: ${[...new Set(dupL)].join(" · ")} — 같은 번호로 한 행이 더 등록됩니다` : ""}\n\n저장하시겠습니까?`, { title:"입고 저장", yes:"저장" }))) return;
+  MI_NEW.busy = true; miNewDraw(); let done = 0; const fail = [];
+  for (const r of rows) { let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${fmt(r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}` }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
+    if (res && res.ok) { done++; if (r.lot) { const all = matLots(), list = [...(all[M.id] || [])]; list.push({ lot:r.lot, qty:r.qty, date:r.date, at:nowISO(), by:CURRENT_USER || "" }); all[M.id] = list.slice(-60); SETTINGS[MAT_LOT_KEY] = all; const sv = await saveSetting(MAT_LOT_KEY, all); if (sv && sv.ok === false) fail.push(`LOT ${r.lot} — 재고는 입고되었지만 LOT 기록을 저장하지 못했습니다 (${sv.message || "서버"})`); logAudit("부자재 LOT 입고", M.name, `LOT ${r.lot} · ${fmt(r.qty)}${u} · ${r.date}`); } }
+    else fail.push(`${r.lot ? `LOT ${r.lot}` : "LOT 없음"} ${fmt(r.qty)}${u} — ${res?.message || "입고하지 못했습니다"}`); }
+  MI_NEW.busy = false; MI_NEW.rows = [miNewRow()]; try { renderMatIn(); } catch(e){ errQuiet(e); } try { renderWork(); } catch(_){}
+  if ($("miLotDlg")) miLotView(M.id);
+  if (fail.length) await ask(`${done}행을 입고했고, 아래는 확인이 필요합니다.\n\n${fail.join("\n")}`, { title:"입고 — 확인 필요", yes:"확인", only:true });
+  else toast(`${M.name} — ${done}행 · ${fmt(tot)}${u} 입고 → 재고 ${fmt(matById(M.id)?.stock)}${u}`);
 }
 /* ★ 2026-12-07 LOT 보기 창에서 — 사용 중으로 · 보류 · 보류 풀기 · 다 씀 · 로스 (Lee "사용 중인 랏 번호 넣어주고 … 잠시 보류 … 다 사용하고 로스처리도")
    조작할 때마다 그 순간의 LOT 별 사용량을 적어 둔다(lotSnap) — 그래야 지난 사용이 다른 LOT 로 옮겨 가지 않는다 */
