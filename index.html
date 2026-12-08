@@ -8803,6 +8803,8 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-08", "출고지시서 자동 저장 — 가볍게 · 생산계획 저장을 기다리게 하지 않음", "생산계획에서 출고지시서를 올릴 때의 집계 자동 저장이 ① 누적된 자료 전체를 불러오지 않습니다 (그 날짜 · 차수가 이미 있는지만 한 줄 조회) ② 저장 뒤에도 전체를 다시 받지 않습니다 ③ 조회 8초 · 저장 20초 안에 응답이 없으면 「저장 실패」로 끝납니다 · 집계 저장은 생산계획 저장이 끝난 뒤 뒤에서 따로 진행되므로, 느리거나 실패해도 생산계획 저장과 작업지시 생성에는 영향이 없습니다"],
+  ["2026-12-08", "출고지시서 — 생산계획에서 올리면 집계에도 자동 저장 · 저장 현황", "① 생산계획의 [집계] 업로드에 사용한 출고지시서 엑셀 파일이 생산 · 출고 집계에도 자동으로 저장됩니다 (집계 화면에서 다시 올릴 필요 없음) — 같은 날짜 · 차수는 기존 자료를 교체하며 두 번 집계되지 않습니다 · 결과는 「신규 저장 / 기존 자료 교체 / 저장 실패」로 표시되고, 실패하면 사유가 표시됩니다 · 날짜와 차수는 파일 이름(…_2026(11-02)-1차.xlsx)에서 읽으므로 파일로 올린 경우에만 저장됩니다 (붙여넣기는 저장되지 않음) · 저장은 관리자 · 현장 관리자 계정에서 가능합니다 ② 생산 · 출고 집계 화면의 출고지시서 영역에 [저장 현황] 버튼 — 월별 저장 기간 · 저장 일수 · 누락 날짜(평일) · 이전 기준(원두 외 품목 포함)으로 저장된 날짜 · 자동 저장 기록"],
   ["2026-12-07", "분쇄 일련번호 — 같은 품목의 여러 분쇄 줄에 한 번에 지정", "분쇄 일련번호 창에 「같은 품목의 다른 분쇄 줄에도 함께 지정」이 생겼습니다 — 같은 날 · 같은 품목(예: 200g)의 다른 분쇄도 줄을 선택하거나 [전체 선택]하면 수량이 합쳐지고, 지정한 일련번호가 줄마다 순서대로 기록됩니다 · 분쇄 완료된 줄은 표시되지 않습니다 · 선택하지 않으면 기존과 같이 그 줄만 지정됩니다"],
   ["2026-12-07", "현장에서 누르는 횟수 줄이기 — 잔량 확인은 그날 한 번 · 설비는 카드에서 · 합치기 확인은 창 안에서", "① 잔량 처리 창은 같은 배치에 대해 그날 한 번만 표시됩니다 — [잔량 보관]을 선택하면 그날은 다시 묻지 않고, 작업 카드에 「보관 중 · ○○○○ 배치 ○kg」과 [잔량 인수 · 처리] 버튼이 표시됩니다 (버튼을 누르면 처리 창이 열려 인수 · 합치기 후 시작) · 보관한 뒤 그 배치로 다시 생산해 새로 생긴 잔량은 같은 날이어도 다음 작업 시작 때 한 번 확인합니다 ② 배치 합치기의 최종 확인은 처리 창 안에서 [합치기 확정]으로 마칩니다 (별도 확인 창 없음) ③ 설비 선택은 [생산 시작] 때 묻지 않습니다 — 해당하는 카드에 지정 설비와 [설비 변경 → 수동/리팩] 버튼만 표시되고, 변경하지 않으면 지정 설비로 진행합니다 ④ 포장 설비 지정 기준은 기본이 꺼짐입니다 — 작업지시 화면의 [설비 지정 기준: 꺼짐] 버튼으로 켜면 그때부터 새로 만드는 지시에 적용됩니다"],
   ["2026-12-07", "포장 설비 지정 기준", "생산계획에서 작업지시를 만들 때 설비가 아래 기준으로 지정됩니다 (새로 만드는 지시부터) — ① 100g 은 모두 수동 ② 에스쇼콜라 사업자 전용 1kg(이카 전용 품목)은 이카 ③ 분쇄 제품은 수동 ④ 코스트코 전용 원두는 리팩 ⑤ 디카페인 1kg 은 리팩 · 200g · 500g 은 수동 ⑥ 컬리 블렌드는 리팩(50개 미만이면 수동) ⑦ 도모헌은 수동 ⑧ 블렌드 4종(에스쇼콜라 · 프루티봉봉 · 부산 · 므쵸베리)은 리팩 ⑨ 싱글 · 하바나는 수동 · 수동은 「수동 2구」로 지정 · 선택이 필요한 지시는 카드에 「설비 선택 필요」와 [수동] / [리팩] 버튼이 표시됩니다 — 블렌드 4종의 같은 원두 · 같은 규격 합계가 50개 이하일 때, 싱글 · 하바나의 같은 원두에 일련번호가 2개 이상일 때, 디카페인 200g · 500g 합계가 50개를 넘을 때 · 선택하지 않고 [생산 시작]을 누르면 그때 묻습니다 · 다른 설비로 변경하는 것은 생산계획 · 작업지시 권한이 필요합니다 · 생산계획에서 배분을 직접 수정한 품목은 그대로입니다"],
@@ -14617,6 +14619,69 @@ async function sheetUpload(filesIn){
   if (sb) await loadSheet(); AGG.sm = ""; renderAgg();
   if (fail.length) ask(`${done}개를 올렸고 ${fail.length}개는 올리지 못했습니다.\n\n${fail.slice(0, 8).join("\n")}`, { title:"출고지시서 올리기", only:true }); else toast(`출고지시서 ${done}개를 저장했습니다 — 서버에 남아 다음에도 표시됩니다`);
 }
+/* ══ ★ 2026-12-08 생산계획에서 올린 출고지시서를 집계에도 자동 저장 (Lee "한 번 올리면 집계에도 자동으로 누적 · 신규 저장 / 기존 자료 교체 / 저장 실패로 구분")
+   생산계획의 [집계] 업로드에 쓴 엑셀 파일의 「마스터파일」 시트를 그대로 집계 저장소(ship_sheet)에도 넣는다 — 같은 날짜 · 차수는 교체(두 번 세지 않음)
+   날짜 · 차수는 파일 이름에서 읽는다 (…_2026(11-02)-1차.xlsx) · 붙여넣기(파일 없음)는 저장하지 않는다 */
+let P_FILE = { name:"", grid:null };
+const sheetWithin = (pr, ms, what) => Promise.race([Promise.resolve(pr), new Promise((_, rej)=>setTimeout(()=>rej(new Error(what + " 응답이 " + (ms / 1000) + "초 안에 오지 않았습니다")), ms))]);
+const SHEET_AUTO_KEY = "momos.sheet.auto";
+const sheetAutoLog = () => { try { const v = JSON.parse(localStorage.getItem(SHEET_AUTO_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch(_){ return []; } };
+const SHEET_ST = { "new":["신규 저장", "ok"], replace:["기존 자료 교체", ""], fail:["저장 실패", "bad"], skip:["저장 안 함", "warn"] };
+function sheetAutoGrab(){ const x = P_FILE; P_FILE = { name:"", grid:null }; return x && x.name ? x : null; }
+async function sheetAutoSave(x){
+  if (!x) return null; const R = { at:nowISO(), file:x.name, date:"", round:0, status:"fail", msg:"", kg:0, by:CURRENT_USER || "" }, fail = m => { R.status = "fail"; R.msg = m; };
+  try {
+    if (!x.grid) { R.status = "skip"; R.msg = "「마스터파일」 시트가 없는 파일입니다"; }
+    else { const key = sheetFileKey(x.name);
+      if (!key) fail("파일 이름에서 날짜 · 차수를 읽지 못했습니다 (예: …_2026(11-02)-1차.xlsx)");
+      else { R.date = key.date; R.round = key.round;
+        if (!(isManager() || ROLE === "lead")) fail("출고지시서 저장은 관리자 · 현장 관리자 계정에서 가능합니다");
+        else { /* ★ 2026-12-08 가볍게 — 누적 자료 전체를 불러오지 않는다: 그 날짜 · 차수가 이미 있는지만 한 줄 조회하고, 저장 뒤에도 전체를 다시 받지 않는다 (집계 화면을 열 때 받는다) */
+          const P = sheetParse(x.grid);
+          if (!P || !P.rows.length) fail("원두(CFE) 행을 찾지 못했습니다");
+          else { let had = false;
+            if (sb && SHEET_OK !== true) { const q = await sheetWithin(sb.from(tb("ship_sheet")).select("id").eq("ship_date", key.date).eq("round", key.round).limit(1), 8000, "출고지시서 조회"); if (q.error) { if (/does not exist|schema cache|PGRST205|42P01/i.test(String(q.error.message || q.error.code || ""))) throw new Error("집계 저장 표가 없습니다 — Supabase 에서 115_ship_sheet.sql 실행이 필요합니다"); throw q.error; } had = !!(q.data && q.data.length); }
+            else had = sheetAll().some(r=>r.ship_date === key.date && Number(r.round) === key.round);
+            const r = await sheetWithin(mesSheetUpload({ ...key, file:x.name, rows:P.rows }), 20000, "출고지시서 집계 저장");
+            if (r && r.ok) { R.status = had ? "replace" : "new"; R.kg = Math.round(P.rows.reduce((t, q)=>t + (Number(q.kg) || 0), 0));
+              if (sb && SHEET_OK === true) { const same = v => v.ship_date === key.date && Number(v.round) === key.round, add = P.rows.map(v=>({ ...v, id:uid(), ship_date:key.date, round:key.round, file_name:x.name, by_name:CURRENT_USER || "", at:nowISO() }));
+                SHEET = SHEET.filter(v=>!same(v)).concat(add); SHEET_M = SHEET_M.filter(v=>!same(v)).concat(add.map(v=>({ ship_date:v.ship_date, round:v.round, platform:v.platform, orders:v.orders, qty:v.qty, bean_qty:v.bean_qty, kg:v.kg, by_name:v.by_name, at:v.at }))); } }
+            else fail((r && r.message) || "서버가 저장을 거절했습니다"); } } } }
+  } catch(e){ errQuiet(e); fail(String(e && e.message || e).slice(0, 80)); }
+  try { localStorage.setItem(SHEET_AUTO_KEY, JSON.stringify([R, ...sheetAutoLog()].slice(0, 20))); } catch(_){}
+  const lab = SHEET_ST[R.status][0], what = R.date ? `${R.date.slice(5).replace("-", "/")} ${R.round}차` : x.name;
+  try { logAudit("출고지시서 집계 저장", what, `${lab}${R.kg ? ` · 원두 ${fmt(R.kg)}kg` : ""}${R.msg ? ` · ${R.msg}` : ""}`); } catch(_){}
+  try { if (curScreen() === "agg") renderAgg(); } catch(_){}
+  if (R.status === "fail") ask(`생산계획에는 반영되었지만, 생산 · 출고 집계에는 저장하지 못했습니다.\n\n파일: ${x.name}\n사유: ${R.msg}\n\n생산 · 출고 집계 화면의 [출고지시서 올리기]로 다시 올릴 수 있습니다.`, { title:"출고지시서 집계 저장 실패", yes:"확인", only:true });
+  else setTimeout(()=>toast(R.status === "skip" ? `집계 저장 안 함 — ${R.msg}` : `집계 저장: ${lab} — ${what} · 원두 ${fmt(R.kg)}kg`), 1500);
+  return R;
+}
+/* 저장 현황 — 월별 저장 기간 · 누락 날짜(평일) · 이전 기준으로 저장된 날짜 */
+function sheetStatusData(){
+  const by = new Map(); sheetAll().forEach(r=>{ const d = String(r.ship_date); let o = by.get(d); if (!o) by.set(d, o = { d, rounds:new Set(), kg:0, old:false, at:"" });
+    o.rounds.add(Number(r.round) || 1); o.kg += Number(r.kg) || 0; if (Math.round(Number(r.qty) || 0) !== Math.round(Number(r.bean_qty) || 0)) o.old = true; if (String(r.at || "") > o.at) o.at = String(r.at || ""); });
+  const days = [...by.values()].sort((a, b)=>a.d.localeCompare(b.d)); if (!days.length) return { days, months:[] };
+  const first = days[0].d, T = today(), end = T > days[days.length - 1].d ? addDaysStr(T, -1) : days[days.length - 1].d, months = new Map();
+  const M = k => { let m = months.get(k); if (!m) months.set(k, m = { ym:k, days:[], miss:[], old:[], one:[] }); return m; };
+  days.forEach(x=>{ const m = M(x.d.slice(0, 7)); m.days.push(x); if (x.old) m.old.push(x.d); if (x.rounds.size === 1) m.one.push(x.d); });
+  for (let d = first; d <= end; d = addDaysStr(d, 1)) { if (by.has(d)) continue; const wd = new Date(d + "T00:00:00").getDay(); if (wd === 0 || wd === 6 || RP_HOL.includes(d.slice(5))) continue; M(d.slice(0, 7)).miss.push(d); }
+  return { days, first, end, months:[...months.values()].sort((a, b)=>a.ym.localeCompare(b.ym)) };
+}
+function sheetStatus(){
+  let ov = $("shStDlg"); if (ov) ov.remove(); const S = sheetStatusData(), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, log = sheetAutoLog();
+  const list = (a, cls) => a.length ? a.map(d=>`<span class="tag ${cls}" style="font-size:11.5px;margin:1px">${md(d)}</span>`).join("") : `<span class="hint" style="padding:0">없음</span>`;
+  ov = document.createElement("div"); ov.id = "shStDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">출고지시서 저장 현황</div><span class="hint" style="padding:0">${S.days.length ? `${S.first} ~ ${S.days[S.days.length - 1].d} · 출고일 ${S.days.length}일 저장` : "저장된 자료가 없습니다"}</span><span style="flex:1"></span><button class="btn primary" id="shStX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 18px;flex:1">
+      <table class="aggT" id="shStT" style="width:100%"><thead><tr><th class="l" style="width:78px">월</th><th class="l" style="width:120px">저장 기간</th><th style="width:74px">저장 일수</th><th class="l">누락 날짜 (평일 · 공휴일 제외)</th><th class="l" style="width:24%">이전 기준으로 저장됨</th></tr></thead><tbody>
+      ${S.months.map(m=>`<tr data-ym="${m.ym}"><td class="l"><b>${m.ym}</b></td><td class="l">${m.days.length ? `${md(m.days[0].d)} ~ ${md(m.days[m.days.length - 1].d)}` : "—"}</td><td><b>${m.days.length}일</b></td><td class="l" style="white-space:normal">${list(m.miss, "warn")}</td><td class="l" style="white-space:normal">${list(m.old, "bad")}</td></tr>`).join("") || `<tr><td colspan="5" class="c hint" style="padding:16px">저장된 자료가 없습니다 — 생산계획에서 출고지시서 파일을 올리거나, 집계 화면의 [출고지시서 올리기]를 사용하십시오</td></tr>`}</tbody></table>
+      <div class="hint" style="padding:8px 0 0;line-height:1.7">· <b>누락 날짜</b>: 첫 저장일부터 어제까지의 월 ~ 금 가운데 자료가 없는 날입니다 (토 · 일 · 공휴일 제외). 실제로 출고가 없던 날도 포함될 수 있습니다.<br>
+        · <b>이전 기준</b>: 원두 외 품목(캡슐 · 드립백 등)이 함께 집계된 자료입니다 — 12/3 이전 방식이므로 그 날짜의 파일을 다시 올리면 새 기준(원두만 · [B] 상품은 B2B)으로 교체됩니다. 원두만 있던 날은 이 표시로 구분되지 않습니다.</div>
+      ${log.length ? `<div class="aggSub" style="margin-top:14px">이 기기에서 자동 저장한 기록 (최근 ${log.length}건)</div><table class="aggT" id="shStLog" style="width:100%"><thead><tr><th class="l" style="width:128px">저장 일시</th><th class="l" style="width:92px">출고일 · 차수</th><th class="l" style="width:110px">결과</th><th class="l">파일 · 사유</th></tr></thead><tbody>
+        ${log.map(r=>`<tr><td class="l">${dtFull(r.at)}</td><td class="l">${r.date ? `${md(r.date)} ${r.round}차` : "—"}</td><td class="l"><span class="tag ${SHEET_ST[r.status] ? SHEET_ST[r.status][1] : ""}">${SHEET_ST[r.status] ? SHEET_ST[r.status][0] : xh(r.status)}</span>${r.kg ? ` ${fmt(r.kg)}kg` : ""}</td><td class="l" style="white-space:normal;font-size:12.5px">${xh(r.file || "")}${r.msg ? `<br><span style="color:var(--bad)">${xh(r.msg)}</span>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}</div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#shStX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
+}
 async function sheetDelDate(date){ if (!(isManager() || ROLE === "lead")) return;
   if (!await ask(`${date} 출고지시서 자료(1차 · 2차)를 삭제합니다.\n\n앱의 생산 · 출고 기록은 변경되지 않습니다. 파일을 다시 올리면 다시 생깁니다.`, { title:"출고지시서 자료 삭제", yes:"삭제" })) return;
   const r = await mesSheetDelete(date, null); if (r && r.ok) { if (sb) await loadSheet(); renderAgg(); toast(`${date} 자료를 삭제했습니다`); } }
@@ -14653,7 +14718,7 @@ function openSheetPl(pl){
 function sheetPanelHTML(B){
   const adm = isManager() || ROLE === "lead", U = AGG.unit === "kg" ? "kg" : "개";
   const upBtn = adm ? `<button class="btn primary" id="aggUpBtn" style="height:32px" onclick="sheetUpload()">출고지시서 올리기</button><input type="file" id="aggFile" accept=".xlsx,.xls" multiple style="display:none">` : "";
-  const head = extra => `<div class="panel" id="aggSheet" style="margin:0 0 14px"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">판매 플랫폼별 출고량 <span class="hint" style="padding:0;font-weight:500">출고지시서(마스터파일) 기준 · 앱의 출고 기록과는 따로</span><span style="flex:1"></span>${extra || ""}${upBtn}</div><div class="panel-b">`;
+  const head = extra => `<div class="panel" id="aggSheet" style="margin:0 0 14px"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">판매 플랫폼별 출고량 <span class="hint" style="padding:0;font-weight:500">출고지시서(마스터파일) 기준 · 앱의 출고 기록과는 따로</span><span style="flex:1"></span>${extra || ""}<button class="btn" id="aggShStBtn" style="height:32px" onclick="sheetStatus()" title="월별 저장 기간 · 누락 날짜 · 이전 기준으로 저장된 날짜">저장 현황</button>${upBtn}</div><div class="panel-b">`;
   if (SHEET_OK === "missing") return head() + `<div class="hint" style="padding:10px 0">출고지시서 자료를 넣을 표가 아직 없습니다 — Supabase 에서 <b>115_ship_sheet.sql</b> 을 한 번 실행하면 [출고지시서 올리기]를 사용할 수 있습니다</div></div></div>`;
   if (SHEET_OK == null || SHEET_OK === "loading") return head() + `<div class="hint" style="padding:10px 0">출고지시서 자료를 불러오는 중…</div></div></div>`;
   const ALLR = sheetAll(), SRC = B ? SHEET : ALLR;            // 전체 원두 = 전체 기간 자료 · 원두를 골랐을 때 = 원두별 자료가 있는 최근 400일
@@ -14676,7 +14741,7 @@ function sheetPanelHTML(B){
   const mmx = Math.max(1e-9, ...months.flatMap(m=>plsA.map(p=>(byM[m] || {})[p] || 0))), mRow = (m, lab) => { const o = byM[m] || {}, t = plsA.reduce((a, p)=>a + (o[p] || 0), 0), n = (dM[m] || new Set()).size, has = !!byM[m];
     return `<tr data-m="${m}" class="${AGG.sm === m ? "aggOn" : ""}" style="cursor:pointer" onclick="aggSet({sm:AGG.sm==='${m}'?'':'${m}'})"><td class="l"><b>${lab}</b></td><td class="c">${has ? n + "일" : "—"}</td>${plsA.map(p=>has ? `<td style="background:rgba(59,100,235,${Math.round(Math.min(.5, (o[p] || 0) / mmx * .5) * 100) / 100})">${aggF1(o[p] || 0)}</td>` : `<td class="aggMut" style="display:table-cell">—</td>`).join("")}<td><b>${has ? aggF1(t) : "—"}</b></td><td>${has && n ? aggF1(t / n) : "—"}</td></tr>`; };
   const lastUp = ALLR.reduce((a, x)=>!a || String(x.at || "") > String(a.at || "") ? x : a, null), dAll = [...new Set(ALLR.map(x=>String(x.ship_date)))].sort();
-  const saved = `<div class="hint" id="aggShSaved" style="padding:0 0 10px"><span class="tag ok">저장됨</span> 올린 출고지시서는 서버에 계속 남습니다 — 다른 기기 · 다음 날에도 그대로 보입니다 · 지금 저장된 자료 <b>${months.length}개월 · 출고일 ${dAll.length}일</b> (${dAll[0]} ~ ${dAll[dAll.length - 1]})${lastUp && lastUp.at ? ` · 마지막으로 올린 때 ${dtFull(lastUp.at)}${lastUp.by_name ? ` (${xh(lastUp.by_name)})` : ""}` : ""}</div>`;
+  const saved = `<div class="hint" id="aggShSaved" style="padding:0 0 10px"><span class="tag ok">저장됨</span> 올린 출고지시서는 서버에 계속 남습니다 — 다른 기기 · 다음 날에도 그대로 보입니다 · 지금 저장된 자료 <b>${months.length}개월 · 출고일 ${dAll.length}일</b> (${dAll[0]} ~ ${dAll[dAll.length - 1]})${lastUp && lastUp.at ? ` · 마지막으로 올린 때 ${dtFull(lastUp.at)}${lastUp.by_name ? ` (${xh(lastUp.by_name)})` : ""}` : ""} · 생산계획에서 올린 출고지시서 파일도 자동으로 저장됩니다${(()=>{ const l = sheetAutoLog()[0]; return l ? ` · 최근 자동 저장 <span class="tag ${SHEET_ST[l.status] ? SHEET_ST[l.status][1] : ""}">${SHEET_ST[l.status] ? SHEET_ST[l.status][0] : ""}</span> ${l.date ? `${l.date.slice(5).replace("-", "/")} ${l.round}차` : xh(l.file || "")}` : ""; })()}</div>`;
   const monthT = `<div class="aggSub">월별 합계 (${U}) <span class="hint" style="padding:0;font-weight:500">${B ? xh(B) + " · " : ""}행을 누르면 아래가 그 달만 표시됩니다 (다시 누르면 전체 기간)${B ? " · 원두별 자료는 최근 400일분만 불러옵니다" : ""}</span></div>
     <div style="overflow-x:auto;margin-bottom:14px"><table class="aggT aggHm" id="aggShM"><thead><tr><th class="l">월</th><th class="c">출고일</th>${plsA.map(p=>`<th>${xh(p)}</th>`).join("")}<th>합계</th><th>하루 평균</th></tr></thead><tbody>${months.slice().reverse().map(m=>mRow(m, `${m.slice(0, 4)}년 ${+m.slice(5)}월`)).join("")}</tbody></table></div>`;
   const dl = dAll, pmx = Math.max(1e-9, ...pls.map(q=>totP[q] || 0)), ordT = pls.reduce((t, p)=>t + (SHEET_MANUAL.includes(p) ? 0 : ordP[p] || 0), 0);
@@ -22598,7 +22663,7 @@ function openPaste(mode){
   $("pHelp").textContent = (mode==="tally" ? `[${tallyDay()} · ${tallyRound}] 에 누적됩니다 — ` : "") + (HELP[mode]||"");
   $("pText").focus();
 }
-function closePaste(){ $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
+function closePaste(){ P_FILE = { name:"", grid:null }; $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
   $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML=""; }
 /* ══ 엑셀 파일의 시트 고르기 (★ 2026-11-08) ══
    플토 출고지시서 파일처럼 시트가 여러 장이면 — 모드에 맞는 시트를 먼저 고른다.
@@ -22668,6 +22733,7 @@ $("pFile").addEventListener("change", async e=>{
       if (!window.XLSX) await new Promise((res,rej)=>{ const s=document.createElement("script");
         s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
       const wb = XLSX.read(await f.arrayBuffer(), { cellDates:true });
+      try { P_FILE = { name:f.name, grid: wb.Sheets["마스터파일"] ? XLSX.utils.sheet_to_json(wb.Sheets["마스터파일"], { header:1, defval:"" }) : null }; } catch(_){ P_FILE = { name:"", grid:null }; }      // ★ 2026-12-08 집계 자동 저장용
       /* ★ 2026-11-08 — 시트가 여러 장(플토 출고지시서 파일 등)이면 모드에 맞는 시트를 고른다 (Lee "마스터시트에서 인식해야해")
            전에는 무조건 첫 시트만 읽어 '이카운트 판매입력' 처럼 이름이 비어 있는 시트가 들어갔다 */
       pWB = { names: wb.SheetNames.slice(), sheets: {} };
@@ -22678,7 +22744,7 @@ $("pFile").addEventListener("change", async e=>{
       $("pSheetWrap").style.display = pWB.names.length > 1 ? "" : "none";
       pickSheet(pick); e.target.value = ""; return;
     } else {
-      pWB = null; pSheetName = ""; $("pSheetWrap").style.display = "none";
+      pWB = null; pSheetName = ""; $("pSheetWrap").style.display = "none"; P_FILE = { name:"", grid:null };
       const t = await f.text();
       $("pText").value = t.includes("\t") ? t : t.split(/\r?\n/).map(l=>l.split(",").join("\t")).join("\n");
     }
@@ -23817,6 +23883,7 @@ async function applyPaste(){
     if (mkP) logAudit("품목 자동등록", `${mkP}건`, "집계 붙여넣기로 신규 품목 생성 (안전재고 0)");
     if (gN) logAudit("분쇄 집계", `${d} ${rd}`, `${gN}행`);
     logAudit("집계 입력", `${d} ${rd}`, `${n}품목 ${fmt(qty)}EA`);
+    { const shA = sheetAutoGrab(); if (shA) sheetAutoSave(shA).catch(errQuiet); }      // ★ 2026-12-08 같은 파일을 생산 · 출고 집계에도 저장
     closePaste(); renderAll(); go("plan");
     const tot = tallyProds(d).reduce((t,p)=>t+tallyQty(p.id,undefined,d),0);
     return toast(`${rd} 집계 ${n}품목 ${fmt(qty)}EA 추가${mkMsg()} — 오늘 집계 합계 ${fmt(tot)}EA`);
