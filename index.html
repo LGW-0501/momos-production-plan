@@ -8860,6 +8860,8 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-09","출고 확인 — 완제품 부족 내역 표시","전량 확인 완료에서 「완제품이 부족합니다」로 실패한 건에 그 품목의 완제품 장부 내역(생산 · 출고 · 실측조정 등 사유별 합계)과 최근 감소 기록을 함께 표시합니다."],
+  ["2026-12-09","선택 삭제 — 여러 건을 한꺼번에","작업지시 등 목록에서 여러 건을 선택하여 삭제할 때 한 건씩 차례로 처리하던 것을 6건씩 함께 처리합니다. 화면은 모두 끝난 뒤 한 번만 다시 표시됩니다."],
   ["2026-12-09","화면 정리 — 어두운 화면 색 · 창 크기 · 좁은 화면","분쇄 일련번호 창을 위아래로만 이동하도록 다시 배치했습니다(가로 이동 없음 · 흰 상자 수정). 어두운 화면에서 밝게 나오던 상자와 글씨 색을 수정했습니다. 화면 위에 뜨는 창은 좁은 화면에서 폭을 채우고 안쪽만 스크롤되며, 다른 화면으로 옮기면 닫힙니다."],
   ["2026-12-08","주간 로스팅 계획 — 월요일 출고 전 가능량 · 출고 기준 확인 필요","월요일 출고분은 일요일 가능량 → 월요일 출고 전 가능량 → 나머지는 금요일 밤까지 확보 순으로 배정합니다(월요일 출고 전 가능량 기본 0). 금요일 밤까지 확보하는 월요일 출고분에는 「출고 기준 확인 필요」를 표시합니다."],
   ["2026-12-08","주간 로스팅 계획 — 일요일 로스팅 가능량 · 보유 목표 내역 · 요청 잔여 차감 내역","[일요일 로스팅 가능량]을 입력하면 월요일 출고분을 그 수량까지 일요일에 배정하고 나머지만 금요일 밤까지 확보합니다(비우면 전과 같음). 보유 목표에 포함된 출고일과 날짜별 수량, 월요일 출고분을 어느 날에 몇 kg 준비하는지 표시합니다. 등록 창에 앞선 날짜 요청 잔여의 최초 요청일 · 입고 예정일 · 사용할 출고일 · 차감 수량을 표시합니다."],
@@ -21048,14 +21050,19 @@ async function delSelectedRows(t, rows){
       day[x.key] = { name: x.material_name===x.product_name ? x.product_name : `${x.product_name} · ${x.material_name}`, by:CURRENT_USER||"", at:nowISO() }; all[x.date] = day; });
     SETTINGS[MT_SKIP_KEY] = all; saveSetting(MT_SKIP_KEY, all);
   }
-  for (const r of rows) {
-    let res;
-    if (t === "orders") res = await mesDeleteOrder({ order_id:r.id, idem:`od-${r.id}-${uid()}` });
-    else if (t === "materials" || !sb) { res = { ok:true }; }
-    else res = await rpc("admin_delete_row", { p_table:t, p_id:r.id, p_user_name:CURRENT_USER || LOGIN_USER?.name || "" }, ()=>({ ok:true }));
-    (res && res.ok ? ok : fail).push({ r, m:res?.message || "" });
-    if ((ok.length + fail.length) % 5 === 0) toast(`삭제 중… ${ok.length + fail.length} / ${rows.length}`);
-  }
+  /* ★ 2026-12-09 여러 건을 한꺼번에 삭제 (Lee "작업지시 삭제할때 한번에 하나씩 삭제 되는데 한번에 삭제 되게 해줘") — 한 건이 끝나야 다음 건을 보내던 것을 6건씩 함께 보낸다.
+     서버는 건마다 자기 지시 한 줄만 잠그므로 서로 막지 않는다 · 통신 문제로 실패한 건은 끝에 한 번 더 시도한다 · 화면은 다 끝난 뒤 한 번만 다시 그린다 */
+  const delOne = async r => { try {
+      if (t === "orders") return await mesDeleteOrder({ order_id:r.id, idem:`od-${r.id}-${uid()}` });
+      if (t === "materials" || !sb) return { ok:true };
+      return await rpc("admin_delete_row", { p_table:t, p_id:r.id, p_user_name:CURRENT_USER || LOGIN_USER?.name || "" }, ()=>({ ok:true }));
+    } catch(e){ return { ok:false, code:"net", message:String((e && e.message) || e) }; } };
+  const busyDel = rows.length > 3 && typeof setBusy === "function" ? setBusy(`삭제 중… (${rows.length}건)`) : null, RES = new Map();
+  try { let ix = 0, doneN = 0; const worker = async () => { while (ix < rows.length) { const r = rows[ix++]; RES.set(r.id, await delOne(r)); doneN++; if (doneN % 5 === 0) toast(`삭제 중… ${doneN} / ${rows.length}`); } };
+    await Promise.all(Array.from({ length:Math.min(sb ? 6 : (window.DEL_POOL_TEST || 1), rows.length) }, worker));
+    for (const r of rows) { const x = RES.get(r.id); if (x && !x.ok && (x.code === "net" || /fetch|network|timeout|Load failed|일시|연결/i.test(x.message || ""))) RES.set(r.id, await delOne(r)); }
+  } finally { if (busyDel) busyDel(); }
+  rows.forEach(r=>{ const res = RES.get(r.id); (res && res.ok ? ok : fail).push({ r, m:res?.message || "" }); });
   const gone = new Set(ok.map(x=>x.r.id));
   if (t === "materials") delMany("materials", [...gone]);
   else if (!sb && t !== "orders") gone.forEach(id=>del(t, id));
@@ -27120,6 +27127,15 @@ async function shipPart(id, ch, quiet){
   if (r && r.ok) { logAudit("부분 출고", o.serial||o.order_no||"", `${o.product_name||""} ${chName(ch)} ${fmt(pt.qty)}개`); if (!quiet) toast(`${chName(ch)} ${fmt(pt.qty)}개 확인 완료 — 잔여 ${left.map(x=>`${chName(x.ch)} ${fmt(x.qty)}`).join(" · ")}`); }
   return r;
 }
+/* ★ 2026-12-09 「완제품이 부족합니다」 — 어떻게 부족한지 (Lee "어떻게 부족한건지 알고 싶어")
+   보유 = 그 품목의 완제품 장부(수불) 합계: 생산(+) · 출고(−) · 출고 취소(+) · 실측조정(±) · 검수 수량 정정(±) · 재작업 · 반려 · 폐기(−).
+   사유별 합계와 최근에 줄어든 기록을 적는다. 앱이 불러온 기록의 합계가 서버의 보유 수량과 다르면(오래된 기록은 불러오지 않음) 그 차이도 적는다 */
+function fgShortWhy(pid, need, have){ try { const M = DB.stock_moves.filter(x=>x.kind === "완제품" && x.product_id === pid); if (!M.length) return "";
+    const nameOf = x => x.reason || (x.ref_type === "shipment" ? "출고" : x.ref_type === "shipment_cancel" ? "출고 취소" : x.ref_type === "count" ? "실측조정" : x.ref_type === "order" ? (Number(x.qty) < 0 ? "반려 · 폐기" : "생산") : "기타"), G = {}; M.forEach(x=>{ const k = nameOf(x); G[k] = (G[k] || 0) + (Number(x.qty) || 0); });
+    const sum = M.reduce((t, x)=>t + (Number(x.qty) || 0), 0), sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(Math.round(v * 100) / 100)), parts = Object.entries(G).filter(([, v])=>Math.abs(v) > 0.001).sort((a, b)=>b[1] - a[1]).map(([k, v])=>`${k} ${sg(v)}`);
+    const down = M.filter(x=>Number(x.qty) < 0).sort((a, b)=>String(b.at || "").localeCompare(String(a.at || ""))).slice(0, 4).map(x=>`${String(x.at || "").slice(5, 10).replace("-", "/")} ${nameOf(x)} ${sg(Number(x.qty))}${x.user_name ? ` (${x.user_name})` : ""}`);
+    const gap = have != null && Math.abs(sum - have) > 0.5 ? `\n   · 앱이 불러온 기록 합계 ${fmt(sum)} / 서버 보유 ${fmt(have)} — 차이 ${sg(have - sum)} 는 불러오지 않은 이전 기록` : "";
+    return `\n   · 완제품 장부: ${parts.join(" · ")} = ${fmt(sum)}${need != null && have != null ? ` → 이 지시 ${fmt(need)}개에 ${fmt(Math.max(0, need - have))}개 부족` : ""}${down.length ? `\n   · 최근 감소 기록: ${down.join(" / ")}` : ""}${gap}`; } catch(e){ errQuiet(e); return ""; } }
 async function shipRun(items, title){
   { const n0 = items.length; items = items.filter(x=>!shipBlocked(x.ch)); if (n0 && !items.length) return toast("컬리 · 코스트코 출고분은 검수에서 확인합니다");
     if (items.length < n0) title += `\n(컬리 · 코스트코 ${n0 - items.length}건은 검수에서 확인하므로 빼고 진행합니다)`; }
@@ -27128,7 +27144,7 @@ async function shipRun(items, title){
   const q = items.reduce((t,x)=>t+x.qty,0);
   if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 출고장 재고(CFE)에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
   const busy = setBusy(`확인 완료 처리 중… (${items.length}건)`); const fail = [];
-  for (const x of items) { const r = await shipPart(x.id, x.ch, true); if (!r || !r.ok) fail.push(`${x.name} ${x.serial||""} — ${r?.message||"실패"}`); }
+  for (const x of items) { const r = await shipPart(x.id, x.ch, true); if (!r || !r.ok) fail.push(`${x.name} ${x.serial||""} — ${r?.message||"실패"}` + (r && r.code === "stock_short" ? fgShortWhy((ordById(x.id) || {}).product_id, r.need != null ? r.need : (r.details || {}).need, r.have != null ? r.have : (r.details || {}).have) : "")); }
   busy(); await loadYard(); quickRender(); try { renderShip(); } catch(_){ errQuiet(_); }
   if (fail.length) return ask(`${items.length - fail.length}건 확인 완료 · ${fail.length}건 실패\n\n${fail.join("\n")}`, { title:"전량 확인 완료", yes:"확인", only:true });
   toast(`전량 확인 완료 — ${items.length}건 · ${fmt(q)}개`);
