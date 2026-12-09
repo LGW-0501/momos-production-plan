@@ -2120,20 +2120,20 @@ details.wkTool #wkToolSw .swb{height:38px}
    ① 어두운 화면에서 정의되지 않은 색 이름(--bg-2 · --muted · --pri …)이 밝은 색으로 나와 흰 상자 · 안 보이는 글씨가 되던 것 — 어두운 화면용 값을 정의한다 (밝은 화면은 그대로)
    ② 화면 위에 뜨는 창(…Dlg): 높이는 화면 안으로 · 안쪽만 스크롤 · 좁은 화면에서는 폭을 꽉 채우고 여백 · 글자 · 표 간격을 줄인다 */
 @media screen{ html[data-theme="dark"]{ --bg-2:#20273B; --bg2:#20273B; --soft-bg:#20273B; --ink-2:#D5DAE8; --ink-3:#9AA4BD; --muted:#9AA4BD; --mut:#9AA4BD; --ln:#353E58; --pri:#5B8BF7; --brand:#5B8BF7; --accent:#5B8BF7; --blue:#5B8BF7; } }
-body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg){ overscroll-behavior:contain; }
-body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div{ max-height:calc(var(--vhz,100dvh) - 24px) !important; min-height:0; }
-body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div [style*="overflow:auto"], body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div [style*="overflow-y:auto"]{ overscroll-behavior:contain; -webkit-overflow-scrolling:touch; min-height:0; }
-html[data-theme="dark"] body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) td[style*="rgba(59,130,246,.07)"]{ background:rgba(91,139,247,.16) !important; }
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg){ overscroll-behavior:contain; }
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div{ max-height:calc(var(--vhz,100dvh) - 24px) !important; min-height:0; }
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div [style*="overflow:auto"], body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div [style*="overflow-y:auto"]{ overscroll-behavior:contain; -webkit-overflow-scrolling:touch; min-height:0; }
+html[data-theme="dark"] body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) td[style*="rgba(59,130,246,.07)"]{ background:rgba(91,139,247,.16) !important; }
 @media (max-width:760px){
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg){ padding:8px !important; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div{ width:100% !important; max-width:100% !important; max-height:calc(var(--vhz,100dvh) - 16px) !important; border-radius:14px !important; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div > div{ padding-left:14px !important; padding-right:14px !important; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div > div:first-child > div:first-child{ font-size:17px !important; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT{ font-size:12.5px; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT th, body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT td{ padding:7px 6px !important; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT td.l{ white-space:normal; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .btn{ min-height:38px; }
-  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) select, body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) input[type="date"]{ max-width:100%; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg){ padding:8px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div{ width:100% !important; max-width:100% !important; max-height:calc(var(--vhz,100dvh) - 16px) !important; border-radius:14px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div > div{ padding-left:14px !important; padding-right:14px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div > div:first-child > div:first-child{ font-size:17px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT{ font-size:12.5px; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT th, body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT td{ padding:7px 6px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT td.l{ white-space:normal; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .btn{ min-height:38px; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) select, body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) input[type="date"]{ max-width:100%; }
   #gsnDlg .gsnT th, #gsnDlg .gsnT td{ padding:8px 5px !important; }
   #gsnDlg .gsnT .gsnQ{ width:62px !important; }
 }
@@ -2882,8 +2882,8 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     </div>
     <div class="panel" id="beanUseTallyP">
       <div class="panel-h">원두별 사용 계획 <span class="r hint" id="beanUseTallyInfo"></span></div>
-      <div class="hint">같은 원두를 사용하는 품목을 합쳐 <b>주문분 + 요일별 여유분 + 기본 여유 = 합계 사용량</b>을 보여 주고, 사용 가능한 재고와 비교합니다.
-        <b>기본 여유</b>는 블렌드마다 한 번, 그날 주문이 가장 많은 품목에 자동으로 더하는 수량이며 로스팅 요청에도 포함됩니다.</div>
+      <div class="hint">같은 원두를 사용하는 품목을 합쳐 <b>주문분 + 요일별 여유분 + 포장 로스 대비 = 원두 준비량</b>을 보여 주고, 사용 가능한 재고와 비교합니다. 원두량은 품목의 충진 목표(표준투입 g) 기준입니다.
+        <b>포장 로스 대비</b>(기본 여유 설정)는 블렌드마다 한 번, 설비 세팅 · 작업 중 손실에 대비하여 원두만 더 준비하는 양입니다 — 생산 수량 · 작업지시에는 포함하지 않고 로스팅 요청에는 포함됩니다. <button class="btn" style="height:28px;padding:0 10px;font-size:12px" onclick="prepCheckDlg()">원두 준비 기준 점검</button></div>
       <div class="panel-b" style="overflow-x:auto"><table id="beanUseTally"></table></div>
     </div>
     <div class="panel">
@@ -3185,7 +3185,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <h2 class="page">로스팅 요청서<small id="asof-req"></small></h2>
     <div class="panel noprint" id="beanUseReqP">
       <div class="panel-h">원두별 사용 계획 <span class="r hint" id="beanUseReqInfo"></span></div>
-      <div class="hint">[부족분 불러오기]는 이 표의 <b>부족</b> 수량을 가져옵니다 — 주문분에 요일별 여유분과 <b>기본 여유</b>(블렌드마다 한 번)를 더한 합계에서 사용 가능한 재고를 뺀 값입니다.</div>
+      <div class="hint">[부족분 불러오기]는 이 표의 <b>부족</b> 수량을 가져옵니다 — 주문분에 요일별 여유분과 <b>포장 로스 대비</b>(블렌드마다 한 번)를 더한 원두 준비량에서 사용 가능한 재고를 뺀 값입니다.</div>
       <div class="panel-b" style="overflow-x:auto"><table id="beanUseReq"></table></div>
     </div>
     <div id="reqSheet">
@@ -3581,7 +3581,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
             <button class="btn" id="bsetOnlyBtn" onclick="bsetOnly=!bsetOnly;renderBeanSet()">미입력 항목만 보기</button></span></div>
         <div class="hint">원두별로 <b>한글표시사항</b>(컬러 · 품목보고번호 · 원산지) · <b>라벨/봉투</b> · <b>원두 로스율</b> · <b>봉투 로스율</b> · <b>설비 설정값</b>을 한 행에서 관리합니다.
           적색 항목은 미입력 값입니다 — 컬러 · 품목보고번호 · 원산지가 미입력이면 현장에서 생산을 시작할 수 없습니다.
-          <b>기본 여유</b>는 주문이 있는 날 그 원두에서 주문이 가장 많은 품목 하나에 자동으로 더하는 수량입니다 (비워 두면 블렌드 4종 25개 · 그 외 0개).
+          <b>기본 여유</b>는 포장 로스 대비분입니다 — 주문이 있는 날 그 원두에서 주문이 가장 많은 품목 기준으로 이 개수만큼의 원두를 더 준비합니다. 생산 수량 · 작업지시에는 포함하지 않습니다 (비워 두면 블렌드 4종 25개 · 그 외 0개). <button class="btn" style="height:28px;padding:0 10px;font-size:12px" onclick="prepCheckDlg()">원두 준비 기준 점검</button>
           로스율을 비워 두면 기본값을 적용합니다 (원두 로스율은 품목에 입력한 값이 있으면 해당 값을 우선 적용). 설비 설정값은 현장 작업 카드에 그대로 표시됩니다.
           라벨은 <b>부자재 재고 · 제품별 BOM</b>에서 설정합니다.</div>
         <div class="panel-b"><table id="tBset"></table></div>
@@ -8768,7 +8768,7 @@ function stationRender(){
   document.querySelectorAll(".stWho").forEach(el=>{ el.innerHTML = ""; });      // 고르는 칸 없음 (2026-11-15)
 }
 /* 화면 위에 떠 있는 창(…Dlg — 그때그때 만들어 붙이는 것)을 닫는다. 취소 · 닫기 버튼이 있으면 그것을 눌러 정상적으로 끝내고(기다리던 처리도 취소로 끝남), 없으면 떼어 낸다 */
-function closeFloatDlgs(){ try { document.querySelectorAll('body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg)').forEach(el=>{ if (el.dataset.keep) return; const b = el.querySelector('button[id$="No"],button[id$="X"],button[id$="Cancel"],button[id$="Close"]') || [...el.querySelectorAll("button")].find(x=>/^(취소|닫기)$/.test((x.textContent || "").trim())); try { if (b) b.click(); } catch(e){ errQuiet(e); } if (el.isConnected) el.remove(); }); } catch(e){ errQuiet(e); } }
+function closeFloatDlgs(){ try { document.querySelectorAll('body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg)').forEach(el=>{ if (el.dataset.keep) return; const b = el.querySelector('button[id$="No"],button[id$="X"],button[id$="Cancel"],button[id$="Close"]') || [...el.querySelectorAll("button")].find(x=>/^(취소|닫기)$/.test((x.textContent || "").trim())); try { if (b) b.click(); } catch(e){ errQuiet(e); } if (el.isConnected) el.remove(); }); } catch(e){ errQuiet(e); } }
 function go(s){
   if (typeof basePendCount === "function" && basePendCount() && s !== "base" && document.querySelector(".screen.on")?.id === "s-base") {
     (async()=>{ const c = await ask(`기준정보의 미저장 변경 ${basePendCount()}건이 있습니다.`, { title:"저장하시겠습니까?", choices:[ { label:"저장", v:"save", cls:"primary" }, { label:"저장하지 않고 이동", v:"drop" }, { label:"계속 편집", v:null } ] });
@@ -8872,6 +8872,9 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-09","수동 포장 — 배치의 마지막 작업에서 실물 잔량 확인","수동 포장 묶음에서 그 배치를 쓰는 마지막 작업을 체크할 때만 전산 예상 잔량을 보여 줍니다. 실물과 같으면 [확인 후 완료], 다르면 실물 잔량을 입력하면 차이만 반영됩니다. 중간 작업은 전과 같이 체크하면 바로 완료됩니다."],
+  ["2026-12-09","원두 준비 기준 점검 창","품목별 표기 중량 · 표준투입(g) · 적용 로스율과 출처 · 포장 로스 대비 수량을 한 화면에서 확인합니다. 원두 준비량을 정상품(과충진 포함) · 로스율 추가 · 로스 대비 추가로 나눠 표시하고, 로스율과 로스 대비가 함께 적용된 품목을 표시합니다. 생산계획 원두 사용 계획 · 기준정보 원두별 설정의 [원두 준비 기준 점검]."],
+  ["2026-12-09","작업지시 수량 = 정상품 목표 · 포장 로스 대비분은 원두 준비량에만","블렌드 4종의 「기본 여유」 25개를 작업지시 수량 · 대시보드 목표에서 제외했습니다. 그 수량만큼의 원두는 「포장 로스 대비」로 원두 사용 계획 · 로스팅 요청에만 반영됩니다. 원두 사용 계획에 과충진분(표준투입 g − 규격 g)이 표시됩니다."],
   ["2026-12-09","주간 로스팅 계획 — 배정량 기준 재계산","원두 포장 배정량을 입력하면 그날 남는 재고로 이후 날짜의 요청 초안을 다시 계산합니다. 배정량이 없는 날의 예상 재고에는 「요청량 기준 예상」이 표시되고, 직접 조정한 요청량 · 이미 등록한 요청은 변경이 필요한 수량만 표시합니다."],
   ["2026-12-09","주간 로스팅 계획 — 발주량 · 요청량 · 원두 포장 배정량 구분","원두별 상세에 당일 발주량, 1.5배 기준 요청량, 로스팅 요청량(직접 조정), 원두 포장 배정량(입력)을 날짜별로 구분해 표시합니다. 배정량을 입력하지 않은 날은 「배정 미확정」으로 표시됩니다."],
   ["2026-12-09","주간 로스팅 계획 — 로스팅 요일별 사용 가능 기한","로스팅 요일별 사용 가능 마지막 날(수 → 금 · 목 → 다음 주 월 · 금 → 다음 주 화 · 일 → 목)을 보유 목표 · 재고 차감 · 입고 예정 잔량 · 로스팅 날짜 배정에 적용했습니다. 원두별 상세에 「출고일별 원두 배정」 표(어느 로스팅일의 원두를 몇 kg)가 추가되었습니다."],
@@ -11404,7 +11407,7 @@ function renderTally(){
   const made = ps.reduce((t,p)=>t+madeQty(p.id, d), 0);
   const left = ps.reduce((t,p)=>t+planCalc(p, d).total, 0);
   const bufT = PRODS().reduce((t,p)=>t+planCalc(p, d).buf, 0);
-  const autoT = PRODS().reduce((t,p)=>t+(p.id in planEA ? 0 : (planCalc(p, d).auto||0)), 0);
+  const autoT = PRODS().reduce((t,p)=>t+(p.id in planEA ? 0 : (planCalc(p, d).loss||0)), 0);
   const manual = ps.filter(p=>p.id in planEA).length;
   if ($("tallySum")) $("tallySum").innerHTML = ps.length
     ? `<span class="tag">${d}</span> <span class="tag ok">${rounds.join(" + ")||"—"}</span>` +
@@ -11412,7 +11415,7 @@ function renderTally(){
       (made ? ` <span class="tag ok">기생산분 ${fmt(made)}EA</span>` : "") +
       (bufT ? ` <span class="tag buf" style="cursor:pointer" onclick="gotoBuf()" title="요일별 기본값은 기준정보 > 여유분">${WD[dowOf(d)]}요일 여유분 +${fmt(bufT)}EA</span>`
             : ` <span class="tag" style="cursor:pointer" onclick="gotoBuf()" title="눌러서 품목별·요일별 여유분 설정">여유분 없음</span>`) +
-      (autoT ? ` <span class="tag abufT" title="블렌드마다 한 번 자동으로 더하는 수량 — 여유분 스위치와 무관하게 항상 포함 · 로스팅 요청에도 포함">기본 여유 +${fmt(autoT)}EA</span>` : "") +
+      (autoT ? ` <span class="tag abufT" title="블렌드마다 한 번 — 생산 수량에는 포함하지 않고 원두 준비량 · 로스팅 요청에만 반영합니다">포장 로스 대비 ${fmt(autoT)}개분 (원두 준비)</span>` : "") +
       (Object.keys(bufToday()[d]||{}).length ? ` <span class="tag warn" style="cursor:pointer" onclick="resetBufToday()" title="오늘 수정한 값을 삭제하고 요일 기준으로 복원">오늘 ${Object.keys(bufToday()[d]).length}품목 수정 · 복원</span>` : "") +
       ` <span class="tag ${left?"warn":"ok"}">잔여 계획 ${fmt(left)}EA</span>` +
       (manual ? ` <span class="tag warn">수동 수정 ${manual}품목</span>` : "")
@@ -11436,7 +11439,7 @@ function renderTally(){
         <td class="fix"><b>${fmt(tot)}</b></td>
         <td class="bufc"><input type="text" inputmode="numeric" class="num" style="width:56px;text-align:right;${ov!=null?"border-color:#5b34b5;font-weight:800":""}"
               value="${ov!=null ? ov : (ea||"")}" placeholder="${base||0}" data-f="bt:${p.id}" ${edit&&live?"":"disabled"} title="당일 한정 변경 — 비워 두면 요일 기준(${base})으로"
-              onchange="setBufToday('${p.id}',this.value)">${!live?'<div class="hint bad" style="padding:0;font-size:10.5px">원두 없음</div>':''}${pc.auto?`<div class="abuf">기본 +${fmt(pc.auto)}</div>`:''}</td>
+              onchange="setBufToday('${p.id}',this.value)">${!live?'<div class="hint bad" style="padding:0;font-size:10.5px">원두 없음</div>':''}${pc.loss?`<div class="abuf" title="포장 로스 대비 — 생산 수량에는 포함하지 않고 원두만 이만큼 더 준비합니다">로스 대비 ${fmt(pc.loss)}개분</div>`:''}</td>
         <td class="fix ${lf>0?"":"ok"}"><b>${fmt(lf)}</b></td></tr>`; }
       return `<tr data-q="${xh(tallyQText(p, d))}">
         <td class="rowno">${i+1}</td>
@@ -11453,7 +11456,7 @@ function renderTally(){
               value="${ov!=null ? ov : (ea||"")}" placeholder="${base||0}" data-f="bt:${p.id}" ${edit&&live?"":"disabled"} title="당일 한정 변경 — 비워 두면 요일 기준(${base})으로"
               onchange="setBufToday('${p.id}',this.value)">
             <div class="hint" style="padding:0;font-size:10.5px;margin-top:2px">${!live ? '<span class="bad">원두 없음</span>'
-              : (ov!=null ? `오늘만 · 요일 기준 ${fmt(base)}` : `요일 기준`)}${ea?` · ${fmt(eaKg(p,ea))}kg`:""}<br>${beanStateText(p.bean)}</div>${pc.auto ? `<div class="abuf" title="블렌드마다 한 번 — 그날 주문이 가장 많은 품목에 자동으로 더합니다 · 수량은 기준정보 › 원두별 설정">기본 여유 +${fmt(pc.auto)} · ${fmt(eaKg(p,pc.auto))}kg</div>` : ""}`; })()}</td>
+              : (ov!=null ? `오늘만 · 요일 기준 ${fmt(base)}` : `요일 기준`)}${ea?` · ${fmt(eaKg(p,ea))}kg`:""}<br>${beanStateText(p.bean)}</div>${pc.loss ? `<div class="abuf" title="블렌드마다 한 번 — 생산 수량에는 포함하지 않고 원두 준비량에만 더합니다 · 수량은 기준정보 › 원두별 설정">포장 로스 대비 ${fmt(pc.loss)}개분 · ${fmt(eaKg(p,pc.loss))}kg (원두 준비)</div>` : ""}`; })()}</td>
         <td class="fix ${lf>0?"":"ok"}"><b>${fmt(lf)}</b></td>
         <td class="c">${
           p.id in planEA ? '<span class="tag warn">수동 수정</span>'
@@ -11462,7 +11465,7 @@ function renderTally(){
           : '<span class="tag">생산 대기</span>'}</td></tr>`; }),
     ps.length ? `<td colspan="${CX?2:3}" class="c">합 계 · ${ps.length}품목</td>
       ${rounds.map(r=>`<td class="fix"><b>${fmt(ps.reduce((t,p)=>t+tallyQty(p.id,r,d),0))}</b></td>`).join("")}
-      <td class="fix"><b>${fmt(sum)}</b></td>${CX?"":`<td>${fmt(made)}</td>`}<td class="bufc">${(()=>{ const t = ps.reduce((a,p)=>a+planCalc(p, d).buf,0), u = ps.reduce((a,p)=>a+(planCalc(p, d).auto||0),0); return (t?`+${fmt(t)}`:"—") + (u?`<div class="abuf">기본 +${fmt(u)}</div>`:""); })()}</td>
+      <td class="fix"><b>${fmt(sum)}</b></td>${CX?"":`<td>${fmt(made)}</td>`}<td class="bufc">${(()=>{ const t = ps.reduce((a,p)=>a+planCalc(p, d).buf,0), u = ps.reduce((a,p)=>a+(planCalc(p, d).loss||0),0); return (t?`+${fmt(t)}`:"—") + (u?`<div class="abuf">로스 대비 ${fmt(u)}개분</div>`:""); })()}</td>
       <td class="fix"><b>${fmt(left)}</b></td>${CX?"":"<td></td>"}` : null);
 
   /* 집계 입력 내역 */
@@ -12373,11 +12376,11 @@ function renderPlan(){
       const need = needKg(r.p,r.ea), avail = mmsByBean(r.p.bean);
       const warnPick = r.picks.some(x=>shelfState(x.b.roast_date, x.b.bean)!=="ok"), duePick = r.picks.some(x=>!x.virtual && shelfState(x.b.roast_date, x.b.bean)==="due");
       return `<tr><td class="rowno">${i+1}</td>
-        <td class="l">${r.p.name}${r.p.ica?' <span class="tag warn">이카</span>':''}${CX ? `${isGround(r.p.grind)?` <span class="tag warn">${r.p.grind}</span>`:''}${(()=>{ const pc = planCalc(r.p); return r.p.id in planEA ? "" : (pc.buf ? ` <span class="tag buf">+${fmt(pc.buf)}</span>` : "") + (pc.auto ? ` <span class="tag abufT">기본 +${fmt(pc.auto)}</span>` : ""); })()}<div class="hint" style="padding:0;font-size:10.5px">원두 ${fmt(need)}kg${duePick?' · <span class="due">⚠ 금일 사용 필요</span>':warnPick?' · <span class="warn">상미기한 주의</span>':''}${r.lack>0?` · <span class="bad">로스팅요청 ${fmt(r.lack)}kg</span>`:''}</div>` : ''}</td>
+        <td class="l">${r.p.name}${r.p.ica?' <span class="tag warn">이카</span>':''}${CX ? `${isGround(r.p.grind)?` <span class="tag warn">${r.p.grind}</span>`:''}${(()=>{ const pc = planCalc(r.p); return r.p.id in planEA ? "" : (pc.buf ? ` <span class="tag buf">+${fmt(pc.buf)}</span>` : "") + (pc.loss ? ` <span class="tag abufT" title="포장 로스 대비 — 원두 준비량에만 반영">로스 대비 ${fmt(pc.loss)}개분</span>` : ""); })()}<div class="hint" style="padding:0;font-size:10.5px">원두 ${fmt(need)}kg${duePick?' · <span class="due">⚠ 금일 사용 필요</span>':warnPick?' · <span class="warn">상미기한 주의</span>':''}${r.lack>0?` · <span class="bad">로스팅요청 ${fmt(r.lack)}kg</span>`:''}</div>` : ''}</td>
         ${CX ? '' : `<td class="c">${isGround(r.p.grind)?`<span class="tag warn">${r.p.grind}</span>`:"홀빈"}</td>
         <td>${fmt(r.p.safety)}</td><td>${fmt(r.p.cfe)}${qcWaitLine(r.p)}</td>
         <td class="bufc">${(()=>{ const pc = planCalc(r.p); if (r.p.id in planEA) return "—";
-          return ((pc.buf ? `+${fmt(pc.buf)}<br><span class="hint" style="padding:0;font-size:10.5px">${fmt(eaKg(r.p,pc.buf))}kg</span>` : "") + (pc.auto ? `<div class="abuf">기본 +${fmt(pc.auto)}</div>` : "")) || "—"; })()}</td>`}
+          return ((pc.buf ? `+${fmt(pc.buf)}<br><span class="hint" style="padding:0;font-size:10.5px">${fmt(eaKg(r.p,pc.buf))}kg</span>` : "") + (pc.loss ? `<div class="abuf">로스 대비 ${fmt(pc.loss)}개분</div>` : "")) || "—"; })()}</td>`}
         <td><input type="text" inputmode="numeric" class="num" value="${r.ea}" data-f="plan:${r.p.id}"
           oninput="setPlan('${r.p.id}',this.value)"><div class="hint" style="padding:0;font-size:10.5px;white-space:nowrap">${planWhy(r.p)}</div></td>
         ${CX ? '' : `<td>${fmt(need)}</td>
@@ -14025,7 +14028,7 @@ function beanNeedDetail(b){
   return planRows().filter(r=>r.p.bean===b).map(r=>{
     const c = planCalc(r.p), manual = planEA[r.p.id] != null;
     const src = manual ? "생산계획에서 직접 입력한 수량"
-      : c.mode === "tally" ? `주문 집계 ${fmt(c.need)}EA${c.buf?` + 여유분 ${fmt(c.buf)}EA`:""}${c.auto?` + 기본 여유 ${fmt(c.auto)}EA`:""}`
+      : c.mode === "tally" ? `주문 집계 ${fmt(c.need)}EA${c.buf?` + 여유분 ${fmt(c.buf)}EA`:""}${c.loss?` · 포장 로스 대비 ${fmt(c.loss)}개분 (원두 준비)`:""}`
       : [c.need ? `안전재고 ${fmt(r.p.safety||0)} − CFE 재고 ${fmt(r.p.cfe||0)} = ${fmt(c.need)}EA` : "", c.buf ? `요일별 여유분 ${fmt(c.buf)}EA` : ""].filter(Boolean).join(" + ");
     return { p:r.p, ea:r.ea, kg:needKg(r.p, r.ea), src, mode: manual ? "manual" : c.mode };
   }).sort((a,b)=>b.kg-a.kg);
@@ -18218,7 +18221,7 @@ function planWhy(p, day){
   if (c.mode === "tally") parts.push(`집계 ${fmt(tallyQty(p.id, undefined, d))}${madeQty(p.id, d) ? ` − 기생산 ${fmt(madeQty(p.id, d))}` : ""}`);
   else if (c.need > 0) parts.push(`안전재고 ${fmt(p.safety)} − 현재고 ${fmt(p.cfe)}`);
   if (c.buf > 0) parts.push(`${bufOverride(p, d) != null ? "오늘 " : WD[dowOf(d)] + "요일 "}여유 +${fmt(c.buf)}`);
-  if (c.auto > 0) parts.push(`<span class="abuf">기본 여유 +${fmt(c.auto)}</span>`);
+  if (c.loss > 0) parts.push(`<span class="abuf" title="생산 수량에는 포함하지 않고 원두만 더 준비합니다">포장 로스 대비 ${fmt(c.loss)}개분</span>`);
   if (c.cut > 0) parts.push(`<span class="warn">여유 ${fmt(c.cut)} 미충족 (잔량 부족)</span>`);
   return parts.join(" · ") || "—";
 }
@@ -18357,9 +18360,11 @@ function planCalc(p, day){
   const offM = offT || !swOn("costco") || !swOn("kurly") ? DB.orders.filter(o=>o.work_date===d && o.product_id===p.id && o.status!=="폐기" && swChOff(o.channel)).reduce((t,o)=>t+Number(o.qty_done||0),0) : 0;
   const tally = tallyQty(p.id, undefined, d) - offT, made = madeQty(p.id, d) - offM;
   const ded = Math.min(Math.max(0, tally), finUse(p.id, d));      // ★ 2026-12-08 완제품 재고 차감 — 꺼져 있으면 0
-  const need = Math.max(0, tally - ded - made), auto = autoEA(p, d);
-  const total = Math.max(0, tally - ded + buf + auto - made), extra = total - need, b2 = Math.min(buf, extra);
-  return { need, buf: b2, auto: extra - b2, want, cut: want - b2, total, mode:"tally", ded, tally0:tally, made0:made, buf0:buf, auto0:auto };     // 이미 만든 수량이 주문을 넘으면 기본 여유 → 여유분 순으로 빠진다
+  /* ★ 2026-12-09 포장 로스 대비분 (Lee "현재 설정된 25개는 출고 후 남길 완제품 여유분이 아니라 포장 로스 대비분 · 정상품 생산 목표와 진척률은 출고 필요량 기준 · 로스 대비분은 원두 준비량에 별도로")
+     전에는 「기본 여유」 N개를 생산 수량(total)에 더했다 → 이제 생산 수량에는 넣지 않고 loss(개 분량)로 따로 돌려준다. 원두 사용 계획 · 로스팅 요청 · 원두 확인에서만 그만큼의 kg 을 더 준비한다. auto · auto0 은 0 (수량 계산에 더하던 곳들이 그대로 맞도록) */
+  const need = Math.max(0, tally - ded - made);
+  const total = Math.max(0, tally - ded + buf - made), extra = total - need, b2 = Math.min(buf, extra), loss = total > 0 ? autoEA(p, d) : 0;
+  return { need, buf: b2, auto: 0, loss, want, cut: want - b2, total, mode:"tally", ded, tally0:tally, made0:made, buf0:buf, auto0:0 };     // 이미 만든 수량이 주문을 넘으면 기본 여유 → 여유분 순으로 빠진다
 }
 
 function loadNeed(){
@@ -18585,9 +18590,10 @@ function bufBeanRows(d){
 function beanUseRows(d){
   const by = {}, r2 = v => Math.round(v*100)/100;
   PRODS().forEach(p=>{ const man = p.id in planEA, c = planCalc(p, d), ea = man ? Number(planEA[p.id]||0) : c.total; if (!(ea > 0)) return;
-    const r = by[p.bean] = by[p.bean] || { b:p.bean, need:0, buf:0, auto:0, autoEa:0, autoP:null, parts:[] };
+    const r = by[p.bean] = by[p.bean] || { b:p.bean, need:0, buf:0, auto:0, autoEa:0, autoP:null, parts:[], over:0, spec:0 };
+    { const sg = Number(p.spec_g) || 0, tg = Number(p.std_g) || 0; r.spec += sg * ea / 1000; if (tg > sg && sg > 0) r.over += (tg - sg) * ea / 1000; }      /* ★ 2026-12-09 표기 중량 대비 충진 목표(표준투입)의 과충진분 */
     r.need += needKg(p, man ? ea : c.need);
-    if (!man) { r.buf += needKg(p, c.buf); r.auto += needKg(p, c.auto||0); if (c.auto > 0) { r.autoEa += c.auto; r.autoP = p; } }
+    if (!man) { r.buf += needKg(p, c.buf); r.auto += needKg(p, c.loss||0); if (c.loss > 0) { r.autoEa += c.loss; r.autoP = p; } }
     r.parts.push({ g:Number(p.spec_g)||0, t:`${specLabel(Number(p.spec_g)||0)}${isGround(p.grind)?` ${p.grind}`:""} ${fmt(ea)}개` }); });
   return Object.values(by).map(r=>{ const tot = r2(r.need + r.buf + r.auto), have = r2(mmsByBean(r.b));
     return { ...r, need:r2(r.need), buf:r2(r.buf), auto:r2(r.auto), tot, have, lack:r2(Math.max(0, tot - have)), rest:r2(have - tot), set:autoBufOf(r.b),
@@ -18597,24 +18603,42 @@ function beanUseRows(d){
 async function editAutoBuf(bean){
   const b = beanInfo(bean); if (!b) return;
   if (!(can("base") || can("roast"))) return toast("기본 여유 수량은 기준정보 또는 로스팅 권한이 있는 계정에서 변경할 수 있습니다");
-  const v = await askText(`${bean}\n\n기본 여유 수량 (개) — 주문이 있는 날 이 원두에서 주문이 가장 많은 품목 하나에 자동으로 더합니다.\n0 = 사용 안 함 · 비우면 기본값(${autoBufDef(bean)}개)`, String(autoBufOf(bean)), "기본 여유");
+  const v = await askText(`${bean}\n\n포장 로스 대비 수량 (개 분량) — 주문이 있는 날 이 원두에서 주문이 가장 많은 품목 기준으로 원두를 더 준비합니다. 생산 수량에는 포함하지 않습니다.\n0 = 사용 안 함 · 비우면 기본값(${autoBufDef(bean)}개)`, String(autoBufOf(bean)), "기본 여유");
   if (v == null || v === false) return;
   const t = String(v).trim(); if (t !== "" && !(Number(t) >= 0)) return toast("숫자를 입력하십시오");
   const before = autoBufOf(bean); setBeanCfg(b.id, "auto_buf", t === "" ? "" : Math.round(Number(t)));
   logAudit && logAudit("기본 여유 변경", bean, `${before}개 → ${autoBufOf(bean)}개`);
   toast(`${bean} 기본 여유 ${fmt(autoBufOf(bean))}개`);
 }
+/* ★ 2026-12-09 원두 준비 기준 점검 (Lee "품목별로 표기 중량, 표준투입(g), 실제 적용 로스율과 적용 출처, 포장 로스 대비 수량을 한 화면에서 · 원두 준비량도 정상품에 들어가는 양(과충진 포함), 로스율로 추가된 양, 25개분으로 추가된 양으로 나눠서")
+   보기만 하는 창 — 값은 기준정보 › 품목(표준투입) · 원두별 설정(로스율 · 기본 여유)에서 변경한다. 수량 기준: 오늘 계획이 있는 품목은 그 수량, 없으면 100개 */
+function prepCheckRows(d){ d = d || tallyDay(); const r3 = v => Math.round(v * 1000) / 1000;
+  return PRODS().filter(p=>p.bean && p.active !== false).map(p=>{ const sg = Number(p.spec_g) || 0, tg = Number(p.std_g) || 0, L = lossSrcOf(p), n = autoBufOf(p.bean), it = beanCfgOf(p.bean).auto_buf, nSrc = it != null && it !== "" ? "원두별" : n > 0 ? "기본값" : "없음";
+    let q = 0; try { q = Math.round(planCalc(p, d).total || 0); } catch(e){ q = 0; } const plan = q > 0; if (!plan) q = 100;
+    const good = r3(tg * q / 1000), over = tg > sg && sg > 0 ? r3((tg - sg) * q / 1000) : 0, byPct = r3(good * (Number(L.v) || 0) / 100), byN = r3(needKg(p, n)), dup = (Number(L.v) || 0) > 0 && n > 0;
+    return { p, sg, tg, pct:Number(L.v) || 0, src:L.src, n, nSrc, q, plan, good, over, byPct, byN, tot:r3(good + byPct + byN), dup, noStd:!(tg > 0), cos:isCostcoProd(p) }; })
+    .sort((a, b)=>String(a.p.bean).localeCompare(String(b.p.bean)) || a.sg - b.sg || String(a.p.name).localeCompare(String(b.p.name))); }
+let PREP_Q = "", PREP_DUP = false;
+function prepCheckDlg(keep){ let ov = $("prepDlg"); if (ov) ov.remove(); if (!keep) { PREP_Q = ""; PREP_DUP = false; } const all = prepCheckRows(), f2 = v => fmt(Math.round(v * 100) / 100), q = PREP_Q.trim().toLowerCase();
+  const rows = all.filter(r=>(!q || (r.p.bean + " " + r.p.name).toLowerCase().includes(q)) && (!PREP_DUP || r.dup)), nDup = all.filter(r=>r.dup).length, nOver = all.filter(r=>r.over > 0).length;
+  const body = rows.map(r=>`<tr data-p="${xh(String(r.p.id))}"><td class="l" style="white-space:normal"><b>${xh(r.p.bean)}</b><div class="hint" style="padding:0;font-size:11px;white-space:normal">${xh(r.p.name)}</div></td><td>${fmt(r.sg)}</td><td>${r.noStd ? `<span class="tag bad">미입력</span>` : `<b>${fmt(r.tg)}</b>`}${r.tg > r.sg && r.sg > 0 ? `<span class="aggMut" data-k="over">과충진 +${fmt(Math.round((r.tg - r.sg) * 10) / 10)}g</span>` : r.noStd ? "" : `<span class="aggMut">규격과 동일</span>`}</td><td><b>${r.pct}%</b><span class="aggMut" data-k="src">${r.src === "품목" ? "품목별" : r.src === "원두" ? "원두별" : "기본값"}</span></td><td>${r.n > 0 ? `<b>${fmt(r.n)}개분</b>` : "—"}<span class="aggMut" data-k="nsrc">${r.nSrc === "없음" ? "설정 없음" : r.nSrc}</span></td><td>${fmt(r.q)}개<span class="aggMut">${r.plan ? "오늘 계획" : "100개 기준"}</span></td><td>${f2(r.good)}${r.over > 0 ? `<span class="aggMut">과충진 ${f2(r.over)} 포함</span>` : ""}</td><td>${r.byPct > 0 ? `+${f2(r.byPct)}` : "—"}</td><td>${r.byN > 0 ? `+${f2(r.byN)}` : "—"}</td><td><b>${f2(r.tot)}</b></td><td class="l" style="white-space:normal">${r.noStd ? `<span class="tag bad">표준투입 입력 필요</span>` : r.dup ? `<span class="tag warn" data-k="dup">로스율 · 로스 대비 함께 적용</span>` : `<span class="tag ok">중복 없음</span>`}</td></tr>`).join("");
+  ov = document.createElement("div"); ov.id = "prepDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1280px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">원두 준비 기준 점검</div><span class="hint" style="padding:0">품목 ${fmt(all.length)}개 · 과충진 포함 ${fmt(nOver)}개 · 로스율과 로스 대비가 함께 적용된 품목 ${fmt(nDup)}개</span><span style="flex:1"></span><input type="search" id="prepQ" placeholder="원두 · 품목 검색" value="${xh(PREP_Q)}" style="height:36px;width:200px"><label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700"><input type="checkbox" id="prepDup" ${PREP_DUP ? "checked" : ""}>함께 적용된 품목만</label><button class="btn primary" id="prepX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 18px;flex:1"><div class="hint" style="padding:0 0 8px;line-height:1.7">· 원두 준비량 = <b>정상품에 들어가는 양</b>(수량 × 표준투입 · 과충진 포함) + <b>로스율로 추가</b>(× 로스율) + <b>포장 로스 대비로 추가</b>(기본 여유 개수 × 표준투입 × (1 + 로스율))<br>· 포장 로스 대비는 원두(블렌드)마다 하루 한 번, 그날 주문이 가장 많은 품목 기준으로만 더합니다 — 표의 수치는 이 품목이 기준이 되는 경우입니다<br>· 변경: 표준투입 = 기준정보 › 품목 · 로스율 = 기준정보 › 원두별 설정 / 품목 / 생산계획 상단 기본값 · 포장 로스 대비 = 기준정보 › 원두별 설정의 [기본 여유 (개)] · 로스율은 생산 완료 시 로스 판정 기준에도 사용됩니다</div>
+      <table class="aggT" id="prepT" style="width:100%"><thead><tr><th class="l">원두 · 품목</th><th>표기 중량 (g)</th><th>표준투입 (g)<span class="aggMut">충진 목표</span></th><th>적용 로스율<span class="aggMut">출처</span></th><th>포장 로스 대비<span class="aggMut">출처</span></th><th>기준 수량</th><th>정상품 (kg)</th><th>로스율 추가 (kg)</th><th>로스 대비 추가 (kg)</th><th>원두 준비량 (kg)</th><th class="l">확인</th></tr></thead><tbody>${body || `<tr><td colspan="11" class="c hint" style="padding:18px">해당하는 품목이 없습니다</td></tr>`}</tbody></table></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#prepX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const Q = ov.querySelector("#prepQ"); Q.oninput = () => { PREP_Q = Q.value; const pos = Q.selectionStart; prepCheckDlg(true); const n = $("prepQ"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }; ov.querySelector("#prepDup").onchange = e => { PREP_DUP = e.target.checked; prepCheckDlg(true); }; }
 function renderBeanUse(){
   const d = tallyDay(), rows = beanUseRows(d), edit = can("base") || can("roast");
   const sum = k => Math.round(rows.reduce((t,r)=>t+r[k],0)*100)/100;
   ["beanUseTally","beanUseReq"].forEach(id=>{ if (!$(id)) return;
     if ($(id+"Info")) $(id+"Info").textContent = `${d} 기준 · 원두 ${rows.length}종`;
     if (!rows.length) { $(id).innerHTML = `<tbody><tr><td class="c hint" style="padding:18px">${d} 생산 계획이 없습니다 — 집계를 입력하면 원두별 사용량이 표시됩니다</td></tr></tbody>`; return; }
-    tbl(id, ["원두","주문분","요일별 여유분",'<span class="abuf" style="font-size:inherit">기본 여유</span>','<span class="fix">합계 사용</span>',"사용 가능 재고","재고 대비"],
+    tbl(id, ["원두","주문분","요일별 여유분",'<span class="abuf" style="font-size:inherit">포장 로스 대비</span>','<span class="fix">원두 준비량</span>',"사용 가능 재고","재고 대비"],
       rows.map(r=>`<tr><td class="l"><b>${r.b}</b><div class="hint" style="padding:0;font-size:10.5px;white-space:normal">${r.parts.join(" · ")}</div></td>
-        <td>${fmt(r.need)} kg</td>
+        <td>${fmt(r.need)} kg${r.over > 0.005 ? `<div class="hint" data-k="over" style="padding:0;font-size:10.5px;white-space:nowrap" title="충진 목표(기준정보 › 품목의 표준투입 g) 기준 — 표기 중량보다 더 담는 양은 정상품에 들어가는 과충진분입니다">과충진 ${fmt(Math.round(r.over * 100) / 100)} kg 포함 (여유분 포함 수량 기준)</div>` : ""}</td>
         <td class="bufc">${r.buf ? `+${fmt(r.buf)} kg` : "—"}</td>
-        <td style="white-space:nowrap">${r.autoEa ? `<b class="abuf" style="font-size:inherit">+${fmt(r.autoEa)}개 · ${fmt(r.auto)} kg</b><div class="hint" style="padding:0;font-size:10.5px">${specLabel(Number(r.autoP.spec_g)||0)}${isGround(r.autoP.grind)?` ${r.autoP.grind}`:""} 품목에 추가</div>` : `<span class="hint" style="padding:0">${r.set ? `설정 ${fmt(r.set)}개 · 오늘 반영 없음` : "—"}</span>`}${edit ? ` <button class="btn" style="height:24px;padding:0 8px;font-size:11.5px" onclick="editAutoBuf('${r.b.replace(/'/g,"\\'")}')" title="이 원두의 기본 여유 수량을 변경합니다">수정</button>` : ""}</td>
+        <td style="white-space:nowrap">${r.autoEa ? `<b class="abuf" style="font-size:inherit">+${fmt(r.autoEa)}개 · ${fmt(r.auto)} kg</b><div class="hint" style="padding:0;font-size:10.5px">${specLabel(Number(r.autoP.spec_g)||0)}${isGround(r.autoP.grind)?` ${r.autoP.grind}`:""} 기준 · 생산 수량에는 미포함</div>` : `<span class="hint" style="padding:0">${r.set ? `설정 ${fmt(r.set)}개 · 오늘 반영 없음` : "—"}</span>`}${edit ? ` <button class="btn" style="height:24px;padding:0 8px;font-size:11.5px" onclick="editAutoBuf('${r.b.replace(/'/g,"\\'")}')" title="이 원두의 기본 여유 수량을 변경합니다">수정</button>` : ""}</td>
         <td class="fix"><b>${fmt(r.tot)} kg</b></td>
         <td>${fmt(r.have)} kg</td>
         <td>${r.lack > 0 ? `<b class="bad">${fmt(r.lack)} kg 부족</b> <span class="tag bad" style="font-size:10.5px">로스팅 요청</span>` : `<span class="ok">${fmt(r.rest)} kg 남음</span>`}</td></tr>`),
@@ -19804,7 +19828,7 @@ function renderStock(){
   const planToday = isCfe ? [] : planRows(), dd = tallyDay();
   const beanLeft = bn => {
     const rs = planToday.filter(x=>x.p.bean===bn);
-    const needKg_ = rs.reduce((t,x)=>{ const c = planCalc(x.p, dd); return t+needKg(x.p, c.need + (c.auto||0)); },0);   // 기본 여유는 주문분과 같이 항상 만든다
+    const needKg_ = rs.reduce((t,x)=>{ const c = planCalc(x.p, dd); return t+needKg(x.p, c.need + (c.loss||0)); },0);   // 기본 여유는 주문분과 같이 항상 만든다
     const bufKg  = rs.reduce((t,x)=>t+needKg(x.p, planCalc(x.p, dd).buf),0);
     const stock = mmsByBean(bn);
     return { needKg:needKg_, bufKg, all: stock-needKg_-bufKg, noBuf: stock-needKg_ };
@@ -21319,7 +21343,7 @@ function renderBeanSet(){
       `원두 로스율 %<br><span class="hint" style="padding:0;font-size:10.5px">기본 ${lc.def}%</span>`,
       `봉투 로스율 %<br><span class="hint" style="padding:0;font-size:10.5px">기본 ${c.def_bag}%</span>`,
       "봉투 로스 실제<br><span class=\"hint\" style=\"padding:0;font-size:10.5px\">최근 30일</span>",
-      '기본 여유 (개)<br><span class="hint" style="padding:0;font-size:10.5px">블렌드마다 한 번</span>',"설비 설정값","미입력 항목"],
+      '기본 여유 (개)<br><span class="hint" style="padding:0;font-size:10.5px">포장 로스 대비 · 원두만 준비</span>',"설비 설정값","미입력 항목"],
     show.map(({b, miss})=>{ const it = c.items[b.id] || {}, a = act[b.name];
       const ps = DB.products.filter(p=>p.bean===b.name && p.active !== false).sort((x,y)=>Number(x.spec_g||0)-Number(y.spec_g||0));
       const pk = ps.map(p=>{ const st = packState(p), L = labelOf(p), M = bagMatOf(p);
@@ -26307,7 +26331,7 @@ async function finishWork(id, preset){
   const carriedText = "";
   const serial0 = o.serial || makeSerial(o.work_date);
   const lot0 = ordLotRows(o).length ? lotRowsText(ordLotRows(o)) : (o.lot || autoLotOf(o) || "");
-  const F = (preset && preset.good > 0) ? { good:Math.round(preset.good), ng:0, ngType:null, leftover:0, inputKg:null, who:CURRENT_USER, carry:null, bagLoss:0 }      // ★ 2026-11-27 수동 묶음 체크 — 목표(적은) 수량으로 바로 완료
+  const F = (preset && preset.good > 0) ? { good:Math.round(preset.good), ng:0, ngType:null, leftover:0, inputKg:preset.inputKg != null ? preset.inputKg : null, who:CURRENT_USER, carry:null, bagLoss:0 }      // ★ 2026-11-27 수동 묶음 체크 — 목표(적은) 수량으로 바로 완료
     : await finishDialog(o, p, { plan, need: ordNeedSplit(o).need, good0: Number(o.qty_done||o.progress_qty||0) > 0 ? Math.round(Number(o.qty_done||o.progress_qty)) : plan, worker0: CURRENT_USER, serial:serial0, lot:lot0, beanText, carriedText, label: labelOf(p, ordLabel(o)), bags, bagKg,
     ...(()=>{ const M = ordIca(o) ? null : ordLotMat(o); const ok = M && (M.kind === "봉투" || isFullBag(M)); const pc = bagLossPctOf(p);
       return { bagMat: ok ? M : null, bagPct: pc, bagExp: Math.ceil(plan * pc / 100) }; })() });
@@ -28447,13 +28471,28 @@ async function wkgLap(key){
   try { const r = await rpc("work_lap", { p_order_ids:ids }, () => localTx(T=>{ ids.forEach(id=>{ const o = ordById(id); if (o) pushEvent(T, o, "생산중", "생산중", "lap", "수동 묶음 — 앞 중량 완료"); }); return { ok:true, rows:ids.length }; }));
     if (r && r.ok && sb) { try { await Promise.all(ids.map(id=>pullWhere("order_events", "order_id", id))); } catch(_){ errQuiet(_); } } } catch(_){ errQuiet(_); }
 }
+/* 이 지시가 쓰는 배치 가운데, 뒤에 그 배치를 쓸 다른 지시(대기 · 생산중)가 없는 배치 = 마지막 사용. 그 배치의 전산 예상 잔량을 보여 주고 실물과 다르면 실물 잔량을 받는다
+   돌려주는 값: null = 확인할 배치 없음 또는 [확인 후 완료] (계산값 그대로) · 숫자 = 이번 완료에서 배치에서 뺄 kg (앞선 작업에서 뺀 수량은 이미 재고에 반영되어 있으므로 차이만 반영된다) · false = 취소 */
+function wkgBatchUsers(o, p, m){ const full = batchFull(m); return DB.orders.filter(x=>x.id !== o.id && ["대기","생산중"].includes(x.status) && !x.log_id && prodById(x.product_id)?.bean === p.bean && (()=>{ const fs = batchParts(x.batch_plan).map(y=>y.full).filter(Boolean); return fs.length ? fs.includes(full) : x.work_date === o.work_date; })()); }
+async function wkgLastLeft(o, q){ const p = prodById(o.product_id); if (!p || !(Number(p.std_g) > 0)) return null; const r3 = v => Math.round(v * 1000) / 1000, calc = needKg(p, q + Math.max(0, Number(o.qty_ng || 0) - xrayHeldQty(o))), A = beanAlloc(o, p, calc); if (!A.rows.length) return null;
+  let use = 0, changed = false;
+  for (const row of A.rows) { if (wkgBatchUsers(o, p, row.m).length) { use += row.take; continue; }
+    const v = await ask(`${p.name}\n\n이 작업이 배치 ${batchShort(row.m)} 의 마지막 작업입니다.\n\n전산 예상 잔량 ${fmt(row.after)}kg\n(현재 ${fmt(row.before)}kg − 이번 사용 ${fmt(row.take)}kg)\n\n실물 잔량과 같으면 [확인 후 완료], 다르면 [실물 잔량 입력]을 선택하십시오.`, { title:"배치 잔량 확인", choices:[ { v:"ok", label:"확인 후 완료", cls:"primary" }, { v:"edit", label:"실물 잔량 입력" }, { v:null, label:"취소" } ] });
+    if (v === null || v === false || v === undefined) return false;
+    if (v !== "edit") { use += row.take; continue; }
+    const t = await askText(`배치 ${batchShort(row.m)} 실물 잔량 (kg)\n\n전산 예상 잔량 ${fmt(row.after)}kg — 실물로 남은 원두의 무게를 입력하십시오 (없으면 0)`, String(row.after), "실물 잔량"); if (t === null) return false;
+    const left = Math.max(0, kgOf(t)); if (left > row.before + 0.0005) { await ask(`입력한 실물 잔량 ${fmt(left)}kg 이 완료 전 전산 잔량 ${fmt(row.before)}kg 보다 많습니다.\n\n생산 완료로는 재고를 늘릴 수 없습니다 — 완료 후 로스팅 › 배치 재고의 재고 실사에서 조정하십시오.`, { title:"실물 잔량 확인", yes:"확인", only:true }); return false; }
+    use += r3(row.before - left); changed = true; }
+  return changed ? Math.max(0.001, r3(use)) : null; }
 async function wkgCheck(id, inAll){
   const o = ordById(id); if (!o) return false;
   if (o.status !== "생산중") { toast("먼저 [생산 시작]을 누르십시오"); return false; }
   if (!inAll && !(await requireUser())) return false;
   const q = wkgQty(o); if (!(q > 0)) { toast("생산 수량을 입력하십시오"); return false; }
   const key = wkgKeyOf(o);
-  await finishWork(id, { good:q, noAsk:true, quiet:true });
+  /* ★ 2026-12-09 같은 배치의 마지막 작업일 때만 실물 잔량을 한 번 확인한다 (Lee "수동 포장은 같은 배치의 마지막 작업을 완료할 때만 실물 잔량을 한 번 확인 · 중간 작업은 기존처럼 체크하면 바로 완료 · 전산 잔량과 실물 잔량의 차이만 반영") */
+  let inputKg = null; { const L = await wkgLastLeft(o, q); if (L === false) return false; if (L != null) inputKg = L; }
+  await finishWork(id, { good:q, noAsk:true, quiet:true, inputKg });
   const o2 = ordById(id), ok = !!o2 && (stIdx(o2) >= 2 || !!o2.log_id); if (!ok) return false;
   delete WKG_Q[id]; await wkgLap(key); renderWork();
   if (!inAll) toast(`${prodById(o.product_id)?.name||""} ${fmt(q)}개 완료 — 검수 대기로 이관됩니다 (일련번호 ${o2.serial||""})`);
