@@ -2108,7 +2108,10 @@ details.wkTool #wkToolSw .swb{height:38px}
 #wkSwState .tag{font-size:12px}
 @media(min-width:761px){ body:not(.mobile) #s-work > .cond > .btn[onclick="manualRefresh()"]{margin-left:auto} }   /* 줄이 넘어가도 [새로고침]은 오른쪽 끝에 */
   .odCh{display:inline-block;font-weight:800;font-size:12px;padding:2px 8px;border-radius:6px;margin-left:6px;vertical-align:middle} .odAlt{margin-top:3px;color:var(--warn,#b45309)}
-  .hoBar{border:2px solid #f0a53a;background:#fff8ea;color:#3a2a08;border-radius:12px;padding:8px 11px;margin:8px 16px;font-size:13.5px;line-height:1.6}
+  .hoBar{border:1px solid var(--warn,#d98a1f);border-left-width:4px;background:var(--warn-soft,#fff6e3);color:var(--ink);border-radius:10px;padding:7px 10px;margin:8px 16px;font-size:13px;line-height:1.5}
+  .hoBar .hoTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .hoBar .hoTop b{font-weight:800} .hoBar .hoTop .hoOpen{margin-left:auto;height:32px;padding:0 12px;font-weight:800}
+  .hoBar details{margin-top:2px} .hoBar summary{cursor:pointer;color:var(--soft);font-size:12px;list-style:none;display:inline-block} .hoBar summary::-webkit-details-marker{display:none} .hoBar summary::after{content:" ▾"} .hoBar details[open] summary::after{content:" ▴"}
+  .hoBar .hoLs{padding:4px 0 2px;font-size:12.5px;color:var(--ink)} .hoBar .hoLs .hint{font-size:11.5px}
   .hoSub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-2,#f3f5fa);font-size:13.5px}
   .hoList{border:1px solid var(--line-2);border-radius:12px;padding:9px 13px;margin:8px 0;background:var(--card,#fff)} .hoList summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style>
@@ -3880,7 +3883,10 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 .qcrej .r1{font-size:13px;line-height:1.5}
 .qcrej .r2{font-size:11.5px;color:var(--mut);line-height:1.6}
 .qcrej .r3{font-size:11.5px;color:var(--d-bad-ink,#8A2A22);margin-top:4px;line-height:1.5}
-  .hoBar{border:2px solid #f0a53a;background:#fff8ea;color:#3a2a08;border-radius:12px;padding:8px 11px;margin:8px 16px;font-size:13.5px;line-height:1.6}
+  .hoBar{border:1px solid var(--warn,#d98a1f);border-left-width:4px;background:var(--warn-soft,#fff6e3);color:var(--ink);border-radius:10px;padding:7px 10px;margin:8px 16px;font-size:13px;line-height:1.5}
+  .hoBar .hoTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .hoBar .hoTop b{font-weight:800} .hoBar .hoTop .hoOpen{margin-left:auto;height:32px;padding:0 12px;font-weight:800}
+  .hoBar details{margin-top:2px} .hoBar summary{cursor:pointer;color:var(--soft);font-size:12px;list-style:none;display:inline-block} .hoBar summary::-webkit-details-marker{display:none} .hoBar summary::after{content:" ▾"} .hoBar details[open] summary::after{content:" ▴"}
+  .hoBar .hoLs{padding:4px 0 2px;font-size:12.5px;color:var(--ink)} .hoBar .hoLs .hint{font-size:11.5px}
   .hoSub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-2,#f3f5fa);font-size:13.5px}
   .hoList{border:1px solid var(--line-2);border-radius:12px;padding:9px 13px;margin:8px 0;background:var(--card,#fff)} .hoList summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style>
@@ -8863,6 +8869,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-09","현장 작업 — 잔량 인수 안내를 한 줄로","작업 카드의 「인수 대기」 안내를 한 줄 요약(건수 · 합계 · 배치별 kg)과 [잔량 인수 · 처리] 버튼으로 줄이고 색을 낮췄습니다. 등록 시각 · 처리자는 [자세히]를 누르면 펼쳐집니다."],
   ["2026-12-09","여는 데 걸린 시간 기록","앱을 열 때 단계별(로그인 확인 · 자료 받기 · 설정 · 화면 준비) 시간과 오래 걸린 표를 이 기기에 기록합니다 — 시작 전 점검 › 자료 양 · 백업에서 확인합니다. 자료를 전체 기간 받고 있어 오래 걸린 기기에는 「최근 90일만 받기」를 한 번 안내합니다."],
   ["2026-12-09","출고 확인 — 완제품 부족 내역 표시","전량 확인 완료에서 「완제품이 부족합니다」로 실패한 건에 그 품목의 완제품 장부 내역(생산 · 출고 · 실측조정 등 사유별 합계)과 최근 감소 기록을 함께 표시합니다."],
   ["2026-12-09","선택 삭제 — 여러 건을 한꺼번에","작업지시 등 목록에서 여러 건을 선택하여 삭제할 때 한 건씩 차례로 처리하던 것을 6건씩 함께 처리합니다. 화면은 모두 끝난 뒤 한 번만 다시 표시됩니다."],
@@ -25588,9 +25595,11 @@ function handCardHTML(o, openJs){
   if (!o || (o.status||"대기") !== "대기") return ""; let ls = []; try { ls = handoverList(o); } catch(e){ errQuiet(e); return ""; }
   if (!ls.length) return "";
   const fresh = ls.some(m=>!handKept(m));
-  return `<div class="hoBar" data-ho="${o.id}">${ls.map(m=>`<div><span class="tag ${handKept(m) ? "" : "warn"}">${handKept(m) ? "보관 중" : "인수 대기"}</span> <b>이전 작업 잔량 · ${batchShort(m)} 배치 ${fmt(m.stock_kg)}kg</b>${handInfo(m) ? ` <span class="hint" style="padding:0">${xh(handInfo(m))}</span>` : ""}</div>`).join("")}
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px"><button class="btn hoOpen" style="height:36px;font-weight:800" onclick="event.stopPropagation();${openJs || `startWork('${o.id}', { handAll:true })`}" title="잔량을 인수 · 합치기 · 보관 처리하고 이 작업을 시작합니다">잔량 인수 · 처리</button>
-      <span class="hint" style="padding:0;flex:1 1 150px">${fresh ? "[생산 시작]을 누르면 처리 방법을 한 번 확인합니다" : "오늘 보관한 잔량 — [생산 시작]은 묻지 않고 진행합니다 · 인수하려면 왼쪽 버튼"}</span></div></div>`;
+  /* ★ 2026-12-09 줄이고 색을 낮춤 (Lee "인수대기 너무 눈아프게 되어있다") — 한 줄 요약(건수 · 합계 · 배치별 kg)과 버튼만 보이고, 등록 시각 · 처리자는 [자세히]를 눌러야 펼쳐진다. 어두운 화면에서는 어두운 색 */
+  const sum = Math.round(ls.reduce((t, m)=>t + (Number(m.stock_kg) || 0), 0) * 100) / 100;
+  return `<div class="hoBar" data-ho="${o.id}"><div class="hoTop"><span class="tag ${fresh ? "warn" : ""}">${fresh ? "인수 대기" : "보관 중"}</span> <b>이전 작업 잔량 ${ls.length > 1 ? `${ls.length}건 · ` : ""}${fmt(sum)}kg</b><span class="hint" style="padding:0">${ls.map(m=>`${batchShort(m)} ${fmt(m.stock_kg)}`).join(" · ")}</span>
+      <button class="btn hoOpen" onclick="event.stopPropagation();${openJs || `startWork('${o.id}', { handAll:true })`}" title="잔량을 인수 · 합치기 · 보관 처리하고 이 작업을 시작합니다">잔량 인수 · 처리</button></div>
+    <details onclick="event.stopPropagation()"><summary>${fresh ? "[생산 시작] 때 처리 방법을 한 번 확인합니다 · 자세히" : "오늘 보관한 잔량 — [생산 시작]은 묻지 않고 진행합니다 · 자세히"}</summary><div class="hoLs">${ls.map(m=>`<div><span class="tag ${handKept(m) ? "" : "warn"}" style="font-size:10.5px">${handKept(m) ? "보관 중" : "인수 대기"}</span> <b>이전 작업 잔량 · ${batchShort(m)} 배치 ${fmt(m.stock_kg)}kg</b>${handInfo(m) ? ` <span class="hint" style="padding:0">${xh(handInfo(m))}</span>` : ""}</div>`).join("")}</div></details></div>`;
 }
 const stockChecks = () => (DB.usages||[]).filter(u=>u.reason === "재고 확인 필요" && !u.cancelled_at);
 const r3h = v => Math.round(Number(v||0) * 1000) / 1000;
