@@ -2111,6 +2111,55 @@ details.wkTool #wkToolSw .swb{height:38px}
   .hoSub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-2,#f3f5fa);font-size:13.5px}
   .hoList{border:1px solid var(--line-2);border-radius:12px;padding:9px 13px;margin:8px 0;background:var(--card,#fff)} .hoList summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style>
+<style id="uiFix1209">
+/* ★ 2026-12-09 화면 정리 (Lee "화면 이상하니깐 변경해주고 … 다른 화면들도 모바일도 보는게 불편한게 있다보니깐 전체적으로 확인")
+   ① 어두운 화면에서 정의되지 않은 색 이름(--bg-2 · --muted · --pri …)이 밝은 색으로 나와 흰 상자 · 안 보이는 글씨가 되던 것 — 어두운 화면용 값을 정의한다 (밝은 화면은 그대로)
+   ② 화면 위에 뜨는 창(…Dlg): 높이는 화면 안으로 · 안쪽만 스크롤 · 좁은 화면에서는 폭을 꽉 채우고 여백 · 글자 · 표 간격을 줄인다 */
+@media screen{ html[data-theme="dark"]{ --bg-2:#20273B; --bg2:#20273B; --soft-bg:#20273B; --ink-2:#D5DAE8; --ink-3:#9AA4BD; --muted:#9AA4BD; --mut:#9AA4BD; --ln:#353E58; --pri:#5B8BF7; --brand:#5B8BF7; --accent:#5B8BF7; --blue:#5B8BF7; } }
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg){ overscroll-behavior:contain; }
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div{ max-height:calc(var(--vhz,100dvh) - 24px) !important; min-height:0; }
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div [style*="overflow:auto"], body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div [style*="overflow-y:auto"]{ overscroll-behavior:contain; -webkit-overflow-scrolling:touch; min-height:0; }
+html[data-theme="dark"] body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) td[style*="rgba(59,130,246,.07)"]{ background:rgba(91,139,247,.16) !important; }
+@media (max-width:760px){
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg){ padding:8px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div{ width:100% !important; max-width:100% !important; max-height:calc(var(--vhz,100dvh) - 16px) !important; border-radius:14px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div > div{ padding-left:14px !important; padding-right:14px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) > div > div:first-child > div:first-child{ font-size:17px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT{ font-size:12.5px; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT th, body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT td{ padding:7px 6px !important; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .aggT td.l{ white-space:normal; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) .btn{ min-height:38px; }
+  body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) select, body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg) input[type="date"]{ max-width:100%; }
+  #gsnDlg .gsnT th, #gsnDlg .gsnT td{ padding:8px 5px !important; }
+  #gsnDlg .gsnT .gsnQ{ width:62px !important; }
+}
+
+/* 좁은 화면 — 창 안의 표: 누르는 칸(구분 · 연결 · 수량)이 옆으로 밀려 안 보이던 것을 줄 단위로 접어 한 화면에 보이게 한다 */
+body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg) .tag{ white-space:nowrap; }
+@media (max-width:760px){
+  :is(#carryT,#rpAlT,#chInT){ display:block; } :is(#carryT,#rpAlT,#chInT) thead{ display:none; } :is(#carryT,#rpAlT,#chInT) tbody{ display:block; }
+  :is(#carryT,#rpAlT,#chInT) tbody tr{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:10px 2px; border-bottom:1px solid var(--line); }
+  :is(#carryT,#rpAlT,#chInT) tbody td{ display:block; border:0 !important; padding:1px 2px !important; text-align:left !important; white-space:normal !important; width:auto !important; }
+  #carryT td:nth-child(2){ flex:1 1 60%; min-width:0; } #carryT td:nth-child(4)::after{ content:"개 미생산"; font-weight:500; margin-left:2px; color:var(--soft); }
+  #carryT td:nth-child(5){ flex:1 0 100%; display:flex !important; gap:8px; } #carryT td:nth-child(5) .btn{ flex:1 1 0; padding:0 6px !important; } #carryT td:nth-child(6){ flex:1 0 100%; color:var(--soft); }
+  #rpAlT td:nth-child(1){ flex:1 1 100%; } #rpAlT td:nth-child(2)::before{ content:"최근 5주 "; color:var(--soft); } #rpAlT td:nth-child(2)::after{ content:"kg"; }
+  #rpAlT td:nth-child(3){ flex:1 1 auto; } #rpAlT td:nth-child(4){ flex:1 0 100%; display:flex !important; flex-wrap:wrap; gap:6px; } #rpAlT td:nth-child(4) select{ flex:1 1 160px; max-width:100% !important; height:38px !important; } #rpAlT td:nth-child(4) .btn{ height:38px !important; margin:0 !important; }
+  #chInT td:nth-child(1){ flex:0 0 auto; font-weight:700; } #chInT td:nth-child(2){ flex:1 1 50%; min-width:0; } #chInT td:nth-child(3){ flex:0 0 auto; } #chInT td:nth-child(3)::after{ content:"개"; margin-left:3px; }
+  #chInT td:nth-child(4){ flex:1 0 100%; } #chInT td:nth-child(4) select{ width:100%; max-width:100% !important; height:38px !important; } #chInT td:nth-child(5){ flex:1 0 100%; }
+  #chInT tr#chInTot td{ flex:1 1 auto; } #chInT tr#chInTot td:nth-child(2)::after{ content:"개"; }
+  #ordAddT td:first-child, #ordAddT th:first-child{ width:32%; } #ordAddT td:first-child .tag{ display:table; margin:3px 0 0 !important; } #ordAddT .aggMut{ white-space:normal; }
+  :is(#finT,#carrySumT,#shStT){ min-width:620px; } #carrySumT{ min-width:460px; }
+  :is(#finT,#carrySumT,#shStT,#ordAddT) th:first-child, :is(#finT,#carrySumT,#shStT) td:first-child{ position:sticky; left:0; z-index:1; background:var(--card,#fff); }
+  :is(#finT,#carrySumT,#shStT) thead th:first-child{ z-index:3; background:var(--head,#f6f7fb); } #finT td:first-child{ max-width:128px; }
+  #finSet{ gap:8px !important; } #finSet > span[data-ord]{ flex:1 1 100%; }
+  #ordAddT{ table-layout:fixed; width:100% !important; } #ordAddT th, #ordAddT td{ overflow-wrap:anywhere; white-space:normal !important; } #ordAddT th:first-child, #ordAddT td:first-child{ width:34% !important; }
+  #rpReqDlg .rpReqDay > table{ table-layout:fixed; width:100% !important; } #rpReqDlg .rpReqDay > table th, #rpReqDlg .rpReqDay > table td{ white-space:normal !important; overflow-wrap:anywhere; }
+  #rpReqDlg .rpReqDay > table th:nth-child(1){ width:22%; } #rpReqDlg .rpReqDay > table th:nth-child(2){ width:13%; } #rpReqDlg .rpReqDay > table th:nth-child(4){ width:19%; } #rpReqDlg .rpReqDay > table th:nth-child(5){ width:17%; }
+  #rpReqDlg .rpReqDay td:first-child, #rpReqDlg .rpReqDay th:first-child{ min-width:0; white-space:normal !important; word-break:keep-all; } 
+  #rpReqDlg .rpReqDay > label{ flex-wrap:wrap; } #rpReqDlg .rpReqDay table{ font-size:12px; } #rpReqDlg .rpReqDay td:nth-child(3){ white-space:normal !important; min-width:120px; }
+  #chInDlg textarea{ height:96px !important; font-size:12.5px !important; }
+}
+</style>
 </head>
 <body>
 
@@ -8706,6 +8755,8 @@ function stationLeave(){
 function stationRender(){
   document.querySelectorAll(".stWho").forEach(el=>{ el.innerHTML = ""; });      // 고르는 칸 없음 (2026-11-15)
 }
+/* 화면 위에 떠 있는 창(…Dlg — 그때그때 만들어 붙이는 것)을 닫는다. 취소 · 닫기 버튼이 있으면 그것을 눌러 정상적으로 끝내고(기다리던 처리도 취소로 끝남), 없으면 떼어 낸다 */
+function closeFloatDlgs(){ try { document.querySelectorAll('body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg)').forEach(el=>{ if (el.dataset.keep) return; const b = el.querySelector('button[id$="No"],button[id$="X"],button[id$="Cancel"],button[id$="Close"]') || [...el.querySelectorAll("button")].find(x=>/^(취소|닫기)$/.test((x.textContent || "").trim())); try { if (b) b.click(); } catch(e){ errQuiet(e); } if (el.isConnected) el.remove(); }); } catch(e){ errQuiet(e); } }
 function go(s){
   if (typeof basePendCount === "function" && basePendCount() && s !== "base" && document.querySelector(".screen.on")?.id === "s-base") {
     (async()=>{ const c = await ask(`기준정보의 미저장 변경 ${basePendCount()}건이 있습니다.`, { title:"저장하시겠습니까?", choices:[ { label:"저장", v:"save", cls:"primary" }, { label:"저장하지 않고 이동", v:"drop" }, { label:"계속 편집", v:null } ] });
@@ -8713,6 +8764,7 @@ function go(s){
     return;
   }
   const prevScr = document.querySelector(".screen.on")?.id || "";
+  if (prevScr && prevScr !== "s-" + s) closeFloatDlgs();      // ★ 2026-12-09 다른 화면으로 옮기면 떠 있던 창을 닫는다 — 창이 화면을 따라오던 것 (Lee "화면 이동할때 같이 움직이는게 있어")
   document.querySelectorAll("#menu button").forEach(b=>b.classList.toggle("on", b.dataset.s===s));
   document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("on", x.id==="s-"+s));
   if (STATION_SCREENS[s]) stationApply(s); else stationLeave();
@@ -8808,6 +8860,14 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-09","화면 정리 — 어두운 화면 색 · 창 크기 · 좁은 화면","분쇄 일련번호 창을 위아래로만 이동하도록 다시 배치했습니다(가로 이동 없음 · 흰 상자 수정). 어두운 화면에서 밝게 나오던 상자와 글씨 색을 수정했습니다. 화면 위에 뜨는 창은 좁은 화면에서 폭을 채우고 안쪽만 스크롤되며, 다른 화면으로 옮기면 닫힙니다."],
+  ["2026-12-08","주간 로스팅 계획 — 월요일 출고 전 가능량 · 출고 기준 확인 필요","월요일 출고분은 일요일 가능량 → 월요일 출고 전 가능량 → 나머지는 금요일 밤까지 확보 순으로 배정합니다(월요일 출고 전 가능량 기본 0). 금요일 밤까지 확보하는 월요일 출고분에는 「출고 기준 확인 필요」를 표시합니다."],
+  ["2026-12-08","주간 로스팅 계획 — 일요일 로스팅 가능량 · 보유 목표 내역 · 요청 잔여 차감 내역","[일요일 로스팅 가능량]을 입력하면 월요일 출고분을 그 수량까지 일요일에 배정하고 나머지만 금요일 밤까지 확보합니다(비우면 전과 같음). 보유 목표에 포함된 출고일과 날짜별 수량, 월요일 출고분을 어느 날에 몇 kg 준비하는지 표시합니다. 등록 창에 앞선 날짜 요청 잔여의 최초 요청일 · 입고 예정일 · 사용할 출고일 · 차감 수량을 표시합니다."],
+  ["2026-12-08","주간 로스팅 계획 — 계산 내역 · 원두 이름 연결 · 요청 잔여 출처","원두별 날짜 계산 표를 출고지시 수량 · 보유 목표 · 사용 가능 재고 · 로스팅 수량 · 채널 발주 · 기존 요청 · 추가 요청량 순으로 다시 배치했습니다. 출고지시서의 원두 이름이 등록된 원두와 다르면 [원두 이름 연결]에서 동일 원두로 확인한 것만 연결합니다. 앞선 날짜 요청의 남은 수량은 상미기한 안에서만 차감하고, 어느 날짜 요청에서 넘어왔는지 표시합니다."],
+  ["2026-12-08","주간 로스팅 계획 — 집계 범위 이름 · 1차 실제 / 평균 보완 구분","범위가 「전체」이면 원두 줄을 「출고지시서 집계 (온라인 · 매장 · B2B)」, 「온라인만」이면 「온라인 출고」로 표시합니다. 1차만 올라온 날은 1차 실제 집계량과 요일 평균(보완한 예상량)을 나눠 표시합니다."],
+  ["2026-12-08","주간 로스팅 계획 — 온라인 출고 · 컬리 3PL 구분 · 입고 예정 기준 · 1차 반영 표시","원두 줄은 「온라인 출고 (출고지시서)」, 컬리 줄은 「컬리 3PL (수기 발주)」로 구분하고 출고 필요량에 합산합니다. 입고 예정은 필요일까지 예정된 미입고 수량만 차감하고, 예정일이 지났거나 없는 건은 「입고 일정 확인 필요」로 표시합니다. 1차 출고지시서만 올라온 날은 「1차 반영 · 추가 집계 대기」로 표시하며, 그날의 채널 발주분은 먼저 등록할 수 있습니다."],
+  ["2026-12-08","주간 로스팅 계획 — 실제 수량 · 입고 예정 · 요청 등록","출고지시서가 저장된 날짜는 요일 평균 대신 실제 수량(확정)으로, 컬리 · 네이버 · 코스트코 줄은 집계에 입력된 확정 발주량으로 계산합니다. 원두별로 입고 예정(미입고)과 추가 요청량을 표시하고, [로스팅 요청 등록]에서 확정된 날짜를 선택하여 한 번에 등록합니다 — 이미 등록된 수량은 다시 등록되지 않습니다. 컬리 월 · 목 회차가 휴무일이면 「일정 확인 필요」로 표시합니다."],
+  ["2026-12-08","중복 작업지시 · 로스팅 중복 요청 방지 · 전일 미생산 구분","작업지시 생성 시 기존 지시(대기 · 생산 중)의 미완료 수량을 빼고 부족한 수량만 추가 지시합니다 — 생성 전에 변경 목표 · 생산 완료 · 기존 지시 잔량 · 추가 지시 수량을 표로 확인합니다. 부족 원두 불러오기는 필요일까지 입고 예정인 미입고 수량을 빼고, 같은 요청을 다시 등록하면 제외 여부를 묻습니다. 생산계획 위쪽 [전일 미생산 구분]에서 전일 미생산 지시를 「당일 출고지시에 포함」 또는 「별도 이월」로 구분합니다."],
   ["2026-12-08","네이버 · 컬리 발주 입력","생산계획 › 집계에 [네이버 · 컬리 발주 입력] 추가 — 발주서 표를 엑셀에서 복사하여 붙여넣으면 품목코드 · 품목명으로 품목을 찾아 그 채널의 집계로 입력합니다. 출고일자를 인식하여 전날을 생산일로 제안하고, 같은 채널 · 같은 출고일 발주를 다시 입력하면 기존 자료를 교체합니다."],
   ["2026-12-08","완제품 재고 반영 비교 (기본 꺼짐) · 로스팅 계획 판매 종료 원두 제외","생산계획 위쪽에 [재고 반영 비교] 추가 — 출고장 재고(전일까지 입고 · 채널 출고 가능 기한 충족 · 다른 출고 건 미배정)를 반영한 예상 수량과 기존 수량을 나란히 표시하고, 반영된 묶음을 확인합니다. 차감은 관리자 · 파트장이 사용으로 변경하기 전까지 계획 수량에 적용되지 않습니다. 주간 로스팅 계획에서 원두별 판매 종료일을 지정하면 종료일 다음 날부터 계획에서 제외됩니다."],
   ["2026-12-08", "대시보드 — 포장 진척률 기준 변경 · 채널별 단계 현황", "① 생산 진척: 포장 진척률 = 포장 완료 수량 ÷ 확정된 오늘 생산 목표 — 목표는 오늘 작업지시 수량 합계로 고정되며(작업지시가 없으면 생산계획 수량 · 미확정 표시), 남은 생산량과 「출고지시 ○개 + 여유분 ○개」가 함께 표시됩니다 · 전에는 분모가 남은 계획이라 생산이 진행될수록 진척률이 실제보다 높게 표시되었습니다 ② 채널별 생산: 컬리 · 네이버(3PL) · 코스트코 · 기타별로 출고지시 수량 · 생산 목표(여유분 포함)와 포장 · 검수 · 출고 각각의 완료 수량 · 대기 수량이 표시됩니다 — 포장은 끝났지만 검수나 출고가 남은 물량을 확인할 수 있습니다"],
@@ -9537,7 +9597,7 @@ function paneNote(s){
   paneApply();
 }
 function paneGo(x){
-  paneInit(); PANE_ADD = false; if (!PANE.tabs.includes(x)) PANE.tabs.push(x); PANE.cur = x; PANE.min = false; paneSave();
+  paneInit(); if (PANE.cur !== x) closeFloatDlgs(); PANE_ADD = false; if (!PANE.tabs.includes(x)) PANE.tabs.push(x); PANE.cur = x; PANE.min = false; paneSave();
   if (PANE.mode === "full" && mainScr() !== x) { go(x); return; }      // [크게] — 이 화면을 그 탭으로 (go 가 탭 행을 다시 그린다)
   paneApply();
 }
@@ -10792,9 +10852,11 @@ function tallyByCh(pid, d){
 /* 지시를 낼 때 채널별로 떼어 줄 순서표 — 채널 집계에서 그 채널로 이미 만든 수량을 뺀 만큼씩, 나머지(여유분 포함)는 품목의 기본 채널 */
 function chQueue(p, d){
   const def = prodChan(p), T = tallyByCh(p.id, d), M = {}, U = finUseCh(p.id, d);      // U = 채널에 배정된 완제품 재고 (차감 사용 중일 때만)
-  DB.orders.filter(o=>o.work_date===d && o.product_id===p.id && o.status!=="폐기").forEach(o=>{ const c = o.channel||"일반"; M[c] = (M[c]||0) + Number(o.qty_done||0); });
+  DB.orders.filter(o=>o.work_date===d && o.product_id===p.id && o.status!=="폐기").forEach(o=>{ const c = o.channel||"일반"; M[c] = (M[c]||0) + ((o.status === "대기" || o.status === "생산중") ? Math.max(ordPlan(o), Number(o.qty_done||0)) : Number(o.qty_done||0)); });      // ★ 2026-12-08 대기 · 생산중 지시는 지시 수량만큼 이미 잡힌 것으로 본다 (추가 지시가 같은 채널 수량을 다시 잡지 않게)
+  try { carryList(d).forEach(o=>{ if (o.product_id === p.id && carryModeOf(o) === "in") { const c = o.channel||"일반"; M[c] = (M[c]||0) + ordPlan(o); } }); } catch(e){ errQuiet(e); }
+  const bufHad = (()=>{ try { const x = ordOpenMap(d)[p.id]; return x ? x.buf : 0; } catch(e){ return 0; } })();
   const ord = c => { const i = ["코스트코","컬리","네이버"].indexOf(c); return i < 0 ? 9 : i; };
-  return { def, buf:Math.max(0, Math.round(planCalc(p, d).buf || 0)), q:Object.keys(T).filter(c=>c !== def && !swChOff(c)).sort((a,b)=>ord(a)-ord(b) || a.localeCompare(b))
+  return { def, buf:Math.max(0, Math.round((planCalc(p, d).buf || 0) - bufHad)), q:Object.keys(T).filter(c=>c !== def && !swChOff(c)).sort((a,b)=>ord(a)-ord(b) || a.localeCompare(b))
     .map(c=>({ ch:c, left:Math.max(0, Math.round(T[c] - (U[c]||0) - (M[c]||0))) })).filter(x=>x.left > 0) };
 }
 /* 오늘 생산을 채널 네 칸으로 — 지시의 출고처 기준 */
@@ -11642,29 +11704,32 @@ async function grindSnEdit(grind, pid, round){
     const ov = document.createElement("div"); ov.id = "gsnDlg";
     ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
     const done = v => { ov.remove(); res(v); };
-    const draw = () => { const tot = Object.values(val).reduce((t,v)=>t + (Math.round(Number(v))||0), 0), lack = need - tot;
-      ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)">
-        <div style="padding:18px 20px 8px"><div style="font-size:18px;font-weight:800">분쇄 일련번호 — 가져올 완제품</div>
-          <div class="hint" style="padding:6px 0 0">${xh(p?.name || rows[0].product_name || "")} · ${xh(grind)}${round != null ? ` · ${xh(round || "차수 없음")}` : ""} · 분쇄 <b>${fmt(need)}개</b>${pickG.size ? ` <span class="tag ok" style="font-size:11px">분쇄 줄 ${pickG.size + 1}개 합계</span>` : ""} — 이 홀빈 완제품의 일련번호입니다 — 출고장 재고와 출고 전 생산분, 제조일이 오래된 것부터. 재고는 여기서 빼지 않습니다 — 기록 · 추적용입니다.</div></div>
-        ${others.length ? `<div id="gsnMulti" style="margin:0 20px 8px;padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--bg-2,#f3f5fa)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>같은 품목의 다른 분쇄 줄에도 함께 지정</b>
+    const draw = () => { const tot = Object.values(val).reduce((t,v)=>t + (Math.round(Number(v))||0), 0), lack = need - tot, sc0 = (ov.querySelector("#gsnScroll") || {}).scrollTop || 0, anyUsed = cands.some(c=>c.used);
+      /* ★ 2026-12-09 화면 정리 (Lee "화면 이상하니깐 변경해주고") — 설명 · 함께 지정 · 목록 · 직접 입력을 한 영역에서 위아래로만 이동 (가로 이동 없음) · 어두운 화면에서 흰 상자로 보이던 색 수정 · 다시 그려도 보던 위치 유지 */
+      ov.innerHTML = `<div class="gsnBox" style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(760px,100%);max-height:calc(var(--vhz,100dvh) - 24px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)">
+        <div style="padding:16px 20px 10px;border-bottom:1px solid var(--line)"><div style="font-size:18px;font-weight:800">분쇄 일련번호 — 가져올 완제품</div></div>
+        <div id="gsnScroll" style="overflow-y:auto;overflow-x:hidden;flex:1 1 auto;min-height:0;overscroll-behavior:contain">
+          <div class="hint" style="padding:10px 20px 8px">${xh(p?.name || rows[0].product_name || "")} · ${xh(grind)}${round != null ? ` · ${xh(round || "차수 없음")}` : ""} · 분쇄 <b>${fmt(need)}개</b>${pickG.size ? ` <span class="tag ok" style="font-size:11px">분쇄 줄 ${pickG.size + 1}개 합계</span>` : ""} — 이 홀빈 완제품의 일련번호입니다 — 출고장 재고와 출고 전 생산분, 제조일이 오래된 것부터. 재고는 여기서 빼지 않습니다 — 기록 · 추적용입니다.</div>
+        ${others.length ? `<div id="gsnMulti" style="margin:0 20px 10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--d-tint,#F3F5FA)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>같은 품목의 다른 분쇄 줄에도 함께 지정</b>
             <button type="button" class="btn" id="gsnMultiAll" style="height:30px;font-size:12.5px">${others.every(g=>pickG.has(g.k)) ? "전체 해제" : "전체 선택"}</button><span class="hint" style="padding:0">선택한 줄의 수량이 합쳐지고, 지정한 일련번호가 줄마다 순서대로 기록됩니다</span></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${others.map(g=>{ const q = Math.round(g.rows.reduce((t,r)=>t+Number(r.qty||0), 0)), has = gsnSum(g.rows).reduce((t,x)=>t+x.qty, 0);
             return `<label style="display:flex;gap:6px;align-items:center;border:1px solid ${pickG.has(g.k) ? "var(--blue-600,#1d4ed8)" : "var(--line-2)"};border-radius:9px;padding:5px 10px;cursor:pointer;background:var(--card,#fff)"><input type="checkbox" class="gsnMk" data-k="${xh(g.k)}" ${pickG.has(g.k) ? "checked" : ""} style="width:18px;height:18px"> <b>${xh(g.grind)}</b>${g.round != null ? ` <span class="hint" style="padding:0">${xh(g.round || "차수 없음")}</span>` : ""} ${fmt(q)}개${has ? ` <span class="tag" style="font-size:10.5px">${has >= q ? "지정됨" : "일부 지정"}</span>` : ` <span class="tag warn" style="font-size:10.5px">미지정</span>`}</label>`; }).join("")}</div></div>` : ""}
-        <div style="overflow:auto;flex:1 1 auto;padding:0 12px"><table style="width:100%"><thead><tr><th>일련번호</th><th>제조일</th><th title="출고장 재고 + 출고 전 생산분">재고</th><th title="같은 날 다른 분쇄 줄이 이미 잡은 수량">다른 분쇄</th><th>남는</th><th>이 행 수량</th></tr></thead><tbody>
-          ${cands.map(c=>`<tr><td class="c"><b style="font-size:15px">${xh(c.sn)}</b>${c.expired ? ` <span class="tag bad" style="font-size:10.5px">상미 초과</span>` : ""}${c.pre ? ` <span class="tag warn" style="font-size:10.5px" title="생산 완료 · 검수 완료 상태로, 아직 출고 완료 전인 생산분입니다">출고 전</span>` : ""}${c.nosn ? ` <span class="tag" style="font-size:10.5px" title="출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분)">일련번호 없는 재고</span><br><input type="text" class="gsnAl" data-sn="${xh(c.sn)}" value="${xh(alias[c.sn] || "")}" placeholder="실물 일련번호 적기" title="실물의 일련번호를 알면 입력하십시오 — 이 행의 수량이 적은 번호로 기록됩니다 (비우면 ${xh(c.sn)} 그대로)" style="width:150px;height:32px;margin-top:4px;text-align:center" inputmode="numeric">` : ""}${c.log ? ` <span class="tag" style="font-size:10.5px" title="출고장 재고에 일련번호가 없어 최근 생산 기록에서 가져온 번호입니다 — 잔여 수량은 확인되지 않았습니다 (생산 수량 표시)">생산 기록 · 재고 미확인</span>` : ""}</td><td class="c">${c.mfg || "—"}</td><td>${fmt(c.left)}</td><td>${c.used ? fmt(c.used) : ""}</td><td><b class="${c.free <= 0 ? "bad" : ""}">${fmt(c.free)}</b></td>
-            <td class="c"><input type="number" class="num gsnQ" data-sn="${xh(c.sn)}" min="0" value="${val[c.sn] || ""}" style="width:84px;height:34px" inputmode="numeric"></td></tr>`).join("") || `<tr><td colspan="6" class="c hint" style="padding:16px">이 홀빈 완제품의 일련번호가 있는 재고가 없습니다 — 아래에 직접 입력하십시오</td></tr>`}
+        <div style="padding:0 12px"><table class="gsnT" style="width:100%;table-layout:auto"><thead><tr><th class="l" style="width:40%">일련번호</th><th>제조일</th><th title="출고장 재고 + 출고 전 생산분">재고</th>${anyUsed ? `<th title="같은 날 다른 분쇄 줄이 이미 잡은 수량">다른 분쇄</th>` : ""}<th title="재고 − 다른 분쇄 줄이 잡은 수량">사용 가능</th><th>사용 수량</th></tr></thead><tbody>
+          ${cands.map(c=>`<tr><td class="l" style="white-space:normal"><b style="font-size:15px">${xh(c.sn)}</b>${c.expired ? ` <span class="tag bad" style="font-size:10.5px">상미 초과</span>` : ""}${c.pre ? ` <span class="tag warn" style="font-size:10.5px" title="생산 완료 · 검수 완료 상태로, 아직 출고 완료 전인 생산분입니다">출고 전</span>` : ""}${c.nosn ? ` <span class="tag" style="font-size:10.5px" title="출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분)">일련번호 없는 재고</span><br><input type="text" class="gsnAl" data-sn="${xh(c.sn)}" value="${xh(alias[c.sn] || "")}" placeholder="실물 일련번호 적기" title="실물의 일련번호를 알면 입력하십시오 — 이 행의 수량이 적은 번호로 기록됩니다 (비우면 ${xh(c.sn)} 그대로)" style="width:min(150px,100%);height:32px;margin-top:4px;text-align:center" inputmode="numeric">` : ""}${c.log ? ` <span class="tag" style="font-size:10.5px" title="출고장 재고에 일련번호가 없어 최근 생산 기록에서 가져온 번호입니다 — 잔여 수량은 확인되지 않았습니다 (생산 수량 표시)">생산 기록 · 재고 미확인</span>` : ""}</td><td class="c" style="white-space:nowrap" title="${xh(c.mfg || "")}">${c.mfg ? `${+String(c.mfg).slice(5, 7)}/${+String(c.mfg).slice(8, 10)}` : "—"}</td><td>${fmt(c.left)}</td>${anyUsed ? `<td>${c.used ? fmt(c.used) : ""}</td>` : ""}<td><b class="${c.free <= 0 ? "bad" : ""}">${fmt(c.free)}</b></td>
+            <td class="c"><input type="number" class="num gsnQ" data-sn="${xh(c.sn)}" min="0" value="${val[c.sn] || ""}" style="width:72px;height:36px" inputmode="numeric"></td></tr>`).join("") || `<tr><td colspan="6" class="c hint" style="padding:16px">이 홀빈 완제품의 일련번호가 있는 재고가 없습니다 — 아래에 직접 입력하십시오</td></tr>`}
           ${cands.some(c=>c.nosn) ? `<tr><td colspan="6" class="l hint" style="padding:8px 12px;white-space:normal">"제조○○-○○" · "번호없음" 은 출고장에 수량만 있고 일련번호가 없는 재고입니다 (재고 실사 · 수기 입고분) — 그대로 사용할 수 있습니다. 실물의 일련번호를 알면 그 행의 <b>[실물 일련번호 적기]</b> 항목에 입력하십시오 — 그 번호로 기록됩니다.</td></tr>` : ""}
-          ${extra.map(sn=>`<tr><td class="c"><b style="font-size:15px">${xh(sn)}</b> <span class="tag" style="font-size:10.5px">직접 입력</span></td><td class="c">—</td><td></td><td></td><td></td>
-            <td class="c"><input type="number" class="num gsnQ" data-sn="${xh(sn)}" min="0" value="${val[sn] || ""}" style="width:84px;height:34px" inputmode="numeric"></td></tr>`).join("")}
+          ${extra.map(sn=>`<tr><td class="l"><b style="font-size:15px">${xh(sn)}</b> <span class="tag" style="font-size:10.5px">직접 입력</span></td><td class="c">—</td><td></td>${anyUsed ? "<td></td>" : ""}<td></td>
+            <td class="c"><input type="number" class="num gsnQ" data-sn="${xh(sn)}" min="0" value="${val[sn] || ""}" style="width:72px;height:36px" inputmode="numeric"></td></tr>`).join("")}
         </tbody></table></div>
-        <div style="padding:10px 20px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div style="padding:10px 20px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <span class="hint" style="padding:0;font-weight:700">목록에 없는 번호</span>
-          <input type="text" id="gsnNew" placeholder="일련번호 직접 입력" style="width:150px;height:36px"><input type="number" id="gsnNewQ" class="num" placeholder="수량" min="0" style="width:84px;height:36px" inputmode="numeric">
-          <button class="btn" id="gsnAdd">추가</button></div>
+          <input type="text" id="gsnNew" placeholder="일련번호 직접 입력" style="flex:1 1 130px;min-width:0;max-width:200px;height:36px"><input type="number" id="gsnNewQ" class="num" placeholder="수량" min="0" style="width:76px;height:36px" inputmode="numeric">
+          <button class="btn" id="gsnAdd">추가</button></div></div>
         <div style="padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <b id="gsnTot" style="${lack < 0 ? "color:var(--bad)" : lack > 0 ? "color:var(--warn)" : "color:var(--ok)"}">지정 ${fmt(tot)} / 분쇄 ${fmt(need)}개${lack > 0 ? ` · ${fmt(lack)}개 미지정` : lack < 0 ? ` · ${fmt(-lack)}개 초과` : " · 맞음"}</b>
           <span style="flex:1"></span><button class="btn" id="gsnAutoBtn" title="출고장 재고의 오래된 것부터 필요한 만큼 채웁니다">자동 채우기</button><button class="btn" id="gsnClr">비우기</button>
           <button class="btn" id="gsnNo">취소</button><button class="btn primary" id="gsnOk">저장</button></div></div>`;
+      { const scEl = ov.querySelector("#gsnScroll"); if (scEl && sc0) scEl.scrollTop = sc0; }
       ov.querySelectorAll(".gsnQ").forEach(el=>el.oninput = () => { const n = Math.max(0, Math.round(numOf(el.value)||0)); if (n > 0) val[el.dataset.sn] = n; else delete val[el.dataset.sn];
         const t2 = Object.values(val).reduce((t,v)=>t + (Math.round(Number(v))||0), 0), l2 = need - t2, T = ov.querySelector("#gsnTot");
         T.textContent = `지정 ${fmt(t2)} / 분쇄 ${fmt(need)}개${l2 > 0 ? ` · ${fmt(l2)}개 미지정` : l2 < 0 ? ` · ${fmt(-l2)}개 초과` : " · 맞음"}`; T.style.color = l2 < 0 ? "var(--bad)" : l2 > 0 ? "var(--warn)" : "var(--ok)"; });
@@ -12237,7 +12302,7 @@ function renderPlan(){
   planAllocKeep(); try { ordPlanBarDraw(manN); } catch(e){ errQuiet(e); }
   /* ★ 2026-11-20 생산계획 위쪽 줄 간략하게 (Lee "이 한페이지에 선택하는게 너무 많고 복잡하고 중복도 있어 간략하게 해줘")
      평소에는 안내 한 줄 + (필요할 때만) 계획 동기화 안내 · 기준 6가지는 [계획 설정 ▾], 가끔 쓰는 버튼 5개는 [도구 ▾] 안으로 */
-  if ($("planMode")) { const h = planSyncBar(tallyDay()) + finBarHTML(tallyDay()); if ($("planMode").dataset.h !== h) { $("planMode").innerHTML = h; $("planMode").dataset.h = h; } }
+  if ($("planMode")) { const h = planSyncBar(tallyDay()) + carryBarHTML(tallyDay()) + finBarHTML(tallyDay()); if ($("planMode").dataset.h !== h) { $("planMode").innerHTML = h; $("planMode").dataset.h = h; } }
   planCfgTidy();
   if ($("planCfgSum")) $("planCfgSum").textContent = "계획 설정" + (safetyAuto() ? " · 안전재고 보충 켬" : "") + " ▾";
   if ($("planCfg") && !(document.activeElement && document.activeElement.tagName === "INPUT" && $("planCfg").contains(document.activeElement) && typingNow())) $("planCfg").innerHTML =
@@ -13736,7 +13801,15 @@ function chInFind(code, name, ch){
   const suf = ch === "컬리" ? ["MK", ""] : ch === "네이버" ? ["NV", "N", ""] : [""]; let p = null;
   if (code) for (const s of suf) { p = productByCode(code + s); if (p && !p.off) return p; }
   const nk = s => String(s || "").replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/\s+/g, "").toLowerCase(), n0 = String(name || "").replace(/\s+/g, "").toLowerCase(), n1 = nk(name); if (!n1) return null;
-  const L = PRODS(); return L.find(x=>String(x.name || "").replace(/\s+/g, "").toLowerCase() === n0) || L.find(x=>nk(x.name) === n1 && chBucket(prodChan(x)) === ch) || L.find(x=>nk(x.name) === n1 && prodChan(x) === "일반") || L.find(x=>nk(x.name) === n1) || null; }
+  const L = PRODS(); return L.find(x=>String(x.name || "").replace(/\s+/g, "").toLowerCase() === n0) || L.find(x=>nk(x.name) === n1 && chBucket(prodChan(x)) === ch) || L.find(x=>nk(x.name) === n1 && prodChan(x) === "일반") || L.find(x=>nk(x.name) === n1) || chInGuess(name, ch); }
+/* 이름이 정확히 같지 않을 때 — 규격이 같고 원두 이름이 발주서 품목명에 들어 있는 품목. 시즈널 블렌드(온기 등) · 디카페인은 분류 단어로도 찾는다 (Lee "온기는 시즈널로 잡아주면 되는거고 추가로 디카페인도 있으니깐")
+   채널이 같은 품목 → 일반 품목 순. 후보가 여러 개로 갈리면 연결하지 않고 직접 선택하게 둔다 */
+function chInGuess(name, ch){ const t = String(name || "").replace(/\[[^\]]*\]|\([^)]*\)/g, ""), m = t.match(/(\d+(?:\.\d+)?)\s*(kg|g)/i); if (!m) return null; const g = Math.round(Number(m[1]) * (/kg/i.test(m[2]) ? 1000 : 1)), sq = v => String(v || "").replace(/\s+/g, "").toLowerCase(), n = sq(t), gr = /분쇄/.test(t);
+  const key = ["시즈널", "디카페인"].filter(k=>n.includes(k)), core = n.replace(/^원두/, "").replace(/\d+(\.\d+)?(kg|g)/i, "");
+  const C = PRODS().filter(x=>Math.round(Number(x.spec_g) || 0) === g && isGround(x.grind) === gr).map(x=>{ const bn = sq(x.bean), pn = sq(x.name); let sc = 0;
+    if (bn && n.includes(bn)) sc = 3; else if (core.length >= 2 && (pn.includes(core) || (bn && bn.includes(core)))) sc = 2; else if (key.some(k=>pn.includes(k) || bn.includes(k))) sc = 1;
+    return { x, sc, cr:chBucket(prodChan(x)) === ch ? 0 : prodChan(x) === "일반" ? 1 : 2 }; }).filter(c=>c.sc > 0).sort((a, b)=>b.sc - a.sc || a.cr - b.cr);
+  if (!C.length) return null; const top = C.filter(c=>c.sc === C[0].sc && c.cr === C[0].cr); return top.length === 1 ? top[0].x : null; }
 function chInParse(text, ch){
   const lines = String(text || "").split(/\r?\n/).map(l=>l.replace(/ /g, " ")).filter(l=>l.trim()), out = { ship:"", rows:[], skip:0 }; let ni = -1, qi = -1, ci = -1;
   lines.forEach(l=>{ const cells = (l.includes("\t") ? l.split("\t") : l.trim().split(/\s{2,}/)).map(c=>c.trim());
@@ -14989,10 +15062,11 @@ const rpOff = (d, rec) => { const m = (rec.off || {})[d]; return m != null ? !!m
 const rpR = v => Math.round(v);
 /* 원두별 요일 평균 출고량(kg) — 출고지시서 최근 28일 */
 function rpForecast(){
-  const dates = [...new Set(SHEET.map(x=>String(x.ship_date)))].sort(); if (!dates.length) return { beans:{}, n:0 };
+  const PARTF = (()=>{ try { return rpActual().__part || {}; } catch(e){ return {}; } })(), SH = SHEET.filter(x=>!PARTF[String(x.ship_date)]);      // ★ 2026-12-08 1차만 올라온 날(추가 집계 대기)은 요일 평균에서 뺀다 — 덜 찬 하루가 평균을 낮추지 않게
+  const dates = [...new Set(SH.map(x=>String(x.ship_date)))].sort(); if (!dates.length) return { beans:{}, n:0 };
   const to = dates[dates.length - 1], from = addDaysStr(to, -27), D = dates.filter(d=>d >= from), wdN = {}; D.forEach(d=>{ const w = new Date(d + "T00:00:00").getDay(); wdN[w] = (wdN[w] || 0) + 1; });
-  const beans = {}, name = k => { const n = sheetNorm(k), p = DB.products.find(x=>x.bean && sheetNorm(x.bean) === n); return p ? p.bean : k; };
-  SHEET.forEach(x=>{ const d = String(x.ship_date); if (d < from || d > to) return; if (RP.scope === "online" && SHEET_MANUAL.includes(x.platform)) return; const w = new Date(d + "T00:00:00").getDay();
+  const beans = {}, name = rpBeanName;
+  SH.forEach(x=>{ const d = String(x.ship_date); if (d < from || d > to) return; if (RP.scope === "online" && SHEET_MANUAL.includes(x.platform)) return; const w = new Date(d + "T00:00:00").getDay();
     Object.entries(x.beans || {}).forEach(([k, v])=>{ const b = name(k), o = beans[b] || (beans[b] = { sum:[0,0,0,0,0,0,0] }); o.sum[w] += Number(v.kg) || 0; }); });
   Object.values(beans).forEach(o=>{ o.f = o.sum.map((t, w)=>wdN[w] ? t / wdN[w] : 0); o.wk = o.f.reduce((a, b)=>a + b, 0); });
   return { beans, from:D[0], to, n:D.length, wdN };
@@ -15009,19 +15083,111 @@ const rpEndOf = bean => { const e = rpEndAll()[bean]; return e && e.d ? String(e
 function rpEndSet(bean, v){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); const all = { ...rpEndAll() }; v = String(v || "").trim();
   if (v) all[bean] = { d:v, by:CURRENT_USER || "", at:nowISO() }; else delete all[bean]; SETTINGS[RP_END_KEY] = all; const r = saveSetting(RP_END_KEY, all); if (r && r.catch) r.catch(errQuiet);
   try { logAudit(v ? "로스팅 계획 판매 종료 지정" : "로스팅 계획 판매 종료 해제", bean, v); } catch(e){ errQuiet(e); } renderRPlan(); toast(v ? `${bean} — ${+v.slice(5, 7)}/${+v.slice(8, 10)} 판매 종료로 지정했습니다` : `${bean} — 판매 종료를 해제했습니다`); }
-function rpPlan(bean, f, ws, rec, share){
+/* ══ ★ 2026-12-08 주간 로스팅 계획 — 실제 수량 · 입고 예정 · 확정 날짜 요청 등록 (Lee "오늘과 이미 발주가 확정된 날짜는 실제 출고지시와 컬리·네이버·코스트코 확정 발주량 · 필요일까지 들어오는 확정 입고 예정량 · 확정된 날짜만 선택해서 등록")
+   · 실제 출고지시 = 그 날짜로 저장된 출고지시서(원두별 kg) — 있으면 요일 평균 대신 쓴다 (확정) · 없으면 요일 평균 (예상)
+   · 채널 확정 발주 = 그 날짜(생산일) 집계 중 컬리 · 네이버 · 코스트코 채널 수량을 kg 으로 — 「따로 더하는 물량」 줄의 기본값 대신 쓴다. 집계 한 곳에서만 읽으므로 같은 발주가 두 번 잡히지 않는다
+   · 입고 예정 = 입고 전 로스팅 계획의 미입고 수량. 앞선 날짜에 쓰고 남은 수량만 다음 날짜로 넘긴다 · 추가 요청량 = 필요량 − 쓸 수 있는 입고 예정
+   · 여유분은 따로 더하지 않는다 — 당일 생산계획의 여유분은 원두를 완제품으로 바꾸는 것이라 (완제품 + 원두) 재고 합계가 같고, 보유 목표(1.5 · 2일치)가 그 몫이다 */
+/* ★ 2026-12-08 출고지시서의 원두 이름 연결 (Lee "같은 원두가 이름 차이로 두 줄에 잡히는 경우 … 담당자가 동일 원두임을 확인한 건만 연결")
+   출고지시서 자료에는 원두 이름만 있다(품목 코드 없음) → ① 등록된 원두 이름과 띄어쓰기만 다르면 자동으로 같은 원두 ② 그 밖에는 담당자가 [원두 이름 연결]에서 연결한 것만. SETTINGS.sheet_bean_alias = { 출고지시서 이름:{ to:등록된 원두, by, at } } */
+const RP_ALIAS_KEY = "sheet_bean_alias";
+const rpAliasAll = () => (SETTINGS[RP_ALIAS_KEY] && typeof SETTINGS[RP_ALIAS_KEY] === "object") ? SETTINGS[RP_ALIAS_KEY] : {};
+let RP_NM = { sig:"", m:null };
+function rpBeanMap(){ const sig = DB.products.length + "|" + DB.beans.length + "|" + JSON.stringify(rpAliasAll()); if (RP_NM.sig === sig && RP_NM.m) return RP_NM.m; const reg = {}; DB.beans.forEach(b=>{ if (b && b.name) reg[sheetNorm(b.name)] = b.name; }); DB.products.forEach(p=>{ if (p.bean && !reg[sheetNorm(p.bean)]) reg[sheetNorm(p.bean)] = p.bean; });
+  const al = {}; Object.entries(rpAliasAll()).forEach(([k, v])=>{ if (v && v.to) al[sheetNorm(k)] = v.to; }); RP_NM = { sig, m:{ reg, al } }; return RP_NM.m; }
+const rpBeanName = k => { const M = rpBeanMap(), n = sheetNorm(k); return M.al[n] || M.reg[n] || k; };
+const rpBeanKnown = k => { const M = rpBeanMap(), n = sheetNorm(k); return !!(M.al[n] || M.reg[n]); };
+function rpAliasSet(from, to){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); const all = { ...rpAliasAll() }; if (to) all[from] = { to, by:CURRENT_USER || "", at:nowISO() }; else delete all[from]; SETTINGS[RP_ALIAS_KEY] = all; RP_ACT = { sig:"", v:null }; const r = saveSetting(RP_ALIAS_KEY, all); if (r && r.catch) r.catch(errQuiet);
+  try { logAudit(to ? "출고지시서 원두 이름 연결" : "출고지시서 원두 이름 연결 해제", from, to || ""); } catch(e){ errQuiet(e); } renderRPlan(); rpAliasDlg(); }
+/* 최근 출고지시서에 나온 이름 가운데 등록된 원두와 연결되지 않은 것 */
+function rpAliasList(){ const from = addDaysStr(today(), -35), kg = {}; SHEET.forEach(x=>{ if (String(x.ship_date) < from) return; Object.entries(x.beans || {}).forEach(([k, v])=>{ kg[k] = (kg[k] || 0) + (Number(v.kg) || 0); }); });
+  const M = rpBeanMap(), names = Object.values(M.reg), core = t => sheetNorm(t).replace(/\(.*?\)|\[.*?\]|lot\d*|\d{4}/gi, "");
+  return Object.keys(kg).filter(k=>!M.reg[sheetNorm(k)]).map(k=>{ const c = core(k), linked = (rpAliasAll()[k] || {}).to || "", sug = names.filter(n=>{ const m = core(n); return m && c && (m === c || (c.length >= 3 && (m.includes(c) || c.includes(m)))); }).slice(0, 4); return { k, kg:kg[k], linked, sug }; }).sort((a, b)=>(a.linked ? 1 : 0) - (b.linked ? 1 : 0) || b.kg - a.kg); }
+function rpAliasDlg(){ let ov = $("rpAliasDlg"); if (ov) ov.remove(); const L = rpAliasList(), ed = isManager() || ROLE === "lead", names = [...new Set(Object.values(rpBeanMap().reg))].sort((a, b)=>a.localeCompare(b));
+  const rows = L.map((x, i)=>`<tr data-k="${xh(x.k)}"><td class="l" style="white-space:normal"><b>${xh(x.k)}</b></td><td>${fmt(Math.round(x.kg * 10) / 10)}</td><td class="l" style="white-space:normal">${x.linked ? `<span class="tag ok">연결됨</span> <b>${xh(x.linked)}</b>` : `<span class="tag warn">연결 안 됨</span> <span class="hint" style="padding:0">별도 원두로 계산 중</span>`}</td><td class="l" style="white-space:normal">${ed ? `${x.linked ? "" : x.sug.map(n=>`<button class="btn" data-sug="1" style="height:28px;padding:0 8px;font-size:12px;margin:1px" onclick="rpAliasSet(this.closest('tr').dataset.k, this.dataset.to)" data-to="${xh(n)}">${xh(n)} 와 동일</button>`).join("")} <select class="rpAlSel" style="height:30px;max-width:230px" onchange="if(this.value) rpAliasSet(this.closest('tr').dataset.k, this.value)"><option value="">${x.linked ? "다른 원두로 변경" : "등록된 원두 선택"}</option>${names.map(n=>`<option value="${xh(n)}">${xh(n)}</option>`).join("")}</select>${x.linked ? ` <button class="btn" style="height:28px;padding:0 8px;font-size:12px" onclick="rpAliasSet(this.closest('tr').dataset.k, '')">연결 해제</button>` : ""}` : ""}</td></tr>`).join("");
+  ov = document.createElement("div"); ov.id = "rpAliasDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1040px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">원두 이름 연결</div><span class="hint" style="padding:0">최근 5주 출고지시서의 원두 이름 가운데 등록된 원두와 이름이 다른 것</span><span style="flex:1"></span><button class="btn primary" id="rpAlX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 18px;flex:1"><div class="hint" style="padding:0 0 8px;line-height:1.7">· 출고지시서 자료에는 원두 이름만 있어 품목 코드로는 연결할 수 없습니다. 띄어쓰기만 다른 이름은 자동으로 같은 원두로 계산합니다<br>· 그 밖의 이름은 <b>담당자가 동일 원두로 확인하여 연결한 것만</b> 합산합니다. 연결하지 않은 이름은 별도 원두로 계산됩니다</div>
+      <table class="aggT" id="rpAlT" style="width:100%"><thead><tr><th class="l">출고지시서의 원두 이름</th><th style="width:90px">최근 5주 kg</th><th class="l" style="width:250px">상태</th><th class="l">연결</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="c hint" style="padding:18px">등록된 원두와 이름이 다른 원두가 없습니다</td></tr>`}</tbody></table></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#rpAlX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }
+const rpSrcLabel = () => RP.scope === "online" ? "온라인 출고" : "출고지시서 집계 (온라인 · 매장 · B2B)";      // ★ 2026-12-08 집계 범위에 맞는 이름 (Lee "‘전체’에서 매장·B2B까지 합산한다면 ‘출고지시서 집계(온라인·매장·B2B)’ · ‘온라인만’일 때 ‘온라인 출고’")
+let RP_ACT = { sig:"", v:null }, RP_LAST = null, RP_REQ = { all:false, pick:null };
+function rpActual(){ const sig = today() + "|" + SHEET.length + "|" + RP.scope + "|" + DB.products.length + "|" + DB.beans.length + "|" + JSON.stringify(rpAliasAll()) + "|" + SHEET.reduce((t, x)=>t + (Number(x.kg) || 0), 0); if (RP_ACT.sig === sig && RP_ACT.v) return RP_ACT.v; const A = {}, name = rpBeanName;
+  SHEET.forEach(x=>{ const d = String(x.ship_date); if (RP.scope === "online" && SHEET_MANUAL.includes(x.platform)) { A[d] = A[d] || {}; return; } const o = A[d] || (A[d] = {}); Object.entries(x.beans || {}).forEach(([k, v])=>{ const b = name(k); o[b] = (o[b] || 0) + (Number(v.kg) || 0); }); });
+  /* ★ 2026-12-08 1차만 올라온 날 — 평소 2차까지 올라오는데(저장된 날짜의 절반 이상이 2차 있음) 오늘 이후 날짜에 1차만 있으면 「1차 반영 · 추가 집계 대기」 */
+  const RD = {}; SHEET.forEach(x=>{ const d = String(x.ship_date); (RD[d] = RD[d] || new Set()).add(Number(x.round) || 1); }); const ds = Object.keys(RD), two = ds.filter(d=>[...RD[d]].some(r=>r >= 2)).length, expect2 = ds.length >= 4 && two / ds.length >= 0.5, T = today(), part = {};
+  if (expect2) ds.forEach(d=>{ if (d >= T && ![...RD[d]].some(r=>r >= 2)) part[d] = true; });
+  Object.defineProperty(A, "__part", { value:part, enumerable:false }); RP_ACT = { sig, v:A }; return A; }
+function rpChActual(ch, date){ const o = { kg:0, beans:{}, n:0 }; DB.tallies.forEach(t=>{ if (t.date !== date) return; const p = prodById(t.product_id); if (!p) return; const c = isCostcoProd(p) ? "코스트코" : chBucket(tallyChOf(t)); if (c !== ch) return; const kg = stdKg(p, t.qty); if (!(kg > 0)) return; o.kg += kg; o.beans[p.bean] = (o.beans[p.bean] || 0) + kg; o.n++; }); return o.n ? o : null; }
+const rpPendOn = (bean, date) => { try { return Math.round(DB.roasting.filter(r=>!r.done && r.bean === bean && String(r.plan_date || "") === date).reduce((t, r)=>{ const L = ensureLines(r); return t + (L.length ? L.filter(l=>!l.done).reduce((a, l)=>a + (Number(l.kg) || 0), 0) : (Number(r.plan_kg) || 0)); }, 0) * 10) / 10; } catch(e){ return 0; } };
+const rpPendAt = (bean, date) => { try { const a = DB.roasting.filter(r=>!r.done && r.bean === bean && String(r.plan_date || "") === date).map(r=>String(r.created_at || "")).filter(Boolean).sort(); return a[0] || ""; } catch(e){ return ""; } };
+const rpPendLate = bean => { try { const T = today(); return Math.round(DB.roasting.filter(r=>!r.done && r.bean === bean && (!r.plan_date || String(r.plan_date) < T)).reduce((t, r)=>{ const L = ensureLines(r); return t + (L.length ? L.filter(l=>!l.done).reduce((a, l)=>a + (Number(l.kg) || 0), 0) : (Number(r.plan_kg) || 0)); }, 0) * 10) / 10; } catch(e){ return 0; } };
+/* 원두 · 날짜별 필요량 / 입고 예정 / 추가 요청량. all = 예상 물량도 포함 (false 면 확정된 물량만) */
+/* 그 날짜 로스팅 수량이 어떻게 나왔는지 — 출고지시 수량 + 보유 목표 − 사용 가능 재고(전날 밤 재고) */
+function rpBreak(P, i){ let j = i - 1; while (j >= 0 && P.end[j] == null) j--; const pre = j < 0 ? P.start : P.end[j], ship = P.fc[i] || 0, tgt = P.tgt[i] || 0, calc = Math.max(0, ship + tgt - pre); return { ship, tgt, pre, calc, edit:P.ed[i] != null, moved:P.ed[i] == null && Math.abs(calc - (P.roast[i] || 0)) > 1 }; }
+function rpReqCalc(L, all){ const r1 = v => Math.round(v * 10) / 10, out = {}, beans = new Set(L.plans.map(p=>p.bean)); L.ch.forEach(k=>k.act.forEach(a=>{ if (a) Object.keys(a.beans).forEach(b=>beans.add(b)); }));
+  const first = [0,1,2,3,4,5].find(i=>!L.past(i) && !L.off[i]);
+  beans.forEach(b=>{ const P = L.plans.find(p=>p.bean === b), o = out[b] = { plan:[], ch:[], want:[], reg:[], add:[], over:[], use:[], from:[], lost:[] }; let lots = []; o.late = rpPendLate(b);      // ★ 2026-12-08 예정일이 지났거나 없는 미입고 수량은 차감하지 않고 「입고 일정 확인 필요」 로만 표시한다
+    /* 앞선 날짜 요청의 남은 수량 — 그 날짜에 로스팅한 원두를 이 날짜 출고에 쓸 수 있을 때만(상미기한 안) 넘긴다. 어느 날짜 요청에서 넘어왔는지 적어 둔다 */
+    for (let i = 0; i <= 5; i++) { if (L.past(i)) { ["plan","ch","want","reg","add","over","use","from","lost"].forEach(k=>o[k].push(null)); continue; }
+      const pl = P && (all || L.conf[i]) ? (P.roast[i] || 0) : 0, chk = L.ch.reduce((t, k)=>t + (k.act[i] ? (k.act[i].beans[b] || 0) : 0), 0), want = r1(pl + chk), reg = rpPendOn(b, L.dates[i]);
+      const dead = lots.filter(x=>daysLeftOn(x.d, L.dates[i], b) < 0); lots = lots.filter(x=>daysLeftOn(x.d, L.dates[i], b) >= 0); if (reg > 0) lots.push({ d:L.dates[i], kg:reg, at:rpPendAt(b, L.dates[i]) });
+      let need = want; const from = []; lots.forEach(x=>{ if (need <= 0 || x.kg <= 0) return; const k = Math.min(x.kg, need); x.kg = r1(x.kg - k); need = r1(need - k); if (x.d !== L.dates[i]) from.push({ d:x.d, kg:r1(k), at:x.at || "" }); }); lots = lots.filter(x=>x.kg > 0);
+      o.plan.push(pl); o.ch.push(r1(chk)); o.want.push(want); o.reg.push(reg); o.use.push(r1(want - need)); o.add.push(r1(Math.max(0, need))); o.over.push(r1(lots.reduce((t, x)=>t + x.kg, 0))); o.from.push(from); o.lost.push(dead.map(x=>({ d:x.d, kg:x.kg }))); } });
+  return out; }
+function rpReqToggle(k, v){ if (k === "all") RP_REQ.all = !!v; else { RP_REQ.pick = RP_REQ.pick || {}; RP_REQ.pick[k] = !!v; } rpReqDlg(true); }
+function rpReqDlg(keep){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 등록할 수 있습니다"); const L = RP_LAST; if (!L) return toast("주간 로스팅 계획을 먼저 여십시오"); let ov = $("rpReqDlg"); if (ov) ov.remove(); if (!keep) RP_REQ = { all:false, pick:null };
+  const R = rpReqCalc(L, RP_REQ.all), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, f1 = v => fmt(Math.round(v * 10) / 10), days = [0,1,2,3,4,5].filter(i=>!L.past(i) && !L.off[i] || (!L.past(i) && Object.values(R).some(o=>o.want[i] > 0)));
+  const info = days.map(i=>{ const items = Object.entries(R).map(([b, o])=>({ b, o })).filter(x=>x.o.want[i] > 0 || x.o.reg[i] > 0), add = items.reduce((t, x)=>t + x.o.add[i], 0), chOn = L.ch.filter(k=>k.act[i]), st = L.conf[i] ? "확정" : L.part[i] ? (chOn.length ? "1차 반영 · 추가 집계 대기 · 채널 발주 확정" : "1차 반영 · 추가 집계 대기") : chOn.length ? "채널 발주 확정" : "예상"; return { i, items, add, st, ok:L.conf[i] || chOn.length > 0, chOn }; });
+  if (!RP_REQ.pick) { RP_REQ.pick = {}; info.forEach(x=>{ RP_REQ.pick[x.i] = x.ok && x.add > 0; }); } info.forEach(x=>{ if (!(x.ok || RP_REQ.all) || !(x.add > 0)) RP_REQ.pick[x.i] = false; });
+  const sel = info.filter(x=>RP_REQ.pick[x.i]), nSel = sel.reduce((t, x)=>t + x.items.filter(y=>y.o.add[x.i] > 0).length, 0), kgSel = sel.reduce((t, x)=>t + x.add, 0);
+  const blocks = info.map(x=>{ const can = (x.ok || RP_REQ.all) && x.add > 0, kurWarn = L.kurCheck[x.i];
+    return `<div class="rpReqDay" data-i="${x.i}" style="border:1px solid var(--line);border-radius:12px;margin-bottom:10px;${RP_REQ.pick[x.i] ? "outline:2px solid var(--pri,#2563eb)" : ""}"><label style="display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:${can ? "pointer" : "default"}"><input type="checkbox" class="rpReqCk" ${RP_REQ.pick[x.i] ? "checked" : ""} ${can ? "" : "disabled"} onchange="rpReqToggle(${x.i}, this.checked)" style="width:18px;height:18px"><b style="font-size:15px">${RP_DN[x.i]}요일 ${md(L.dates[x.i])}</b><span class="tag ${x.ok ? "ok" : "warn"}" data-k="st">${x.st}</span>${x.chOn.map(k=>`<span class="tag" style="font-size:11px">${k.lab === "컬리" ? "컬리 3PL" : k.lab} 발주 ${f1(k.act[x.i].kg)}kg</span>`).join("")}${kurWarn ? `<span class="tag warn" data-k="kur">컬리 일정 확인 필요</span>` : ""}<span style="flex:1"></span><span class="hint" style="padding:0">${x.add > 0 ? `추가 요청량 <b>${f1(x.add)}kg</b>` : !x.ok && !RP_REQ.all ? (L.part[x.i] ? "출고지시서 물량은 2차 집계 뒤 등록 — 등록 대상에서 제외" : "예상 물량 — 등록 대상에서 제외") : x.add > 0 && !L.conf[x.i] && !RP_REQ.all ? `추가 요청량 <b>${f1(x.add)}kg</b> (채널 발주분만${L.part[x.i] ? " · 출고지시서 물량은 2차 집계 뒤" : ""})` : x.items.length ? "추가 요청 없음 — 기존 요청으로 충분" : "필요량 없음"}</span></label>
+      ${(()=>{ const C = x.items.flatMap(y=>(y.o.from[x.i] || []).map(z=>({ b:y.b, ...z }))); return C.length ? `<div class="rpReqFrom" style="margin:0 14px 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px"><b style="font-size:12.5px">앞선 날짜 요청 잔여 차감 내역</b><table class="aggT" style="width:100%;margin-top:4px"><thead><tr><th class="l">원두</th><th class="l">최초 요청일</th><th class="l">입고 예정일</th><th class="l">사용할 출고일</th><th>차감 수량</th></tr></thead><tbody>${C.map(z=>`<tr data-from="${xh(z.b)}"><td class="l"><b>${xh(z.b)}</b></td><td class="l">${z.at ? md(String(z.at).slice(0, 10)) : "—"}</td><td class="l">${md(z.d)}</td><td class="l">${md(L.dates[x.i])}</td><td><b>${f1(z.kg)}kg</b></td></tr>`).join("")}</tbody></table><div class="hint" style="padding:4px 0 0">입고 예정일이 사용할 출고일 이전이고 상미기한 안인 수량만 차감합니다</div></div>` : ""; })()}
+      ${x.items.length ? `<table class="aggT" style="width:100%"><thead><tr><th class="l">원두</th><th>필요량</th><th class="l">구성</th><th>기존 요청 (미입고)</th><th>추가 요청량</th></tr></thead><tbody>${x.items.map(y=>{ const o = y.o, i = x.i, prev = Math.round((o.use[i]) * 10) / 10; return `<tr data-b="${xh(y.b)}"><td class="l"><b>${xh(y.b)}</b></td><td>${f1(o.want[i])}</td><td class="l" style="font-size:12px">${[o.plan[i] ? `${RP.scope === "online" ? "온라인 출고" : "출고지시서 집계"} · 보유 목표 ${f1(o.plan[i])}` : "", ...L.ch.filter(k=>k.act[i] && k.act[i].beans[y.b] > 0).map(k=>`${k.lab === "컬리" ? "컬리 3PL" : k.lab} 발주 ${f1(k.act[i].beans[y.b])}`)].filter(Boolean).join(" + ") || "—"}${(()=>{ const P = L.plans.find(p=>p.bean === y.b); if (!P || !o.plan[i]) return ""; const B = rpBreak(P, i); return `<span class="aggMut" data-k="brk">출고지시 ${f1(B.ship)} + 보유 목표 ${f1(B.tgt)} − 사용 가능 재고 ${f1(B.pre)} = ${f1(B.calc)}${B.edit ? ` → 직접 수정 ${f1(P.roast[i])}` : B.moved ? ` → 이 날짜 로스팅 ${f1(P.roast[i])}` : ""}</span>${(()=>{ const m = (P.tgtParts[i] || []).find(z=>z.j === 6 && z.kg > 0.5); return m ? `<span class="aggMut" data-k="shipck" style="color:var(--warn,#b45309);font-weight:700">보유 목표에 ${md(m.d)}(월) 출고분 ${f1(m.kg)}kg 포함 — 출고 기준 확인 필요</span>` : ""; })()}`; })()}</td><td>${o.reg[i] || prev ? `${f1(prev)}<span class="aggMut">이 날짜 등록 ${f1(o.reg[i])}${(o.from[i] || []).map(x=>` · <b data-k="from">${md(x.d)} 요청 잔여 ${f1(x.kg)}</b>`).join("")}${o.over[i] > 0 ? ` · ${f1(o.over[i])} 남음` : ""}${(o.lost[i] || []).length ? ` · <span style="color:var(--bad)">${o.lost[i].map(x=>`${md(x.d)} 요청 잔여 ${f1(x.kg)}`).join(", ")} — 상미기한 경과로 미차감</span>` : ""}</span>` : "—"}</td><td style="background:rgba(59,130,246,.07)"><b>${o.add[i] > 0 ? "+" + f1(o.add[i]) : "—"}</b></td></tr>`; }).join("")}</tbody></table>` : ""}</div>`; }).join("");
+  ov = document.createElement("div"); ov.id = "rpReqDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1040px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">로스팅 요청 등록</div><span class="hint" style="padding:0">${md(L.dates[0])} ~ ${md(L.dates[5])} 주 · 확정된 날짜를 선택하여 한 번에 등록</span><span style="flex:1"></span><label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700"><input type="checkbox" id="rpReqAll" ${RP_REQ.all ? "checked" : ""} onchange="rpReqToggle('all', this.checked)">예상 물량도 포함</label><button class="btn" id="rpReqX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 12px;flex:1"><div class="hint" style="padding:0 0 8px;line-height:1.7">· <b>확정</b> = 그 날짜의 출고지시서가 저장되어 있거나 컬리 · 네이버 · 코스트코 발주가 집계에 입력된 날짜 · <b>예상</b> = 요일 평균으로 계산한 날짜<br>· 추가 요청량 = 필요량 − 기존 요청의 미입고 수량 (앞선 날짜에 쓰고 남은 수량 포함) — 이미 등록된 수량은 다시 등록되지 않습니다</div>${(()=>{ const late = Object.entries(R).filter(([, o])=>o.late > 0); return late.length ? `<div class="tag warn" id="rpReqLate" style="display:block;margin:0 0 10px;padding:8px 10px;white-space:normal">입고 일정 확인 필요 — 예정일이 지났거나 없는 미입고 수량은 차감하지 않았습니다: ${late.map(([b, o])=>`${xh(b)} ${f1(o.late)}kg`).join(" · ")}</div>` : ""; })()}${blocks || `<div class="hint" style="padding:18px">등록할 날짜가 없습니다</div>`}</div>
+    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn primary" id="rpReqOk" ${nSel ? "" : "disabled"} onclick="rpReqApply()">${nSel ? `선택한 ${sel.length}일 · ${nSel}건 · ${f1(kgSel)}kg 등록` : "등록할 추가 요청량이 없습니다"}</button></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#rpReqX").onclick = () => ov.remove(); }
+async function rpReqApply(){ const L = RP_LAST; if (!L || !(isManager() || ROLE === "lead")) return; if (!(await requireUser())) return; const R = rpReqCalc(L, RP_REQ.all), list = [];
+  Object.keys(RP_REQ.pick || {}).filter(i=>RP_REQ.pick[i]).forEach(i=>{ i = +i; Object.entries(R).forEach(([b, o])=>{ if (o.add[i] > 0) list.push({ date:L.dates[i], bean:b, kg:o.add[i], had:o.use[i] }); }); }); if (!list.length) return;
+  if (!await ask(`로스팅 요청 ${list.length}건을 등록합니다.\n\n${list.slice(0, 12).map(x=>`· ${x.date.slice(5).replace("-", "/")} ${x.bean} +${fmt(x.kg)}kg${x.had ? ` (기존 요청 ${fmt(x.had)}kg)` : ""}`).join("\n")}${list.length > 12 ? `\n… 외 ${list.length - 12}건` : ""}\n\n로스터기 · 배치 수는 로스팅 › 입고 · 계획에서 변경할 수 있습니다.`, { title:"로스팅 요청 등록", yes:"등록" })) return;
+  const busy = setBusy(`등록 중… (${list.length}건)`); let ok = 0; const fail = [];
+  try { for (const x of list) { const res = await mesUpsertRoast({ id:null, patch:{ plan_date:x.date, bean:x.bean, plan_kg:x.kg, batches:Math.max(1, Math.round(x.kg / batchKgDefault()) || 1) }, idem:`rpq-${x.date}-${x.bean}-${uid()}` }); if (res && res.ok) ok++; else fail.push(`${x.bean}${res && res.message ? ` (${res.message})` : ""}`); } } finally { busy(); }
+  try { logAudit("주간 로스팅 계획 요청 등록", RP.ws, `${ok}건 · ${fmt(Math.round(list.reduce((t, x)=>t + x.kg, 0) * 10) / 10)}kg${fail.length ? ` · 실패 ${fail.length}건` : ""}`); } catch(e){ errQuiet(e); }
+  const dlg = $("rpReqDlg"); if (dlg) dlg.remove(); renderRPlan(); toast(fail.length ? `${ok}건 등록 · ${fail.length}건은 등록하지 못했습니다 — ${fail[0]}` : `로스팅 요청 ${ok}건을 등록했습니다 — 로스팅 › 입고 · 계획에 입고 예정으로 표시됩니다`); }
+/* ★ 2026-12-08 일요일 로스팅 · 포장 가능량 (Lee "일요일에도 로스팅과 포장을 진행 · 월요일 출고분 중 일요일에 마칠 수 있는 수량은 일요일 계획에, 충당하기 어려운 수량은 앞선 가동일에 확보")
+   SETTINGS.roast_sun = { cap:kg } — 값이 있으면: ① 월요일 몫은 일요일 가능량까지 일요일에 배정(모든 원두 · 가능량은 원두별 필요 비율로 나눔) ② 금요일 밤 보유 목표에서 다음 일요일에 준비할 수 있는 수량을 뺀다
+   값이 없으면 전과 같다 (금요일 밤에 월 · 화 출고분을 보유 · 블렌드 4종만 일요일에 나눠 로스팅) */
+const RP_SUN_KEY = "roast_sun";
+const rpSunCap = () => { const c = SETTINGS[RP_SUN_KEY], v = c && typeof c === "object" ? c.cap : null; return v != null && v !== "" && Number(v) >= 0 ? Number(v) : null; };
+/* ★ 2026-12-08 월요일 출고 전 가능량 — 월요일 출고 마감 전에 로스팅 · 포장까지 마칠 수 있는 kg (Lee "나머지는 월요일 출고 마감 전에 로스팅·포장까지 마칠 수 있는 경우에만 월요일에 배정하고, 시간이 부족하면 앞선 가동일에 확보"). 기본 0 = 일요일 가능량을 넘는 월요일 출고분은 전부 금요일 밤까지 확보 */
+const rpMonCap = () => { const c = SETTINGS[RP_SUN_KEY], v = c && typeof c === "object" ? c.mon : null; return rpSunCap() != null && v != null && Number(v) > 0 ? Number(v) : 0; };
+function rpMonSet(v){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); if (rpSunCap() == null) return; const c = { ...(SETTINGS[RP_SUN_KEY] || {}), mon:Math.max(0, Number(String(v || "").trim()) || 0), by:CURRENT_USER || "", at:nowISO() }; SETTINGS[RP_SUN_KEY] = c; const r = saveSetting(RP_SUN_KEY, c); if (r && r.catch) r.catch(errQuiet);
+  try { logAudit("월요일 출고 전 가능량 변경", "", `${c.mon}kg`); } catch(e){ errQuiet(e); } renderRPlan(); }
+function rpSunSet(v){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); const t = String(v == null ? "" : v).trim(), c = t === "" ? {} : { cap:Math.max(0, Number(t) || 0), mon:(SETTINGS[RP_SUN_KEY] || {}).mon || 0, by:CURRENT_USER || "", at:nowISO() }; SETTINGS[RP_SUN_KEY] = c; const r = saveSetting(RP_SUN_KEY, c); if (r && r.catch) r.catch(errQuiet);
+  try { logAudit("일요일 로스팅 가능량 변경", "", t === "" ? "미적용" : `${c.cap}kg`); } catch(e){ errQuiet(e); } renderRPlan(); }
+function rpPlan(bean, f, ws, rec, share, sun){
   const endD = rpEndOf(bean);
   const T = today(), cur = T >= ws && T <= addDaysStr(ws, 6), ti = cur ? aggDays(ws, T) - 1 : -1, dates = RP_DN.map((_, i)=>addDaysStr(ws, i)), off = dates.map(d=>rpOff(d, rec));
   const live = dt => !endD || dt <= endD;
-  const fc = [0, 1, 2, 3, 4, 5].map(i=>i === 0 || off[i] || !live(dates[i]) ? 0 : f[i]), g = [...fc, live(addDaysStr(ws, 8)) ? f[1] : 0, live(addDaysStr(ws, 9)) ? f[2] : 0], k = RP.days - 1;                 // g[6] · g[7] = 다음 주 월 · 화
-  const tgt = i => { let a = 0, n = 0; for (let j = i + 1; j < g.length && n < 2; j++) { if (j <= 5 && (j === 0 || off[j])) continue; a += g[j] * (n === 0 ? 1 : k); n++; } return a; };
-  const st0 = cur ? rpStock(bean) : null, start = cur ? st0.tot : (f[1] + f[2] * k), auto = [0, 0, 0, 0, 0, 0], past = i => cur && i < ti; let stock = start;
+  const ACT = (()=>{ try { return rpActual(); } catch(e){ return {}; } })(), PART = ACT.__part || {}, part = dates.map(dt=>!!ACT[dt] && !!PART[dt]), conf = dates.map((dt, i)=>!!ACT[dt] && !part[i]);      // ★ 2026-12-08 그 날짜의 출고지시서가 있으면 실제 수량 (확정) · 없으면 요일 평균 (예상) · 1차만 올라온 날은 실제 수량과 요일 평균 중 큰 값 (추가 집계 대기)
+  const fc = [0, 1, 2, 3, 4, 5].map(i=>i === 0 || !live(dates[i]) ? 0 : conf[i] ? (ACT[dates[i]][bean] || 0) : part[i] ? Math.max(ACT[dates[i]][bean] || 0, f[i]) : off[i] ? 0 : f[i]), g = [...fc, live(addDaysStr(ws, 8)) ? f[1] : 0, live(addDaysStr(ws, 9)) ? f[2] : 0], k = RP.days - 1;                 // g[6] · g[7] = 다음 주 월 · 화
+  const nm1 = g[6], nm2 = g[7], sunOn = !!(sun && sun.cap != null), nextSunOff = (()=>{ try { const d = addDaysStr(ws, 7); return rpOff(d, rpRec(d)); } catch(e){ return false; } })();
+  const sunNow = sunOn && !off[0] && !(cur && 0 < ti), qA = sunNow && sun.SA > 0 ? sun.cap * (fc[1] + k * fc[2]) / sun.SA : 0, qB = sunOn && !nextSunOff && sun.SB > 0 ? sun.cap * (nm1 + k * nm2) / sun.SB : 0;
+  const mB = sunOn && sun.mon > 0 && sun.SBm > 0 ? Math.min(Math.max(0, nm1 - qB), sun.mon * nm1 / sun.SBm) : 0, mA0 = sunOn && sun.mon > 0 && sun.SAm > 0 ? sun.mon * fc[1] / sun.SAm : 0;      // 월요일 출고 전에 로스팅 · 포장할 수 있는 몫
+  if (sunOn) { const r = Math.max(0, qB - nm1); g[6] = Math.max(0, nm1 - qB - mB); g[7] = Math.max(0, nm2 - (k > 0 ? r / k : r)); }      // 금요일 밤까지 확보할 몫 = 다음 월 · 화 출고분 − 다음 일요일에 준비할 수 있는 수량
+  const tgtP = i => { const ps = []; let n = 0; for (let j = i + 1; j < g.length && n < 2; j++) { if (j <= 5 && (j === 0 || off[j])) continue; const w = n === 0 ? 1 : k; ps.push({ j, d:j <= 5 ? dates[j] : addDaysStr(ws, j + 2), w, raw:j === 6 ? nm1 : j === 7 ? nm2 : g[j], kg:g[j] * w, cut:j >= 6 && sunOn }); n++; } return ps; };
+  const tgt = i => tgtP(i).reduce((a, x)=>a + x.kg, 0);
+  const st0 = cur ? rpStock(bean) : null, start = cur ? st0.tot : (()=>{ const qa = sunOn && !off[0] && sun.SA > 0 ? sun.cap * (fc[1] + k * fc[2]) / sun.SA : 0; return Math.max(0, f[1] + f[2] * k - qa - Math.min(Math.max(0, f[1] - qa), mA0)); })(), auto = [0, 0, 0, 0, 0, 0], past = i => cur && i < ti; let stock = start;
   for (let i = 1; i <= 5; i++) { if (past(i)) continue; const need = Math.max(0, fc[i] + tgt(i) - stock); stock = stock + need - fc[i];
     const put = (r0, amt) => { let r = r0; while (r >= 0 && (off[r] || past(r))) r--; if (r < 0) { r = i; while (r <= 5 && (off[r] || past(r))) r++; } if (r <= 5) auto[r] += amt; };
-    if (i === 1 && !off[0] && !past(0)) { const a = need * (aggGrpOf(bean) === "블렌드 4종" ? (share != null ? share : (typeof RP.mon === "number" ? RP.mon : 0.5)) : 0); put(0, a); put(1, need - a); } else put(i, need); }      // ★ Lee "일요일은 블렌드 4종 위주로 로스팅" — 블렌드 4종만 일요일에 나눠 로스팅하고, 싱글 · 그 밖은 월요일에 (항목은 직접 수정할 수 있다)      // 월요일 몫: 일요일과 월요일에 나눠 로스팅한다 (일요일이 휴무일 · 지났으면 월요일에 전부)
+    if (i === 1 && sunOn) { const a = !off[0] && !past(0) ? Math.max(0, Math.min(need, qA, fc[1] + k * fc[2] - (stock - need + fc[1]))) : 0;      /* 일요일 몫 = 월요일 출고분(+ 화요일 몫 × 보유 기준) 가운데 재고로 모자라는 만큼 · 가능량까지 — 나머지 보유분은 월요일에 로스팅 */ put(0, a); put(1, need - a); } else if (i === 1 && !off[0] && !past(0)) { const a = need * (aggGrpOf(bean) === "블렌드 4종" ? (share != null ? share : (typeof RP.mon === "number" ? RP.mon : 0.5)) : 0); put(0, a); put(1, need - a); } else put(i, need); }      // ★ Lee "일요일은 블렌드 4종 위주로 로스팅" — 블렌드 4종만 일요일에 나눠 로스팅하고, 싱글 · 그 밖은 월요일에 (항목은 직접 수정할 수 있다)      // 월요일 몫: 일요일과 월요일에 나눠 로스팅한다 (일요일이 휴무일 · 지났으면 월요일에 전부)
   const ed = ((rec.edits || {})[bean]) || {}, roast = auto.map((v, i)=>ed[i] != null ? Number(ed[i]) || 0 : rpR(v)), end = []; let s2 = start;
   for (let i = 0; i <= 5; i++) { if (past(i)) { end.push(null); continue; } s2 += roast[i] - fc[i]; end.push(s2); }
-  return { bean, dates, off, fc, tgt:[0,1,2,3,4,5].map(tgt), auto:auto.map(rpR), roast, end, start, st0, cur, ti, ed, wk:fc.reduce((a, b)=>a + b, 0), endD };
+  return { bean, dates, off, fc, tgt:[0,1,2,3,4,5].map(tgt), auto:auto.map(rpR), roast, end, start, st0, cur, ti, ed, wk:fc.reduce((a, b)=>a + b, 0), endD, conf, part, tgtParts:[0,1,2,3,4,5].map(tgtP), sunInfo:{ on:sunOn, qA, qB, nm1, nm2, k, preMon:g[6], monEarly:mB, tuePre:k * g[7], pre:g[6] + k * g[7], sunNext:Math.min(qB, nm1 + k * nm2), nextSunOff, nextMon:addDaysStr(ws, 8), nextSun:addDaysStr(ws, 7) }, actv:dates.map(dt=>ACT[dt] ? (ACT[dt][bean] || 0) : null), avg:[0,1,2,3,4,5].map(i=>i === 0 ? 0 : f[i]) };
 }
 function rpSet(p){ RP = { ...RP, ...p }; renderRPlan(); }
 function rpEdit(bean, i, v){ if (!(isManager() || ROLE === "lead")) return; const rec = rpRec(RP.ws), edits = { ...(rec.edits || {}) }, e = { ...(edits[bean] || {}) }, was = e[i]; v = String(v).trim();
@@ -15043,42 +15209,51 @@ function renderRPlan(){
   $("rpBar").innerHTML = `<span style="display:flex;gap:6px;align-items:center"><button class="btn" style="height:34px" onclick="rpSet({ws:addDaysStr(RP.ws,-7)})">◀</button><b id="rpWeek" style="min-width:150px;text-align:center">${md(dates[0])}(일) ~ ${md(dates[5])}(금)</b><button class="btn" style="height:34px" onclick="rpSet({ws:addDaysStr(RP.ws,7)})">▶</button><button class="btn" style="height:34px" onclick="rpSet({ws:rpDefWeek()})">이번 계획 주</button></span>
     <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">적정 보유</span>${chip("days", 1.5, "1.5일치")}${chip("days", 2, "2일치")}</span>
     <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">범위</span>${chip("scope", "all", "전체 (매장 · B2B 포함)")}${chip("scope", "online", "온라인만")}</span>
-    <span style="display:flex;gap:6px;align-items:center"><span class="hint" style="padding:0">블렌드 4종 월요일 출고분</span>${chip("mon", "bal", "일 · 월 고르게 (3PL · 컬리 감안)")}${chip("mon", 0.5, "반씩")}${chip("mon", 1, "일요일에 전부")}${chip("mon", 0, "월요일에 전부")}</span>
-    <span style="flex:1"></span>${rec.ok ? `<span class="tag ok" id="rpOk" style="font-size:12.5px">확정됨 · ${xh(rec.ok.by || "")} ${dtFull(rec.ok.at)}</span>${adm ? `<button class="btn" style="height:34px" onclick="rpConfirm(false)">확정 풀기</button>` : ""}` : (adm ? `<button class="btn primary" id="rpOkBtn" style="height:34px" onclick="rpConfirm(true)">이 주 계획 확정</button>` : `<span class="tag warn">아직 확정 전</span>`)}`;
+    <span style="display:flex;gap:6px;align-items:center" title="일요일에 로스팅 · 포장할 수 있는 합계 kg (3PL 등 따로 더하는 물량 포함). 입력하면 월요일 출고분을 이 수량까지 일요일에 배정하고, 나머지만 금요일까지 확보합니다. 비우면 전과 같이 계산합니다"><span class="hint" style="padding:0">일요일 로스팅 가능량</span><input type="number" min="0" step="10" id="rpSunCap" value="${rpSunCap() == null ? "" : rpSunCap()}" placeholder="미적용" ${adm ? "" : "disabled"} onchange="rpSunSet(this.value)" style="width:86px;height:34px;text-align:right"><span class="hint" style="padding:0">kg</span></span>
+    ${rpSunCap() != null ? `<span style="display:flex;gap:6px;align-items:center" title="월요일 출고 마감 전에 로스팅 · 포장까지 마칠 수 있는 합계 kg. 0 이면 일요일 가능량을 넘는 월요일 출고분을 전부 금요일 밤까지 확보합니다"><span class="hint" style="padding:0">월요일 출고 전 가능량</span><input type="number" min="0" step="10" id="rpMonCap" value="${rpMonCap() || ""}" placeholder="0" ${adm ? "" : "disabled"} onchange="rpMonSet(this.value)" style="width:76px;height:34px;text-align:right"><span class="hint" style="padding:0">kg</span></span><span class="hint" id="rpSunOn" style="padding:0">월요일 출고분: 일요일 가능량 → 월요일 출고 전 가능량 → 나머지는 금요일 밤까지 확보</span><span style="display:none">` : `<span style="display:flex;gap:6px;align-items:center">`}<span class="hint" style="padding:0">블렌드 4종 월요일 출고분</span>${chip("mon", "bal", "일 · 월 고르게 (3PL · 컬리 감안)")}${chip("mon", 0.5, "반씩")}${chip("mon", 1, "일요일에 전부")}${chip("mon", 0, "월요일에 전부")}</span>
+    <span style="flex:1"></span>${(()=>{ let n = 0; try { n = rpAliasList().filter(x=>!x.linked).length; } catch(e){} return n || Object.keys(rpAliasAll()).length ? `<button class="btn" id="rpAliasBtn" style="height:34px" onclick="rpAliasDlg()" title="출고지시서의 원두 이름이 등록된 원두와 다른 경우 — 동일 원두로 확인한 것만 연결합니다">원두 이름 연결${n ? ` <span class="tag warn" style="font-size:10.5px">${n}</span>` : ""}</button>` : ""; })()}${adm ? `<button class="btn" id="rpReqBtn" style="height:34px" onclick="rpReqDlg()" title="확정된 날짜를 선택하여 추가 요청량을 로스팅 계획(입고 예정)으로 등록합니다">로스팅 요청 등록</button>` : ""}${rec.ok ? `<span class="tag ok" id="rpOk" style="font-size:12.5px">확정됨 · ${xh(rec.ok.by || "")} ${dtFull(rec.ok.at)}</span>${adm ? `<button class="btn" style="height:34px" onclick="rpConfirm(false)">확정 풀기</button>` : ""}` : (adm ? `<button class="btn primary" id="rpOkBtn" style="height:34px" onclick="rpConfirm(true)">이 주 계획 확정</button>` : `<span class="tag warn">아직 확정 전</span>`)}`;
   if (SHEET_OK === "missing") { box.innerHTML = `<div class="panel"><div class="panel-b hint" style="padding:22px">출고지시서 자료를 넣을 표가 아직 없습니다 — Supabase 에서 <b>115_ship_sheet.sql</b> 을 실행하고, 생산·출고 집계 화면에서 출고지시서를 올리면 계획이 계산됩니다</div></div>`; return; }
   if (SHEET_OK !== true) { box.innerHTML = `<div class="panel"><div class="panel-b hint" style="padding:22px">출고지시서 자료를 불러오는 중…</div></div>`; return; }
   const F = rpForecast(); if (!F.n) { box.innerHTML = `<div class="panel"><div class="panel-b hint" style="padding:22px">출고지시서 자료가 없습니다 — <b>생산·출고 집계</b> 화면 아래쪽 [출고지시서 올리기]로 올리면 요일 평균으로 계획이 계산됩니다</div></div>`; return; }
   const x = rec.x || {}, off = dates.map(d=>rpOff(d, rec)), cur = T >= ws && T <= addDaysStr(ws, 6), ti = cur ? aggDays(ws, T) - 1 : -1, past = i => cur && i < ti;
   /* 따로 더하는 물량 — 3PL(네이버): 일 · 화 기본 360kg 씩 · 컬리: 월 · 목 (앱의 출고처 「컬리」 [확인 완료] 기록 최근 14일의 주 평균을 반씩) · 코스트코: 직접 입력 */
   let pl3wk = 0, kurwk = 0; try { const a = addDaysStr(T, -13), SF = shipFacts(a, T); pl3wk = SF.filter(f=>(f.ch || "") === "네이버").reduce((t, f)=>t + (Number(f.kg) || 0), 0) / 2; kurwk = SF.filter(f=>(f.ch || "") === "컬리").reduce((t, f)=>t + (Number(f.kg) || 0), 0) / 2; } catch(e){}
-  const xv = (kind, i, def) => (x[kind] || {})[i] != null ? Number(x[kind][i]) : (off[i] ? 0 : def);
+  const CHK = [["pl3","네이버","3PL"],["kur","컬리","컬리"],["cos","코스트코","코스트코"]].map(([k, ch, lab])=>({ k, ch, lab, act:dates.map((dt, i)=>past(i) ? null : rpChActual(ch, dt)) })), chAct = (kind, i) => CHK.find(c=>c.k === kind).act[i];      // ★ 2026-12-08 집계에 입력된 채널 확정 발주 (kg)
+  const xv = (kind, i, def) => chAct(kind, i) ? rpR(chAct(kind, i).kg) : (x[kind] || {})[i] != null ? Number(x[kind][i]) : (off[i] ? 0 : def);
+  const ACT = rpActual(), wkAct = new Set(); dates.forEach(dt=>Object.entries(ACT[dt] || {}).forEach(([b, kg])=>{ if (kg >= 1) wkAct.add(b); })); wkAct.forEach(b=>{ if (!F.beans[b]) F.beans[b] = { sum:[0,0,0,0,0,0,0], f:[0,0,0,0,0,0,0], wk:0 }; });
+  const kurCheck = [0,1,2,3,4,5].map(i=>!past(i) && (((i === 1 || i === 4) && off[i]) || (!!chAct("kur", i) && i !== 1 && i !== 4)));      // 컬리 월 · 목 회차가 휴무일이거나, 다른 요일에 발주가 잡힌 경우
   const pl3 = i => xv("pl3", i, i === 0 || i === 2 ? RP_PL3 : 0), kur = i => xv("kur", i, i === 1 || i === 4 ? rpR(kurwk / 2) : 0), cos = i => xv("cos", i, 0);
   /* 블렌드 4종 월요일 출고분을 일 · 월에 나누는 비율. "고르게" = 일요일(3PL)과 월요일(컬리 · 싱글)의 하루 합계가 비슷해지게 (Lee "반반 나누는것보다는 월요일과 목요일에는 컬리가 있으니깐 참고") */
-  const FB0 = Object.entries(F.beans).filter(([, o])=>o.wk >= 1), ended = FB0.filter(([b])=>rpEndOf(b) && rpEndOf(b) < ws), FB = FB0.filter(([b])=>!(rpEndOf(b) && rpEndOf(b) < ws)); let share = typeof RP.mon === "number" ? RP.mon : 0.5;
+  const FB0 = Object.entries(F.beans).filter(([b, o])=>o.wk >= 1 || wkAct.has(b)), ended = FB0.filter(([b])=>rpEndOf(b) && rpEndOf(b) < ws), FB = FB0.filter(([b])=>!(rpEndOf(b) && rpEndOf(b) < ws)); let share = typeof RP.mon === "number" ? RP.mon : 0.5;
   if (RP.mon === "bal") { const pre = FB.map(([b, o])=>rpPlan(b, o.f, ws, rec, 1)), X = pre.filter(p=>aggGrpOf(p.bean) === "블렌드 4종").reduce((t, p)=>t + p.auto[0], 0), Ms = pre.filter(p=>aggGrpOf(p.bean) !== "블렌드 4종").reduce((t, p)=>t + p.auto[1], 0);
     share = X > 0 && !off[0] && !past(0) ? Math.max(0, Math.min(1, (X + kur(1) + Ms - pl3(0)) / (2 * X))) : 1; }
-  const plans = FB.map(([b, o])=>rpPlan(b, o.f, ws, rec, share)).sort((a, b)=>(aggGrpOf(a.bean) === "블렌드 4종" ? 0 : 1) - (aggGrpOf(b.bean) === "블렌드 4종" ? 0 : 1) || b.wk - a.wk);
+  const sunCap = rpSunCap(), SUN = sunCap == null ? undefined : (()=>{ const k = RP.days - 1, base = FB.map(([b, o])=>rpPlan(b, o.f, ws, rec, 1)), net = Math.max(0, sunCap - (pl3(0) + kur(0) + cos(0))); return { cap:net, raw:sunCap, SA:base.reduce((t, p)=>t + p.fc[1] + k * p.fc[2], 0), SB:base.reduce((t, p)=>t + p.sunInfo.nm1 + k * p.sunInfo.nm2, 0), mon:rpMonCap(), SAm:base.reduce((t, p)=>t + p.fc[1], 0), SBm:base.reduce((t, p)=>t + p.sunInfo.nm1, 0) }; })();
+  const plans = FB.map(([b, o])=>rpPlan(b, o.f, ws, rec, share, SUN)).sort((a, b)=>(aggGrpOf(a.bean) === "블렌드 4종" ? 0 : 1) - (aggGrpOf(b.bean) === "블렌드 4종" ? 0 : 1) || b.wk - a.wk);
   if (!plans.some(p=>p.bean === RP.bean)) RP.bean = plans[0] ? plans[0].bean : "";
+  const PARTD = ACT.__part || {}, part = dates.map(dt=>!!ACT[dt] && !!PARTD[dt]), conf = dates.map((dt, i)=>!!ACT[dt] && !part[i]); RP_LAST = { ws, dates, off, past, cur, plans, ch:CHK, conf, part, kurCheck }; const REQ = rpReqCalc(RP_LAST, true), f1 = v => fmt(Math.round(v * 10) / 10);
   const tot = [0,1,2,3,4,5].map(i=>past(i) ? 0 : plans.reduce((t, p)=>t + p.roast[i], 0) + pl3(i) + kur(i) + cos(i)), inp = (val, on, edited, dis, ph) => `<input type="number" min="0" step="1" value="${val}" ${dis ? "disabled" : ""} placeholder="${ph || ""}" onchange="${on}" class="rpIn${edited ? " ed" : ""}">`;
-  const th = RP_DN.map((n, i)=>`<th class="c${off[i] ? " rpOffH" : ""}${dates[i] === T ? " rpToday" : ""}" ${adm ? `style="cursor:pointer" onclick="rpToggleOff('${dates[i]}')" title="누르면 휴무일 표시를 켜고 끕니다"` : ""}>${n} <span class="aggMut" style="display:inline">${md(dates[i])}</span>${off[i] ? `<span class="aggLack">휴무일</span>` : ""}</th>`).join("");
-  const cell = (p, i) => past(i) ? `<td class="c aggMut" style="display:table-cell">지남</td>` : off[i] ? `<td class="c rpOffC">—</td>` : `<td class="c">${inp(p.roast[i], `rpEdit(this.closest('tr').dataset.bean, ${i}, this.value)`, p.ed[i] != null, !adm)}</td>`;
+  const th = RP_DN.map((n, i)=>`<th class="c${off[i] ? " rpOffH" : ""}${dates[i] === T ? " rpToday" : ""}" ${adm ? `style="cursor:pointer" onclick="rpToggleOff('${dates[i]}')" title="누르면 휴무일 표시를 켜고 끕니다"` : ""}>${n} <span class="aggMut" style="display:inline">${md(dates[i])}</span>${off[i] ? `<span class="aggLack">휴무일</span>` : ""}${past(i) || i === 0 ? "" : part[i] ? `<span class="aggMut" data-k="conf" style="color:var(--warn,#b45309);font-weight:700">1차 반영 · 추가 집계 대기</span>` : conf[i] ? `<span class="aggMut" data-k="conf" style="color:var(--ok,#15803d);font-weight:700">확정 · 실제 출고지시</span>` : off[i] ? "" : `<span class="aggMut" data-k="conf">예상 · 요일 평균</span>`}</th>`).join("");
+  const cell = (p, i) => past(i) ? `<td class="c aggMut" style="display:table-cell">지남</td>` : off[i] ? `<td class="c rpOffC">—</td>` : `<td class="c">${inp(p.roast[i], `rpEdit(this.closest('tr').dataset.bean, ${i}, this.value)`, p.ed[i] != null, !adm)}${p.part[i] && i > 0 ? `<span class="aggMut" data-k="part1" title="1차 실제 집계량 · 요일 평균 — 큰 값으로 계산합니다">1차 실제 ${f1(p.actv[i] || 0)} · 평균 ${f1(p.avg[i])}</span>` : ""}${(()=>{ const q = REQ[p.bean]; return q && q.use[i] > 0 ? `<span class="aggMut" data-k="reg">입고 예정 ${f1(q.use[i])}${q.add[i] > 0 ? ` · 추가 ${f1(q.add[i])}` : ""}</span>` : ""; })()}</td>`;
   let lastG = "";
   const rowsH = plans.map(p=>{ const g = aggGrpOf(p.bean), head = g !== lastG ? `<tr class="aggGrp"><td colspan="10">${g}</td></tr>` : ""; lastG = g; const low = p.end.some((e, i)=>e != null && i >= 1 && e < p.tgt[i] * 0.8 - 0.5), sum = p.roast.reduce((t, v, i)=>t + (past(i) ? 0 : v), 0);
-    return head + `<tr data-bean="${xh(p.bean)}" class="${p.bean === RP.bean ? "aggOn" : ""}"><td class="l" style="cursor:pointer;white-space:normal" onclick="rpSet({bean:this.parentElement.dataset.bean})"><b>${xh(p.bean)}</b>${p.endD ? ` <span class="tag bad" data-k="end" style="font-size:10.5px">${md(p.endD)} 판매 종료</span>` : ""}${low ? ` <span class="tag warn" style="font-size:10.5px">보유 부족</span>` : ""}</td>${[0,1,2,3,4,5].map(i=>cell(p, i)).join("")}<td><b data-k="sum">${fmt(rpR(sum))}</b></td><td>${fmt(rpR(p.wk))}</td><td>${p.cur ? `<b>${fmt(rpR(p.start))}</b>` : `<span class="aggMut" style="display:inline">${fmt(rpR(p.start))} 가정</span>`}</td></tr>`; }).join("");
-  const xRow = (kind, lab, sub, fn, days) => `<tr data-x="${kind}"><td class="l" style="white-space:normal"><b>${lab}</b><span class="aggMut">${sub}</span></td>${[0,1,2,3,4,5].map(i=>past(i) ? `<td class="c aggMut" style="display:table-cell">지남</td>` : off[i] ? `<td class="c rpOffC">—</td>` : (days && !days.includes(i)) ? `<td class="c rpOffC"></td>` : `<td class="c">${inp(fn(i) || "", `rpExtra('${kind}', ${i}, this.value)`, (x[kind] || {})[i] != null, !adm, kind === "cos" ? "kg" : "")}</td>`).join("")}<td><b>${fmt(rpR([0,1,2,3,4,5].reduce((t, i)=>t + (past(i) ? 0 : fn(i)), 0)))}</b></td><td colspan="2" class="l"><span class="aggMut">${kind === "cos" ? "보통 주 10plt · 2,800kg 이상" : kind === "kur" ? `기본값 = 앱 컬리 출고 기록 주 평균 ${fmt(rpR(kurwk))}kg 을 월 · 목에 반씩` : `기본값 하루 ${RP_PL3}kg · 앱 3PL 출고 기록 주 평균 ${fmt(rpR(pl3wk))}kg`}</span></td></tr>`;
+    return head + `<tr data-bean="${xh(p.bean)}" class="${p.bean === RP.bean ? "aggOn" : ""}"><td class="l" style="cursor:pointer;white-space:normal" onclick="rpSet({bean:this.parentElement.dataset.bean})"><b>${xh(p.bean)}</b>${p.endD ? ` <span class="tag bad" data-k="end" style="font-size:10.5px">${md(p.endD)} 판매 종료</span>` : ""}${REQ[p.bean] && REQ[p.bean].late > 0 ? ` <span class="tag warn" data-k="late" style="font-size:10.5px" title="예정일이 지났거나 없는 미입고 로스팅 계획 — 추가 요청량에서 차감하지 않았습니다">입고 일정 확인 필요 ${f1(REQ[p.bean].late)}kg</span>` : ""}${low ? ` <span class="tag warn" style="font-size:10.5px">보유 부족</span>` : ""}</td>${[0,1,2,3,4,5].map(i=>cell(p, i)).join("")}<td><b data-k="sum">${fmt(rpR(sum))}</b></td><td>${fmt(rpR(p.wk))}</td><td>${p.cur ? `<b>${fmt(rpR(p.start))}</b>` : `<span class="aggMut" style="display:inline">${fmt(rpR(p.start))} 가정</span>`}</td></tr>`; }).join("");
+  const xRow = (kind, lab, sub, fn, days) => `<tr data-x="${kind}"><td class="l" style="white-space:normal"><b>${lab}</b><span class="aggMut">${sub}</span></td>${[0,1,2,3,4,5].map(i=>past(i) ? `<td class="c aggMut" style="display:table-cell">지남</td>` : chAct(kind, i) ? `<td class="c" data-act="1"><b>${fmt(rpR(chAct(kind, i).kg))}</b><span class="aggMut" style="color:var(--ok,#15803d);font-weight:700">확정 발주</span>${kind === "kur" && kurCheck[i] ? `<span class="tag warn" style="font-size:10.5px">일정 확인 필요</span>` : ""}</td>` : off[i] ? `<td class="c rpOffC">—${kind === "kur" && kurCheck[i] ? `<br><span class="tag warn" data-k="kurck" style="font-size:10.5px">일정 확인 필요</span>` : ""}</td>` : (days && !days.includes(i)) ? `<td class="c rpOffC"></td>` : `<td class="c">${inp(fn(i) || "", `rpExtra('${kind}', ${i}, this.value)`, (x[kind] || {})[i] != null, !adm, kind === "cos" ? "kg" : "")}</td>`).join("")}<td><b>${fmt(rpR([0,1,2,3,4,5].reduce((t, i)=>t + (past(i) ? 0 : fn(i)), 0)))}</b></td><td colspan="2" class="l"><span class="aggMut">${kind === "cos" ? "보통 주 10plt · 2,800kg 이상" : kind === "kur" ? `기본값 = 앱 컬리 출고 기록 주 평균 ${fmt(rpR(kurwk))}kg 을 월 · 목에 반씩` : `기본값 하루 ${RP_PL3}kg · 앱 3PL 출고 기록 주 평균 ${fmt(rpR(pl3wk))}kg`}</span></td></tr>`;
   const P = plans.find(p=>p.bean === RP.bean);
-  const det = !P ? "" : `<div class="panel" id="rpOne"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${xh(P.bean)} — 날짜별 계산 <span id="rpEndBox" data-bean="${xh(P.bean)}" style="display:inline-flex;gap:6px;align-items:center;font-weight:500;font-size:12.5px"><span class="hint" style="padding:0">판매 종료일</span><input type="date" id="rpEndIn" value="${P.endD || ""}" ${adm ? "" : "disabled"} style="height:30px" onchange="rpEndSet(this.closest('#rpEndBox').dataset.bean, this.value)">${P.endD && adm ? `<button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="rpEndSet(this.closest('#rpEndBox').dataset.bean, '')">종료 해제</button>` : ""}</span> <span class="hint" style="padding:0;font-weight:500">로스팅 수량 = 그날 예상 출고 + 그날 밤 목표 재고 − 그 전까지의 재고 · 월요일 출고분은 ${aggGrpOf(P.bean) !== "블렌드 4종" ? "월요일에 (일요일은 블렌드 4종 위주)" : RP.mon === 1 ? "일요일에 전부" : RP.mon === 0 ? "월요일에 전부" : RP.mon === "bal" ? `일요일 ${Math.round(share * 100)}% · 월요일 ${100 - Math.round(share * 100)}% (일 · 월 하루 합계가 비슷해지게)` : "일 · 월에 반씩"}</span></div><div class="panel-b" style="padding:12px 14px">
+  const det = !P ? "" : `<div class="panel" id="rpOne"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${xh(P.bean)} — 날짜별 계산 <span id="rpEndBox" data-bean="${xh(P.bean)}" style="display:inline-flex;gap:6px;align-items:center;font-weight:500;font-size:12.5px"><span class="hint" style="padding:0">판매 종료일</span><input type="date" id="rpEndIn" value="${P.endD || ""}" ${adm ? "" : "disabled"} style="height:30px" onchange="rpEndSet(this.closest('#rpEndBox').dataset.bean, this.value)">${P.endD && adm ? `<button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="rpEndSet(this.closest('#rpEndBox').dataset.bean, '')">종료 해제</button>` : ""}</span> <span class="hint" style="padding:0;font-weight:500">로스팅 수량 = 그날 예상 출고 + 그날 밤 목표 재고 − 그 전까지의 재고 · 월요일 출고분은 ${P.sunInfo.on ? "일요일 가능량까지 일요일에, 나머지는 월요일에" : aggGrpOf(P.bean) !== "블렌드 4종" ? "월요일에 (일요일은 블렌드 4종 위주)" : RP.mon === 1 ? "일요일에 전부" : RP.mon === 0 ? "월요일에 전부" : RP.mon === "bal" ? `일요일 ${Math.round(share * 100)}% · 월요일 ${100 - Math.round(share * 100)}% (일 · 월 하루 합계가 비슷해지게)` : "일 · 월에 반씩"}</span></div><div class="panel-b" style="padding:12px 14px">
       <div class="aggK4"><div><div class="aggMut">${P.cur ? "지금 재고 (완제품 + 로스팅하여 둔 원두)" : "주 시작 재고 (가정)"}</div><div class="aggKv" style="font-size:24px">${fmt(rpR(P.start))}<small> kg</small></div><div class="aggMut">${P.cur ? `완제품 ${fmt(rpR(P.st0.fin))} · 로스팅하여 둔 원두 ${fmt(rpR(P.st0.mms))}` : "전 주 금요일에 목표 재고를 맞췄다고 봄"}</div></div>
         <div><div class="aggMut">주간 예상 출고</div><div class="aggKv" style="font-size:24px">${fmt(rpR(P.wk))}<small> kg</small></div><div class="aggMut">출고지시서 요일 평균</div></div>
         <div><div class="aggMut">이 주 로스팅 합계</div><div class="aggKv" style="font-size:24px">${fmt(rpR(P.roast.reduce((t, v, i)=>t + (past(i) ? 0 : v), 0)))}<small> kg</small></div><div class="aggMut">${Object.keys(P.ed).length ? "직접 수정한 칸 있음" : "자동 계산"}</div></div>
         <div><div class="aggMut">금요일 밤 재고</div><div class="aggKv" style="font-size:24px;color:var(--warn,#b45309)">${P.end[5] == null ? "—" : fmt(rpR(P.end[5]))}<small> kg</small></div><div class="aggMut">주말을 넘기는 양 (목표 ${fmt(rpR(P.tgt[5]))})</div></div></div>
-      <div style="overflow-x:auto"><table class="aggT" id="rpDet"><thead><tr><th class="l">날</th><th>예상 출고</th><th>그날 밤 목표 재고<span class="aggMut">다음 출고일 ${RP.days}일치</span></th><th>자동 계산</th><th>로스팅 수량</th><th>그날 밤 예상 재고</th><th class="l">상태</th></tr></thead><tbody>${[0,1,2,3,4,5].map(i=>{ const e = P.end[i], t = P.tgt[i];
-        return `<tr data-i="${i}"><td class="l"><b>${RP_DN[i]}요일</b> <span class="aggMut" style="display:inline">${md(P.dates[i])}</span></td><td>${i === 0 ? `<span class="aggMut" style="display:inline">출고 없음</span>` : fmt(rpR(P.fc[i]))}</td><td>${i === 0 ? "—" : fmt(rpR(t))}</td><td>${past(i) ? "—" : fmt(P.auto[i])}</td><td><b>${past(i) ? "지남" : P.off[i] ? "휴무일" : fmt(P.roast[i])}</b></td><td>${e == null ? "—" : fmt(rpR(e))}</td><td class="l">${e == null || i === 0 ? "" : e < 0 ? `<span class="tag bad">출고 부족</span>` : e < t * 0.8 - 0.5 ? `<span class="tag warn">목표보다 적음</span>` : e > t * 1.3 + 0.5 ? `<span class="tag warn">목표보다 많음</span>` : `<span class="tag ok">적정</span>`}</td></tr>`; }).join("")}</tbody></table></div></div></div>`;
+      <div class="hint" id="rpMonPrep" style="padding:0 0 6px;line-height:1.7">${(()=>{ const S = P.sunInfo, r0 = past(0) ? null : P.roast[0], r1m = past(1) ? null : P.roast[1], ck = S.preMon > 0.5 ? ` <span class="tag warn" data-k="shipck" style="font-size:10.5px" title="금요일 밤까지 확보하는 월요일 출고분 — 채널별 출고 가능 기준(제조일 기준 잔여 기한)은 이 화면에서 확인하지 못합니다. 배정 날짜와 수량을 확인한 뒤 요청을 확정하십시오">출고 기준 확인 필요</span>` : "";
+        return `<b>월요일 출고분 준비</b> — 이번 주 ${md(P.dates[1])}(월) 예상 ${f1(P.fc[1])}kg: ${past(1) ? "지남" : `주 시작 재고 ${f1(P.start)}kg · 일요일 로스팅 ${r0 == null ? "지남" : f1(r0)}kg · 월요일 로스팅 ${f1(r1m)}kg (월요일 로스팅은 출고 전 가능량 외에는 화 · 수 보유분)`}<br><b>다음 주 ${md(S.nextMon)}(월) 출고 예상 ${f1(S.nm1)}kg</b> → ${S.on ? `${S.nextSunOff ? `${md(S.nextSun)}(일) 휴무일` : `${md(S.nextSun)}(일) 로스팅 ${f1(Math.min(S.qB, S.nm1))}kg`} · ${md(S.nextMon)}(월) 출고 전 로스팅 ${f1(S.monEarly)}kg · <b>금요일 밤까지 확보 ${f1(S.preMon)}kg</b>${ck}` : `<b>금요일 밤까지 확보 ${f1(S.preMon)}kg</b> (일요일 로스팅 가능량 미적용)${ck}`}${S.tuePre > 0.5 ? ` · 화요일 보유분 ${f1(S.tuePre)}kg 도 금요일 밤 보유 목표에 포함` : ""}`; })()}</div><div class="hint" style="padding:0 0 6px">로스팅 수량 = 출고지시 수량 + 보유 목표 − 사용 가능 재고 · 추가 요청량 = 로스팅 수량 + 채널 발주 − 기존 요청(필요일까지 입고 예정)</div><div style="overflow-x:auto"><table class="aggT" id="rpDet"><thead><tr><th class="l">날</th><th>출고지시 수량<span class="aggMut">${RP.scope === "online" ? "온라인 출고" : "출고지시서 집계"}</span></th><th>보유 목표<span class="aggMut">그날 밤 목표 재고 · 다음 출고일 ${RP.days}일치</span></th><th>사용 가능 재고<span class="aggMut">전날 밤 재고</span></th><th>자동 계산</th><th>로스팅 수량</th><th>컬리 3PL · 채널 발주<span class="aggMut">확정 발주</span></th><th>출고 필요량<span class="aggMut">출고지시 수량 + 채널 발주</span></th><th>기존 요청<span class="aggMut">필요일까지 입고 예정</span></th><th>추가 요청량</th><th>그날 밤 예상 재고</th><th class="l">상태</th></tr></thead><tbody>${[0,1,2,3,4,5].map(i=>{ const e = P.end[i], t = P.tgt[i], q = REQ[P.bean], B = rpBreak(P, i), has = q && q.want[i] != null;
+        return `<tr data-i="${i}"><td class="l"><b>${RP_DN[i]}요일</b> <span class="aggMut" style="display:inline">${md(P.dates[i])}</span></td><td>${i === 0 ? `<span class="aggMut" style="display:inline">출고 없음</span>` : fmt(rpR(P.fc[i]))}${i > 0 && P.part[i] ? `<span class="aggMut" data-k="partv">1차 실제 ${f1(P.actv[i] || 0)} · 요일 평균 ${f1(P.avg[i])} → ${(P.actv[i] || 0) >= P.avg[i] ? "실제 집계량 사용" : `평균으로 보완 +${f1(P.avg[i] - (P.actv[i] || 0))} (예상)`}</span>` : i > 0 && P.conf[i] ? `<span class="aggMut">실제 집계량</span>` : ""}</td><td>${i === 0 && !(t > 0) ? "—" : fmt(rpR(t))}${(P.tgtParts[i] || []).length && !past(i) ? `<span class="aggMut" data-k="tgtp">${P.tgtParts[i].map(x=>`${md(x.d)}(${"일월화수목금토"[new Date(x.d + "T00:00:00").getDay()]}) ${f1(x.kg)}${x.w !== 1 ? ` (${f1(x.raw)}×${x.w})` : ""}${x.cut && x.kg < x.raw * x.w - 0.05 ? ` · 일요일 · 월요일 준비분 제외` : ""}${x.j === 6 && x.kg > 0.5 ? ` · <b style="color:var(--warn,#b45309)">출고 기준 확인 필요</b>` : ""}`).join(" + ")}</span>` : ""}</td><td data-k="pre">${past(i) ? "—" : fmt(rpR(B.pre))}</td><td>${past(i) ? "—" : fmt(P.auto[i])}</td><td><b>${past(i) ? "지남" : P.off[i] ? "휴무일" : fmt(P.roast[i])}</b></td>
+          ${!has ? `<td>—</td><td>—</td><td>—</td><td>—</td>` : `<td>${q.ch[i] ? f1(q.ch[i]) : "—"}</td><td><b>${i === 0 && !q.ch[i] ? "—" : f1((P.fc[i] || 0) + (q.ch[i] || 0))}</b></td><td>${q.use[i] > 0 || q.reg[i] > 0 ? `${f1(q.use[i])}${(q.from[i] || []).length ? `<span class="aggMut">${q.from[i].map(x=>`${md(x.d)} 요청 잔여 ${f1(x.kg)}`).join(" · ")}</span>` : ""}${q.over[i] > 0 ? `<span class="aggMut">${f1(q.over[i])} 다음 날짜로</span>` : ""}` : "—"}</td><td><b>${q.add[i] > 0 ? f1(q.add[i]) : "—"}</b></td>`}
+          <td>${e == null ? "—" : fmt(rpR(e))}</td><td class="l">${e == null || i === 0 ? "" : e < 0 ? `<span class="tag bad">출고 부족</span>` : e < t * 0.8 - 0.5 ? `<span class="tag warn">목표보다 적음</span>` : e > t * 1.3 + 0.5 ? `<span class="tag warn">목표보다 많음</span>` : `<span class="tag ok">적정</span>`}</td></tr>`; }).join("")}</tbody></table></div></div></div>`;
   box.innerHTML = `<div class="panel"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">요일별 로스팅량 (kg) <span class="hint" style="padding:0;font-weight:500">기준: 출고지시서 ${md(F.from)} ~ ${md(F.to)} · 출고일 ${F.n}일의 원두별 요일 평균 · ${RP.scope === "all" ? "매장 · B2B 포함" : "온라인 플랫폼만"} · 파란 테두리 = 직접 수정한 칸 (비우면 자동 계산으로)${adm ? " · 요일 이름을 누르면 휴무일" : ""}</span><span style="flex:1"></span>${adm && Object.keys(rec.edits || {}).length ? `<button class="btn" style="height:30px" onclick="rpReset()">자동 계산으로 복원</button>` : ""}</div>
-      <div class="panel-b" style="overflow-x:auto"><table class="aggT rpT" id="rpTbl"><thead><tr><th class="l">원두</th>${th}<th>주 합계</th><th>예상 출고</th><th>${cur ? "지금 재고" : "시작 재고"}</th></tr></thead><tbody>${rowsH}
+      <div class="panel-b" style="overflow-x:auto"><table class="aggT rpT" id="rpTbl"><thead><tr><th class="l">원두<span class="aggMut" data-k="src">${rpSrcLabel()}</span></th>${th}<th>주 합계</th><th>예상 출고</th><th>${cur ? "지금 재고" : "시작 재고"}</th></tr></thead><tbody>${rowsH}
         ${ended.length ? `<tr class="aggGrp" id="rpEndGrp"><td colspan="10">판매 종료 — 계획에서 제외 <span class="hint" style="padding:0;font-weight:500">종료일 다음 날부터 로스팅 수량 · 합계에 포함되지 않습니다 (출고지시서 기록은 유지)</span></td></tr>${ended.map(([b, o])=>`<tr data-end="${xh(b)}" style="opacity:.75"><td class="l" style="white-space:normal"><b>${xh(b)}</b> <span class="tag bad" style="font-size:10.5px">${md(rpEndOf(b))} 판매 종료</span></td><td colspan="6" class="l"><span class="aggMut" style="display:inline">종료 전 주간 평균 출고 ${fmt(rpR(o.wk))}kg · 지정 ${xh((rpEndAll()[b] || {}).by || "")}</span></td><td>—</td><td>—</td><td>${adm ? `<button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="rpEndSet(this.closest('tr').dataset.end, '')">종료 해제</button>` : ""}</td></tr>`).join("")}` : ""}
-        <tr class="aggGrp"><td colspan="10">따로 더하는 물량 <span class="hint" style="padding:0;font-weight:500">위 원두별 계산에는 들어 있지 않습니다 — 직접 입력합니다</span></td></tr>
-        ${xRow("pl3", "3PL (네이버)", "일 · 화 로스팅", pl3, [0, 2])}${xRow("kur", "컬리", "월 · 목 로스팅", kur, [1, 4])}${xRow("cos", "코스트코", "주마다 달라 직접 입력", cos)}
+        <tr class="aggGrp"><td colspan="10">따로 더하는 물량 <span class="hint" style="padding:0;font-weight:500">${rpSrcLabel()}와(과) 별도로 출고하는 물량 — 로스팅 필요량에 합산됩니다 · 집계에 발주를 입력하면 그 수량으로 표시됩니다</span></td></tr>
+        ${xRow("pl3", "3PL (네이버)", "일 · 화 로스팅", pl3, [0, 2])}${xRow("kur", "컬리 3PL (수기 발주)", "월 · 목 로스팅 · 200g · 500g 발주", kur, [1, 4])}${xRow("cos", "코스트코", "주마다 달라 직접 입력", cos)}
         <tr id="rpTot"><td class="l"><b>하루 로스팅 합계</b></td>${tot.map((v, i)=>`<td class="c"><b>${past(i) ? "—" : fmt(rpR(v))}</b></td>`).join("")}<td><b>${fmt(rpR(tot.reduce((a, b)=>a + b, 0)))}</b></td><td colspan="2"></td></tr></tbody></table>
       <div class="hint" style="padding:10px 4px 0">로스팅한 원두 무게 기준입니다 (생두 투입량 · 로스팅 감량은 넣지 않았습니다) · 요일 평균은 행사 · 라이브가 있는 주에는 맞지 않을 수 있으니 숫자를 직접 수정하십시오 · 공휴일은 양력 고정 휴일만 자동으로 휴무일이 되고, 설 · 추석 · 대체 휴일은 요일 이름을 눌러 표시합니다</div></div></div>
     ${det}${(rec.chg || []).length ? `<div class="panel"><div class="panel-h">확정 뒤 변경된 것</div><div class="panel-b" style="padding:10px 14px" id="rpChg">${rec.chg.slice().reverse().map(c=>`<div class="hint" style="padding:2px 0">${dtFull(c.at)} · ${xh(c.by || "")} · <b>${xh(c.what)}</b> ${xh(c.from || "")} → ${xh(c.to)}</div>`).join("")}</div></div>` : ""}`;
@@ -18084,17 +18259,20 @@ function planCalc(p, day){
 function loadNeed(){
   /* 생산계획(CFE 여유분 포함)에 필요한 원두에서 재고를 뺀 만큼 */
   const need = beanNeeds();
-  const rows = [];
+  const rows = [], pendSum = [];
   Object.keys(need).forEach(b=>{
-    const lack = Math.max(0, need[b] - mmsByBean(b));
-    if (lack>0) rows.push({ id:uid(), bean:b, need_kg:Math.round(lack*100)/100, roaster_id:null, note:"" });
+    const lack0 = Math.max(0, need[b] - mmsByBean(b)), pend = lack0 > 0 ? roastPendKg(b, tallyDay()) : 0, lack = Math.max(0, lack0 - pend);      // ★ 2026-12-08 필요일까지 입고 예정인 미입고 수량을 뺀다
+    if (pend > 0) pendSum.push({ b, lack0, pend, lack });
+    if (lack>0) rows.push({ id:uid(), bean:b, need_kg:Math.round(lack*100)/100, roaster_id:null, note:[pend > 0 ? `부족 ${fmt(Math.round(lack0*100)/100)}kg − 입고 예정 ${fmt(pend)}kg` : "", rpPendLate(b) > 0 ? `입고 일정 확인 필요 ${fmt(rpPendLate(b))}kg (미차감)` : ""].filter(Boolean).join(" · ") });
   });
   reqRows = rows;
   if (reqMode()==="auto") fillAssign(true);
   renderReq();
-  if (!rows.length) return toast("부족한 원두가 없습니다");
+  window.REQ_PEND = pendSum;
+  const pendTxt = pendSum.length ? ` · 입고 예정 ${fmt(Math.round(pendSum.reduce((t, x)=>t + Math.min(x.pend, x.lack0), 0)*100)/100)}kg 반영 (${pendSum.slice(0,3).map(x=>`${x.b} ${fmt(Math.round(x.lack0*100)/100)}→${fmt(Math.round(x.lack*100)/100)}kg`).join(", ")}${pendSum.length>3?" …":""})` : "";
+  if (!rows.length) return toast(pendSum.length ? "추가로 요청할 원두가 없습니다" + pendTxt : "부족한 원두가 없습니다");
   const un = reqRows.filter(r=>!roasterById(r.roaster_id)).length;
-  toast(`${rows.length}개 원두를 불러왔습니다` + (un?` · 로스터기 지정 필요 ${un}건`:""));
+  toast(`${rows.length}개 원두를 불러왔습니다` + (un?` · 로스터기 지정 필요 ${un}건`:"") + pendTxt);
 }
 /* 미지정 원두를 가능한 로스터기에 배분 (하루 능력 여유가 많은 쪽부터) */
 function fillAssign(silent){
@@ -18580,9 +18758,16 @@ async function sendToPlan(){
     if (!(await ask(`일 생산능력을 초과했습니다.\n\n${txt}\n\n그래도 등록하시겠습니까?`,
       {title:"일 생산능력 초과", yes:"그대로 등록"}))) return;
   }
-  if (!(await ask(`요청 ${reqRows.length}건을 로스팅 계획으로 등록합니다.`, {title:"로스팅 계획 등록", yes:"등록"}))) return;
+  /* ★ 2026-12-08 같은 요청을 다시 등록하여 중복되는 것 방지 — 같은 입고 일자에 입고 전 계획이 있는 원두는 제외할지 먼저 묻는다 · 등록한 요청은 목록에서 비운다 */
+  const wantD = $("rqWant").value || today(), dupR = reqRows.filter(r=>DB.roasting.some(x=>!x.done && x.bean === r.bean && String(x.plan_date || "") === wantD));
+  let sendRows = reqRows.slice();
+  if (dupR.length) { const c = await ask(`${wantD.slice(5).replace("-","/")} 에 이미 등록된 입고 전 로스팅 계획이 있는 원두 ${dupR.length}건:\n${dupR.slice(0,8).map(r=>`· ${r.bean} — 등록된 미입고 ${fmt(roastPendKg(r.bean, wantD))}kg / 이번 요청 ${fmt(r.need_kg)}kg`).join("\n")}${dupR.length>8?`\n… 외 ${dupR.length-8}건`:""}\n\n같은 요청을 다시 등록하는 경우 [제외 후 등록], 추가로 필요한 수량인 경우 [추가로 등록]`,
+      { title:"이미 등록된 로스팅 계획", choices:[ { label:"제외 후 등록", v:"skip", cls:"primary" }, { label:"추가로 등록", v:"add" }, { label:"취소", v:null } ] });
+    if (!c) return; if (c === "skip") { const ids = new Set(dupR.map(r=>r.id)); sendRows = sendRows.filter(r=>!ids.has(r.id)); reqRows = reqRows.filter(r=>!ids.has(r.id)); }
+    if (!sendRows.length) { renderReq(); return toast("신규 등록할 요청이 없습니다 — 모두 이미 등록되어 있습니다"); } }
+  if (!(await ask(`요청 ${sendRows.length}건을 로스팅 계획으로 등록합니다.`, {title:"로스팅 계획 등록", yes:"등록"}))) return;
   let made = 0;
-  for (const row of reqRows) {
+  for (const row of sendRows) {
     const c = reqCalc(row);
     /* 요청을 저장하면 서버가 배치줄까지 같이 펼칩니다 (upsert_roast_plan → fit_roast_lines) */
     const res = await mesUpsertRoast({ id:null, patch:{
@@ -18591,7 +18776,7 @@ async function sendToPlan(){
       batch_kg: c.cap || null, plan_kg: c.out || row.need_kg, batches: c.n || 1 },
       idem:`rq-new-${row.bean}-${uid()}` });
     if (!res || !res.ok) { renderAll(); return toast(res?.message || "요청을 등록하지 못했습니다"); }
-    made++;
+    made++; reqRows = reqRows.filter(r=>r.id !== row.id);
   }
   renderAll(); go("roast"); gotoIn();
   toast(`${made}건 등록 — 입고 예정 배치 ${openLines().length}개가 상단에 표시되었습니다`);
@@ -24239,6 +24424,56 @@ const pctOf = o => { const q=Number(o.qty_plan||0); return q>0 ? Math.min(100, M
    · 계획에서 빠진 품목의 "대기" 지시 → 뺀다 (시작한 것은 못 뺌 — 현장이 처리)
    · 수량이 달라진 품목의 "대기" 지시 → 계획 수량에 맞춘다 (대기 지시가 하나일 때만 · 여럿이면 알려만 줌)
    집계 줄을 지우거나 차수를 지우면 바로 묻고, 평소에는 생산계획·현장 작업 위에 띠로 알려 준다 */
+/* ══ ★ 2026-12-08 중복 작업지시 방지 · 전일 미생산 구분 (Lee "변경된 생산 목표에서 생산 완료 수량과 기존 유효 지시의 미완료 수량을 빼고, 부족한 수량만 추가 지시 · 대기 중이거나 생산 중인 지시 모두 반영")
+   · 추가 지시 수량 = 남은 계획(변경 목표 − 생산 완료) − 기존 유효 지시(대기 · 생산중)의 미완료 수량. 생성 전에 표로 보여 준다
+   · 전일 미생산 지시는 담당자가 「당일 출고지시에 포함」 / 「별도 이월」 로 구분한다 — 포함이면 그 지시를 오늘 계획의 기존 지시로 보아 같은 수량을 다시 지시하지 않는다 */
+const CARRY_KEY = "carry_mode";
+const carryAll = () => (SETTINGS[CARRY_KEY] && typeof SETTINGS[CARRY_KEY] === "object") ? SETTINGS[CARRY_KEY] : {};
+const carryModeOf = o => { const x = o && carryAll()[o.id]; return x && (x.m === "in" || x.m === "sep") ? x.m : ""; };
+const carryList = d => { d = d || tallyDay(); const T = today(); return staleOrders(d > T ? T : d).filter(o=>!swChOff(o.channel)); };
+function carrySet(id, m){ if (!can("plan")) return deny("plan"); const live = new Set(staleOrders(today()).map(o=>o.id)), all = {}; Object.entries(carryAll()).forEach(([k, v])=>{ if (live.has(k)) all[k] = v; });
+  if (m) all[id] = { m, by:CURRENT_USER || "", at:nowISO() }; else delete all[id]; SETTINGS[CARRY_KEY] = all; const r = saveSetting(CARRY_KEY, all); if (r && r.catch) r.catch(errQuiet);
+  try { const o = ordById(id); logAudit("전일 미생산 구분", o ? `${o.order_no || ""} ${o.product_name || ""} ${fmt(o.qty_plan)}EA` : id, m === "in" ? "당일 출고지시에 포함" : m === "sep" ? "별도 이월" : "구분 해제"); } catch(e){ errQuiet(e); }
+  renderAll(); if ($("carryDlg")) carryDlg(); }
+/* 품목별 — 당일 출고지시 · 포함 · 별도 이월 · 출고 필요량 */
+function carrySum(d){ d = d || tallyDay(); const M = {}; carryList(d).forEach(o=>{ const x = M[o.product_id] || (M[o.product_id] = { p:prodById(o.product_id), name:o.product_name, inn:0, sep:0, none:0, list:[] }); const q = ordPlan(o), m = carryModeOf(o); x[m === "in" ? "inn" : m === "sep" ? "sep" : "none"] += q; x.list.push(o); });
+  Object.keys(M).forEach(pid=>{ const x = M[pid], p = x.p, pc = p ? planCalc(p, d) : null; x.tally = pc && pc.tally0 != null ? pc.tally0 : tallyQty(pid, undefined, d); x.extra = pc ? (pc.buf0 || 0) + (pc.auto0 || 0) : 0; x.need = x.tally + x.sep + x.none; }); return M; }
+function carryBarHTML(d){ try { if (!can("plan")) return ""; const L = carryList(d); if (!L.length) return ""; const un = L.filter(o=>!carryModeOf(o)).length, ea = L.reduce((t, o)=>t + ordPlan(o), 0);
+    return ` <span id="carryBar" style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><span class="tag ${un ? "warn" : "ok"}" style="font-size:12px">전일 미생산 ${L.length}건 · ${fmt(ea)}개${un ? ` — 구분 필요 ${un}건` : " — 구분 완료"}</span><button class="btn ${un ? "primary" : ""}" style="height:28px;padding:0 9px;font-size:12px" onclick="carryDlg()">전일 미생산 구분</button></span>`; } catch(e){ errQuiet(e); return ""; } }
+function carryDlg(){ let ov = $("carryDlg"); if (ov) ov.remove(); const d = tallyDay(), L = carryList(d), S = carrySum(d), md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "—";
+  const btn = (o, m, lab) => `<button class="btn ${carryModeOf(o) === m ? "primary" : ""}" data-m="${m}" style="height:32px;padding:0 10px;font-size:12.5px" onclick="carrySet('${xh(o.id)}', '${carryModeOf(o) === m ? "" : m}')">${lab}</button>`;
+  const rows = L.map(o=>`<tr data-id="${xh(o.id)}"><td class="l">${md(o.work_date)}</td><td class="l" style="white-space:normal"><b>${xh(o.product_name || prodById(o.product_id)?.name || "")}</b> <span class="hint" style="padding:0">${xh(o.order_no || "")}${o.serial ? ` · ${xh(o.serial)}` : ""}</span></td><td class="l">${xh(o.channel || "일반")}</td><td><b>${fmt(ordPlan(o))}</b></td><td class="l" style="white-space:nowrap">${btn(o, "in", "당일 출고지시에 포함")} ${btn(o, "sep", "별도 이월")}</td><td class="l" style="font-size:12px;white-space:normal">${carryModeOf(o) === "in" ? "당일 출고지시 수량 안에 포함 — 추가 지시에서 이 수량 제외" : carryModeOf(o) === "sep" ? "당일 출고지시와 별도 — 출고 필요량에 합산" : `<span class="tag warn">구분 필요</span> 선택 전에는 별도 이월로 계산`}</td></tr>`).join("");
+  const sums = Object.values(S).map(x=>`<tr data-pid="${xh(x.p ? x.p.id : "")}"><td class="l" style="white-space:normal"><b>${xh(x.p ? x.p.name : x.name)}</b></td><td>${fmt(x.tally)}</td><td>${x.inn ? fmt(x.inn) : "—"}</td><td>${x.sep + x.none ? fmt(x.sep + x.none) : "—"}</td><td><b>${fmt(x.need)}</b></td><td>${x.extra ? fmt(x.extra) : "—"}</td></tr>`).join("");
+  ov = document.createElement("div"); ov.id = "carryDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1080px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">전일 미생산 구분</div><span class="hint" style="padding:0">계획일 ${md(d)} · 전일까지 생산하지 못한 대기 지시</span><span style="flex:1"></span><button class="btn primary" id="carryX">닫기</button></div>
+    <div style="overflow:auto;padding:6px 20px 18px;flex:1">
+      <div class="hint" style="padding:0 0 8px;line-height:1.7">· <b>당일 출고지시에 포함</b>: 이 수량이 ${md(d)} 출고지시에 다시 포함되어 있는 경우 — 전일 지시를 기존 지시로 보고, 같은 수량을 다시 지시하지 않습니다<br>· <b>별도 이월</b>: ${md(d)} 출고지시와 별도로 남은 수량인 경우 — 출고 필요량에 합산되며, 전일 지시는 그대로 생산합니다</div>
+      <table class="aggT" id="carryT" style="width:100%"><thead><tr><th class="l" style="width:70px">작업일</th><th class="l">품목 · 지시</th><th class="l" style="width:70px">채널</th><th style="width:80px">미생산 수량</th><th class="l" style="width:270px">구분</th><th class="l">계산</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="c hint" style="padding:18px">전일 미생산 지시가 없습니다</td></tr>`}</tbody></table>
+      ${sums ? `<div class="aggSub" style="margin-top:14px">품목별 출고 필요량</div><table class="aggT" id="carrySumT" style="width:100%"><thead><tr><th class="l">품목</th><th>당일 출고지시</th><th>그중 전일 미생산 포함</th><th>별도 이월</th><th>출고 필요량<span class="aggMut">당일 출고지시 + 별도 이월</span></th><th>여유분<span class="aggMut">별도</span></th></tr></thead><tbody>${sums}</tbody></table>` : ""}</div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#carryX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }
+/* 기존 유효 지시(대기 · 생산중)의 미완료 수량 — 품목별 · 채널별. 「당일 출고지시에 포함」 으로 구분한 전일 미생산 지시도 함께 */
+function ordOpenMap(d){ d = d || tallyDay(); const M = {}, add = (o, carry) => { if (swChOff(o.channel)) return; const left = Math.max(0, Math.round(ordPlan(o) - (Number(o.qty_done) || 0))); if (!(left > 0) && !carry) return;
+    const x = M[o.product_id] || (M[o.product_id] = { open:0, n:0, carry:0, buf:0, byCh:{}, run:0 }), c = o.channel || "일반"; x.open += left; x.n++; x.byCh[c] = (x.byCh[c] || 0) + left; x.buf += Math.min(left, Number(o.buf_qty) || 0); if (carry) x.carry += left; if (o.status === "생산중" || Number(o.qty_done) > 0) x.run += left; };
+  let cc = []; try { cc = costcoCarry(d) || []; } catch(e){ errQuiet(e); } const seen = new Set();
+  ordsOf(d).concat(cc).forEach(o=>{ if (seen.has(o.id)) return; seen.add(o.id); if ((o.status === "대기" || o.status === "생산중") && !isMovedOrd(o)) add(o, false); });
+  carryList(d).forEach(o=>{ if (!seen.has(o.id) && carryModeOf(o) === "in") { seen.add(o.id); add(o, true); } }); return M; }
+/* 생성 전 확인 표의 줄 — 기존 지시가 있는 품목만 */
+function ordAddRows(d, rows0){ d = d || tallyDay(); const OP = ordOpenMap(d); return (rows0 || planRows()).filter(r=>OP[r.p.id] && OP[r.p.id].open > 0).map(r=>{ const o = OP[r.p.id], manual = planEA[r.p.id] != null, pc = planCalc(r.p, d), made = pc.made0 != null ? pc.made0 : madeQty(r.p.id, d);
+    const extra = manual ? 0 : (pc.buf || 0) + (pc.auto || 0), add = Math.max(0, Math.round(r.ea - o.open));
+    return { p:r.p, manual, tally:manual ? null : Math.max(0, (pc.tally0 || 0) - (pc.ded || 0)), extra, target:Math.round(r.ea + made), made, open:o.open, n:o.n, carry:o.carry, run:o.run, obuf:o.buf, add, over:Math.max(0, Math.round(o.open - r.ea)) }; }); }
+function ordAddAsk(list, d){ return new Promise(res=>{ let ov = $("ordAddDlg"); if (ov) ov.remove(); const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`, tot = k => list.reduce((t, r)=>t + (r[k] || 0), 0), any = list.some(r=>r.add > 0);
+  const rows = list.map(r=>`<tr data-pid="${xh(r.p.id)}"><td class="l" style="white-space:normal"><b>${xh(r.p.name)}</b>${r.carry ? ` <span class="tag" style="font-size:10.5px">전일 미생산 ${fmt(r.carry)} 포함</span>` : ""}${r.run ? ` <span class="tag ok" style="font-size:10.5px">생산 중 지시 있음</span>` : ""}</td><td><b>${fmt(r.target)}</b><span class="aggMut">${r.manual ? "직접 입력한 수량" : `출고지시 ${fmt(r.tally)}${r.extra ? ` + 여유분 ${fmt(r.extra)}` : ""}`}</span></td><td>${r.made ? fmt(r.made) : "—"}</td><td>${fmt(r.open)}<span class="aggMut">지시 ${r.n}건${r.obuf ? ` · 여유분 ${fmt(r.obuf)} 포함` : ""}</span></td><td style="background:rgba(59,130,246,.07)"><b style="font-size:15px">${r.add ? fmt(r.add) : "—"}</b>${r.over ? `<span class="aggMut">기존 지시가 ${fmt(r.over)} 많음</span>` : ""}</td></tr>`).join("");
+  ov = document.createElement("div"); ov.id = "ordAddDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9995;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="padding:16px 20px 8px"><div style="font-size:19px;font-weight:800">기존 지시 확인 — 부족한 수량만 추가 지시</div><div class="hint" style="padding:4px 0 0">${md(d)} 에 이미 지시가 있는 ${list.length}품목입니다 · 추가 지시 수량 = 변경 목표 − 생산 완료 − 기존 지시 잔량 (대기 · 생산 중 포함)</div></div>
+    <div style="overflow:auto;padding:6px 20px 12px;flex:1"><table class="aggT" id="ordAddT" style="width:100%"><thead><tr><th class="l">품목</th><th>변경 목표</th><th>생산 완료</th><th>기존 지시 잔량</th><th>추가 지시 수량</th></tr></thead><tbody>${rows}
+      <tr id="ordAddTot" style="font-weight:800;border-top:2px solid var(--line)"><td class="l">합계</td><td>${fmt(tot("target"))}</td><td>${fmt(tot("made"))}</td><td>${fmt(tot("open"))}</td><td>${fmt(tot("add"))}</td></tr></tbody></table>
+      <div class="hint" style="padding:8px 0 0">기존 지시가 없는 품목은 계획 수량 그대로 생성됩니다 · 기존 지시가 목표보다 많은 품목은 추가 지시하지 않습니다 (수량 조정은 [현장 지시 계획 동기화] 또는 작업지시 수정)</div></div>
+    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" id="ordAddNo">취소</button><button class="btn primary" id="ordAddOk">${any ? `부족 수량 ${fmt(tot("add"))}개만 추가 지시` : "확인 (추가 지시 없음 · 나머지 품목 진행)"}</button></div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#ordAddNo").onclick = () => { ov.remove(); res(false); }; ov.querySelector("#ordAddOk").onclick = () => { ov.remove(); res(true); }; }); }
+/* ══ ★ 2026-12-08 로스팅 중복 요청 방지 — 필요일까지 입고 예정인 미입고 수량 (Lee "기존 배치 잔량과 함께 필요일까지 입고 예정인 확정 요청의 미입고 잔량을 반영") ══ */
+function roastPendKg(bean, day){ try { return Math.round(DB.roasting.filter(r=>!r.done && r.bean === bean && String(r.plan_date || "") >= today() && (!day || String(r.plan_date || "") <= day)).reduce((t, r)=>{ const L = ensureLines(r); return t + (L.length ? L.filter(l=>!l.done).reduce((a, l)=>a + (Number(l.kg) || 0), 0) : (Number(r.plan_kg) || 0)); }, 0) * 100) / 100; } catch(e){ errQuiet(e); return 0; } }
 function planOrderDiff(d){
   d = d || tallyDay();
   const gone = [], changed = [], many = [];
@@ -24435,9 +24670,13 @@ async function splitAllOrders(){
 }
 async function makeOrders(){
   if (!(await requireUser())) return;
-  const rows = planRows(); allocate(rows);
+  /* ★ 2026-12-08 기존 유효 지시의 미완료 수량을 빼고 부족한 수량만 지시한다 — 생성 전에 표로 확인 */
+  const addList = ordAddRows(tallyDay()), addMap = {}; addList.forEach(x=>addMap[x.p.id] = x);
+  if (addList.length && !(await ordAddAsk(addList, tallyDay()))) return;
+  const keepAlloc = {}; addList.forEach(x=>{ if (planAlloc[x.p.id]) { keepAlloc[x.p.id] = planAlloc[x.p.id]; delete planAlloc[x.p.id]; } });      // 수량이 줄어든 품목은 손으로 정한 설비 배분을 이번 생성에만 쓰지 않는다
+  const rows = planRows().map(r=>addMap[r.p.id] ? { ...r, ea:addMap[r.p.id].add } : r).filter(r=>r.ea > 0);
   const draft = [];
-  planBatches(rows);
+  try { allocate(rows); planBatches(rows); } finally { Object.assign(planAlloc, keepAlloc); }
   /* 배치가 다르면 일련번호가 다르다 — 지시도 배치마다 따로 낸다 */
   /* ★ 2026-11-17 채널별로 따로 — 집계에 채널(컬리 · 네이버 · 코스트코 …)이 있으면 같은 품목이라도 지시를 채널마다 나눈다 */
   const chQ = {}, chDay = tallyDay();
@@ -24473,7 +24712,7 @@ async function makeOrders(){
       push(r, qty, DB.machines.find(m=>m.id===mid)?.name || ""));
     push(r, r.unalloc, "");
   });
-  if (!draft.length) return toast("계획 수량이 없습니다 — 생산계획에서 수량을 먼저 입력하십시오");
+  if (!draft.length) return toast(addList.length ? "추가로 지시할 수량이 없습니다 — 기존 지시 수량으로 충분합니다" : "계획 수량이 없습니다 — 생산계획에서 수량을 먼저 입력하십시오");
 
   // 손으로 수정한 배분에 "그 기계로는 못 만드는" 항목이 있으면 먼저 정리하게 한다
   const bad = [];
@@ -24511,14 +24750,7 @@ async function makeOrders(){
   /* ★ 2026-11-17 품목 + 채널 기준 — 같은 품목이라도 새로 들어온 채널(예: 2차에 네이버 추가)은 "이미 발행" 이 아니다 */
   const wKey = (pid, ch) => `${pid}|${ch||"일반"}`, dCh = x => x.channel || x.p.channel || "일반";
   const waiting = new Set(ordsOf(d).filter(o=>o.status!=="출고완료" && !isMovedOrd(o)).concat(costcoCarry(d)).map(o=>wKey(o.product_id, o.channel)));   // 지난 날짜에 자동 생성되어 아직 남아 있는 코스트코 지시도 "이미 발행" 으로 본다
-  const dupP = [...new Map(draft.filter(x=>waiting.has(wKey(x.p.id, dCh(x)))).map(x=>[x.p.id, x.p])).values()];
-  if (dupP.length) {
-    const c = await ask(`${dupP.length}품목은 오늘 이미 지시가 발행되어 있습니다:\n${dupP.slice(0,8).map(p=>"· "+p.name).join("\n")}${dupP.length>8?`\n… 외 ${dupP.length-8}품목`:""}\n\n2차 집계와 같이 추가 생산이 필요한 경우 [추가로 생성], 그렇지 않으면 [제외 후 생성]`,
-      { title:"기발행 지시", choices:[ { label:"제외 후 생성", v:"skip", cls:"primary" }, { label:"추가로 생성", v:"add" }, { label:"취소", v:null } ] });
-    if (!c) return;
-    if (c === "skip") { const keep = draft.filter(x=>!waiting.has(wKey(x.p.id, dCh(x)))); draft.length = 0; draft.push(...keep); }
-    if (!draft.length) return toast("신규 생성할 지시가 없습니다 — 모두 이미 발행되었습니다");
-  }
+  /* ★ 2026-12-08 「기발행 지시 — 제외 후 생성 / 추가로 생성」 창은 없앴다: 위에서 기존 지시 잔량을 이미 뺐다 ([추가로 생성]이 남은 계획 전체를 다시 지시하여 중복되던 것) */
   if (!(await ask(`${d} 작업지시 ${draft.length}건을 생성합니다.\n품목·수량·설비는 생산계획 내용 그대로 반영됩니다.\n` +
     `일련번호도 이 시점에 부여됩니다 — 생산실적은 해당 번호를 그대로 사용합니다.`,
     {title:"작업지시 생성", yes:"생성"}))) return;
