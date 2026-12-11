@@ -8875,6 +8875,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-11","이카 전용 품목 — BOM 에 연결된 풀패키지 자재의 LOT 사용","이카 전용 품목의 봉투 LOT 은 이카 롤패키지에서만 찾았습니다. 이제 BOM(기본)에 풀패키지 자재가 연결되어 있으면 그 자재의 LOT 을 작업 카드에 자동으로 표시하고 [LOT 관리]도 그 자재로 엽니다. 자동 BOM 맞춤도 풀패키지 줄을 롤패키지로 되돌리지 않습니다. 이카 아로마밸브는 그대로입니다. BOM 에 풀패키지 자재가 없는 이카 품목은 전과 같이 이카 롤패키지를 사용합니다."],
   ["2026-12-10","주간 로스팅 계획 — 채널별 출고 · 로스팅 일정","① 목요일은 금요일 일반 출고분 가운데 재고로 모자라는 수량만, 금요일은 다음 주 월요일 일반 출고분 가운데 일요일에 준비하지 못하는 수량만 확보합니다. 화요일 일반 출고분은 월요일에 로스팅합니다(그 외 요일은 1.5 · 2일치 기준 그대로). ② 「채널별 출고 · 로스팅 일정」 — 컬리 3PL(화 출고 ← 월 로스팅 · 금 출고 ← 목 로스팅) · 네이버(화 출고 ← 일 로스팅 · 목 출고 ← 화 로스팅). 공휴일이 있는 주에는 출고일과 로스팅일을 각각 변경할 수 있습니다. ③ 「출고일별 준비 일정」 — 일반 출고와 채널 발주를 구분하여 어느 로스팅일에 몇 kg 준비하는지, 가능량을 넘으면 어느 출고 건에 몇 kg 이 모자라는지 표시합니다. ④ 월요일 로스팅 가능량 입력. ⑤ 「로스팅일별 준비 물량」 — 그날 로스팅 수량을 출고분 · 다음 월요일 선확보분 · 보유 목표분 · 채널 발주로 나눠 표시하고, 요일별 가능량(이 주)을 넘으면 어느 출고 건이 몇 kg 초과되는지 표시합니다. ⑥ 로스팅일을 옮긴 채널 발주는 옮긴 날에만 계산합니다. ⑦ 일요일 가능량을 입력하지 않으면 「일요일 가능량 확인 필요」 표시. ⑧ 다음 월요일 출고분을 요일 평균으로 잡은 수량은 「예상 선확보」 — 담당자가 확인한 뒤 요청 등록에 반영됩니다. ⑨ 가능량을 넘으면 「배정 가능 · 배정 필요」 로 나눠 표시. ⑩ 일반 출고분을 「출고에 필요」 와 「보유분 · 조정 가능」 으로 구분. ⑪ 「주말 이어 보기」 — 이 주 마지막 가동일 → 다음 주 일요일 → 월요일을 한 표로. ⑫ 가능량을 넘는 「배정 필요」 수량은 요청 등록 대상에서 제외하고 「배정 필요 목록」 에 출고 건별로 남깁니다(다음 월요일 선확보분은 다음 주 일 · 월요일 계획에 더해짐). ⑬ 주말 이어 보기에 확보 예정량과 출고일까지 남은 부족량을 구분. ⑭ 앞 주 미배정 월요일 출고분은 다음 주 로스팅 수량에 자동으로 더하지 않습니다 — 「배정 필요 목록」 에서 일요일 추가 가동 · 월요일 출고 전(가능량 안에서)으로 배정한 수량만 더합니다. ⑮ 「앞 주에서 넘어온 출고 건」 — 미배정 선확보분과 채널 발주를 해결될 때까지 표시, 출고일이 지나면 「출고 일정 확인 필요」. ⑯ 배정은 [추가 가동 확정] 한 수량만 로스팅 수량 · 요청에 더하고 「기본 가능량 + 추가 가동 = 총」 으로 표시. ⑰ 월요일 출고 전 가능량을 일요일 가능량과 별도로 입력. ⑱ [미해결 출고 건 조회]. ⑲ 일요일 가능량을 주차별로 입력(공통값은 새 주의 기본값 · 공통값을 바꾸면 이번 주와 지난 주에는 이전 값이 기록됨 · 확정할 때 기록). ⑳ 미해결 출고 건을 기록으로 남김 — 배정할 수 있게 되어도 「배정 가능」 으로 남고, 출고 완료 · 출고 일정 변경 · 발주 취소로 처리해야 목록에서 빠집니다(기간 제한 없음). ㉑ 미해결 건을 건별로 저장(다른 건을 동시에 처리해도 서로 덮어쓰지 않음 · 같은 건은 저장 전에 최신 상태 확인). ㉒ 주간 계획 확정 · 로스팅 요청 등록 시점에 초과분 기록. ㉓ 출고 일정 변경 — 새 출고일 · 사유 기록, 새 일정의 수량은 계속 추적. ㉔ 처리 상태는 서버에서 저장할 때 상태를 확인(117_unres_status.sql). ㉕ 출고 일정을 변경한 채널 발주 — 이전 날짜 계획에서 그 수량을 빼고, 새 출고일 주 계획에서 로스팅일과 수량을 배정(배정한 수량만 더함) · [새 출고일 주 계획 열기]. ㉖ 일정 변경분을 로스팅 요청 등록까지 연결 — 원두별 수량이 있는 건은 배정한 수량의 원두별 몫을 그 날짜 요청 대상에 반영, 없는 건은 「원두별 수량 입력 필요 · 요청 미반영」(직접 입력 가능) · 기존 로스팅일의 미입고 요청 중복 확인 표시. ㉗ 로스팅일 · 수량 배정과 원두별 수량 저장에도 서버 동시 저장 확인. ㉘ 일정 변경분 — 기존 로스팅일에 같은 원두의 미입고 요청이 있으면 담당자가 결정(기존 요청 유지 · 새 날짜에도 요청 / 기존 요청으로 충당 / 기존 요청 조정)하기 전까지 새 날짜 요청을 보류. ㉙ 기존 요청으로 일부만 충당(충당 수량 입력 · 나머지는 새로 요청) · 기존 요청의 입고 예정일과 새 출고일 사용 가능 여부 표시 · 계획표 칸에 「기존 요청으로 충당 / 새로 요청할 수량」 구분. ㉚ 충당할 요청을 줄 단위로 지정 — 다른 주로 옮긴 요청도 선택 가능 · 한 요청을 여러 발주가 나눠 쓰면 남은 수량까지만 충당 · 충당하기로 한 수량은 다른 필요량의 「기존 요청」 에서 제외. ㉛ 충당 수량을 서버에서 로스팅 요청 건 기준으로 확인(남은 충당 가능량 안내) · 충당한 요청이 덜 입고되면 어느 발주에 몇 kg 부족한지 표시하고 담당자가 「부족분 새로 요청 / 추가 요청 안 함」 을 판단. ㉜ 출고 완료한 건의 충당량은 사용된 수량으로 계속 계산(발주 취소 · 출고 일정 변경 건만 풀림) · 마감된 요청의 미입고 줄은 충당 가능량에서 제외."],
   ["2026-12-10","재고 현황 첫 화면 · 원두 이력 배치 창 · 생산 로스율 구분","① 재고 현황 위쪽에 「포장 전 원두 재고(kg)」와 「출고 가능한 완제품 재고(개)」를 나눠 표시합니다(원두 → 배치별 잔량 · 완제품 → 품목 · 규격별 수량). ② 통합 조회 › 원두 이력의 행을 누르면 그 배치의 이력 창이 열립니다(같은 번호의 다른 원두가 섞이지 않음) · [배치별 이력] 버튼. ③ 로스관리 배치 로스에서 폐기 · 원인불명을 따로 표시하고 생산 로스율에서 제외합니다."],
   ["2026-12-10","원두 부족 kg 안내 · 처리 구분 집계 · 요청서 메뉴 정리","① 현장 카드에 표준투입 기준으로 모자라는 kg 을 안내합니다(정상품 원두 / 로스 대비 포함 준비량 구분). ② 배치 잔량 처리의 구분(생산 사용 · 이동 · 음료용 · 샘플 · 폐기)이 사용 내역 · 로스 집계에 각각 반영됩니다. ③ 왼쪽 메뉴의 [요청서]를 빼고 생산계획의 [검토 · 요청 등록]으로 엽니다."],
@@ -16324,9 +16325,11 @@ function curLotOf(M){
   return cur ? cur.lot : "";
 }
 /* 이 품목이 쓰는 봉투 — 풀패키지면 그 봉투, 아니면 BOM 의 공용 봉투, 없으면 규격이 같은 봉투 */
+/* ★ 2026-12-11 이카 전용 품목인데 BOM(기본 세트)에 풀패키지 자재가 연결돼 있으면 그 자재 — LOT · 자동 BOM 맞춤이 이 자재를 따른다 (Lee "랏 설정이 들어가야") */
+function icaFullOf(p){ if (!p || !p.ica) return null; return bomOf(p.id, BOM_BASE).map(b=>matById(b.material_id)).find(M=>M && matActive(M) && isFullBag(M)) || null; }
 function bagMatOf(p){
   if (!p) return null;
-  if (p.ica) return DB.materials.find(m=>matActive(m) && m.name === "이카 롤패키지") || null;   // 이카는 롤패키지 LOT
+  if (p.ica) return icaFullOf(p) || DB.materials.find(m=>matActive(m) && m.name === "이카 롤패키지") || null;   // 이카는 롤패키지 LOT · ★ 2026-12-11 BOM 에 풀패키지 자재가 연결돼 있으면 그 자재의 LOT
   if (isFullPack(p)) { const f = fullBagOf(p); if (f) return f; }
   const bl = bomOf(p.id).map(b=>matById(b.material_id)).filter(Boolean);
   return bl.find(m=>m.kind==="봉투") || bl.find(isFullBag)
@@ -21195,7 +21198,7 @@ function packModeOf(p){ return p.ica ? "ica" : isFullPack(p) ? "full" : "bag"; }
 function packMatsFor(p){
   const mode = packModeOf(p), out = [];
   if (mode === "full") out.push(fullBagOf(p) || newFullBagFor(p));
-  else if (mode === "ica") { out.push(ensureMat("이카 롤패키지", "기타", "")); out.push(ensureMat("이카 아로마밸브", "기타", "")); }
+  else if (mode === "ica") { out.push(icaFullOf(p) || ensureMat("이카 롤패키지", "기타", "")); out.push(ensureMat("이카 아로마밸브", "기타", "")); }
   else out.push(ensureMat(bagSpecName(p), "봉투", specLabel(Number(p.spec_g)||0)));
   if (mode === "bag") { const L = p.label_id ? matById(p.label_id) : newLabelFor(p); if (L) out.push(L); }   // 이카(롤패키지)·풀패키지는 라벨 없음
   return out.filter(Boolean);
@@ -21755,7 +21758,7 @@ function renderBaseInner(){
       <td>${inp("products",p.id,"cfe",p.cfe,"number")}</td>
       <td><input type="text" inputmode="decimal" class="num" style="width:56px" value="${lossCfg().items[p.id] ?? ""}" placeholder="${lossSrcOf(p).v}" data-f="loss:${p.id}" ${can("base")?"":"disabled"} onchange="setLossPct('${p.id}',this.value);typedRender('base', renderBase, 200)" title="비워 두면 원두별 설정 값, 그것도 없으면 기본값이 적용됩니다">${lossSrcTag(p)}</td>
       <td class="c">${p.ica
-        ? `<span class="tag" title="이카 전용 — 이카 롤패키지 + 아로마밸브">이카 롤패키지</span>`
+        ? (icaFullOf(p) ? `<span class="tag" title="이카 전용 — BOM 에 연결된 풀패키지 자재 + 아로마밸브">이카 · 풀패키지</span>` : `<span class="tag" title="이카 전용 — 이카 롤패키지 + 아로마밸브">이카 롤패키지</span>`)
         : `<select onchange="setPackMode('${p.id}',this.value)" ${can("base")?"":"disabled"} title="풀패키지 = 품목명이 인쇄된 파우치(라벨 없음) · 그 외는 ${usesHavanaBag(p)?"하바나 봉투":"공용봉투"} + 라벨" style="min-width:132px;font-weight:700">
             <option value="full" ${isFullPack(p)?"selected":""}>${PACK_FULL}</option>
             <option value="bag" ${!isFullPack(p)?"selected":""}>${bagSpecName(p)}</option></select>`}</td>
@@ -29130,7 +29133,7 @@ function renderWork(){
           return (rd.bagMat ? `<div><span>${isFloor()?"봉투 수량":"필요 봉투"}</span><b class="${rd.bagShort?"bad":""}">${fmt(rd.bagNeed)}장</b> <span class="hint" style="padding:0">(${fmt(todo)}개${bl?` + 로스 ${bl}%`:""} · ${rd.bagUntracked ? "재고 미등록" : `재고 ${fmt(rd.bagStock)}장`}${rd.bagShort?` · <b class="bad">${fmt(rd.bagShort)}장 부족</b>`:""})</span></div>` : "")
             + (su ? `<div><span>설비 설정</span><b style="white-space:pre-wrap">${String(su).replace(/[<>&]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]))}</b></div>` : ""); })()}
         ${(()=>{ const L = labelById(ordLabel(o)), st = ordIca(o) ? "풀패키지" : packState(p, ordLabel(o));
-          if (st === "풀패키지") return `<div><span>포장</span><b>${PACK_FULL}</b>${ordIca(o)?` <span class="hint" style="padding:0;font-size:11px">이카 롤패키지 · 라벨 없음</span>`:""}</div>`;
+          if (st === "풀패키지") return `<div><span>포장</span><b>${PACK_FULL}</b>${ordIca(o)?` <span class="hint" style="padding:0;font-size:11px">${icaFullOf(p) ? "이카 · 풀패키지 자재" : "이카 롤패키지"} · 라벨 없음</span>`:""}</div>`;
           if (!L) return isFloor() ? `<div><span>라벨</span><b>관리자 확인 중</b></div>` : `<div><span>포장</span><b class="bad">라벨 미지정</b></div>`;
           const x = labelNeed(p, o.qty_plan, ordLabel(o));
           /* 라벨 이름이 품목명과 같으면 이름은 생략 — 묶음만 */
