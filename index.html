@@ -2114,6 +2114,29 @@ details.wkTool #wkToolSw .swb{height:38px}
   .hoBar .hoLs{padding:4px 0 2px;font-size:12.5px;color:var(--ink)} .hoBar .hoLs .hint{font-size:11.5px}
   .hoSub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-2,#f3f5fa);font-size:13.5px}
   .hoList{border:1px solid var(--line-2);border-radius:12px;padding:9px 13px;margin:8px 0;background:var(--card,#fff)} .hoList summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ★ 2026-12-11 부자재 입고 — 좁은 화면(휴대폰 · 세로 태블릿)에서는 표를 자재별 카드로 보여 준다 (Lee "모바일로 확인 시 안 보이는 상황") — 전에는 [LOT 현황 및 입고] 버튼이 표 오른쪽 밖에 있어 옆으로 밀어야 보였다 */
+@media (max-width: 900px) {
+  #miTbl { display:block; width:100% !important; min-width:0 !important; }
+  #miTbl thead { display:none; }
+  #miTbl tbody { display:block; width:100%; }
+  #miTbl tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:12px; border-bottom:1px solid var(--line); align-items:start; }
+  #miTbl tbody td { display:block; border:0 !important; padding:0 !important; text-align:left !important; white-space:normal !important; position:static !important; background:transparent !important; min-width:0; width:auto !important; height:auto !important; min-height:0 !important; line-height:1.45; }
+  #miTbl tbody tr { height:auto !important; min-height:0 !important; }
+  #miTbl tbody td:nth-child(1) { grid-column:1; grid-row:1; font-size:11.5px; color:var(--soft); font-weight:700; }
+  #miTbl tbody td:nth-child(2) { grid-column:1; grid-row:2; font-size:14.5px; word-break:keep-all; overflow-wrap:anywhere; }
+  #miTbl tbody td:nth-child(3) { grid-column:2; grid-row:1 / span 2; text-align:right !important; white-space:nowrap !important; align-self:center; }
+  #miTbl tbody td:nth-child(4) { grid-column:1; grid-row:3; }
+  #miTbl tbody td:nth-child(5), #miTbl tbody td:nth-child(6) { font-size:12.5px; color:var(--soft); }
+  #miTbl tbody td:nth-child(5) { grid-column:1; grid-row:4; }
+  #miTbl tbody td:nth-child(6) { grid-column:1; grid-row:5; }
+  #miTbl tbody td:nth-child(5)::before { content:"오늘 필요 "; }
+  #miTbl tbody td:nth-child(6)::before { content:"최근 입고 "; }
+  #miTbl tbody td:nth-child(7) { grid-column:2; grid-row:3 / span 3; display:flex; flex-direction:column; gap:6px; align-self:end; align-items:stretch; }
+  #miTbl tbody td:nth-child(7) .miOneB { height:44px !important; font-size:14px; padding:0 12px; white-space:nowrap; }
+  #miTbl tbody td:nth-child(7) .miMergeB { height:44px !important; }
+  #miTbl tbody td[colspan] { grid-column:1 / -1; }
+}
 </style>
 <style id="uiFix1209">
 /* ★ 2026-12-09 화면 정리 (Lee "화면 이상하니깐 변경해주고 … 다른 화면들도 모바일도 보는게 불편한게 있다보니깐 전체적으로 확인")
@@ -3890,6 +3913,39 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   .hoBar .hoLs{padding:4px 0 2px;font-size:12.5px;color:var(--ink)} .hoBar .hoLs .hint{font-size:11.5px}
   .hoSub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-2,#f3f5fa);font-size:13.5px}
   .hoList{border:1px solid var(--line-2);border-radius:12px;padding:9px 13px;margin:8px 0;background:var(--card,#fff)} .hoList summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ★ 2026-12-11 부자재 LOT 현황 창 — 휴대폰에서는 세 표(LOT 목록 · 입고 등록 · 입고 내역)를 줄바꿈되는 카드로 보여 준다. 전에는 [보류] · [소진 처리] · [로스 처리] · [수정] 버튼이 표 오른쪽 밖에 있었고 LOT 번호 입력 칸이 좁았다 */
+@media (max-width: 700px) {
+  #miLotTbl, #miInTbl, #miNewTbl { display:block; width:100% !important; min-width:0 !important; }
+  #miLotTbl thead, #miInTbl thead, #miNewTbl thead { display:none; }
+  #miLotTbl tbody, #miInTbl tbody, #miNewTbl tbody { display:block; }
+  #miLotTbl tbody tr, #miInTbl tbody tr, #miNewTbl tbody tr { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 2px; border-bottom:1px solid var(--line); height:auto !important; }
+  #miLotTbl tbody td, #miInTbl tbody td, #miNewTbl tbody td { display:block; border:0 !important; padding:0 !important; text-align:left !important; white-space:normal !important; height:auto !important; min-width:0; width:auto !important; background:transparent !important; position:static !important; }
+  #miLotTbl tbody td[colspan], #miInTbl tbody td[colspan] { flex:1 1 100%; }
+  #miLotTbl tbody td:nth-child(3)::before { content:"입고일 "; color:var(--soft); font-size:12px; }
+  #miLotTbl tbody td:nth-child(4)::before { content:"입고 "; color:var(--soft); font-size:12px; }
+  #miLotTbl tbody td:nth-child(5)::before { content:"사용 "; color:var(--soft); font-size:12px; }
+  #miLotTbl tbody td:nth-child(6)::before { content:"잔량 "; color:var(--soft); font-size:12px; }
+  #miLotTbl tbody td:nth-child(7)::before { content:"사용 예정 "; color:var(--soft); font-size:12px; }
+  #miLotTbl tbody td:nth-child(2) { flex:1 1 60%; font-size:15px; }
+  #miLotTbl tbody td:nth-child(8) { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px; white-space:normal !important; margin-top:4px; }
+  #miLotTbl tbody td:nth-child(8) .btn { flex:1 1 auto; height:40px !important; }
+  #miInTbl tbody td:nth-child(1) { flex:1 1 40%; }
+  #miInTbl tbody td:nth-child(3)::before { content:"입고 후 재고 "; color:var(--soft); font-size:12px; }
+  #miInTbl tbody td:nth-child(4)::before { content:"LOT "; color:var(--soft); font-size:12px; }
+  #miInTbl tbody td:nth-child(5)::before { content:"처리자 "; color:var(--soft); font-size:12px; }
+  #miInTbl tbody td:nth-child(6)::before { content:"등록 "; color:var(--soft); font-size:12px; }
+  #miInTbl tbody td:nth-child(7) { flex:1 1 100%; }
+  #miInTbl tbody td:nth-child(8) { flex:1 1 100%; }
+  #miInTbl tbody td:nth-child(8) .btn { width:100%; height:40px !important; }
+  #miNewTbl tbody td.miNcLot { flex:1 1 100%; }
+  #miNewTbl tbody td.miNcDate { flex:1 1 46%; }
+  #miNewTbl tbody td.miNcQty { flex:1 1 34%; }
+  #miNewTbl tbody td.miNcDel { flex:0 0 auto; }
+  #miNewTbl tbody td.miNcLot::before { content:"LOT 번호"; display:block; color:var(--soft); font-size:12px; font-weight:700; margin-bottom:2px; }
+  #miNewTbl tbody td.miNcDate::before { content:"입고일"; display:block; color:var(--soft); font-size:12px; font-weight:700; margin-bottom:2px; }
+  #miNewTbl tbody td.miNcQty::before { content:"입고 수량"; display:block; color:var(--soft); font-size:12px; font-weight:700; margin-bottom:2px; }
+}
 </style>
 <div id="toast"></div>
 
@@ -8152,7 +8208,15 @@ async function mesSetLogSign(a){
 }
 
 /* ── 부자재 수불 — ★ material_moves 와 stock_moves 를 같이 쓴다 ── */
-async function mesMoveMaterial(a){
+/* ★ 2026-12-11 서버에 저장한 직후 그 자재의 재고와 최근 수불 기록을 바로 다시 받는다 (Lee "저장은 했는데 입고내역에 실시간으로 안뜨네")
+   연결된 상태에서는 서버가 재고 · 수불을 기록하고 이 기기에는 실시간 알림으로 들어오는데, 알림보다 화면이 먼저 그려져 방금 입고한 내역과 재고가 보이지 않았다 */
+async function pullMatAfter(mid){ if (!sb || !mid) return;
+  const mv = async () => { try { let q = await sb.from(tb("material_moves")).select("*").eq("material_id", mid).order("at", { ascending:false }).limit(40);
+      if (q.error) q = await sb.from(tb("material_moves")).select("*").eq("material_id", mid).limit(200);
+      if (!q.error && Array.isArray(q.data)) { q.data.forEach(r=>{ try { rtApply("material_moves", "UPDATE", r, null); } catch(_){ errQuiet(_); } }); return true; } } catch(_){ errQuiet(_); } return false; };
+  let ok = false; try { const r = await Promise.all([pullWhere("materials", "id", mid), mv()]); ok = !!r[1]; } catch(_){ errQuiet(_); } return ok; }
+async function mesMoveMaterial(a){ const r = await mesMoveMaterial0(a); if (sb && r && r.ok && !a.noPull) await pullMatAfter(a.material_id); return r; }
+async function mesMoveMaterial0(a){
   return rpc("move_material_stock",
     { p_material_id:a.material_id, p_kind:a.kind, p_qty:a.qty, p_note:a.note||null,
       p_ref:a.ref||null, p_date:a.date||null, p_idempotency:a.idem },
@@ -8875,6 +8939,13 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-11","처리 결과 확인 필요 · 입고 저장 완료 안내 · 입고된 배치 번호 안내","① 미해결로 되돌리기 중 연결이 끊기면 「처리 결과 확인 필요」 로 표시하고, 다시 연결되면 서버 상태를 조회하여 저장 여부를 알립니다(저장되어 있으면 다시 처리하지 않습니다). ② 부자재 입고를 저장하면 「입고 저장 완료 · 내역 갱신 중」 을 표시하고, 내역을 받지 못한 경우에도 저장 완료임을 안내합니다. ③ 현장 카드가 「배치 입고 전」 일 때 같은 원두로 입고된 배치 번호를 함께 표시합니다."],
+  ["2026-12-11","현장 작업 — 다른 기기에서 입고한 원두 배치 반영","자동 새로고침이 작업지시와 함께 최근 2일 안에 입고 · 로스팅된 원두 배치도 받습니다. 다른 기기에서 원두를 입고한 뒤 현장 카드가 「원두 없음 — 배치 입고 전」 으로 최대 10분 남던 것을 약 1분 안에 반영합니다."],
+  ["2026-12-11","부자재 입고 — 휴대폰 화면","휴대폰 · 세로 태블릿에서 부자재 입고 목록을 자재별 카드로 표시하여 [LOT 현황 및 입고] 버튼이 화면 안에 보입니다. LOT 현황 창의 LOT 목록 · 입고 등록 · 입고 내역도 좁은 화면에 맞춰 줄바꿈되며, [보류] · [소진 처리] · [로스 처리] · [수정] 버튼이 옆으로 밀지 않아도 보입니다."],
+  ["2026-12-11","주간 로스팅 계획 — 되돌리기를 서버에서 한 번에 저장","출고 일정 변경을 미해결로 되돌릴 때 새 일정 건의 배정 해제 · 취소와 기존 건 복구를 서버에서 한 번에 저장합니다(117_unres_status.sql 다시 실행 필요). 중간에 연결이 끊겨도 전부 저장되거나 아무것도 저장되지 않습니다. 서버에 해당 기능이 없어 단계별로 저장하다 중단된 경우에는 목록에 「되돌리기 미완료」 와 남은 수량을 표시하며, 다시 누르면 이어서 처리합니다."],
+  ["2026-12-11","주간 로스팅 계획 — 미해결로 되돌려도 사용 수량 · 처리 이력 유지","[미해결로 되돌리기]를 해도 이미 사용한 수량과 처리 이력(상태 · 처리자 · 시각)이 남습니다. 출고 일정 변경을 되돌리면 새 일정 건을 취소 처리하여 남은 수량이 한 곳에서만 계산됩니다. 새 일정 건에 로스팅 배정 · 기존 요청 충당이 있으면 내용을 표시하고 확인 후 해제하며, 배정한 날짜에 등록된 로스팅 요청은 자동으로 삭제하지 않고 안내합니다. 새 일정 건이 이미 출고 완료 등으로 처리된 경우에는 되돌릴 수 없습니다."],
+  ["2026-12-11","부자재 입고 — 저장 직후 입고 내역 · 재고 표시","부자재 입고 · 정정 · 폐기 · 실사 보정을 저장한 직후 그 자재의 재고와 최근 기록을 서버에서 바로 다시 받아, LOT 현황 창의 입고 내역과 현재 재고에 즉시 표시합니다. 전에는 창을 닫았다 열거나 잠시 기다려야 표시되었습니다."],
+  ["2026-12-11","주간 로스팅 계획 — 발주 취소 · 출고 일정 변경 시 이미 사용한 수량","미해결 출고 건의 [발주 취소] · [출고 일정 변경] 창에 「이미 사용한 수량 (kg)」 을 추가했습니다(사용하지 않았으면 0 입력). 기존 로스팅 요청으로 충당한 수량 가운데 사용한 수량은 그 요청에서 계속 사용된 수량으로 남고, 사용하지 않은 충당량만 다른 발주가 다시 충당할 수 있습니다. 여러 요청에서 충당했으면 먼저 충당한 요청부터 채우며 요청별로 직접 수정할 수 있습니다. 출고 일정 변경은 아직 출고하지 않은 수량만 새 일정으로 넘깁니다(60kg 중 20kg 출고 → 40kg). 저장 전에 이미 사용 · 다시 배정 가능 · 새 일정으로 넘어가는 수량을 표시합니다. 서버 117_unres_status.sql 을 다시 실행해야 서버 확인도 같은 수량으로 계산합니다."],
   ["2026-12-11","이카 전용 품목 — BOM 에 연결된 풀패키지 자재의 LOT 사용","이카 전용 품목의 봉투 LOT 은 이카 롤패키지에서만 찾았습니다. 이제 BOM(기본)에 풀패키지 자재가 연결되어 있으면 그 자재의 LOT 을 작업 카드에 자동으로 표시하고 [LOT 관리]도 그 자재로 엽니다. 자동 BOM 맞춤도 풀패키지 줄을 롤패키지로 되돌리지 않습니다. 이카 아로마밸브는 그대로입니다. BOM 에 풀패키지 자재가 없는 이카 품목은 전과 같이 이카 롤패키지를 사용합니다."],
   ["2026-12-10","주간 로스팅 계획 — 채널별 출고 · 로스팅 일정","① 목요일은 금요일 일반 출고분 가운데 재고로 모자라는 수량만, 금요일은 다음 주 월요일 일반 출고분 가운데 일요일에 준비하지 못하는 수량만 확보합니다. 화요일 일반 출고분은 월요일에 로스팅합니다(그 외 요일은 1.5 · 2일치 기준 그대로). ② 「채널별 출고 · 로스팅 일정」 — 컬리 3PL(화 출고 ← 월 로스팅 · 금 출고 ← 목 로스팅) · 네이버(화 출고 ← 일 로스팅 · 목 출고 ← 화 로스팅). 공휴일이 있는 주에는 출고일과 로스팅일을 각각 변경할 수 있습니다. ③ 「출고일별 준비 일정」 — 일반 출고와 채널 발주를 구분하여 어느 로스팅일에 몇 kg 준비하는지, 가능량을 넘으면 어느 출고 건에 몇 kg 이 모자라는지 표시합니다. ④ 월요일 로스팅 가능량 입력. ⑤ 「로스팅일별 준비 물량」 — 그날 로스팅 수량을 출고분 · 다음 월요일 선확보분 · 보유 목표분 · 채널 발주로 나눠 표시하고, 요일별 가능량(이 주)을 넘으면 어느 출고 건이 몇 kg 초과되는지 표시합니다. ⑥ 로스팅일을 옮긴 채널 발주는 옮긴 날에만 계산합니다. ⑦ 일요일 가능량을 입력하지 않으면 「일요일 가능량 확인 필요」 표시. ⑧ 다음 월요일 출고분을 요일 평균으로 잡은 수량은 「예상 선확보」 — 담당자가 확인한 뒤 요청 등록에 반영됩니다. ⑨ 가능량을 넘으면 「배정 가능 · 배정 필요」 로 나눠 표시. ⑩ 일반 출고분을 「출고에 필요」 와 「보유분 · 조정 가능」 으로 구분. ⑪ 「주말 이어 보기」 — 이 주 마지막 가동일 → 다음 주 일요일 → 월요일을 한 표로. ⑫ 가능량을 넘는 「배정 필요」 수량은 요청 등록 대상에서 제외하고 「배정 필요 목록」 에 출고 건별로 남깁니다(다음 월요일 선확보분은 다음 주 일 · 월요일 계획에 더해짐). ⑬ 주말 이어 보기에 확보 예정량과 출고일까지 남은 부족량을 구분. ⑭ 앞 주 미배정 월요일 출고분은 다음 주 로스팅 수량에 자동으로 더하지 않습니다 — 「배정 필요 목록」 에서 일요일 추가 가동 · 월요일 출고 전(가능량 안에서)으로 배정한 수량만 더합니다. ⑮ 「앞 주에서 넘어온 출고 건」 — 미배정 선확보분과 채널 발주를 해결될 때까지 표시, 출고일이 지나면 「출고 일정 확인 필요」. ⑯ 배정은 [추가 가동 확정] 한 수량만 로스팅 수량 · 요청에 더하고 「기본 가능량 + 추가 가동 = 총」 으로 표시. ⑰ 월요일 출고 전 가능량을 일요일 가능량과 별도로 입력. ⑱ [미해결 출고 건 조회]. ⑲ 일요일 가능량을 주차별로 입력(공통값은 새 주의 기본값 · 공통값을 바꾸면 이번 주와 지난 주에는 이전 값이 기록됨 · 확정할 때 기록). ⑳ 미해결 출고 건을 기록으로 남김 — 배정할 수 있게 되어도 「배정 가능」 으로 남고, 출고 완료 · 출고 일정 변경 · 발주 취소로 처리해야 목록에서 빠집니다(기간 제한 없음). ㉑ 미해결 건을 건별로 저장(다른 건을 동시에 처리해도 서로 덮어쓰지 않음 · 같은 건은 저장 전에 최신 상태 확인). ㉒ 주간 계획 확정 · 로스팅 요청 등록 시점에 초과분 기록. ㉓ 출고 일정 변경 — 새 출고일 · 사유 기록, 새 일정의 수량은 계속 추적. ㉔ 처리 상태는 서버에서 저장할 때 상태를 확인(117_unres_status.sql). ㉕ 출고 일정을 변경한 채널 발주 — 이전 날짜 계획에서 그 수량을 빼고, 새 출고일 주 계획에서 로스팅일과 수량을 배정(배정한 수량만 더함) · [새 출고일 주 계획 열기]. ㉖ 일정 변경분을 로스팅 요청 등록까지 연결 — 원두별 수량이 있는 건은 배정한 수량의 원두별 몫을 그 날짜 요청 대상에 반영, 없는 건은 「원두별 수량 입력 필요 · 요청 미반영」(직접 입력 가능) · 기존 로스팅일의 미입고 요청 중복 확인 표시. ㉗ 로스팅일 · 수량 배정과 원두별 수량 저장에도 서버 동시 저장 확인. ㉘ 일정 변경분 — 기존 로스팅일에 같은 원두의 미입고 요청이 있으면 담당자가 결정(기존 요청 유지 · 새 날짜에도 요청 / 기존 요청으로 충당 / 기존 요청 조정)하기 전까지 새 날짜 요청을 보류. ㉙ 기존 요청으로 일부만 충당(충당 수량 입력 · 나머지는 새로 요청) · 기존 요청의 입고 예정일과 새 출고일 사용 가능 여부 표시 · 계획표 칸에 「기존 요청으로 충당 / 새로 요청할 수량」 구분. ㉚ 충당할 요청을 줄 단위로 지정 — 다른 주로 옮긴 요청도 선택 가능 · 한 요청을 여러 발주가 나눠 쓰면 남은 수량까지만 충당 · 충당하기로 한 수량은 다른 필요량의 「기존 요청」 에서 제외. ㉛ 충당 수량을 서버에서 로스팅 요청 건 기준으로 확인(남은 충당 가능량 안내) · 충당한 요청이 덜 입고되면 어느 발주에 몇 kg 부족한지 표시하고 담당자가 「부족분 새로 요청 / 추가 요청 안 함」 을 판단. ㉜ 출고 완료한 건의 충당량은 사용된 수량으로 계속 계산(발주 취소 · 출고 일정 변경 건만 풀림) · 마감된 요청의 미입고 줄은 충당 가능량에서 제외."],
   ["2026-12-10","재고 현황 첫 화면 · 원두 이력 배치 창 · 생산 로스율 구분","① 재고 현황 위쪽에 「포장 전 원두 재고(kg)」와 「출고 가능한 완제품 재고(개)」를 나눠 표시합니다(원두 → 배치별 잔량 · 완제품 → 품목 · 규격별 수량). ② 통합 조회 › 원두 이력의 행을 누르면 그 배치의 이력 창이 열립니다(같은 번호의 다른 원두가 섞이지 않음) · [배치별 이력] 버튼. ③ 로스관리 배치 로스에서 폐기 · 원인불명을 따로 표시하고 생산 로스율에서 제외합니다."],
@@ -15332,7 +15403,7 @@ function rpCalcWeek(ws, rec, F, carry){ if (carry && carry.lackT > 0) rec = { ..
   /* ★ 2026-12-10 출고 일정을 변경한 채널 발주 (Lee "이전 날짜와 새 날짜에 같은 60kg이 함께 잡히지 않는지") — 이전 주: 그 회차의 로스팅 수량에서 변경한 수량을 뺀다(mvOut) · 새 일정: 담당자가 로스팅일에 배정한 수량만 그 날짜에 더한다(mvIn) */
   const mvOut = { pl3:[0,0,0,0,0,0], kur:[0,0,0,0,0,0] }, mvIn = { pl3:[0,0,0,0,0,0], kur:[0,0,0,0,0,0] }, mvSlots = [], mvB = [{}, {}, {}, {}, {}, {}], mvNB = [0,0,0,0,0,0], mvH = [0,0,0,0,0,0], mvC = [0,0,0,0,0,0], mvS = [0,0,0,0,0,0], LED = rpCoverLedger();      /* mvS = 충당한 요청이 덜 입고되어 담당자의 추가 요청 판단이 필요한 kg */      /* mvC = 기존 요청으로 충당하기로 한 kg (새로 요청하지 않음) */      /* mvH = 기존 로스팅일에 같은 원두의 미입고 요청이 있어, 담당자가 결정하기 전까지 새 날짜 요청을 보류한 kg */      /* mvB = 날짜별 원두별 kg (요청 등록에 반영) · mvNB = 원두별 수량을 몰라 요청에 반영하지 못한 kg */
   try { Object.values(rpUnresAll()).forEach(o=>{ if (o.k !== "ch" || !mvOut[o.kind]) return;
-    if (o.st === "moved" && !o.manual && o.w === ws && o.slot) { const z = SL0.find(y=>y.id === o.slot); if (z) mvOut[o.kind][z.ri] += Number(o.kg) || 0; }
+    if (o.st === "moved" && !o.manual && o.w === ws && o.slot) { const z = SL0.find(y=>y.id === o.slot); if (z) mvOut[o.kind][z.ri] += o.restKg != null ? o.restKg : Number(o.kg) || 0; }      /* 이미 출고한 수량은 기존 날짜에 남기고, 새 일정으로 넘긴 수량만 뺀다 */
     if (o.manual && o.st === "open") (o.asg || []).forEach((a, ix)=>{ const i = dates.indexOf(a.d), kg = Number(a.kg) || 0; if (i < 0 || !(kg > 0)) return; mvIn[o.kind][i] += kg; { const tot = Number(o.kg) || 0, bs = o.beans || {}, sum = Object.values(bs).reduce((t, v)=>t + (Number(v) || 0), 0), f = tot > 0 ? kg / tot : 0; Object.entries(bs).forEach(([n, v])=>{ if (!(Number(v) > 0)) return; const d = (o.dup || {})[n] || {}, pend = o.from0 ? rpPendOn(n, o.from0) : 0, part = Number(v) * f, ba = tot > 0 ? Number(v) * (o.asg || []).reduce((t, z)=>t + (Number(z.kg) || 0), 0) / tot : 0;      /* ★ 2026-12-10 기존 날짜에 이미 등록한 요청과 겹치지 않게 — 결정 전에는 보류 · 「기존 요청으로 충당」 은 충당 수량만큼 새로 요청하지 않는다(일부 충당이면 나머지만 새로 요청) */
       if (d.dec === "cover") { const le = ((LED.eff[o.id] || {})[n]) || { kg:0, hold:0, undec:0 }, c = ba > 0 ? Math.max(0, Math.min(1, (le.kg + le.hold) / ba)) : 0; if (ba > 0) mvS[i] += part * Math.min(1, le.undec / ba); mvC[i] += part * c; if (part * (1 - c) > 1e-6) mvB[i][n] = (mvB[i][n] || 0) + part * (1 - c); return; }
       if (pend > 0 && d.dec !== "keep") { mvH[i] += part; return; } mvB[i][n] = (mvB[i][n] || 0) + part; }); mvNB[i] += Math.max(0, kg - sum * f); } mvSlots.push({ id:`mv:${o.id}:${ix}`, kind:o.kind, lab:String(o.lab || "").replace(/ 발주$/, ""), r:i, s:0, ri:i, rd:a.d, ship:o.ship, ship0:o.ship, movedR:false, movedS:true, shipOff:false, late:o.ship <= a.d, extra:true, kgFix:kg, uid:o.id }); }); }); } catch(e){ errQuiet(e); }
@@ -15375,7 +15446,7 @@ const RP_UNRES_ST = { done:"출고 완료", moved:"출고 일정 변경", cancel
    runres.<id> = 출고 건 내용(계획한 주 · 출고일 · 수량 · 지금 배정되는지) — 계획을 계산할 때 맞춘다
    runst.<id>  = 처리 상태(출고 완료 · 출고 일정 변경 · 발주 취소 · 처리자 · 시각 · 새 출고일 · 사유) — 담당자가 처리할 때만 쓴다
    건이 다르면 줄이 달라 서로 덮어쓰지 않는다. 계산이 상태 줄을 건드리지 않으므로 처리한 내용이 계산으로 되돌아가지 않는다 */
-const rpUnresAll = () => { const o = {}; Object.keys(SETTINGS).forEach(k=>{ const v = SETTINGS[k]; if (!k.startsWith(RP_UN_P) || !v || !v.id) return; const t = SETTINGS[RP_US_P + v.id] || {}; o[v.id] = { ...v, st:t.st || "open", stBy:t.by || "", stAt:t.at || "", newShip:t.newShip || "", oldShip:t.oldShip || "", reason:t.reason || "", next:t.next || "" }; }); return o; };
+const rpUnresAll = () => { const o = {}; Object.keys(SETTINGS).forEach(k=>{ const v = SETTINGS[k]; if (!k.startsWith(RP_UN_P) || !v || !v.id) return; const t = SETTINGS[RP_US_P + v.id] || {}; o[v.id] = { ...v, st:t.st || "open", stBy:t.by || "", stAt:t.at || "", newShip:t.newShip || "", oldShip:t.oldShip || "", reason:t.reason || "", next:t.next || "", usedKg:t.usedKg == null ? null : Number(t.usedKg) || 0, usedFrom:Array.isArray(t.usedFrom) ? t.usedFrom : [], relKg:Number(t.relKg) || 0, restKg:t.restKg == null ? null : Number(t.restKg) || 0, hist:Array.isArray(t.hist) ? t.hist : [], revert:!!t.revert }; }); return o; };
 const rpUnPut = (id, v) => { SETTINGS[RP_UN_P + id] = v; const r = saveSetting(RP_UN_P + id, v); if (r && r.catch) r.catch(errQuiet); return r; };
 /* 서버에 있는 그 건의 처리 상태 — 다른 기기가 먼저 처리했는지 확인할 때 */
 async function rpUnresFetch(id){ if (!sb) return SETTINGS[RP_US_P + id] || null; try { const { data, error } = await sb.from(tb("settings")).select("value").eq("key", RP_US_P + id).maybeSingle(); if (error) throw error; return data ? data.value : null; } catch(e){ errQuiet(e); return SETTINGS[RP_US_P + id] || null; } }
@@ -15401,21 +15472,73 @@ function rpUnresSync(w, items, src){ if (!(isManager() || ROLE === "lead")) retu
 async function rpUnresSet(id, st, extra){ if (!(isManager() || ROLE === "lead")) { toast("관리자 · 파트장만 변경할 수 있습니다"); return { ok:false }; } const cur = rpUnresAll()[id]; if (!cur) return { ok:false };
   const redraw = () => { const dlg = !!$("rpUnresDlg"); renderRPlan(); if (dlg) rpUnresDlg(true); }, srv = await rpUnresFetch(id);
   if (srv && (srv.at || "") !== (cur.stAt || "")) { SETTINGS[RP_US_P + id] = srv; redraw(); const lab = srv.st === "open" ? "미해결로 되돌림" : RP_UNRES_ST[srv.st] || srv.st; toast(`다른 기기에서 먼저 처리했습니다 — ${lab}${srv.by ? ` (${srv.by})` : ""}. 최신 상태를 표시했습니다. 변경하려면 내용을 확인한 뒤 다시 처리하십시오`); return { ok:false, conflict:true }; }
-  const v = { st, by:CURRENT_USER || "", at:nowISO(), ...(extra || {}) }, sv = await rpUnresSave(id, cur.stAt || "", v);
+  /* ★ 2026-12-11 처리 이력을 남긴다 — 상태를 바꿀 때마다 직전 상태를 이력(hist)에 쌓고, 미해결로 되돌려도 「이미 사용한 수량」 은 지우지 않는다 (Lee "되돌리더라도 기존 출고 20kg은 이력에 남고") */
+  const p0 = SETTINGS[RP_US_P + id] || {}, { hist:h0, ...p1 } = p0, hist = [...(Array.isArray(h0) ? h0 : []), ...(p1.st ? [p1] : [])].slice(-20), keep = st === "open" && Number(p0.usedKg) > 0 ? { usedKg:Number(p0.usedKg), usedFrom:Array.isArray(p0.usedFrom) ? p0.usedFrom : [] } : {};
+  const v = { st, by:CURRENT_USER || "", at:nowISO(), ...keep, ...(extra || {}), ...(hist.length ? { hist } : {}) }, sv = await rpUnresSave(id, cur.stAt || "", v);
   if (sv && sv.conflict) { SETTINGS[RP_US_P + id] = sv.current || {}; redraw(); const c = sv.current || {}, lab = c.st === "open" || !c.st ? "미해결로 되돌림" : RP_UNRES_ST[c.st] || c.st; toast(`다른 기기에서 먼저 처리했습니다 — ${lab}${c.by ? ` (${c.by})` : ""}. 최신 상태를 표시했습니다. 변경하려면 내용을 확인한 뒤 다시 처리하십시오`); return { ok:false, conflict:true }; }
   if (!sv || !sv.ok) { toast(`저장하지 못했습니다${sv && sv.message ? ` — ${sv.message}` : ""}`); return { ok:false }; }
-  try { logAudit("주간 로스팅 계획 미해결 출고 건 상태 변경", `${cur.ship} ${cur.lab} ${cur.kg}kg`, st === "open" ? "미해결로 되돌림" : `${RP_UNRES_ST[st] || st}${extra && extra.newShip ? ` → ${extra.newShip} · ${extra.reason || ""}` : ""}`); } catch(e){ errQuiet(e); } redraw(); toast(st === "open" ? "미해결로 되돌렸습니다" : `${RP_UNRES_ST[st]} 로 처리했습니다`); return { ok:true }; }
+  try { logAudit("주간 로스팅 계획 미해결 출고 건 상태 변경", `${cur.ship} ${cur.lab} ${cur.kg}kg`, st === "open" ? "미해결로 되돌림" : `${RP_UNRES_ST[st] || st}${extra && extra.newShip ? ` → ${extra.newShip} · ${extra.reason || ""}` : ""}${extra && extra.usedKg != null ? ` · 이미 사용 ${extra.usedKg}kg · 다시 배정 가능 ${extra.relKg || 0}kg${extra.newShip ? ` · 새 일정 ${extra.restKg}kg` : ""}` : ""}`); } catch(e){ errQuiet(e); } redraw(); toast(st === "open" ? "미해결로 되돌렸습니다" : `${RP_UNRES_ST[st]} 로 처리했습니다`); return { ok:true }; }
+/* 처리 이력 한 줄씩 — 언제 누가 어떤 상태로 처리했는지 (되돌린 뒤에도 남는다) */
+const rpUnresHist = z => { const H = z.hist || []; if (!H.length) return ""; const md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : ""; return `<span class="aggMut" data-k="hist">이력: ${H.slice(-4).map(h=>`${h.st === "open" ? "미해결로 되돌림" : RP_UNRES_ST[h.st] || h.st}${h.st === "moved" && h.newShip ? ` → ${md(h.newShip)}` : ""}${h.usedKg != null && h.st !== "open" ? ` · 이미 사용 ${fmt(rpR(Number(h.usedKg) || 0))}kg` : ""}${h.reason ? ` · ${xh(h.reason)}` : ""} (${xh(h.by || "")}${h.at ? " " + dtFull(h.at) : ""})`).join(" → ")}</span>`; };
+/* ★ 2026-12-11 미해결로 되돌리기 — 이미 사용한 수량과 처리 이력은 남기고, 남은 수량은 기존 건과 새 일정 건 가운데 한 곳에서만 잡히게 한다
+   · 출고 일정 변경을 되돌리면 새 일정 건을 취소 처리한다 — 새 일정 건에 로스팅 배정 · 기존 요청 충당이 있으면 내용을 보여 주고, 확인하면 해제한 뒤 되돌린다
+   · 이미 등록한 로스팅 요청은 자동으로 삭제하지 않는다(다른 출고에 사용할 수 있으므로) — 어느 날짜 · 원두에 요청이 있는지 안내한다
+   · 새 일정 건이 이미 출고 완료 · 다시 일정 변경된 경우, 또는 기존 건이 이미 되돌아간 새 일정 건은 되돌리지 않는다 */
+let RP_REV_SRV = null;
+/* 처리 결과 확인 필요 — 되돌리기를 보냈지만 응답을 받지 못한 건 (이 기기에 기록 · 새로 고쳐도 남는다) */
+const rpRevPendAll = () => { try { return JSON.parse(localStorage.getItem("momos.rp_rev_pend") || "{}") || {}; } catch(e){ return {}; } };
+const rpRevPendPut = (id, v) => { try { const a = rpRevPendAll(); if (v) a[id] = v; else delete a[id]; localStorage.setItem("momos.rp_rev_pend", JSON.stringify(a)); } catch(e){ errQuiet(e); } };
+/* 서버의 지금 상태를 조회해 되돌리기가 저장됐는지 알린다 — 저장됐으면 그대로 완료 처리(다시 보내지 않는다), 저장되지 않았으면 다시 진행하도록 안내 */
+async function rpRevCheck(id, auto){ const P = rpRevPendAll()[id]; if (!P) return { ok:false }; if (!sb) { rpRevPendPut(id, null); return { ok:false }; }
+  let rows = null; try { const { data, error } = await sb.from(tb("settings")).select("key,value").in("key", [RP_US_P + id, RP_US_P + P.next, RP_UN_P + P.next]); if (error) throw error; rows = data || []; } catch(e){ errQuiet(e); }
+  if (!rows) { if (!auto) toast("아직 서버에 연결되지 않았습니다 — 연결된 뒤 다시 확인하십시오"); else if (Date.now() - (P.t || 0) < 600000) setTimeout(()=>rpRevCheck(id, true), 15000); return { ok:false, offline:true }; }
+  rows.forEach(r=>applySetting(r.key, r.value)); const st = (rows.find(r=>r.key === RP_US_P + id) || {}).value || {}, nst = (rows.find(r=>r.key === RP_US_P + P.next) || {}).value || {}, saved = st.st === "open" && st.at === P.at;
+  rpRevPendPut(id, null); const dlg = !!$("rpUnresDlg"); renderRPlan(); if (dlg) rpUnresDlg(true);
+  const cur = rpUnresAll()[id] || {}, msg = saved ? `되돌리기가 서버에 저장되어 있습니다 — 완료되었습니다.\n\n기존 출고일 건: 미해결${cur.usedKg > 0 ? ` · 이미 사용 ${fmt(rpR(cur.usedKg))}kg 기록 유지` : ""}\n새 일정 건: ${nst.st === "cancel" ? "취소 처리됨" : (RP_UNRES_ST[nst.st] || "미해결")}\n\n다시 처리하지 않아도 됩니다.`
+    : st.st === "moved" ? "되돌리기가 서버에 저장되지 않았습니다.\n\n기존 건과 새 일정 건은 처리 전 상태 그대로입니다. 필요하면 [미해결로 되돌리기]를 다시 진행하십시오."
+    : `서버의 상태가 「${st.st === "open" || !st.st ? "미해결" : RP_UNRES_ST[st.st] || st.st}」 입니다${st.by ? ` (${st.by})` : ""} — 다른 기기에서 처리했을 수 있습니다. 최신 상태를 표시했으니 내용을 확인하십시오.`;
+  try { await ask(msg, { title:"되돌리기 처리 결과", yes:"확인", only:true }); } catch(e){ errQuiet(e); } return { ok:true, saved }; }
+try { window.addEventListener("online", ()=>{ Object.keys(rpRevPendAll()).forEach(id=>setTimeout(()=>rpRevCheck(id, true), 1500)); }); } catch(e){}
+/* 되돌리기 미완료 — (단계별 저장에서) 새 일정 건은 취소됐는데 기존 건이 아직 「출고 일정 변경」 으로 남은 상태. 남은 수량이 어느 쪽에도 계산되지 않으므로 표시하고 다시 누르게 한다 */
+const rpRevHalf = (z, all) => { const nx = z && z.st === "moved" && z.next ? (all || rpUnresAll())[z.next] : null; return nx && nx.st === "cancel" && nx.revert ? nx : null; };
+async function rpUnresReopen(id){ if (!(isManager() || ROLE === "lead")) { toast("관리자 · 파트장만 변경할 수 있습니다"); return { ok:false }; } if (rpRevPendAll()[id]) { await rpRevCheck(id); return { ok:false, pending:true }; } const all = rpUnresAll(), cur = all[id]; if (!cur) return { ok:false };
+  const md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "", f1 = v => fmt(Math.round((Number(v) || 0) * 10) / 10), T = "미해결로 되돌리기", no = async m => { await ask(m, { title:T, yes:"확인", only:true }); return { ok:false, blocked:true }; };
+  if (cur.manual && cur.prev && all[cur.prev] && !(all[cur.prev].st === "moved" && all[cur.prev].next === id)) return no(`기존 출고일(${md(cur.prevShip)}) 건이 이미 미해결 또는 다른 상태로 처리되어 있습니다.\n\n같은 수량이 두 곳에서 계산되지 않도록 이 새 일정 건은 되돌릴 수 없습니다.\n다시 일정을 변경하려면 기존 건에서 [출고 일정 변경]을 하십시오.`);
+  const nx = cur.st === "moved" && cur.next ? all[cur.next] : null;
+  if (nx && (nx.st === "done" || nx.st === "moved")) return no(`새 일정 건(출고일 ${md(nx.ship)} · ${f1(nx.kg)}kg)이 이미 「${RP_UNRES_ST[nx.st]}」 로 처리되어 있습니다.\n\n되돌리면 같은 수량이 두 곳에서 계산되므로 되돌릴 수 없습니다.\n새 일정 건을 먼저 미해결로 되돌린 뒤 다시 진행하십시오.`);
+  if (nx && nx.st === "open") { const asg = (nx.asg || []).filter(a=>Number(a.kg) > 0), asgT = asg.reduce((t, a)=>t + Number(a.kg), 0), cov = rpCoverRowsOf(nx), covT = Math.round(cov.reduce((t, r)=>t + r.kg, 0) * 10) / 10, dupN = Object.keys(nx.dup || {}).length, reqs = [];
+    asg.forEach(a=>Object.keys(nx.beans || {}).forEach(b=>{ let p = 0; try { p = rpPendOn(b, a.d); } catch(e){ errQuiet(e); } if (p > 0.05) reqs.push(`${md(a.d)} ${b} ${f1(p)}kg`); }));
+    const has = asgT > 0 || dupN > 0, msg = `새 일정 건(출고일 ${md(nx.ship)} · ${f1(nx.kg)}kg)을 취소 처리하고, 기존 출고일(${md(cur.ship)}) 건을 미해결로 되돌립니다.\n남은 수량은 기존 건 한 곳에서만 계산됩니다.`
+      + (has ? `\n\n새 일정 건에 아래 내용이 있습니다.${asgT > 0 ? `\n· 로스팅 배정 ${asg.map(a=>`${md(a.d)} ${f1(a.kg)}kg`).join(" · ")} → 해제합니다` : ""}${covT > 0 ? `\n· 기존 로스팅 요청으로 충당 ${f1(covT)}kg → 해제합니다 (다른 발주가 다시 충당할 수 있습니다)` : ""}` : "")
+      + (reqs.length ? `\n· 배정한 날짜에 등록된 로스팅 요청: ${[...new Set(reqs)].join(" · ")}\n  → 자동으로 삭제되지 않습니다. 이 발주 때문에 등록한 요청이면 로스팅 요청에서 수량을 조정하거나 삭제하십시오` : "")
+      + (cur.usedKg > 0 ? `\n\n이미 사용한 ${f1(cur.usedKg)}kg 기록과 처리 이력은 그대로 남습니다.` : "");
+    if (!(await ask(msg, { title:T, yes:has ? "배정 해제 후 되돌리기" : "되돌리기" }))) return { ok:false };
+    /* ★ 2026-12-11 서버에서 한 번에 — 새 일정 건 배정 해제 · 취소와 기존 건 복구를 한 처리로 저장한다. 중간에 연결이 끊겨도 전부 저장되거나 아무것도 저장되지 않는다 (Lee "가능하면 서버에서 한 번에 처리")
+       서버에 117_unres_status.sql 의 revert_unres_move 가 없을 때만 아래의 단계별 저장으로 처리한다 */
+    if (sb && RP_REV_SRV !== false) { const at = nowISO(), r = await rpc("revert_unres_move", { p_id:id, p_expect_at:cur.stAt || "", p_next_expect_at:nx.stAt || "", p_next_asg_at:nx.asgAt || "", p_at:at, p_user_name:CURRENT_USER || LOGIN_USER?.name || "" }, ()=>({ ok:true }), { quiet:true }), redraw = () => { const dlg = !!$("rpUnresDlg"); renderRPlan(); if (dlg) rpUnresDlg(true); };
+      if (r && r.ok) { RP_REV_SRV = true; if (r.value) SETTINGS[RP_US_P + id] = r.value; if (r.next_value) SETTINGS[RP_US_P + nx.id] = r.next_value; if (r.next_item) SETTINGS[RP_UN_P + nx.id] = r.next_item; try { logAudit("주간 로스팅 계획 미해결 출고 건 상태 변경", `${cur.ship} ${cur.lab} ${cur.kg}kg`, `미해결로 되돌림 · 새 일정 건(${nx.ship}) 취소 처리`); } catch(e){ errQuiet(e); } redraw(); toast("미해결로 되돌렸습니다 — 새 일정 건은 취소 처리했습니다"); return { ok:true, srv:true }; }
+      if (r && (r.code === "conflict" || r.code === "next_done" || r.code === "not_moved")) { RP_REV_SRV = true; try { await rpUnresReload(); } catch(e){ errQuiet(e); } redraw(); toast(r.code === "next_done" ? "새 일정 건이 이미 처리되어 되돌릴 수 없습니다 — 최신 상태를 표시했습니다" : "다른 기기에서 먼저 변경했습니다 — 최신 상태를 표시했습니다. 내용을 확인한 뒤 다시 진행하십시오"); return { ok:false, conflict:true }; }
+      if (r && /revert_unres_move|schema cache|PGRST202|does not exist/i.test(String(r.message || ""))) RP_REV_SRV = false;
+      /* ★ 2026-12-11 연결 오류 — 서버에는 저장됐는데 응답만 못 받았을 수 있다. 「저장 안 됨」 으로 단정하지 않고 「처리 결과 확인 필요」 로 표시한 뒤, 연결되면 서버 상태를 조회해 완료 여부를 알린다 (Lee "이미 끝난 건을 다시 처리할 수 있습니다") */
+      else if (r && (r.code === "network" || isNetErr(r.message))) { rpRevPendPut(id, { at, next:nx.id, t:Date.now() }); redraw(); toast("처리 결과 확인 필요 — 연결이 끊겨 저장 여부를 확인하지 못했습니다. 다시 연결되면 서버 상태를 확인하여 알려 드립니다. 그때까지 다시 처리하지 마십시오"); setTimeout(()=>rpRevCheck(id, true), 4000); return { ok:false, pending:true }; }
+      else { toast(`되돌리지 못했습니다 — 서버가 저장하지 않았습니다${r && r.message ? ` (${r.message})` : ""}`); return { ok:false }; } }
+    if (has) { const r = await rpMvSave(nx.id, { asg:[], dup:{} }); if (!r || !r.ok) { if (r && r.conflict) { try { await rpUnresReload(); } catch(e){ errQuiet(e); } renderRPlan(); } toast(r && r.conflict ? "다른 기기에서 새 일정 건의 배정을 먼저 변경했습니다 — 최신 내용을 확인한 뒤 다시 진행하십시오" : `새 일정 건의 배정을 해제하지 못했습니다${r && r.message ? ` — ${r.message}` : ""}`); return { ok:false }; } }
+    const r2 = await rpUnresSet(nx.id, "cancel", { usedKg:0, usedFrom:[], relKg:covT, restKg:Number(nx.kg) || 0, reason:"기존 출고일로 되돌림", revert:true }); if (!r2.ok) return r2; }
+  const r3 = await rpUnresSet(id, "open"); if (nx && !r3.ok && !r3.conflict) toast("되돌리기가 완료되지 않았습니다 — 새 일정 건은 취소됐지만 기존 건이 아직 복구되지 않았습니다. [미해결로 되돌리기]를 다시 누르십시오"); return r3; }
 /* ★ 출고 일정 변경 — 새 출고일 · 사유를 남기고, 새 일정의 수량은 새 건으로 계속 추적한다 (Lee "기존 출고일·새 출고일·남은 수량을 확인 · 새 일정에 로스팅 배정이 필요한 물량은 계속 추적") */
-async function rpUnresMove(id, newShip, why){ const cur = rpUnresAll()[id]; if (!cur) return { ok:false }; newShip = String(newShip || "").trim(); why = String(why || "").trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(newShip)) { toast("새 출고일을 입력하십시오"); return { ok:false }; } if (newShip === cur.ship) { toast("새 출고일이 기존 출고일과 같습니다"); return { ok:false }; } if (!why) { toast("변경 사유를 입력하십시오"); return { ok:false }; }
-  const nid = `${id}>${newShip}`, r = await rpUnresSet(id, "moved", { newShip, oldShip:cur.ship, reason:why, next:nid }); if (!r.ok) return r;
-  rpUnPut(nid, { id:nid, w:cur.w, k:cur.k, kind:cur.kind || "", asg:[], beans:cur.beans || null, from0:cur.from || cur.from0 || "", ship:newShip, lab:cur.lab, kg:cur.kg, from:"", calc:"need", manual:true, prev:id, prevShip:cur.ship, why, at:nowISO(), src:"출고 일정 변경" }); const dlg = !!$("rpUnresDlg"); renderRPlan(); if (dlg) rpUnresDlg(true); return { ok:true, id:nid }; }
+async function rpUnresMove(id, newShip, why, U){ const cur = rpUnresAll()[id]; if (!cur) return { ok:false }; if (!U) U = rpUsedCalc(cur, 0, null); newShip = String(newShip || "").trim(); why = String(why || "").trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(newShip)) { toast("새 출고일을 입력하십시오"); return { ok:false }; } if (newShip === cur.ship) { toast("새 출고일이 기존 출고일과 같습니다"); return { ok:false }; } if (!why) { toast("변경 사유를 입력하십시오"); return { ok:false }; }
+  if (U.err) { toast(U.err); return { ok:false }; } if (!(U.rest > 0.05)) { toast("이미 전량을 출고했다면 새 일정으로 넘길 수량이 없습니다 — [출고 완료]로 처리하십시오"); return { ok:false }; }
+  /* 새 일정으로는 아직 출고하지 않은 수량만 넘긴다 · 원두가 하나면 그 원두의 남은 수량, 여럿이면 어느 원두를 출고했는지 알 수 없으므로 새 건에서 원두별 수량을 다시 입력한다 */
+  const bk = Object.keys(cur.beans || {}), nb = !(U.used > 0) ? (cur.beans || null) : bk.length === 1 ? { [bk[0]]:U.rest } : null;
+  const nid = `${id}>${newShip}`, r = await rpUnresSet(id, "moved", { newShip, oldShip:cur.ship, reason:why, next:nid, usedKg:U.used, usedFrom:U.from, relKg:U.rel, restKg:U.rest }); if (!r.ok) return r;
+  rpUnPut(nid, { id:nid, w:cur.w, k:cur.k, kind:cur.kind || "", asg:[], beans:nb, from0:cur.from || cur.from0 || "", ship:newShip, lab:cur.lab, kg:U.rest, prevKg:Number(cur.kg) || 0, prevUsed:U.used, from:"", calc:"need", manual:true, prev:id, prevShip:cur.ship, why, at:nowISO(), src:"출고 일정 변경" }); /* 같은 날짜로 다시 변경하는 경우 — 전에 취소 처리된 새 일정 건의 상태를 미해결로 (이력은 남긴다) */ { const ps = SETTINGS[RP_US_P + nid]; if (ps && ps.st && ps.st !== "open") { const { hist:hh, ...pp } = ps; await rpUnresSave(nid, ps.at || "", { st:"open", by:CURRENT_USER || "", at:nowISO(), hist:[...(Array.isArray(hh) ? hh : []), pp].slice(-20) }); } } const dlg = !!$("rpUnresDlg"); renderRPlan(); if (dlg) rpUnresDlg(true); return { ok:true, id:nid }; }
 /* 새 출고일이 있는 주의 계획으로 이동 */
 function rpUnresGo(id){ const o = rpUnresAll()[id]; if (!o) return; const d = $("rpUnresDlg"); if (d) d.remove(); rpSet({ ws:rpWsOf(o.ship) }); setTimeout(()=>{ const e = $("rpMvIn"); if (e) e.scrollIntoView({ block:"center" }); }, 60); }
 /* 일정 변경분을 로스팅일에 배정 / 취소 — 배정한 수량만 그 날짜의 채널 발주 로스팅 수량에 더해진다 */
 /* ★ 배정(로스팅일 · 수량)과 원두별 수량 저장 — 서버 함수 set_unres_asg(117_unres_status.sql)가 「내가 본 배정이 지금도 그대로인지」 확인한 뒤 저장한다 (Lee "같은 발주를 두 기기에서 동시에 배정하면 먼저 저장된 배정을 보여주고 다시 확인")
    patch = { asg?, beans? } · 117 을 아직 실행하지 않은 곳에서는 전과 같이 저장한다 */
 let RP_MV_SRV = null;
-async function rpMvSave(id, patch){ const o = rpUnresAll()[id]; if (!o) return { ok:false }; const { st, stBy, stAt, newShip, oldShip, reason, next, ...base } = o, at = nowISO(), nv = { ...base, ...patch, asgAt:at, asgBy:CURRENT_USER || "" };
+async function rpMvSave(id, patch){ const o = rpUnresAll()[id]; if (!o) return { ok:false }; const { st, stBy, stAt, newShip, oldShip, reason, next, usedKg, usedFrom, relKg, restKg, hist, revert, ...base } = o, at = nowISO(), nv = { ...base, ...patch, asgAt:at, asgBy:CURRENT_USER || "" };
   if (!sb) { rpUnPut(id, nv); return { ok:true, local:true }; }
   if (RP_MV_SRV !== false) { const r = await rpc("set_unres_asg", { p_id:id, p_expect_at:o.asgAt || "", p_patch:{ ...patch, asgAt:at }, p_user_name:CURRENT_USER || LOGIN_USER?.name || "" }, ()=>({ ok:true }), { quiet:true });
     if (r && r.ok) { RP_MV_SRV = true; applySetting(RP_UN_P + id, r.value || nv); return { ok:true }; } if (r && r.code === "conflict") { RP_MV_SRV = true; return { ok:false, conflict:true, current:r.current || null }; } if (r && r.code === "cover_over") { RP_MV_SRV = true; return { ok:false, over:true, rid:r.rid || "", free:Number(r.free) || 0, message:r.message || "" }; }
@@ -15446,11 +15569,37 @@ function rpMvCoverBtn(btn){ const box = btn.closest("[data-dup]"), id = btn.clos
 /* 원두별 수량 입력 — 확정 발주(집계)에서 원두별 수량을 가져오지 못한 건. kg 을 비우거나 0 으로 넣으면 그 원두를 지운다 */
 async function rpMvBeanSet(btn){ if (!(isManager() || ROLE === "lead")) { toast("관리자 · 파트장만 변경할 수 있습니다"); return { ok:false }; } const row = btn.closest("[data-mv]"), id = row.dataset.mv, o = rpUnresAll()[id]; if (!o) return { ok:false }; const b = row.querySelector(".rpMbBean").value, kg = Math.round((Number(row.querySelector(".rpMbKg").value) || 0) * 10) / 10, beans = { ...(o.beans || {}) }; if (!b) { toast("원두를 선택하십시오"); return { ok:false }; }
   if (kg > 0) beans[b] = kg; else delete beans[b]; const sum = Object.values(beans).reduce((t, v)=>t + (Number(v) || 0), 0); if (sum > (Number(o.kg) || 0) + 0.5) { toast(`원두별 수량 합계(${fmt(Math.round(sum))}kg)가 출고 건 수량(${fmt(Math.round(o.kg))}kg)을 넘습니다`); return { ok:false }; } return rpMvApply(id, { beans }); }
+/* ★ 2026-12-11 이미 사용한 수량 — 발주 취소 · 출고 일정 변경을 저장하기 전에 실제로 사용(출고)한 kg 을 적는다
+   · 기존 로스팅 요청으로 충당한 수량이 있으면, 사용한 수량을 먼저 충당한 요청부터 채운다 (요청별로 직접 고칠 수 있다)
+   · 사용한 충당량은 그 요청에서 계속 사용된 수량으로 남고, 사용하지 않은 충당량만 다른 발주가 다시 충당할 수 있다
+   · 출고 일정 변경이면 아직 출고하지 않은 수량(발주 수량 − 이미 사용한 수량)만 새 일정으로 넘어간다 */
+const rpCoverRowsOf = o => { const out = []; Object.entries((o && o.dup) || {}).forEach(([b, d])=>{ if (d && d.dec === "cover") (d.from || []).forEach(f=>{ if (f && f.rid && Number(f.kg) > 0) out.push({ bean:b, rid:f.rid, kg:Number(f.kg), d:f.d || "", at:String(d.at || "") }); }); }); return out.sort((x, y)=>x.at.localeCompare(y.at)); };
+function rpUsedCalc(o, used, rowKg){ const r1 = v => Math.round(v * 10) / 10, tot = Number(o.kg) || 0, rows = rpCoverRowsOf(o), cov = r1(rows.reduce((t, r)=>t + r.kg, 0)); used = Number(used);
+  if (!(used >= 0) || !isFinite(used)) return { err:"이미 사용한 수량을 입력하십시오 — 사용하지 않았으면 0 을 입력하십시오" }; used = r1(used); if (used > tot + 0.05) return { err:`이미 사용한 수량이 발주 수량(${fmt(rpR(tot))}kg)을 넘습니다` };
+  let left = used; const from = []; for (let i = 0; i < rows.length; i++) { const r = rows[i]; let k = rowKg ? Number(rowKg[i]) : Math.min(r.kg, left); if (!(k >= 0) || !isFinite(k)) k = 0; k = r1(k); if (k > r.kg + 0.05) return { err:`충당한 수량(${fmt(r.kg)}kg)보다 많이 사용한 것으로 입력했습니다` }; left = r1(left - k); if (k > 0) from.push({ rid:r.rid, bean:r.bean, kg:k }); }
+  const fromT = r1(from.reduce((t, f)=>t + f.kg, 0)); if (fromT > used + 0.05) return { err:`요청별 사용 수량 합계(${fmt(fromT)}kg)가 이미 사용한 수량(${fmt(used)}kg)을 넘습니다` };
+  return { used, from, fromT, cov, rel:r1(Math.max(0, cov - fromT)), rest:r1(Math.max(0, tot - used)), rows }; }
+/* 창 안의 「이미 사용한 수량」 영역 — moved = 출고 일정 변경(새 일정으로 넘어가는 수량 표시) */
+function rpUsedBox(cur, moved){ const rows = rpCoverRowsOf(cur), md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "";
+  return `<div id="rpUsedBox" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px"><div style="display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center"><b style="font-size:13px">이미 사용한 수량 (kg)</b><input type="number" id="rpUsedKg" min="0" step="0.1" inputmode="decimal" placeholder="사용하지 않았으면 0" value="${cur.usedKg > 0 ? cur.usedKg : ""}" style="height:36px"></div>
+    ${rows.length ? `<div class="hint" style="padding:8px 0 4px">기존 로스팅 요청으로 충당한 수량 — 사용한 수량을 먼저 충당한 요청부터 채웁니다. 실제로 사용한 요청이 다르면 직접 수정하십시오</div><table class="aggT" id="rpUsedT" style="width:100%"><thead><tr><th class="l">원두</th><th class="l">로스팅 요청</th><th>충당 (kg)</th><th>사용 (kg)</th></tr></thead><tbody>${rows.map((r, i)=>`<tr><td class="l" style="white-space:normal">${xh(r.bean)}</td><td class="l">${md(r.d)} 요청</td><td>${fmt(r.kg)}</td><td><input type="number" class="rpUsedRow" data-i="${i}" min="0" step="0.1" value="0" style="width:84px;height:30px;text-align:right"></td></tr>`).join("")}</tbody></table>` : ""}
+    <div id="rpUsedSum" class="hint" style="padding:8px 0 0;line-height:1.8">이미 사용한 수량을 입력하면 저장 전에 수량을 확인할 수 있습니다</div></div>`; }
+function rpUsedBind(ov, cur, moved){ const tot = ov.querySelector("#rpUsedKg"), rowIn = [...ov.querySelectorAll(".rpUsedRow")], sum = ov.querySelector("#rpUsedSum"); let manual = false;
+  const read = () => tot.value === "" ? { err:"이미 사용한 수량을 입력하십시오 — 사용하지 않았으면 0 을 입력하십시오" } : rpUsedCalc(cur, tot.value, manual ? rowIn.map(x=>x.value) : null);
+  const show = () => { const U = read(); if (!manual && !U.err) rowIn.forEach((x, i)=>{ const f = U.from.find(z=>z.rid === U.rows[i].rid && z.bean === U.rows[i].bean); x.value = f ? f.kg : 0; });
+    sum.innerHTML = U.err ? `<span class="bad">${xh(U.err)}</span>` : `<b data-k="used">이미 사용 ${fmt(U.used)}kg</b>${U.cov > 0 ? ` · 기존 요청 충당 ${fmt(U.cov)}kg 중 사용 ${fmt(U.fromT)}kg · <b data-k="rel">다시 배정 가능 ${fmt(U.rel)}kg</b>` : ""}${moved ? ` · <b data-k="rest">새 일정으로 넘어가는 수량 ${fmt(U.rest)}kg</b>` : ` · 취소되는 수량 ${fmt(U.rest)}kg`}`; };
+  tot.oninput = () => { manual = false; show(); }; rowIn.forEach(x=>x.oninput = () => { manual = true; show(); }); if (tot.value !== "") show(); return read; }
 function rpUnresMoveDlg(id){ const cur = rpUnresAll()[id]; if (!cur) return; let ov = $("rpMvDlg"); if (ov) ov.remove(); const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; ov = document.createElement("div"); ov.id = "rpMvDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9995;display:flex;align-items:center;justify-content:center;padding:14px";
-  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(480px,100%);padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="font-size:18px;font-weight:800">출고 일정 변경</div><div class="hint" style="padding:6px 0 12px;line-height:1.7">${xh(cur.lab)} · 기존 출고일 <b>${md(cur.ship)}</b> · 수량 <b>${fmt(rpR(cur.kg))}kg</b><br>새 출고일의 수량은 미해결 건으로 계속 표시됩니다 (출고 완료 또는 발주 취소로 처리할 때까지)</div>
-    <div style="display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center"><span class="hint" style="padding:0">새 출고일</span><input type="date" id="rpMvDate" style="height:36px"><span class="hint" style="padding:0">변경 사유</span><input type="text" id="rpMvWhy" maxlength="80" placeholder="예: 거래처 요청으로 입고일 변경" style="height:36px"></div>
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(520px,100%);max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="font-size:18px;font-weight:800">출고 일정 변경</div><div class="hint" style="padding:6px 0 12px;line-height:1.7">${xh(cur.lab)} · 기존 출고일 <b>${md(cur.ship)}</b> · 수량 <b>${fmt(rpR(cur.kg))}kg</b><br>아직 출고하지 않은 수량만 새 출고일로 넘어가고, 미해결 건으로 계속 표시됩니다 (출고 완료 또는 발주 취소로 처리할 때까지)</div>
+    <div style="display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center"><span class="hint" style="padding:0">새 출고일</span><input type="date" id="rpMvDate" style="height:36px"><span class="hint" style="padding:0">변경 사유</span><input type="text" id="rpMvWhy" maxlength="80" placeholder="예: 거래처 요청으로 입고일 변경" style="height:36px"></div>${rpUsedBox(cur, true)}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" id="rpMvX">닫기</button><button class="btn primary" id="rpMvOk">변경 저장</button></div></div>`;
-  document.body.appendChild(ov); ov.querySelector("#rpMvX").onclick = () => ov.remove(); ov.querySelector("#rpMvOk").onclick = async () => { const r = await rpUnresMove(id, ov.querySelector("#rpMvDate").value, ov.querySelector("#rpMvWhy").value); if (r && (r.ok || r.conflict)) ov.remove(); if (r && r.ok && r.id) rpUnresGo(r.id);      /* 새 출고일이 있는 주의 계획으로 바로 이동 */ }; }
+  document.body.appendChild(ov); const read = rpUsedBind(ov, cur, true); ov.querySelector("#rpMvX").onclick = () => ov.remove(); ov.querySelector("#rpMvOk").onclick = async () => { const U = read(); if (U.err) return toast(U.err); const r = await rpUnresMove(id, ov.querySelector("#rpMvDate").value, ov.querySelector("#rpMvWhy").value, U); if (r && (r.ok || r.conflict)) ov.remove(); if (r && r.ok && r.id) rpUnresGo(r.id);      /* 새 출고일이 있는 주의 계획으로 바로 이동 */ }; }
+/* 발주 취소 — 이미 사용한 수량을 확인한 뒤 처리한다 */
+async function rpUnresCancel(id, U){ const cur = rpUnresAll()[id]; if (!cur) return { ok:false }; if (!U || U.err) { toast((U && U.err) || "이미 사용한 수량을 입력하십시오"); return { ok:false }; } return rpUnresSet(id, "cancel", { usedKg:U.used, usedFrom:U.from, relKg:U.rel, restKg:U.rest }); }
+function rpUnresCancelDlg(id){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); const cur = rpUnresAll()[id]; if (!cur) return; let ov = $("rpMvDlg"); if (ov) ov.remove(); const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; ov = document.createElement("div"); ov.id = "rpMvDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9995;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(520px,100%);max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="font-size:18px;font-weight:800">발주 취소</div><div class="hint" style="padding:6px 0 0;line-height:1.7">${xh(cur.lab)} · 출고일 <b>${md(cur.ship)}</b> · 수량 <b>${fmt(rpR(cur.kg))}kg</b><br>취소 전에 이미 사용한 수량은 사용 이력으로 남고, 사용하지 않은 수량만 다른 발주에 배정할 수 있습니다</div>${rpUsedBox(cur, false)}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" id="rpMvX">닫기</button><button class="btn primary" id="rpMvOk">발주 취소 저장</button></div></div>`;
+  document.body.appendChild(ov); const read = rpUsedBind(ov, cur, false); ov.querySelector("#rpMvX").onclick = () => ov.remove(); ov.querySelector("#rpMvOk").onclick = async () => { const U = read(); if (U.err) return toast(U.err); const r = await rpUnresCancel(id, U); if (r && (r.ok || r.conflict)) ov.remove(); }; }
 function rpUnresView(ws, comp){ const all = rpUnresAll(), out = [], cw = rpWeekStart(today()); Object.values(all).forEach(o=>{ if (o.st !== "open" || o.w >= ws) return; const c = o.w >= cw ? comp.find(z=>z.id === o.id) : null; out.push({ ...o, kg:c ? c.kg : o.kg, stored:true }); });
   comp.forEach(z=>{ if (!all[z.id] && z.w >= cw) out.push({ ...z, calc:"need", st:"open", stored:false }); }); return out.sort((a, b)=>a.ship.localeCompare(b.ship)); }
 /* ★ 2026-12-11 기존 요청 충당 장부 (Lee "하나의 기존 요청이 여러 발주에 중복으로 충당되지 않는지 · 기존 요청을 다른 주로 옮긴 경우에도 직접 충당")
@@ -15462,10 +15611,13 @@ const rpPendRows = bean => { try { return DB.roasting.filter(r=>!r.done && r.bea
 const rpReqCap = r => { try { const L = ensureLines(r); if (L.length) { let recv = 0, pend = 0; L.forEach(l=>{ if (l.done) { const m = l.mms_id ? DB.mms.find(x=>x.id === l.mms_id) : null; recv += m && m.in_kg != null ? (Number(m.in_kg) || 0) : (Number(l.kg) || 0); } else if (!r.done) pend += Number(l.kg) || 0; }); return { recv, pend, cap:recv + pend }; }      /* 요청이 마감되면 입고되지 않은 줄은 더 들어오지 않는 것으로 본다 */
     if (r.done) { const v = r.received_kg != null && r.received_kg !== "" ? (Number(r.received_kg) || 0) : (Number(r.plan_kg) || 0); return { recv:v, pend:0, cap:v }; } const p = Number(r.plan_kg) || 0; return { recv:0, pend:p, cap:p }; } catch(e){ return { recv:0, pend:0, cap:0 }; } };
 function rpCoverLedger(exceptId){ const ent = [], left = {}, eff = {}, used = {}; try { /* ★ 2026-12-11 출고 완료한 건의 충당량은 이미 사용한 원두이므로 계속 사용된 수량으로 센다 · 발주 취소 · 출고 일정 변경(새 건에서 다시 결정)으로 끝난 건의 충당량만 풀린다 (Lee "50kg 중 30kg을 출고 완료한 뒤 다른 발주에서 조회하면 남은 20kg만") */
-    Object.values(rpUnresAll()).forEach(o=>{ if (!o.manual || (o.st !== "open" && o.st !== "done") || o.id === exceptId) return; Object.entries(o.dup || {}).forEach(([b, d])=>{ if (d && d.dec === "cover") (d.from || []).forEach(f=>ent.push({ o, b, f, at:String(d.at || "") })); }); }); } catch(e){ errQuiet(e); }
-  ent.sort((x, y)=>x.at.localeCompare(y.at)).forEach(({ o, b, f })=>{ const r = DB.roasting.find(z=>z.id === f.rid), want = Number(f.kg) || 0; let e = 0, why = "", short = 0;
+    Object.values(rpUnresAll()).forEach(o=>{ if (!o.manual || o.id === exceptId) return;
+      /* ★ 2026-12-11 발주 취소 · 출고 일정 변경으로 끝난 건이라도 「이미 사용한 수량」 으로 적은 충당량은 계속 사용된 수량으로 센다 — 사용하지 않은 충당량만 풀린다 (Lee "30kg 충당 뒤 20kg 사용 → 미사용 10kg만 다른 발주에 배정") */
+      if (o.st !== "open" && o.st !== "done") { (o.usedFrom || []).forEach(u=>{ if (u && u.rid && Number(u.kg) > 0) ent.push({ o, b:u.bean || "", f:{ rid:u.rid, kg:Number(u.kg), short:"skip" }, at:String(((o.dup || {})[u.bean] || {}).at || ""), fin:true }); }); return; }
+      Object.entries(o.dup || {}).forEach(([b, d])=>{ if (d && d.dec === "cover") (d.from || []).forEach(f=>ent.push({ o, b, f, at:String(d.at || "") })); }); }); } catch(e){ errQuiet(e); }
+  ent.sort((x, y)=>x.at.localeCompare(y.at)).forEach(({ o, b, f, fin })=>{ const r = DB.roasting.find(z=>z.id === f.rid), want = Number(f.kg) || 0; let e = 0, why = "", short = 0;
     if (!r) why = "요청이 삭제됨"; else { const d = String(r.plan_date || ""), C = rpReqCap(r), allIn = !!r.done || (C.pend <= 0.05 && C.recv > 0);
-      const used0 = o.st === "done"; if (!allIn && !used0 && !(d < o.ship)) why = "입고 예정일이 출고일보다 늦음"; else if (!allIn && !used0 && !rpUsable(d, o.ship)) why = "사용 가능 기한 초과"; else { if (left[f.rid] == null) left[f.rid] = C.cap; e = Math.min(want, left[f.rid]); left[f.rid] -= e; if (e < want - 0.05) { if (allIn || C.recv > 0) { why = "입고 부족"; short = want - e; } else why = "요청 수량 부족"; } }
+      const used0 = o.st === "done" || !!fin; if (!allIn && !used0 && !(d < o.ship)) why = "입고 예정일이 출고일보다 늦음"; else if (!allIn && !used0 && !rpUsable(d, o.ship)) why = "사용 가능 기한 초과"; else { if (left[f.rid] == null) left[f.rid] = C.cap; e = Math.min(want, left[f.rid]); left[f.rid] -= e; if (e < want - 0.05) { if (allIn || C.recv > 0) { why = "입고 부족"; short = want - e; } else why = "요청 수량 부족"; } }
       if (!r.done) used[f.rid] = (used[f.rid] || 0) + Math.min(e, C.pend); }
     /* 입고 부족분은 담당자가 판단할 때까지 새로 요청하지 않는다(hold) — 「부족분 새로 요청」 을 고르면 새 요청으로, 「추가 요청 안 함」 이면 그대로 둔다 */
     const m = eff[o.id] || (eff[o.id] = {}), x = m[b] || (m[b] = { kg:0, hold:0, undec:0, list:[] }); x.kg += e; if (short > 0.05 && f.short !== "req") x.hold += short; if (short > 0.05 && !f.short) x.undec += short;
@@ -15475,8 +15627,8 @@ function rpCoverLedger(exceptId){ const ent = [], left = {}, eff = {}, used = {}
 const rpCoverOn = (led, bean, date) => { try { return DB.roasting.filter(r=>!r.done && r.bean === bean && String(r.plan_date || "") === date).reduce((t, r)=>t + ((led.used || {})[r.id] || 0), 0); } catch(e){ return 0; } };
 const rpMvLeft = z => Math.max(0, (Number(z.kg) || 0) - (z.asg || []).reduce((t, a)=>t + (Number(a.kg) || 0), 0));
 const rpUnresTag = (z, T) => `${z.manual ? (z.k === "ch" && rpMvLeft(z) < 0.5 ? `<span class="tag ok" data-k="mv" style="font-size:10.5px">출고 일정 변경 — 로스팅 배정 완료</span>` : `<span class="tag warn" data-k="mv" style="font-size:10.5px">출고 일정 변경 — 로스팅 배정 필요${z.k === "ch" ? ` ${fmt(Math.round(rpMvLeft(z)))}kg` : ""}</span>`) : z.calc === "ok" ? `<span class="tag ok" data-k="can" style="font-size:10.5px">배정 가능 — 실제 처리 확인 필요</span>` : z.ship < T ? "" : `<span class="tag warn" data-k="need" style="font-size:10.5px">미배정</span>`}${z.ship < T ? ` <span class="tag bad" data-k="late" style="font-size:10.5px">출고 일정 확인 필요</span>` : ""}`;
-const rpUnresBtns = z => z.stored && (isManager() || ROLE === "lead") ? Object.entries(RP_UNRES_ST).map(([k, l])=>`<button class="btn" data-st="${k}" style="height:24px;padding:0 7px;font-size:11.5px;margin-left:3px" onclick="${k === "moved" ? `rpUnresMoveDlg('${z.id}')` : `rpUnresSet('${z.id}', '${k}')`}">${l}</button>`).join("") + (z.manual ? `<button class="btn primary" data-k="go" style="height:24px;padding:0 7px;font-size:11.5px;margin-left:3px" onclick="rpUnresGo('${z.id}')">새 출고일 주 계획 열기</button>` : "") : "";
-const rpUnresNote = z => { const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; return z.manual && z.prevShip ? `<span class="aggMut" data-k="mvnote">기존 출고일 ${md(z.prevShip)} → 새 출고일 ${md(z.ship)}${z.why ? ` · 사유: ${xh(z.why)}` : ""}</span>` : ""; };
+const rpUnresBtns = z => z.stored && (isManager() || ROLE === "lead") ? Object.entries(RP_UNRES_ST).map(([k, l])=>`<button class="btn" data-st="${k}" style="height:24px;padding:0 7px;font-size:11.5px;margin-left:3px" onclick="${k === "moved" ? `rpUnresMoveDlg('${z.id}')` : k === "cancel" ? `rpUnresCancelDlg('${z.id}')` : `rpUnresSet('${z.id}', '${k}')`}">${l}</button>`).join("") + (z.manual ? `<button class="btn primary" data-k="go" style="height:24px;padding:0 7px;font-size:11.5px;margin-left:3px" onclick="rpUnresGo('${z.id}')">새 출고일 주 계획 열기</button>` : "") : "";
+const rpUnresNote = z => { const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; return z.manual && z.prevShip ? `<span class="aggMut" data-k="mvnote">기존 출고일 ${md(z.prevShip)} → 새 출고일 ${md(z.ship)}${z.why ? ` · 사유: ${xh(z.why)}` : ""}${Number(z.prevUsed) > 0 ? ` · 기존 발주 ${fmt(rpR(z.prevKg))}kg 중 이미 출고한 ${fmt(rpR(z.prevUsed))}kg 제외` : ""}</span>` : ""; };
 /* 그 주(ws)의 배정 필요를 다음 주로 넘길 내용 + 해결되지 않은 출고 건 목록 */
 function rpWeekLack(ws, F){ try { const rec = rpRec(ws), W = rpCalcWeek(ws, rec, F, null), C = rpCapCalc(W, rec), K = rpCarryFrom(ws, rec, C); return { ...K, w:ws, items:rpItemsOf(ws, W.SL, W.dates, C, K, W.chAct) }; } catch(e){ errQuiet(e); return { lack:{}, add:{}, un:{}, lackT:0, asgT:0, okT:0, okDay:[0, 0], unT:0, freeT:0, asg:[], items:[], w:ws }; } }
 /* ★ 2026-12-10 미해결 출고 건 조회 — 보고 있는 주부터 8주 전까지, 가능량을 넘어 날짜를 잡지 못한 채널 발주 · 선확보분 (Lee "컬리·네이버 발주가 2주가 지나도 남아 있다면 조회 · 출고일이 지난 건은 ‘출고 일정 확인 필요’") */
@@ -15484,11 +15636,11 @@ let RP_UNRES_DONE = false;
 function rpUnresDlg(keep){ if (!keep) rpUnresReload().then(ok=>{ if (ok && $("rpUnresDlg")) { renderRPlan(); rpUnresDlg(true); } });      /* 열 때 서버의 최신 기록을 다시 읽는다 */
   let ov = $("rpUnresDlg"); if (ov) ov.remove(); const T = today(), md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, wd = d => "일월화수목금토"[new Date(d + "T00:00:00").getDay()], dl = d => `${md(d)}(${wd(d)})`, comp = [];
   /* 기록된 건을 그대로 보여 준다 — 지난 주를 다시 계산하지 않는다. 보고 있는 주와 그 앞 2주는 화면을 열 때 이미 기록을 맞췄다 */
-  const all = rpUnresAll(), rows = [...Object.values(all).map(o=>({ ...o, stored:true })), ...comp.filter(z=>!all[z.id]).map(z=>({ ...z, calc:"need", st:"open", stored:false }))].filter(z=>RP_UNRES_DONE || z.st === "open").sort((a, b)=>(a.st === "open" ? 0 : 1) - (b.st === "open" ? 0 : 1) || a.ship.localeCompare(b.ship)), adm = isManager() || ROLE === "lead";
+  const all = rpUnresAll(), rows = [...Object.values(all).map(o=>({ ...o, stored:true })), ...comp.filter(z=>!all[z.id]).map(z=>({ ...z, calc:"need", st:"open", stored:false }))].filter(z=>RP_UNRES_DONE || z.st === "open" || rpRevHalf(z, all) || rpRevPendAll()[z.id]).sort((a, b)=>(a.st === "open" ? 0 : 1) - (b.st === "open" ? 0 : 1) || a.ship.localeCompare(b.ship)), adm = isManager() || ROLE === "lead";
   ov = document.createElement("div"); ov.id = "rpUnresDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
   ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1080px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:19px;font-weight:800">미해결 출고 건</div><span class="hint" style="padding:0">가능량을 넘어 날짜를 잡지 못한 수량 · 기간 제한 없이 처리할 때까지 남습니다</span><span style="flex:1"></span><label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700"><input type="checkbox" id="rpUnDone" ${RP_UNRES_DONE ? "checked" : ""} onchange="RP_UNRES_DONE = this.checked; rpUnresDlg(true)">처리한 건도 표시</label><button class="btn" id="rpUnRe" style="height:32px" onclick="rpUnresDlg()">새로 고침</button><button class="btn primary" id="rpUnX">닫기</button></div>
     <div style="overflow:auto;padding:6px 20px 18px;flex:1"><div class="hint" style="padding:0 0 8px;line-height:1.7">· 가능량이나 계획을 변경하여 배정할 수 있게 되어도 목록에서 빠지지 않고 <b>배정 가능</b> 으로 표시됩니다 · 실제 <b>출고 완료 · 출고 일정 변경 · 발주 취소</b> 가 확인되면 해당 버튼으로 처리하십시오 (관리자 · 파트장)</div>
-      <table class="aggT" id="rpUnT" style="width:100%"><thead><tr><th class="l">출고일</th><th class="l">구분</th><th class="l">계획한 주 · 로스팅일</th><th>수량 (kg)</th><th class="l">상태</th><th class="l">처리</th></tr></thead><tbody>${rows.map(z=>`<tr data-k="${z.k}" data-id="${z.id}" data-st="${z.st}" ${z.st === "open" ? "" : `style="opacity:.65"`}><td class="l"><b>${dl(z.ship)}</b></td><td class="l" style="white-space:normal">${xh(z.lab)}${rpUnresNote(z)}</td><td class="l">${md(z.w)} 주${z.from ? ` · ${dl(z.from)} 가능량 초과` : ""}${z.src && z.src !== "화면" ? `<span class="aggMut" data-k="src">${xh(z.src)} 시 기록</span>` : ""} <button class="btn" style="height:24px;padding:0 7px;font-size:11.5px" onclick="document.getElementById('rpUnresDlg').remove(); rpSet({ws:'${z.w}'})">그 주 열기</button></td><td><b>${fmt(rpR(z.kg))}</b></td><td class="l" style="white-space:normal">${z.st === "open" ? rpUnresTag(z, T) : `<span class="tag" data-k="st">${RP_UNRES_ST[z.st] || z.st}</span>${z.st === "moved" && z.newShip ? `<span class="aggMut" data-k="mvto">${md(z.oldShip || z.ship)} → ${md(z.newShip)} · 사유: ${xh(z.reason || "")}</span>` : ""}<span class="aggMut">${xh(z.stBy || "")} ${z.stAt ? dtFull(z.stAt) : ""}</span>`}</td><td class="l" style="white-space:normal">${z.st === "open" ? rpUnresBtns(z) : (adm ? `<button class="btn" style="height:24px;padding:0 7px;font-size:11.5px" onclick="rpUnresSet('${z.id}', 'open')">미해결로 되돌리기</button>` : "")}</td></tr>`).join("") || `<tr><td colspan="6" class="c hint" style="padding:18px">미해결 출고 건이 없습니다</td></tr>`}</tbody></table></div></div>`;
+      <table class="aggT" id="rpUnT" style="width:100%"><thead><tr><th class="l">출고일</th><th class="l">구분</th><th class="l">계획한 주 · 로스팅일</th><th>수량 (kg)</th><th class="l">상태</th><th class="l">처리</th></tr></thead><tbody>${rows.map(z=>`<tr data-k="${z.k}" data-id="${z.id}" data-st="${z.st}" ${z.st === "open" ? "" : `style="opacity:.65"`}><td class="l"><b>${dl(z.ship)}</b></td><td class="l" style="white-space:normal">${xh(z.lab)}${rpUnresNote(z)}</td><td class="l">${md(z.w)} 주${z.from ? ` · ${dl(z.from)} 가능량 초과` : ""}${z.src && z.src !== "화면" ? `<span class="aggMut" data-k="src">${xh(z.src)} 시 기록</span>` : ""} <button class="btn" style="height:24px;padding:0 7px;font-size:11.5px" onclick="document.getElementById('rpUnresDlg').remove(); rpSet({ws:'${z.w}'})">그 주 열기</button></td><td><b>${fmt(rpR(z.kg))}</b></td><td class="l" style="white-space:normal">${z.st === "open" ? rpUnresTag(z, T) + (z.usedKg > 0 ? `<span class="aggMut" data-k="usedkeep">이미 사용 ${fmt(rpR(z.usedKg))}kg 기록 · 남은 수량 ${fmt(rpR(Math.max(0, (Number(z.kg) || 0) - z.usedKg)))}kg</span>` : "") + rpUnresHist(z) : `<span class="tag" data-k="st">${RP_UNRES_ST[z.st] || z.st}</span>${z.st === "moved" && z.newShip ? `<span class="aggMut" data-k="mvto">${md(z.oldShip || z.ship)} → ${md(z.newShip)} · 사유: ${xh(z.reason || "")}</span>` : ""}${(z.st === "moved" || z.st === "cancel") && z.usedKg != null ? `<span class="aggMut" data-k="used">이미 사용 ${fmt(rpR(z.usedKg))}kg${z.st === "moved" && z.restKg != null ? ` · 새 일정으로 ${fmt(rpR(z.restKg))}kg` : ""}${(z.usedFrom || []).length || z.relKg > 0 ? ` · 기존 요청 충당 중 사용 ${fmt(rpR((z.usedFrom || []).reduce((t, u)=>t + (Number(u.kg) || 0), 0)))}kg · 다시 배정 가능 ${fmt(rpR(z.relKg))}kg` : ""}</span>` : ""}${rpRevPendAll()[z.id] ? `<span class="tag warn" data-k="revpend" style="font-size:10.5px">처리 결과 확인 필요 — 되돌리기의 저장 여부를 확인하지 못했습니다</span> <button class="btn primary" data-k="revchk" style="height:24px;padding:0 8px;font-size:11.5px" onclick="rpRevCheck('${z.id}')">결과 확인</button>` : ""}${rpRevHalf(z, all) ? `<span class="tag bad" data-k="revhalf" style="font-size:10.5px">되돌리기 미완료 — 남은 ${fmt(rpR(z.restKg != null ? z.restKg : z.kg))}kg 이 어느 건에도 계산되지 않습니다 · [미해결로 되돌리기]를 다시 누르십시오</span>` : ""}<span class="aggMut">${xh(z.stBy || "")} ${z.stAt ? dtFull(z.stAt) : ""}</span>${rpUnresHist(z)}`}</td><td class="l" style="white-space:normal">${z.st === "open" ? rpUnresBtns(z) : (adm ? `<button class="btn" style="height:24px;padding:0 7px;font-size:11.5px" onclick="rpUnresReopen('${z.id}')">미해결로 되돌리기</button>` : "")}</td></tr>`).join("") || `<tr><td colspan="6" class="c hint" style="padding:18px">미해결 출고 건이 없습니다</td></tr>`}</tbody></table></div></div>`;
   document.body.appendChild(ov); ov.querySelector("#rpUnX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }
 /* 배정 필요 목록에서 새 날짜에 배정 / 취소 */
 function rpReasgAdd(btn){ if (!(isManager() || ROLE === "lead")) return toast("관리자 · 파트장만 변경할 수 있습니다"); const tr = btn.closest("tr"), ship = tr.dataset.ship, to = tr.querySelector(".rpRaTo").value, kg = Math.round((Number(tr.querySelector(".rpRaKg").value) || 0) * 10) / 10, left = Number(tr.dataset.left) || 0, md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
@@ -15685,20 +15837,20 @@ function miLotView(ids){
       <div class="hint" style="padding:10px 0 0">잔량 = 입고 수량 − 사용 수량 · 작업지시에 LOT 을 지정한 사용분은 해당 LOT 에서, 지정하지 않은 사용분은 선입선출로 차감합니다 (현장 작업의 LOT 변경 창과 동일한 기준) · 사용 예정 = 미완료 지시에 지정된 수량 · 실사 보정으로 재고 수량을 변경하면 잔량도 함께 조정됩니다<br><b>사용 지정</b> = 이 LOT 을 우선 사용합니다 (생산 카드의 봉투 LOT 에도 반영) · <b>보류</b> = 일시적으로 사용을 중지합니다 — 다음 LOT 이 사용 중으로 전환됩니다 · <b>소진 처리</b> = 실제로 전량 사용한 LOT 의 잔량을 0 으로 정리합니다 (재고 수량 변동 없음) · <b>로스 처리</b> = 잔량을 폐기합니다 — 재고 수량에서도 차감됩니다</div></div></div>`;
   document.body.appendChild(ov); ov.querySelector("#miLotX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
   const esc = e => { if (e.key === "Escape") { ov.remove(); document.removeEventListener("keydown", esc); } }; document.addEventListener("keydown", esc);
-  if (canAct) { if (MI_NEW.mid !== M.id) { MI_NEW.mid = M.id; MI_NEW.rows = [miNewRow()]; } miNewDraw(); }
+  if (canAct) { if (MI_NEW.mid !== M.id) { MI_NEW.mid = M.id; MI_NEW.rows = [miNewRow()]; MI_NEW.note = ""; MI_NEW.noteBad = false; } miNewDraw(); }
 }
 /* ══ ★ 2026-12-08 LOT 현황 창에서 행을 추가해 입고 (Lee "해당 화면에 행 추가해서 입고 … 랏 번호도 따로 입력해야하고 한 눈에 안 보이는 경우가 많아")
    전에는 [입고] → 수량 창 → LOT 창 → 확인 창을 차례로 거쳤다 → LOT 목록 바로 아래에서 LOT 번호 · 입고일 · 입고 수량을 한 행으로 입력하고, 여러 박스는 [행 추가]로 한꺼번에 저장한다 */
-const MI_NEW = { mid:"", rows:[], busy:false };
+const MI_NEW = { mid:"", rows:[], busy:false, note:"", noteBad:false };
 const miNewRow = () => ({ lot:"", date:today(), qty:"" });
 function miNewDraw(focus){
   const box = $("miNewBox"); if (!box) return; const M = matById(MI_NEW.mid); if (!M) return; const u = unitOf(M), hasLot = matHasLot(M), pk = Math.max(1, Math.round(Number(M.pack_qty) || 1));
   const tot = MI_NEW.rows.reduce((t, r)=>t + (Math.round(numOf(r.qty)) > 0 ? Math.round(numOf(r.qty)) : 0), 0), n = MI_NEW.rows.filter(r=>Math.round(numOf(r.qty)) > 0).length;
-  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>입고 등록</b><span class="hint" style="padding:0">${hasLot ? "박스 · 봉투에 인쇄된 LOT 번호와 수량을 행마다 입력하십시오 — LOT 이 불명확하면 비워 둘 수 있습니다" : "이 자재는 LOT 을 관리하지 않습니다 — 수량만 입력하십시오"}${pk > 1 ? ` · 1묶음 ${fmt(pk)}${u}` : ""}</span></div>
+  box.innerHTML = `${MI_NEW.note ? `<div id="miNewNote" class="tag ${MI_NEW.noteBad ? "warn" : "ok"}" style="display:block;white-space:normal;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.5">${xh(MI_NEW.note)}${MI_NEW.noteBad ? ` <button class="btn" style="height:30px;margin-left:6px" onclick="miNoteRetry()">내역 다시 받기</button>` : ""}</div>` : ""}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>입고 등록</b><span class="hint" style="padding:0">${hasLot ? "박스 · 봉투에 인쇄된 LOT 번호와 수량을 행마다 입력하십시오 — LOT 이 불명확하면 비워 둘 수 있습니다" : "이 자재는 LOT 을 관리하지 않습니다 — 수량만 입력하십시오"}${pk > 1 ? ` · 1묶음 ${fmt(pk)}${u}` : ""}</span></div>
     <table style="width:100%" id="miNewTbl"><thead><tr>${hasLot ? `<th class="l">LOT 번호</th>` : ""}<th class="l" style="width:170px">입고일</th><th class="l" style="width:170px">입고 수량 (${u})</th><th style="width:60px"></th></tr></thead><tbody>
-    ${MI_NEW.rows.map((r, i)=>`<tr data-i="${i}">${hasLot ? `<td><input type="text" class="miNewLot" value="${xh(r.lot)}" placeholder="예: B270" style="width:100%;height:40px;font-size:15px;font-weight:800" autocomplete="off"></td>` : ""}
-      <td><input type="date" class="miNewDate" value="${xh(r.date)}" style="width:100%;height:40px"></td><td><input type="number" class="num miNewQty" value="${xh(r.qty)}" placeholder="수량" min="0" inputmode="numeric" style="width:100%;height:40px;font-size:15px;font-weight:800"></td>
-      <td class="c">${MI_NEW.rows.length > 1 ? `<button class="btn miNewDel" style="height:34px;padding:0 10px" title="이 행 삭제">×</button>` : ""}</td></tr>`).join("")}</tbody></table>
+    ${MI_NEW.rows.map((r, i)=>`<tr data-i="${i}">${hasLot ? `<td class="miNcLot"><input type="text" class="miNewLot" value="${xh(r.lot)}" placeholder="예: B270" style="width:100%;height:40px;font-size:15px;font-weight:800" autocomplete="off"></td>` : ""}
+      <td class="miNcDate"><input type="date" class="miNewDate" value="${xh(r.date)}" style="width:100%;height:40px"></td><td class="miNcQty"><input type="number" class="num miNewQty" value="${xh(r.qty)}" placeholder="수량" min="0" inputmode="numeric" style="width:100%;height:40px;font-size:15px;font-weight:800"></td>
+      <td class="c miNcDel">${MI_NEW.rows.length > 1 ? `<button class="btn miNewDel" style="height:34px;padding:0 10px" title="이 행 삭제">×</button>` : ""}</td></tr>`).join("")}</tbody></table>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="miNewAdd" style="height:38px">＋ 행 추가</button><span style="flex:1"></span>
       <b id="miNewTot">${n ? `${n}행 · 합계 ${fmt(tot)}${u} → 입고 후 재고 ${fmt(Math.round((Number(M.stock) || 0) + tot))}${u}` : ""}</b><button class="btn primary" id="miNewSave" style="height:42px;min-width:120px;font-size:15px" ${n && !MI_NEW.busy ? "" : "disabled"}>${MI_NEW.busy ? "저장 중…" : "입고 저장"}</button></div>`;
   box.querySelectorAll("tbody tr").forEach(tr=>{ const r = MI_NEW.rows[Number(tr.dataset.i)], sync = () => { const L = tr.querySelector(".miNewLot"), D = tr.querySelector(".miNewDate"), Q = tr.querySelector(".miNewQty"); if (L) r.lot = L.value; r.date = D.value || today(); r.qty = Q.value;
@@ -15710,6 +15862,7 @@ function miNewDraw(focus){
   $("miNewSave").onclick = () => miNewSave();
   if (focus) { const trs = box.querySelectorAll("tbody tr"), tr = trs[focus === "last" ? trs.length - 1 : 0], el = tr && (tr.querySelector(".miNewLot") || tr.querySelector(".miNewQty")); if (el) { try { el.focus(); } catch(_){} } }
 }
+async function miNoteRetry(){ const mid = MI_NEW.mid; if (!mid) return; MI_NEW.note = "입고 저장 완료 · 내역 갱신 중…"; MI_NEW.noteBad = false; miNewDraw(); const got = await pullMatAfter(mid); MI_NEW.note = got ? "" : "입고 저장 완료 — 내역을 아직 받지 못했습니다. 저장은 되었으니 같은 입고를 다시 등록하지 마십시오"; MI_NEW.noteBad = !got; try { renderMatIn(); } catch(e){ errQuiet(e); } if ($("miLotDlg")) miLotView(mid); }
 async function miNewSave(){
   const M = matById(MI_NEW.mid); if (!M || MI_NEW.busy) return; if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
   const u = unitOf(M), hasLot = matHasLot(M), rows = MI_NEW.rows.map(r=>({ lot:hasLot ? String(r.lot || "").trim() : "", date:/^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : today(), qty:Math.round(numOf(r.qty)) })).filter(r=>r.qty > 0);
@@ -15718,10 +15871,14 @@ async function miNewSave(){
   const tot = rows.reduce((t, r)=>t + r.qty, 0), dupL = hasLot ? rows.filter(r=>r.lot && lotLedger(M).some(l=>l.lot === r.lot && l.left > 0)).map(r=>r.lot) : [];
   if (!(await ask(`${M.name}\n\n${rows.map(r=>`· ${hasLot ? (r.lot ? `LOT ${r.lot}` : "LOT 없음") + " · " : ""}${r.date.slice(5)} · ${fmt(r.qty)}${u}`).join("\n")}\n\n합계 ${fmt(tot)}${u} · 재고 ${fmt(M.stock)} → ${fmt(Math.round((Number(M.stock) || 0) + tot))}${u}${dupL.length ? `\n\n이미 잔량이 있는 LOT 번호입니다: ${[...new Set(dupL)].join(" · ")} — 같은 번호로 한 행이 더 등록됩니다` : ""}\n\n저장하시겠습니까?`, { title:"입고 저장", yes:"저장" }))) return;
   MI_NEW.busy = true; miNewDraw(); let done = 0; const fail = [];
-  for (const r of rows) { let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${fmt(r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}` }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
+  for (const r of rows) { let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${fmt(r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}`, noPull:true }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
     if (res && res.ok) { done++; if (r.lot) { const all = matLots(), list = [...(all[M.id] || [])]; list.push({ lot:r.lot, qty:r.qty, date:r.date, at:nowISO(), by:CURRENT_USER || "" }); all[M.id] = list.slice(-60); SETTINGS[MAT_LOT_KEY] = all; const sv = await saveSetting(MAT_LOT_KEY, all); if (sv && sv.ok === false) fail.push(`LOT ${r.lot} — 재고는 입고되었지만 LOT 기록을 저장하지 못했습니다 (${sv.message || "서버"})`); logAudit("부자재 LOT 입고", M.name, `LOT ${r.lot} · ${fmt(r.qty)}${u} · ${r.date}`); } }
     else fail.push(`${r.lot ? `LOT ${r.lot}` : "LOT 없음"} ${fmt(r.qty)}${u} — ${res?.message || "입고하지 못했습니다"}`); }
-  MI_NEW.busy = false; MI_NEW.rows = [miNewRow()]; try { renderMatIn(); } catch(e){ errQuiet(e); } try { renderWork(); } catch(_){}
+  MI_NEW.busy = false; MI_NEW.rows = [miNewRow()];
+  /* ★ 2026-12-11 저장은 끝났고 내역만 다시 받는 중임을 알린다 — 내역이 늦게 보여 같은 입고를 다시 등록하지 않도록 (Lee "입고 저장 완료 · 내역 갱신 중") */
+  if (sb && done) { MI_NEW.note = `입고 저장 완료 (${done}행 · ${fmt(rows.reduce((t, r)=>t + r.qty, 0) - 0)}${u}) · 내역 갱신 중…`; MI_NEW.noteBad = false; if ($("miLotDlg")) miLotView(M.id);
+    const got = await pullMatAfter(M.id); MI_NEW.note = got ? "" : "입고 저장 완료 — 내역을 아직 받지 못했습니다. 저장은 되었으니 같은 입고를 다시 등록하지 마십시오"; MI_NEW.noteBad = !got; }
+  try { renderMatIn(); } catch(e){ errQuiet(e); } try { renderWork(); } catch(_){}
   if ($("miLotDlg")) miLotView(M.id);
   if (fail.length) await ask(`${done}행을 입고했고, 아래는 확인이 필요합니다.\n\n${fail.join("\n")}`, { title:"입고 — 확인 필요", yes:"확인", only:true });
   else toast(`${M.name} — ${done}행 · ${fmt(tot)}${u} 입고 → 재고 ${fmt(matById(M.id)?.stock)}${u}`);
@@ -23043,6 +23200,8 @@ async function pullLive(){
     ["order_events",  q => q.gte("at", sinceTs)],
     ["logs",          q => q.gte("work_date", since)],
     ["qc_rejections", q => q.gte("created_at", sinceTs)],
+    /* ★ 2026-12-11 최근 입고된 원두 배치도 함께 받는다 (Lee "원두 입고 처리를 했는데 원두가 없다고 뜨네") — 다른 기기에서 입고한 배치는 실시간 알림으로만 들어와, 알림을 놓치면 10분마다의 전체 수신 전까지 현장 카드가 「배치 입고 전」 으로 남았다 */
+    ["mms",           q => q.or(`in_date.gte.${since},roast_date.gte.${since}`)],
   ];
   const res = await Promise.all(jobs.map(([t, f]) => f(sb.from(tb(t)).select("*")).limit(1000).then(r => [t, r], e => [t, { error:e }])));
   let changed = 0, failed = 0;
@@ -27908,7 +28067,10 @@ function ordReady(o){
        이제: 적힌 배치가 하나도 입고되지 않았으면 0kg 으로 보고 생산 시작을 막는다 — 남은 다른 배치를 쓰려면 일련번호 [변경]으로 그 배치를 고른다 */
   const bps = batchParts(o.batch_plan), notIn = bps.length > 0 && !DB.mms.some(x=>x.bean === p.bean && bps.some(b=>b.full === batchFull(x)));
   R.beanKg = notIn ? 0 : kg; R.batchNotIn = notIn;
-  if (notIn && todo > 0 && per > 0) { R.beanNone = true; R.msgs.push(`원두 없음 — ${bps.map(b=>b.short).join(" · ")} 배치 입고 전`); }
+  if (notIn && todo > 0 && per > 0) { R.beanNone = true; R.msgs.push(`원두 없음 — ${bps.map(b=>b.short).join(" · ")} 배치 입고 전`);
+    /* ★ 2026-12-11 기다리는 배치 번호와 실제 입고된 배치 번호가 다른 경우를 바로 알 수 있게 — 같은 원두로 최근 입고되어 남아 있는 배치를 함께 알린다 (Lee "기다리는 배치 번호와 실제 입고된 배치 번호를 비교") */
+    try { const d0 = addDaysStr(String(bps[0].full || "").slice(0, 10) || today(), -3), got = sortBatches(DB.mms.filter(x=>x.bean === p.bean && Number(x.stock_kg) > 0 && !isHeld(x) && String(x.roast_date || "") >= d0)).slice(-6); R.batchGot = got.map(x=>batchShort(x));
+      if (got.length) R.msgs.push(`같은 원두로 입고된 배치 ${R.batchGot.join(" · ")} — 번호가 다르면 일련번호 [변경]에서 선택`); } catch(e){ errQuiet(e); } }
   else if (per > 0) { const can = Math.floor((kg + 0.0005) / per);
     if (can < 1 && todo > 0) { R.beanNone = true; R.msgs.push(m ? `원두 없음 — ${batchShort(m)} 배치 사용 가능 ${fmt(kg)}kg` : "원두 없음"); }
     else if (can < todo) { R.beanShort = true; R.msgs.push(`원두 부족 — ${fmt(todo-can)}개 분량`); }
