@@ -2447,6 +2447,14 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <div class="body">
     <h2 class="page">출고<small id="asof-ship"></small></h2>
     <div class="guide"><b>검수가 완료된 건만 표시됩니다.</b> 출고처별로 분류되어 있으며, 출고장으로 이동한 건에 [확인 완료]를 누르면 <b>출고장 재고(CFE)에 반영됩니다</b> · <b>컬리 · 코스트코는 검수에서 확인합니다</b> (제조일자별) · 당일 주문 수량은 아래 <b>[오늘 출고 확정]</b>에서 제조일자가 빠른 순으로 차감합니다.</div>
+    <div class="panel" id="shPlanPanel" style="margin-bottom:14px">
+      <div class="panel-h">출고 현황 — 필요 · 생산 · 출고 <span class="r hint" id="shPlanInfo"></span></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)">
+        <b style="white-space:nowrap">출고일</b><input type="date" id="shPlanDay" style="height:34px;font-size:14px" onchange="shPlanSet(this.value)">
+        <button class="btn" style="height:34px" onclick="shPlanSet(-1)">◀ 전날</button><button class="btn" style="height:34px" onclick="shPlanSet(0)">오늘</button><button class="btn" style="height:34px" onclick="shPlanSet(1)">다음날 ▶</button>
+        <span class="hint" style="padding:0">필요 = 그날 생산계획에 집계한 출고지시서 · 채널 발주 수량 · 품목을 누르면 언제 누가 얼마나 처리했는지 표시합니다</span></div>
+      <div class="panel-b" id="shPlanBox"></div>
+    </div>
     <div id="shBoard"></div>
     <div class="panel" id="yardPanel">
       <div class="panel-h">출고장 재고 (CFE) · 오늘 출고 확정 <span class="r hint" id="yardInfo"></span></div>
@@ -2858,7 +2866,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 2. 생산계획 ══════ -->
 <section class="screen" id="s-plan">
   <div class="cond">
-    <span class="hint" style="padding:0"><b>집계 · 여유분 · 부자재를 정하는 화면</b> — 설비 배정과 작업지시 생성은 <b>작업지시</b> 화면에서 합니다</span>
+    <span class="hint" style="padding:0"><b>집계 · 부자재를 정하는 화면</b> — 설비 배정과 작업지시 생성은 <b>작업지시</b> 화면에서 합니다</span>
     <span style="margin-left:auto"></span>
     <span id="planMode"></span>
     <details class="toolMenu" id="planCfgMenu"><summary class="btn" id="planCfgSum" title="안전재고 자동 보충 · 배치별 분할 · 간략 보기 · 1배치 kg · 로스율 — 자주 바꾸지 않는 계획 기준">계획 설정 ▾</summary><div class="tm" id="planCfg"></div></details>
@@ -2872,12 +2880,12 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <div class="subtabs" id="planTabs">
     <button class="subtab on" data-p="tally">집계</button>
     <button class="subtab" data-p="mat">부자재 · 라벨</button>
-    <button class="subtab" data-p="buf">여유분</button>
     <button class="btn" style="margin-left:auto;height:32px;font-weight:800;color:var(--blue-600)" onclick="go('order');setOrdTab('grid')" title="설비(리팩 · 수동 · 이카) 배정과 작업지시 생성은 작업지시 화면에서 합니다">다음 단계 — 설비 배정 · 작업지시 ›</button>
   </div>
   <div class="body">
     <h2 class="page">생산계획<small id="asof-plan"></small></h2>
     <div class="subpane on" id="pp-tally">
+    <div id="reqDraftBox"></div>
     <div class="panel">
       <div class="panel-h">집계 — 당일 1차 · 2차 <span id="tallySum"></span>
         <span class="r">
@@ -2952,6 +2960,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     </div>
     </div>
     <div class="subpane" id="pp-buf">
+      <div id="bufBack" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn" onclick="setPlanTab('tally')">← 집계로 돌아가기</button><b>계획 설정 › 요일별 여유분 기본값</b><span class="hint" style="padding:0">오늘만 다르게 하려면 [집계] 표의 여유분 칸에서 바로 수정하십시오</span></div>
       <div class="panel">
         <div class="panel-h">원두별 전체 생산량 → 출고 계획분 → 잔여 원두 → 여유분 <span class="r hint" id="bufBeanInfo"></span></div>
         <div class="hint">입고 원두(사용 가능한 배치 잔량)에서 <b>오늘 출고 계획분(집계)</b>에 소요되는 원두를 차감하고, <b>잔여 원두</b>로만 여유분을 생산합니다 — 여유분을 위한 추가 로스팅은 요청하지 않습니다.
@@ -3945,6 +3954,42 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   #miNewTbl tbody td.miNcLot::before { content:"LOT 번호"; display:block; color:var(--soft); font-size:12px; font-weight:700; margin-bottom:2px; }
   #miNewTbl tbody td.miNcDate::before { content:"입고일"; display:block; color:var(--soft); font-size:12px; font-weight:700; margin-bottom:2px; }
   #miNewTbl tbody td.miNcQty::before { content:"입고 수량"; display:block; color:var(--soft); font-size:12px; font-weight:700; margin-bottom:2px; }
+}
+
+/* ★ 2026-12-14 출고 현황 표 — 휴대폰에서는 품목별 카드로 (버튼 · 숫자가 화면 밖으로 밀리지 않게) */
+#shPlanTbl { width:100%; }
+#shPlanTbl td, #shPlanTbl th { text-align:right; }
+#shPlanTbl td.l, #shPlanTbl th.l { text-align:left; }
+@media (max-width: 820px) {
+  #shPlanTbl, #shPlanTbl tbody { display:block; width:100% !important; }
+  #shPlanTbl thead, #shPlanTbl tfoot { display:none; }
+  #shPlanTbl tbody tr { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px 10px; padding:12px; border-bottom:1px solid var(--line); height:auto !important; }
+  #shPlanTbl tbody td { display:block; border:0 !important; padding:0 !important; text-align:left !important; white-space:normal !important; height:auto !important; min-width:0; background:transparent !important; position:static !important; }
+  #shPlanTbl tbody td::before { content:attr(data-l); display:block; font-size:11px; color:var(--soft); font-weight:700; }
+  #shPlanTbl tbody td[data-l="품목"], #shPlanTbl tbody td[data-l="판단"] { grid-column:1 / -1; }
+  #shPlanTbl tbody td[data-l="품목"]::before, #shPlanTbl tbody td[data-l="판단"]::before { display:none; }
+  #shPlanTbl tbody td[data-l="품목"] { font-size:15px; }
+  #shPlanDlg table { display:block; overflow-x:auto; }
+}
+
+/* ★ 2026-12-14 로스팅 요청 초안 상세표 — 추가 요청량 · 필요 배치 수를 강조 · 휴대폰에서는 원두 · 추가 요청량 · 배치 수만 먼저 보이고 줄을 누르면 계산 근거가 펼쳐진다 */
+#reqDraftT td, #reqDraftT th { text-align:right; }
+#reqDraftT td.l, #reqDraftT th.l { text-align:left; }
+#reqDraftT .rqK { background:rgba(91,120,255,.07); }
+#s-plan > .cond { align-items:center; }
+#s-plan > .cond #planMode { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+@media (max-width: 700px) {
+  #reqDraftT, #reqDraftT tbody { display:block; width:100% !important; }
+  #reqDraftT thead, #reqDraftT tfoot { display:none; }
+  #reqDraftT tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 14px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); height:auto !important; cursor:pointer; }
+  #reqDraftT tbody td { display:block; border:0 !important; padding:0 !important; height:auto !important; white-space:normal !important; background:transparent !important; min-width:0; text-align:right !important; }
+  #reqDraftT tbody td.l { text-align:left !important; grid-column:1; grid-row:1; }
+  #reqDraftT tbody td[data-l="추가 요청량"] { grid-column:2; grid-row:1; }
+  #reqDraftT tbody td[data-l="필요 배치 수"] { grid-column:3; grid-row:1; }
+  #reqDraftT tbody td.rqMore { display:none; grid-column:1 / -1; text-align:left !important; font-size:13px; color:var(--soft); }
+  #reqDraftT tbody tr.open td.rqMore { display:block; }
+  #reqDraftT tbody td.rqMore::before { content:attr(data-l) " "; font-weight:700; }
+  #reqDraftT tbody td.rqMore::after { content:" kg"; }
 }
 </style>
 <div id="toast"></div>
@@ -8939,6 +8984,12 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-14","생산 · 출고 집계 — 저장된 날짜를 월별 표로 · 월 전체 삭제","「저장된 날짜 보기」 를 월별 표로 바꿨습니다. 날짜는 「2 금」 처럼 짧게 표시하고, 한 차수만 올린 날에만 「1차만」 을 표시합니다. 삭제 표시는 [삭제 모드 켜기]를 눌렀을 때만 나타나며, 날짜를 눌러 그 날짜를 삭제하거나 [○월 전체 삭제]로 한 달을 한 번에 삭제할 수 있습니다(관리자 · 파트장)."],
+  ["2026-12-14","생산 · 출고 집계 — 카페24 출고를 자사몰로 집계","출고지시서의 쇼핑몰이 「카페24」 인 줄을 자사몰로 집계합니다(자사몰을 카페24 에서 아임웹으로 옮기기 전 자료). 전에는 B2B 로 들어갔습니다. 이미 올린 자료는 올릴 때의 분류로 저장되어 있으므로, 카페24 를 쓰던 기간의 출고지시서를 다시 올려야 자사몰로 바뀝니다(같은 날짜 · 차수는 교체됩니다)."],
+  ["2026-12-14","생산계획 — 로스팅 요청 초안 배치 정리 · 여유분 기본값 이동","① 상단 도구 줄에는 「로스팅 요청 초안 · 부족 ○종 · ○kg」 요약과 [검토 · 요청 등록]만 한 줄로 표시합니다. ② 상세표는 [집계] 탭의 집계 표 위에 접이식 패널로 옮겼습니다(기본 접힘 · 다른 탭에서는 표시하지 않음). 원두 · 총 필요량 · 가용 재고 · 입고 예정 · 추가 요청량 · 필요 배치 수를 표시하고, 추가 요청량과 배치 수를 강조합니다. 1배치보다 적은 수량은 「1배치 미만」 으로 표시합니다. 휴대폰에서는 원두 · 추가 요청량 · 배치 수만 먼저 보이고 줄을 누르면 나머지가 펼쳐집니다. ③ [여유분] 탭의 요일별 기본값은 [계획 설정 ▾] › [요일별 여유분 기본값]으로 옮겼습니다. 오늘만 적용할 여유분은 전과 같이 [집계] 표의 여유분 칸에서 수정합니다."],
+  ["2026-12-14","이력추적 — 생산 기록을 번호를 붙인 표로 표시","이력추적의 생산 기록은 목록으로 표시하고, 줄을 누르면(배치 이력의 생산사용 줄도 같음) 새 창에 요약 한 줄과 ① 사용한 원두 ② 포장 생산 ③ 검수 ④ 출고 ⑤ 작업 이력 표로 표시합니다. 시각 · 담당자 · 수량이 칸으로 나뉘어 언제 누가 얼마나 처리했는지 바로 확인할 수 있습니다. ④ 출고에는 확인 완료와 함께 출고장 재고의 출고 확정 기록도 표시합니다. 표시하는 내용은 전과 같습니다."],
+  ["2026-12-14","출고 — 출고 현황(필요 · 생산 · 출고) 추가","출고 화면 맨 위에 품목별 출고 현황을 추가했습니다. 출고일을 고르면 그날의 필요 수량(생산계획에 집계한 출고지시서 · 채널 발주), 생산 완료 · 검수 완료 · 확인 완료 · 출고 확정 수량, 남은 수량, 출고장 재고와 함께 「출고 완료 / 출고 가능 — 출고 확정 필요 / 검수 · 확인 대기 / 생산 필요 ○개 / 미출고 ○개」 판단을 표시합니다. 품목을 누르면 출고처별 필요 수량과 생산 · 검수 · 확인 · 출고 확정을 언제 누가 얼마나 했는지 새 창으로 표시합니다."],
+  ["2026-12-14","통합조회 — 배치 이력에 처리 시각 · 기록자 표시","배치 이력 표에 「시각」 과 「기록자」 열을 추가했고, 줄을 누르면 그 기록의 상세 내용(품목 · 설비 · 작업자 · 등록 시각 · 수량 등)을 새 창으로 표시합니다. 입고는 로스팅 입고를 확인한 시각 · 담당자, 생산 사용은 생산 실적을 등록한 시각 · 작업자, 기타 사용 · 실측 · 조정 · 보류는 각 기록의 시각 · 기록자를 표시합니다. 같은 날의 줄은 시각 순으로 정렬합니다. 시각이나 기록자가 남지 않은 과거 기록은 「—」 로 표시됩니다."],
   ["2026-12-11","처리 결과 확인 필요 · 입고 저장 완료 안내 · 입고된 배치 번호 안내","① 미해결로 되돌리기 중 연결이 끊기면 「처리 결과 확인 필요」 로 표시하고, 다시 연결되면 서버 상태를 조회하여 저장 여부를 알립니다(저장되어 있으면 다시 처리하지 않습니다). ② 부자재 입고를 저장하면 「입고 저장 완료 · 내역 갱신 중」 을 표시하고, 내역을 받지 못한 경우에도 저장 완료임을 안내합니다. ③ 현장 카드가 「배치 입고 전」 일 때 같은 원두로 입고된 배치 번호를 함께 표시합니다."],
   ["2026-12-11","현장 작업 — 다른 기기에서 입고한 원두 배치 반영","자동 새로고침이 작업지시와 함께 최근 2일 안에 입고 · 로스팅된 원두 배치도 받습니다. 다른 기기에서 원두를 입고한 뒤 현장 카드가 「원두 없음 — 배치 입고 전」 으로 최대 10분 남던 것을 약 1분 안에 반영합니다."],
   ["2026-12-11","부자재 입고 — 휴대폰 화면","휴대폰 · 세로 태블릿에서 부자재 입고 목록을 자재별 카드로 표시하여 [LOT 현황 및 입고] 버튼이 화면 안에 보입니다. LOT 현황 창의 LOT 목록 · 입고 등록 · 입고 내역도 좁은 화면에 맞춰 줄바꿈되며, [보류] · [소진 처리] · [로스 처리] · [수정] 버튼이 옆으로 밀지 않아도 보입니다."],
@@ -12414,6 +12465,7 @@ function renderPlan(){
   /* ★ 2026-11-20 생산계획 위쪽 줄 간략하게 (Lee "이 한페이지에 선택하는게 너무 많고 복잡하고 중복도 있어 간략하게 해줘")
      평소에는 안내 한 줄 + (필요할 때만) 계획 동기화 안내 · 기준 6가지는 [계획 설정 ▾], 가끔 쓰는 버튼 5개는 [도구 ▾] 안으로 */
   if ($("planMode")) { const h = planSyncBar(tallyDay()) + carryBarHTML(tallyDay()) + finBarHTML(tallyDay()) + reqDraftBarHTML(tallyDay()); if ($("planMode").dataset.h !== h) { $("planMode").innerHTML = h; $("planMode").dataset.h = h; } }
+  try { renderReqDraftPanel(); } catch(e){ errQuiet(e); }
   planCfgTidy();
   if ($("planCfgSum")) $("planCfgSum").textContent = "계획 설정" + (safetyAuto() ? " · 안전재고 보충 켬" : "") + " ▾";
   if ($("planCfg") && !(document.activeElement && document.activeElement.tagName === "INPUT" && $("planCfg").contains(document.activeElement) && typingNow())) $("planCfg").innerHTML =
@@ -12427,6 +12479,7 @@ function renderPlan(){
     ` <label style="margin-left:8px" title="재고 배치가 없을 때 이 kg 단위로 예정 배치를 분할합니다 · 기준정보에 원두별 1배치 kg이 있으면 해당 값을 우선 적용">1배치 기본
         <input type="text" inputmode="decimal" class="num" style="width:56px" value="${fmt(batchKgDefault())}" onchange="setBatchKgDefault(this.value)"> kg</label>` +
     ` <button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="editBatchKgRules()" title="${batchKgRules().map(r=>`${r.match} ${r.kg}kg`).join(" · ")||"규칙 없음"}">원두별 규칙 ${batchKgRules().length}</button>` +
+    ` <button class="btn" id="planCfgBuf" style="margin-left:8px" onclick="$('planCfgMenu').open=false;setPlanTab('buf')" title="품목별 · 요일별로 더 생산할 완제품 수량의 기본값 — 오늘만 다르게 하려면 [집계] 표의 여유분 칸에서 수정합니다">요일별 여유분 기본값</button>` +
     ` <label style="margin-left:8px" title="포장 공정에서 발생하는 원두 손실 — 필요원두 = 표준투입 × (1+로스율). 품목별 값은 기준정보 › 품목 표">로스율 기본
         <input type="text" inputmode="decimal" class="num" style="width:48px" value="${lossCfg().def}" data-f="lossdef" onchange="setLossDefault(this.value)"> %</label>`;
   const CX = isCompact();
@@ -14852,7 +14905,7 @@ const SHEET_PL = ["자사몰","네이버","29CM","컬리","카카오","매장","
 const SHEET_MANUAL = ["매장","B2B","기타(수기·거래처)"];                                                  // 손으로 넣은 출고 — 주문번호가 없어 주문 건수를 세지 않는다
 const SHEET_STORE = /(온천장|도모헌|영도|마린)\s*매장/;                                                    // ★ 2026-12-03 Lee "매장(온천장, 도모헌, 영도, 마린)으로 된것들은 매장으로 빼주고 나머지는 b2b"
 const SHEET_KIND = { DRB:"드립백", CSU:"캡슐", TEB:"티백", CBB:"콜드브루", CBC:"콜드브루", CBP:"콜드브루", STI:"스틱", GDS:"기물", SET:"세트" };
-const sheetPlat = (m, rcv) => { m = String(m == null ? "" : m).trim(); return m === "아임웹" ? "자사몰" : m === "스마트스토어" ? "네이버" : /^29\s*cm$/i.test(m) ? "29CM" : m === "컬리" ? "컬리" : /^카카오/.test(m) ? "카카오"
+const sheetPlat = (m, rcv) => { m = String(m == null ? "" : m).trim(); return (m === "아임웹" || /^(카페\s*24|cafe\s*24|imweb)/i.test(m)) ? "자사몰" /* ★ 2026-12-14 카페24 도 자사몰 — 자사몰을 카페24 에서 아임웹으로 옮겼다 (Lee "카페 24도 우리 자사몰이였어") */ : m === "스마트스토어" ? "네이버" : /^29\s*cm$/i.test(m) ? "29CM" : m === "컬리" ? "컬리" : /^카카오/.test(m) ? "카카오"
   : (SHEET_STORE.test(String(rcv == null ? "" : rcv)) || SHEET_STORE.test(m)) ? "매장" : "B2B"; };       // 쇼핑몰 항목이 비었거나 메모인 줄: 수령자명(또는 그 칸)에 「○○ 매장」이 있으면 매장, 나머지는 B2B
 const sheetNorm = t => String(t || "").replace(/\s+/g, "").toLowerCase();
 async function loadSheet(){
@@ -14981,6 +15034,24 @@ function sheetStatus(){
         ${log.map(r=>`<tr><td class="l">${dtFull(r.at)}</td><td class="l">${r.date ? `${md(r.date)} ${r.round}차` : "—"}</td><td class="l"><span class="tag ${SHEET_ST[r.status] ? SHEET_ST[r.status][1] : ""}">${SHEET_ST[r.status] ? SHEET_ST[r.status][0] : xh(r.status)}</span>${r.kg ? ` ${fmt(r.kg)}kg` : ""}</td><td class="l" style="white-space:normal;font-size:12.5px">${xh(r.file || "")}${r.msg ? `<br><span style="color:var(--bad)">${xh(r.msg)}</span>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}</div></div>`;
   document.body.appendChild(ov); ov.querySelector("#shStX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
 }
+/* ★ 2026-12-14 저장된 날짜 — 월별 표로 (Lee "너무 보기 불편한거 아니야?")
+   전: 날짜마다 「1/2 (금) · 1·2차 삭제」 칩이 수십 개 이어지고 빨간 [삭제]가 전부 보여 날짜를 찾기 어렵고 잘못 누르기 쉬웠다
+   이제: 월별 한 줄 · 날짜는 「2 금」 처럼 짧게 · 한 차수만 올린 날만 「1차만」 표시 · 삭제는 [삭제 모드]를 켰을 때만 보이고, 월 전체 삭제도 그때만 */
+var SHEET_DATES_OPEN = false, SHEET_DELM = false;
+function sheetDatesHTML(dl, ALLR, adm){ if (!dl.length) return ""; const rd = {}; ALLR.forEach(x=>{ const d = String(x.ship_date); (rd[d] || (rd[d] = new Set())).add(Number(x.round) || 1); });
+  const mon = {}; dl.forEach(d=>{ (mon[d.slice(0, 7)] || (mon[d.slice(0, 7)] = [])).push(d); }); const del = adm && SHEET_DELM;
+  const chip = d => { const r = [...(rd[d] || [])].sort(), one = r.length === 1, w = AGG_WD[new Date(d + "T00:00:00").getDay()], base = `display:inline-flex;align-items:baseline;gap:3px;min-width:52px;justify-content:center;padding:4px 7px;border-radius:8px;font-size:12.5px;border:1px solid ${del ? "var(--bad)" : "var(--line)"};`;
+    const body = `<b>${+d.slice(8, 10)}</b><span style="font-size:11px;color:var(--soft)">${w}</span>${one ? `<span style="font-size:10.5px;color:var(--warn-ink,#b26a00);font-weight:700">${r[0]}차만</span>` : ""}`;
+    return del ? `<button class="shDateDel" data-d="${d}" style="${base}background:transparent;color:var(--bad);cursor:pointer" title="${d} 자료(${r.join("·")}차)를 삭제합니다" onclick="sheetDelDate('${d}')">${body}<span style="font-weight:800">×</span></button>` : `<span class="shDate" data-d="${d}" style="${base}" title="${d} · ${r.join("·")}차">${body}</span>`; };
+  return `<details id="shDates" style="margin-top:12px" ${SHEET_DATES_OPEN ? "open" : ""} ontoggle="SHEET_DATES_OPEN=this.open"><summary class="hint" style="padding:0;cursor:pointer">저장된 날짜 ${dl.length}일 보기${adm ? " · 잘못 올린 자료 삭제" : ""}</summary>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 6px"><span class="hint" style="padding:0">숫자 = 출고일 · 「1차만」 「2차만」 = 한 차수만 올린 날 (표시가 없으면 1 · 2차 모두 저장)</span><span style="flex:1"></span>${adm ? `<button class="btn ${del ? "primary" : ""}" id="shDelMode" style="height:30px" onclick="SHEET_DELM=!SHEET_DELM;SHEET_DATES_OPEN=true;renderAgg()">${del ? "삭제 모드 끄기" : "삭제 모드 켜기"}</button>` : ""}</div>
+    ${del ? `<div class="tag bad" style="display:block;white-space:normal;padding:6px 10px;margin-bottom:6px;font-size:12.5px">삭제 모드입니다 — 날짜를 누르면 그 날짜의 1 · 2차 자료를, [○월 전체 삭제]를 누르면 그 달 전체를 삭제합니다 (확인 창이 한 번 뜹니다). 앱의 생산 · 출고 기록은 변경되지 않습니다</div>` : ""}
+    <div style="overflow-x:auto"><table id="shDatesT" style="width:100%"><thead><tr><th class="l" style="width:110px">월</th><th style="width:70px;text-align:right">저장 일수</th><th class="l">날짜</th>${del ? `<th style="width:120px"></th>` : ""}</tr></thead><tbody>${Object.keys(mon).sort().reverse().map(m=>`<tr data-m="${m}"><td class="l" style="vertical-align:top;white-space:nowrap"><b>${m.slice(0, 4)}년 ${+m.slice(5)}월</b></td><td style="vertical-align:top;text-align:right">${mon[m].length}일</td><td class="l" style="white-space:normal"><div style="display:flex;flex-wrap:wrap;gap:5px;padding:6px 0">${mon[m].map(chip).join("")}</div></td>${del ? `<td class="c" style="vertical-align:top"><button class="btn" style="height:28px;color:var(--bad)" onclick="sheetDelMonth('${m}')">${+m.slice(5)}월 전체 삭제</button></td>` : ""}</tr>`).join("")}</tbody></table></div></details>`; }
+async function sheetDelMonth(ym){ if (!(isManager() || ROLE === "lead")) return; const ds = [...new Set(sheetAll().map(x=>String(x.ship_date)).filter(d=>d.slice(0, 7) === ym))].sort(); if (!ds.length) return toast("삭제할 자료가 없습니다");
+  if (!await ask(`${ym.slice(0, 4)}년 ${+ym.slice(5)}월 출고지시서 자료 ${ds.length}일치(${ds[0].slice(5).replace("-", "/")} ~ ${ds[ds.length - 1].slice(5).replace("-", "/")})를 모두 삭제합니다.\n\n앱의 생산 · 출고 기록은 변경되지 않습니다. 파일을 다시 올리면 다시 생깁니다.`, { title:"출고지시서 자료 — 월 전체 삭제", yes:`${ds.length}일치 삭제` })) return;
+  const busy = typeof setBusy === "function" ? setBusy(`삭제 중… (${ds.length}일)`) : null; let ok = 0; const fail = [];
+  try { for (const d of ds) { const r = await mesSheetDelete(d, null); if (r && r.ok) ok++; else fail.push(d); } } finally { if (busy) busy(); }
+  if (sb) await loadSheet(); renderAgg(); toast(fail.length ? `${ok}일 삭제 · ${fail.length}일 실패 (${fail.slice(0, 3).join(", ")}${fail.length > 3 ? " …" : ""}) — 다시 시도하십시오` : `${+ym.slice(5)}월 자료 ${ok}일치를 삭제했습니다`); }
 async function sheetDelDate(date){ if (!(isManager() || ROLE === "lead")) return;
   if (!await ask(`${date} 출고지시서 자료(1차 · 2차)를 삭제합니다.\n\n앱의 생산 · 출고 기록은 변경되지 않습니다. 파일을 다시 올리면 다시 생깁니다.`, { title:"출고지시서 자료 삭제", yes:"삭제" })) return;
   const r = await mesSheetDelete(date, null); if (r && r.ok) { if (sb) await loadSheet(); renderAgg(); toast(`${date} 자료를 삭제했습니다`); } }
@@ -15052,7 +15123,7 @@ function sheetPanelHTML(B){
         <div><div class="aggSub">주차별 합계 (${U}) <span class="hint" style="padding:0;font-weight:500">진할수록 많음 · 월요일부터 한 주 · 괄호 = 그 주의 출고일 수</span></div>
           <div style="overflow-x:auto"><table class="aggT aggHm" id="aggShK"><thead><tr><th class="l">주</th>${th}</tr></thead><tbody>${wks.map(w=>`<tr data-wk="${w}"><td class="l"><b>${md(w)} 주</b> <span class="aggMut" style="display:inline">(${dates.filter(d=>wkOf(d) === w).length}일)</span></td>${hK([byWk[w], 1])}</tr>`).join("")}</tbody></table></div></div></div>`
       : `<div class="hint" style="padding:10px 0">${B ? `「${xh(B)}」 이름으로 올라온 출고지시서 자료가 없습니다 — 출고지시서의 상품명과 앱의 원두 이름이 다르면 여기서 못 찾습니다` : "이 기간에 원두 출고가 없습니다"}</div>`}
-    <details style="margin-top:12px"><summary class="hint" style="padding:0;cursor:pointer">저장된 날짜 ${dl.length}일 보기${adm ? " · 잘못 올린 날짜 삭제" : ""}</summary><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:8px">${dl.map(d=>`<span class="tag" style="font-size:12px">${md(d)} (${AGG_WD[wdOf(d)]}) · ${[...new Set(ALLR.filter(x=>String(x.ship_date) === d).map(x=>x.round))].sort().join("·")}차${adm ? ` <a href="#" onclick="sheetDelDate('${d}');return false" style="color:var(--bad);margin-left:4px">삭제</a>` : ""}</span>`).join("")}</div></details></div></div>`;
+    ${sheetDatesHTML(dl, ALLR, adm)}</div></div>`;
 }
 /* ★ 2026-12-03 원두 검색 (Lee) — 글자를 칠 때마다 화면을 다시 그리면 한글 입력이 끊기므로, 줄만 숨겼다 보였다 한다. Enter = 맨 위 원두 고르기 · Esc = 지우기 */
 function aggFind(v, quiet){ AGG.q = String(v || ""); const q = AGG.q.replace(/\s+/g, "").toLowerCase(), box = $("aggTbl"); if (!box) return;
@@ -18849,10 +18920,25 @@ function planCalc(p, day){
 /* ★ 2026-12-10 생산계획에 로스팅 요청 초안 (Lee "출고지시서를 한 번 올리면 품목별 생산 필요량과 원두별 로스팅 요청량이 함께 잡히고, 담당자가 수량을 검토해 확정")
    집계(출고지시서)가 들어오면 생산계획 화면 위에 부족 원두와 요청 kg 를 바로 보여 준다 — [검토 · 요청 등록]은 요청서 화면에 같은 내용을 불러와 로스터기 배정 · 등록으로 이어진다. 계산은 요청서의 [부족분 불러오기]와 같다 */
 function reqNeedRows(){ const need = beanNeeds(), out = []; Object.keys(need).forEach(b=>{ const have = mmsByBean(b), lack0 = Math.max(0, need[b] - have), pend = lack0 > 0 ? roastPendKg(b, tallyDay()) : 0, lack = Math.max(0, lack0 - pend); if (lack0 > 0.005) out.push({ b, need:need[b], have, lack0, pend, lack }); }); return out.sort((a, b)=>b.lack - a.lack); }
-function reqDraftBarHTML(d){ try { if (!can("plan") && !isManager()) return ""; if (!talliesOf(d).length) return ""; const R = reqNeedRows(), f2 = v => fmt(Math.round(v * 100) / 100), todo = R.filter(x=>x.lack > 0.005), kg = todo.reduce((t, x)=>t + x.lack, 0);
-    if (!R.length) return ` <span class="tag ok" id="reqDraftBar" title="생산계획에 필요한 원두가 보유 재고로 충분합니다">로스팅 요청 초안 — 부족한 원두 없음</span>`;
-    return `<details id="reqDraftBar" class="reqDraft" style="margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px" ${todo.length ? "open" : ""}><summary style="cursor:pointer;font-weight:800;font-size:13.5px">로스팅 요청 초안 — ${todo.length ? `부족 원두 ${todo.length}종 · <span style="color:var(--bad)">${f2(kg)}kg</span>` : "추가로 요청할 원두 없음 (입고 예정으로 충당)"} <span class="hint" style="padding:0;font-weight:500">생산계획 필요량 − 보유 재고 − 입고 예정</span> ${todo.length ? `<button class="btn primary" style="height:30px;padding:0 12px;margin-left:8px" onclick="event.preventDefault();reqFromPlan()">검토 · 요청 등록</button>` : ""}</summary>
-      <div style="overflow-x:auto;margin-top:6px"><table class="aggT" id="reqDraftT" style="width:100%"><thead><tr><th class="l">원두</th><th>필요량 (kg)</th><th>보유 재고</th><th>부족</th><th>입고 예정</th><th>요청 초안 (kg)</th></tr></thead><tbody>${R.map(x=>`<tr data-b="${xh(x.b)}"><td class="l"><b>${xh(x.b)}</b></td><td>${f2(x.need)}</td><td>${f2(x.have)}</td><td>${f2(x.lack0)}</td><td>${x.pend > 0 ? f2(x.pend) : "—"}</td><td><b style="${x.lack > 0.005 ? "color:var(--bad)" : ""}">${x.lack > 0.005 ? f2(x.lack) : "0"}</b></td></tr>`).join("")}</tbody></table></div></details>`; } catch(e){ errQuiet(e); return ""; } }
+/* ★ 2026-12-14 배치 정리 (Lee "상단 도구 줄은 한 줄 높이로 · 상세표는 [집계] 탭 안 집계표 바로 위 전체 폭 접이식 패널 · 기본은 접어두고 · 추가 요청량과 배치 수를 강조 · 한 배치보다 적은 건은 '1배치 미만'")
+   도구 줄에는 요약 한 줄만(reqDraftBarHTML) · 상세표는 집계 탭의 #reqDraftBox(reqDraftPanelHTML) — 다른 탭에서는 보이지 않는다 */
+let REQ_DRAFT_OPEN = false;
+function reqDraftCalc(d){ if (!can("plan") && !isManager()) return null; if (!talliesOf(d).length) return null; const R = reqNeedRows().map(x=>{ let bk = 0; try { bk = Number(virtBatchKg(x.b)) || 0; } catch(e){ errQuiet(e); } const n = x.lack > 0.005 && bk > 0 ? Math.ceil(x.lack / bk - 1e-9) : 0; return { ...x, bk, n, small:x.lack > 0.005 && bk > 0 && x.lack < bk - 1e-9 }; });
+  const todo = R.filter(x=>x.lack > 0.005); return { R, todo, kg:todo.reduce((t, x)=>t + x.lack, 0), nb:todo.reduce((t, x)=>t + x.n, 0) }; }
+function reqDraftBarHTML(d){ try { const C = reqDraftCalc(d); if (!C) return ""; const f2 = v => fmt(Math.round(v * 100) / 100);
+    if (!C.R.length) return ` <span class="tag ok" id="reqDraftBar" title="생산계획에 필요한 원두가 보유 재고로 충분합니다">로스팅 요청 초안 · 부족한 원두 없음</span>`;
+    return ` <span id="reqDraftBar" class="reqChip" style="display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:800;white-space:nowrap;vertical-align:middle"><span style="cursor:pointer" onclick="reqDraftShow()" title="누르면 [집계] 탭의 상세표를 펼칩니다">로스팅 요청 초안 · ${C.todo.length ? `부족 ${C.todo.length}종 · <span style="color:var(--bad)">${f2(C.kg)}kg</span>` : "추가 요청 없음"}</span>${C.todo.length ? `<button class="btn primary" style="height:28px;padding:0 10px" onclick="reqFromPlan()">검토 · 요청 등록</button>` : ""}</span>`; } catch(e){ errQuiet(e); return ""; } }
+function reqDraftShow(){ REQ_DRAFT_OPEN = true; if (planTab !== "tally") setPlanTab("tally"); const b = $("reqDraftBox"); if (b) { b.dataset.h = ""; renderReqDraftPanel(); try { b.scrollIntoView({ block:"start", behavior:"smooth" }); } catch(e){} } }
+function reqDraftPanelHTML(d){ const C = reqDraftCalc(d); if (!C || !C.R.length) return ""; const f2 = v => fmt(Math.round(v * 100) / 100);
+  return `<details class="panel" id="reqDraftPanel" style="margin-bottom:14px" ${REQ_DRAFT_OPEN ? "open" : ""} ontoggle="REQ_DRAFT_OPEN=this.open">
+    <summary class="panel-h" style="cursor:pointer;list-style:revert">로스팅 요청 초안 — ${C.todo.length ? `부족 원두 ${C.todo.length}종 · 추가 요청 <span style="color:var(--bad)">${f2(C.kg)}kg</span> · ${fmt(C.nb)}배치` : "추가로 요청할 원두 없음 (입고 예정으로 충당)"} <span class="r hint">추가 요청량 = 총 필요량 − 가용 재고 − 입고 예정 · 눌러서 ${"펼치기 / 접기"}</span></summary>
+    <div class="panel-b" style="overflow-x:auto"><table id="reqDraftT" style="width:100%"><thead><tr><th class="l">원두</th><th>총 필요량 (kg)</th><th>가용 재고 (kg)</th><th>입고 예정 (kg)</th><th class="rqK">추가 요청량 (kg)</th><th class="rqK">필요 배치 수</th></tr></thead><tbody>${C.R.map(x=>`<tr data-b="${xh(x.b)}" onclick="this.classList.toggle('open')">
+      <td class="l" data-l="원두"><b>${xh(x.b)}</b></td><td data-l="총 필요량" class="rqMore">${f2(x.need)}</td><td data-l="가용 재고" class="rqMore">${f2(x.have)}</td><td data-l="입고 예정" class="rqMore">${x.pend > 0 ? f2(x.pend) : "—"}</td>
+      <td data-l="추가 요청량" class="rqK"><b style="font-size:15px;${x.lack > 0.005 ? "color:var(--bad)" : ""}">${x.lack > 0.005 ? f2(x.lack) : "0"}</b>${x.small ? ` <span class="tag warn" data-k="small" style="font-size:10.5px" title="이 원두의 1배치(${f2(x.bk)}kg)보다 적은 수량입니다 — 요청할지 검토하십시오">1배치 미만</span>` : ""}</td>
+      <td data-l="필요 배치 수" class="rqK"><b style="font-size:15px">${x.n ? `${fmt(x.n)}배치` : "—"}</b>${x.bk > 0 && x.n ? `<br><span class="aggMut">1배치 ${f2(x.bk)}kg</span>` : ""}</td></tr>`).join("")}</tbody>
+      ${C.todo.length ? `<tfoot><tr><td class="l"><b>합계</b></td><td class="rqMore"></td><td class="rqMore"></td><td class="rqMore"></td><td class="rqK"><b>${f2(C.kg)}</b></td><td class="rqK"><b>${fmt(C.nb)}배치</b></td></tr></tfoot>` : ""}</table></div>
+    ${C.todo.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px"><span class="hint" style="padding:0">휴대폰에서는 줄을 누르면 총 필요량 · 가용 재고 · 입고 예정이 펼쳐집니다</span><span style="flex:1"></span><button class="btn primary" onclick="reqFromPlan()">검토 · 요청 등록</button></div>` : ""}</details>`; }
+function renderReqDraftPanel(){ const b = $("reqDraftBox"); if (!b) return; let h = ""; try { h = reqDraftPanelHTML(tallyDay()); } catch(e){ errQuiet(e); } const key = h + "|" + REQ_DRAFT_OPEN; if (b.dataset.h !== key) { b.innerHTML = h; b.dataset.h = key; } }
 function reqFromPlan(){ go("req"); try { loadNeed(); } catch(e){ errQuiet(e); } }
 function loadNeed(){
   /* 생산계획(CFE 여유분 포함)에 필요한 원두에서 재고를 뺀 만큼 */
@@ -29667,7 +29753,66 @@ function yardRows(d){
     return { p, order, out, plan, have, exp, ship: Math.max(0, have - exp), lots:yardLotsOf(p.id), inQ:yardInQty(p.id, d) }; });
 }
 var YARD_EDIT = {};
+/* ══ ★ 2026-12-14 출고 현황 — 필요 · 생산 · 출고 (Lee "출고에서는 이만큼은 생산이 되어야하고 이정도는 이날에 나가야한다는 판단이 안 보여 · 언제 얼만큼 생산되어 출고되었는지 모르겠네") ══
+   출고 화면 맨 위 · 품목별 한 줄 · 날짜를 바꿔 지난 날도 조회
+   · 필요      = 그날 생산계획에 집계한 수량(출고지시서 + 채널 발주) — 출고장 재고의 「주문」 과 같은 값
+   · 생산 · 검수 · 확인 = 그날 [생산 완료] · [검수 완료] · [확인 완료](출고장 입고)한 수량
+   · 출고 확정 = 그날 [오늘 출고 확정]으로 출고장 재고에서 뺀 수량 · 남은 수량 = 필요 − 출고 확정
+   · 판단      = 남은 수량을 지금 출고장 재고 → 확인 · 검수 대기 → 작업지시 잔량 순으로 채워 보고, 무엇을 해야 하는지 한 줄로 알린다 */
+var SHP_DAY = "";
+function shPlanSet(v){ if (v === 0) SHP_DAY = today(); else if (v === 1 || v === -1) SHP_DAY = addDaysStr(SHP_DAY || today(), v); else if (v) SHP_DAY = String(v); renderShipPlan(); }
+function shPlanRows(d){ const D = d || today(), yard = YARD_OK === true, on = (t) => ymdLocal(t) === D, n = v => Math.round(Number(v) || 0), by = {};
+  const row = pid => by[pid] || (by[pid] = { pid, need:0, made:0, qcd:0, inQ:0, out:0, wQc:0, wCf:0, wPr:0 });
+  DB.tallies.forEach(t=>{ if (t.date === D && prodById(t.product_id)) row(t.product_id).need += n(t.qty); });
+  DB.orders.forEach(o=>{ if (!prodById(o.product_id)) return; const q = n(o.qty_done), st = o.status;
+    if (["생산완료","검수완료","출고완료"].includes(st) && on(o.done_at)) row(o.product_id).made += q;
+    if (["검수완료","출고완료"].includes(st) && on(o.qc_at)) row(o.product_id).qcd += q;
+    if (!yard && st === "출고완료" && on(o.ship_at)) row(o.product_id).inQ += q; });
+  if (yard) { YARD_LOTS.forEach(l=>{ if (l.in_date === D && l.src === "ship" && prodById(l.product_id)) row(l.product_id).inQ += n(l.qty); });
+    YARD_OUTS.forEach(x=>{ if (x.out_date === D && x.kind === "dispatch" && !x.cancelled_at && prodById(x.product_id)) row(x.product_id).out += n(x.qty); }); }
+  /* 지금 남아 있는 대기 수량 — 판단에만 쓴다 */
+  DB.orders.forEach(o=>{ const r = by[o.product_id]; if (!r) return; const st = o.status;
+    if (st === "생산완료") r.wQc += n(o.qty_done); else if (st === "검수완료") r.wCf += n(o.qty_done); else if (st === "대기" || st === "생산중") r.wPr += Math.max(0, n(o.qty_plan) - n(o.qty_done)); });
+  return Object.values(by).map(r=>{ const p = prodById(r.pid), have = yard ? yardQty(r.pid) : null, exp = yard ? yardExpQty(r.pid, D) : 0, ship = yard ? Math.max(0, have - exp) : 0, left = Math.max(0, r.need - r.out);
+    let st = "", cls = "", lack = 0;
+    if (!r.need) { st = "집계 수량 없음"; cls = ""; }
+    else if (!yard) { st = "출고장 재고를 사용하지 않아 출고 확정 수량을 알 수 없습니다"; cls = "warn"; }
+    else if (left === 0) { st = "출고 완료"; cls = "ok"; }
+    else if (D < today()) { st = `미출고 ${fmt(left)}개 — 출고 확정 기록 없음`; cls = "bad"; }
+    else if (ship >= left) { st = `출고 가능 — [출고 확정] 필요`; cls = "ok"; }
+    else if (ship + r.wCf + r.wQc >= left) { st = `검수 · 확인 대기 ${fmt(left - ship)}개`; cls = "warn"; }
+    else { lack = left - ship - r.wCf - r.wQc; st = `생산 필요 ${fmt(lack)}개${r.wPr ? ` · 작업지시 잔량 ${fmt(r.wPr)}개` : " · 작업지시 없음"}`; cls = r.wPr >= lack ? "warn" : "bad"; }
+    return { ...r, p, have, exp, ship, left, st, cls, lack }; }).filter(r=>r.p && (r.need || r.made || r.qcd || r.inQ || r.out)).sort((a, b)=>prodCmp(a.p, b.p)); }
+function renderShipPlan(){ const box = $("shPlanBox"); if (!box) return; const D = SHP_DAY || today(); if ($("shPlanDay") && document.activeElement !== $("shPlanDay")) $("shPlanDay").value = D;
+  const rows = shPlanRows(D), S = k => rows.reduce((t, r)=>t + (r[k] || 0), 0), md = D.slice(5).replace("-", "/"), bad = rows.filter(r=>r.cls === "bad").length;
+  if ($("shPlanInfo")) $("shPlanInfo").innerHTML = rows.length ? `${md} 필요 ${fmt(S("need"))}개 · 생산 ${fmt(S("made"))}개 · 출고 확정 ${fmt(S("out"))}개 · 남은 ${fmt(S("left"))}개${bad ? ` · <b class="bad">확인 필요 ${bad}품목</b>` : ""}` : "";
+  const v = x => x ? fmt(x) : "—";
+  box.innerHTML = rows.length ? `<table id="shPlanTbl"><thead><tr><th class="l">품목</th><th>필요</th><th>생산 완료</th><th>검수 완료</th><th>확인 완료</th><th>출고 확정</th><th>남은 수량</th><th>출고장 재고</th><th class="l">판단</th></tr></thead><tbody>${rows.map(r=>`<tr data-pid="${r.pid}" style="cursor:pointer" onclick="shPlanDlg('${r.pid}')" title="누르면 이 품목의 ${md} 처리 내역을 새 창으로 표시합니다">
+      <td class="l" data-l="품목"><b style="text-decoration:underline dotted;text-underline-offset:3px">${xh(r.p.name)}</b></td><td data-l="필요" data-k="need"><b>${v(r.need)}</b></td><td data-l="생산 완료" data-k="made">${v(r.made)}</td><td data-l="검수 완료" data-k="qcd">${v(r.qcd)}</td><td data-l="확인 완료" data-k="inQ">${v(r.inQ)}</td><td data-l="출고 확정" data-k="out">${v(r.out)}</td>
+      <td data-l="남은 수량" data-k="left" class="${r.left && r.cls === "bad" ? "bad" : ""}"><b>${r.need ? fmt(r.left) : "—"}</b></td><td data-l="출고장 재고" data-k="have">${r.have == null ? "—" : fmt(r.have)}${r.exp ? `<br><span class="tag bad" style="font-size:10.5px">상미 초과 ${fmt(r.exp)}</span>` : ""}</td>
+      <td class="l" data-l="판단" data-k="st" style="white-space:normal"><span class="tag ${r.cls}">${xh(r.st)}</span></td></tr>`).join("")}</tbody>
+      <tfoot><tr><td class="l"><b>합계 ${rows.length}품목</b></td><td><b>${fmt(S("need"))}</b></td><td>${fmt(S("made"))}</td><td>${fmt(S("qcd"))}</td><td>${fmt(S("inQ"))}</td><td>${fmt(S("out"))}</td><td><b>${fmt(S("left"))}</b></td><td></td><td></td></tr></tfoot></table>`
+    : `<div class="hint" style="padding:16px;text-align:center">${md} 에 집계한 출고 수량과 생산 · 출고 기록이 없습니다<br>생산계획에서 출고지시서를 올리거나 채널 발주를 입력하면 「필요」 에 표시됩니다</div>`; }
+/* 품목을 누르면 — 그날 주문 · 생산 · 검수 · 확인 · 출고 확정을 언제 누가 얼마나 했는지 */
+function shPlanDlg(pid){ const p = prodById(pid); if (!p) return; const D = SHP_DAY || today(), md = D.slice(5).replace("-", "/"), on = t => ymdLocal(t) === D, n = v => Math.round(Number(v) || 0), tm = t => { if (!t) return "—"; const x = new Date(t); return isNaN(x) ? "—" : `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
+  const R = shPlanRows(D).find(r=>r.pid === pid) || { need:0, made:0, qcd:0, inQ:0, out:0, left:0, st:"", cls:"" };
+  const tl = DB.tallies.filter(t=>t.date === D && t.product_id === pid).sort((a, b)=>String(a.at || "").localeCompare(String(b.at || "")));
+  const os = DB.orders.filter(o=>o.product_id === pid && (on(o.done_at) || on(o.qc_at) || on(o.ship_at) || (o.work_date === D && ["대기","생산중"].includes(o.status)))).sort((a, b)=>String(a.done_at || a.created_at || "").localeCompare(String(b.done_at || b.created_at || "")));
+  const outs = YARD_OUTS.filter(x=>x.out_date === D && x.product_id === pid && x.kind === "dispatch").sort((a, b)=>String(a.at || "").localeCompare(String(b.at || ""))), lots = YARD_OK === true ? yardLotsOf(pid) : [];
+  const T = (id, heads, body, empty) => `<table id="${id}" style="width:100%;margin:6px 0 14px"><thead><tr>${heads.map(h=>`<th${h[1] ? ` class="${h[1]}"` : ""}>${h[0]}</th>`).join("")}</tr></thead><tbody>${body.length ? body.join("") : `<tr><td colspan="${heads.length}" class="c hint">${empty}</td></tr>`}</tbody></table>`;
+  let ov = $("shPlanDlg"); if (ov) ov.remove(); ov = document.createElement("div"); ov.id = "shPlanDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:12px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(860px,100%);max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:18px;font-weight:800">${xh(p.name)}</div><span class="hint" style="padding:0">${D} 출고 현황</span><span style="flex:1"></span><button class="btn primary" id="shPlanX">닫기</button></div>
+    <div id="shPlanSum" style="margin:10px 0 12px;line-height:1.9">필요 <b>${fmt(R.need)}</b> · 생산 완료 <b>${fmt(R.made)}</b> · 검수 완료 <b>${fmt(R.qcd)}</b> · 확인 완료 <b>${fmt(R.inQ)}</b> · 출고 확정 <b>${fmt(R.out)}</b> · 남은 수량 <b>${fmt(R.left)}</b> ${R.st ? `<span class="tag ${R.cls}">${xh(R.st)}</span>` : ""}</div>
+    <b>① 필요 수량 — ${md} 생산계획 집계</b>${T("shPdNeed", [["출고처", "l"], ["차수"], ["수량"], ["입력", "l"]], tl.map(t=>`<tr><td class="l">${xh(chName(tallyChOf(t)))}</td><td class="c">${xh(String(t.round || ""))}</td><td><b>${fmt(n(t.qty))}</b></td><td class="l">${xh(t.user || "—")} ${t.at ? dtFull(t.at) : ""}${t.note ? ` · ${xh(t.note)}` : ""}</td></tr>`), "이 날짜에 집계한 수량이 없습니다")}
+    <b>② 생산 · 검수 · 확인 완료</b>${T("shPdOrd", [["일련번호", "l"], ["수량"], ["상태"], ["생산 완료", "l"], ["검수 완료", "l"], ["확인 완료", "l"]], os.map(o=>`<tr><td class="l">${xh(o.serial || o.order_no || "—")}</td><td><b>${fmt(n(["대기","생산중"].includes(o.status) ? o.qty_plan : o.qty_done))}</b></td><td class="c"><span class="tag">${xh(o.status === "출고완료" ? "확인 완료" : o.status)}</span></td>
+      <td class="l">${o.done_at ? `${on(o.done_at) ? tm(o.done_at) : dtFull(o.done_at)} ${xh(o.done_by || "")}` : "—"}</td><td class="l">${o.qc_at ? `${on(o.qc_at) ? tm(o.qc_at) : dtFull(o.qc_at)} ${xh(o.qc_by || "")}` : "—"}</td><td class="l">${o.ship_at ? `${on(o.ship_at) ? tm(o.ship_at) : dtFull(o.ship_at)} ${xh(o.ship_by || "")}` : "—"}</td></tr>`), "이 날짜에 생산 · 검수 · 확인한 기록이 없습니다")}
+    <b>③ 출고 확정 — 출고장 재고에서 뺀 수량</b>${T("shPdOut", [["시각"], ["확정자", "l"], ["제조일자"], ["일련번호", "l"], ["수량"], [""]], outs.map(x=>`<tr><td class="c">${tm(x.at)}</td><td class="l">${xh(x.by_name || "—")}</td><td class="c">${xh(x.mfg_date || "—")}</td><td class="l">${xh(x.serial || "—")}</td><td><b>${fmt(n(x.qty))}</b></td><td class="c">${x.cancelled_at ? `<span class="tag">취소됨</span>` : ""}</td></tr>`), YARD_OK === true ? "이 날짜에 출고 확정한 기록이 없습니다 — 출고장 재고의 [오늘 출고 확정]을 눌러야 재고에서 빠집니다" : "출고장 재고를 사용하지 않고 있습니다")}
+    <b>④ 지금 출고장에 남아 있는 재고</b>${T("shPdLot", [["제조일자"], ["일련번호", "l"], ["출고장 입고일"], ["잔량"], [""]], lots.map(l=>`<tr><td class="c">${xh(l.mfg_date || "—")}</td><td class="l">${xh(l.serial || "—")}</td><td class="c">${xh(l.in_date || "—")}</td><td><b>${fmt(n(l.left_qty))}</b></td><td class="c">${l.is_buf ? `<span class="tag warn">여유분</span>` : ""}${yardLotExpired(l, D) ? ` <span class="tag bad">상미 초과</span>` : ""}</td></tr>`), "출고장에 남은 재고가 없습니다")}
+    <div class="hint" style="padding:0;line-height:1.7">실물은 모두 나갔는데 ④ 에 재고가 남아 있으면, 출고장 재고 표에서 품목을 눌러 「출고됨」 으로 처리하거나 재고 세기에서 정리하십시오</div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#shPlanX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }
 function renderYard(){
+  try { renderShipPlan(); } catch(e){ errQuiet(e); }
   if (!$("yardTbl")) return;
   const d = $("yardDay")?.value || today(); if ($("yardDay") && !$("yardDay").value) $("yardDay").value = d;
   if ($("yardShelf")) $("yardShelf").textContent = `${yardShelfDays()}일`;
@@ -29912,38 +30057,65 @@ function batchCard(m){
   const us = DB.usages.filter(u=>u.mms_id===m.id);
   const ct = DB.counts.filter(c=>c.mms_id===m.id);
   const aj = DB.adjust.filter(a=>a.ref_id===m.id);
+  /* ★ 2026-12-14 줄마다 처리 시각과 기록자를 함께 보여 준다 (Lee "몇시에 했고 누가 했는지 안나오는데?") — 줄: [일자, 구분, 수량, 내용, 일련번호, 시각(ISO), 기록자]
+     입고는 로스팅 입고 줄(received_at · received_by), 없으면 재고 수불의 입고 기록에서 · 생산 사용은 그 생산 실적(등록 시각 · 작업자)에서 가져온다 */
   const rows = [];
-  if (m.in_date) rows.push([m.in_date, "입고", `+${fmt(m.in_kg ?? 0)}kg`, "로스팅 입고처리", ""]);
+  if (m.in_date) { const rl = DB.roast_lines.find(l=>l.mms_id===m.id && (l.received_at || l.received_by)), sm = rl ? null : DB.stock_moves.find(x=>x.mms_id===m.id && Number(x.qty) > 0 && /입고/.test(String(x.reason||"")));
+    rows.push([m.in_date, "입고", `+${fmt(m.in_kg ?? 0)}kg`, "로스팅 입고처리", "", rl?.received_at || sm?.at || "", rl?.received_by || sm?.user_name || "", `in:${m.id}`]); }
   cs.forEach(c=>{ const lg=DB.logs.find(x=>x.id===c.log_id);
-    rows.push([c.work_date, "생산사용", `-${fmt(c.used_kg)}kg`, pName(c), lg?.serial||""]); });
+    rows.push([c.work_date, "생산사용", `-${fmt(c.used_kg)}kg`, pName(c), lg?.serial||"", lg?.created_at||"", lg?.worker||lg?.entered_by||"", `cons:${c.id}`]); });
   us.forEach(u=>{
-    rows.push([u.use_date, "기타사용", `-${fmt(u.kg)}kg`, `${u.reason}${u.note?" · "+u.note:""}`, u.user||""]);
+    rows.push([u.use_date, "기타사용", `-${fmt(u.kg)}kg`, `${u.reason}${u.note?" · "+u.note:""}`, "", u.at||"", u.user||"", `use:${u.id}`]);
     if (!useLive(u)) rows.push([useCancelDate(u), "사용취소", `+${fmt(u.kg)}kg`,
-      `${u.reason} 되돌림${u.cancel_reason?" · "+u.cancel_reason:""}`, u.cancelled_by_name||""]);
+      `${u.reason} 되돌림${u.cancel_reason?" · "+u.cancel_reason:""}`, "", u.cancelled_at||"", u.cancelled_by_name||"", `use:${u.id}`]);
   });
-  ct.forEach(c=>rows.push([c.count_date, "실측", `${fmt(c.kg)}kg`, "창고 실사 수량", c.user||""]));
+  ct.forEach(c=>rows.push([c.count_date, "실측", `${fmt(c.kg)}kg`, "창고 실사 수량", "", c.at||"", c.user||"", `count:${c.id}`]));
   aj.forEach(a=>rows.push([a.adj_date, "조정", `${a.delta>0?"+":""}${fmt(a.delta)}kg`,
-    `${a.kind}${a.note?" · "+a.note:""}`, a.user||""]));
+    `${a.kind}${a.note?" · "+a.note:""}`, "", a.at||"", a.user||"", `adj:${a.id}`]));
   // 보류했다 푼 배치는 "왜 묶였다 풀렸는지"가 반드시 남아야 한다
   DB.holds.filter(h=>h.mms_id===m.id).forEach(h=>{
     rows.push([String(h.held_at||"").slice(0,10), "보류", `${fmt(h.kg)}kg`,
-      `${h.why||"사유 미기재"}${h.note?" · "+h.note:""}`, h.held_by||""]);
+      `${h.why||"사유 미기재"}${h.note?" · "+h.note:""}`, "", h.held_at||"", h.held_by||"", `hold:${h.id}`]);
     if (h.result && h.result!=="보류중")
       rows.push([String(h.freed_at||"").slice(0,10), h.result==="폐기"?"폐기":"보류 해제",
-        `${fmt(h.kg)}kg`, h.result==="폐기"?"사용 불가로 폐기":"검사 완료 — 사용 재개", h.freed_by||""]);
+        `${fmt(h.kg)}kg`, h.result==="폐기"?"사용 불가로 폐기":"검사 완료 — 사용 재개", "", h.freed_at||"", h.freed_by||"", `hold:${h.id}`]);
   });
-  rows.sort((x,y)=>String(x[0]).localeCompare(String(y[0])));
+  const hm = iso => { if (!iso) return "—"; const t = new Date(iso); return isNaN(t) ? "—" : `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}`; };
+  rows.sort((x,y)=>String(x[0]).localeCompare(String(y[0])) || String(x[5]||"").localeCompare(String(y[5]||"")));
   return `<div class="panel" style="margin-bottom:14px">
     <div class="panel-h">${canPurge() ? `<input type="checkbox" class="selbox" ${TR_SEL.has("mms:"+m.id)?"checked":""} onclick="trToggle('mms:${m.id}',this.checked)" title="선택 일괄 삭제" style="margin-right:8px">` : ""}배치 ${batchFull(m)} <span class="r hint">현장번호 ${batchShort(m)} · 라벨 ${batchLabel(m)}${canPurge() ? ` <button class="btn" style="height:26px;color:var(--bad);margin-left:8px" onclick="purgeOne('mms','${m.id}')" title="시스템 관리자 — 이 배치를 기록과 함께 삭제합니다">이 기록 삭제</button>` : ""}</span></div>
     <div class="hint"><b>${m.bean}</b> · 로스팅 ${m.roast_date} ${Math.round(Number(m.batch)||0)}번 ·
-      ${shelfLabel(m.roast_date, m.bean)} · 현재 잔여 재고 <b>${fmt(m.stock_kg)}kg</b></div>
-    <div class="panel-b"><table><thead><tr><th>일자</th><th>구분</th><th>수량</th><th class="l">내용</th><th>일련번호·기록자</th></tr></thead>
-      <tbody>${rows.length ? rows.map(r=>`<tr><td class="c">${r[0]}</td>
+      ${shelfLabel(m.roast_date, m.bean)} · 현재 잔여 재고 <b>${fmt(m.stock_kg)}kg</b> · <span class="aggMut">줄을 누르면 상세 내용을 새 창으로 표시합니다</span></div>
+    <div class="panel-b"><table><thead><tr><th>일자</th><th>시각</th><th>구분</th><th>수량</th><th class="l">내용</th><th>일련번호</th><th>기록자</th></tr></thead>
+      <tbody>${rows.length ? rows.map(r=>`<tr class="trRow" style="cursor:pointer" title="누르면 이 기록의 상세 내용을 새 창으로 표시합니다" onclick="traceRowDlg('${r[7]||""}')"><td class="c">${r[0]}</td><td class="c" data-k="at">${hm(r[5])}</td>
         <td class="c"><span class="tag ${r[1]==="입고"||r[1]==="보류 해제"?"ok":(r[1]==="조정"||r[1]==="보류"||r[1]==="폐기")?"bad":"warn"}">${r[1]}</span></td>
-        <td><b>${r[2]}</b></td><td class="l">${r[3]}</td><td class="c">${r[4]||"—"}</td></tr>`).join("")
-        : `<tr><td colspan="5" class="c">수불 내역이 없습니다</td></tr>`}</tbody></table></div>
+        <td><b>${r[2]}</b></td><td class="l">${r[3]}</td><td class="c">${r[4]||"—"}</td><td class="c" data-k="who">${xh(r[6]||"—")}</td></tr>`).join("")
+        : `<tr><td colspan="7" class="c">수불 내역이 없습니다</td></tr>`}</tbody></table></div>
   </div>`;
 }
+/* ★ 2026-12-14 배치 이력의 한 줄을 누르면 그 기록의 상세 내용을 새 창으로 보여 준다 (Lee "클릭시 그 화면이 떴으면 하는데 · 새로운 창이") — 언제 · 누가 · 무엇을 · 얼마나 */
+function traceRowDlg(ref){ const [k, id] = String(ref || "").split(/:(.*)/s); if (!k || !id) return; const dt = v => v ? dtFull(v) : "", kgv = v => v == null || v === "" ? "" : `${fmt(v)}kg`; let title = "", rows = [], m = null;
+  const bInfo = mm => mm ? [["원두", mm.bean], ["배치", `${batchFull(mm)} (현장번호 ${batchShort(mm)})`], ["로스팅일", mm.roast_date]] : [];
+  if (k === "in") { m = DB.mms.find(x=>x.id===id); if (!m) return; const rl = DB.roast_lines.find(l=>l.mms_id===m.id), sm = DB.stock_moves.find(x=>x.mms_id===m.id && Number(x.qty) > 0 && /입고/.test(String(x.reason||"")));
+    title = "입고"; rows = [...bInfo(m), ["입고일", m.in_date], ["입고 시각", dt(rl?.received_at || sm?.at)], ["입고 확인자", rl?.received_by || sm?.user_name], ["입고 수량", kgv(m.in_kg)], ["로스팅 요청 수량", rl ? kgv(rl.kg) : ""], ["비고", rl?.note || sm?.note], ["현재 잔여 재고", kgv(m.stock_kg)]]; }
+  else if (k === "cons" && DB.logs.some(x=>x.id === (DB.consumptions.find(y=>y.id===id) || {}).log_id)) { return traceLogDlg(DB.consumptions.find(y=>y.id===id).log_id); }      /* ★ 생산사용 줄 → 그 생산의 ① ~ ⑤ 표 창 */
+  else if (k === "cons") { const c = DB.consumptions.find(x=>x.id===id); if (!c) return; m = DB.mms.find(x=>x.id===c.mms_id); const lg = DB.logs.find(x=>x.id===c.log_id) || {}, o = lg.order_id ? DB.orders.find(x=>x.id===lg.order_id) : null;
+    title = "생산 사용"; rows = [["품목", pName(c)], ...bInfo(m), ["생산일", c.work_date], ["등록 시각", dt(lg.created_at)], ["작업자", lg.worker], ["등록자", lg.entered_by && lg.entered_by !== lg.worker ? lg.entered_by : ""], ["설비", lg.machine], ["일련번호", lg.serial], ["봉투 LOT", lg.lot], ["생산 수량", lg.qty_ea != null ? `${fmt(lg.qty_ea)}개` : ""], ["이 배치에서 사용", kgv(c.used_kg)], ["이 생산의 총 투입", kgv(lg.input_kg)], ["사용한 배치 전체", lg.batch_codes],
+      ["검수(입고 확인)", [lg.received_by, dt(lg.received_at)].filter(Boolean).join(" · ")], ["확인", [lg.checked_by, dt(lg.checked_at)].filter(Boolean).join(" · ")], ["출고처 · 채널", o ? [o.channel, o.ship_to].filter(Boolean).join(" · ") : ""], ["취소", c.cancelled_at ? `${dt(c.cancelled_at)} · ${c.cancelled_by_name || ""}${c.cancel_reason ? ` · ${c.cancel_reason}` : ""}` : ""]]; }
+  else if (k === "use") { const u = DB.usages.find(x=>x.id===id); if (!u) return; m = DB.mms.find(x=>x.id===u.mms_id);
+    title = "기타 사용"; rows = [...bInfo(m), ["사용일", u.use_date], ["등록 시각", dt(u.at)], ["기록자", u.user], ["사용 구분", u.reason], ["수량", kgv(u.kg)], ["비고", u.note], ["취소", u.cancelled_at ? `${dt(u.cancelled_at)} · ${u.cancelled_by_name || ""}${u.cancel_reason ? ` · ${u.cancel_reason}` : ""}` : ""]]; }
+  else if (k === "count") { const c = DB.counts.find(x=>x.id===id); if (!c) return; m = DB.mms.find(x=>x.id===c.mms_id);
+    title = "실측"; rows = [...bInfo(m), ["실사일", c.count_date], ["등록 시각", dt(c.at)], ["기록자", c.user], ["실측 수량", kgv(c.kg)]]; }
+  else if (k === "adj") { const a = DB.adjust.find(x=>x.id===id); if (!a) return; m = DB.mms.find(x=>x.id===a.ref_id);
+    title = "조정"; rows = [...bInfo(m), ["조정일", a.adj_date], ["등록 시각", dt(a.at)], ["기록자", a.user], ["구분", a.kind], ["변경 전", kgv(a.before)], ["변경 후", kgv(a.after)], ["증감", a.delta == null ? "" : `${a.delta > 0 ? "+" : ""}${fmt(a.delta)}kg`], ["비고", a.note]]; }
+  else if (k === "hold") { const h = DB.holds.find(x=>x.id===id); if (!h) return; m = DB.mms.find(x=>x.id===h.mms_id);
+    title = "보류"; rows = [...bInfo(m), ["보류 수량", kgv(h.kg)], ["보류 사유", h.why], ["비고", h.note], ["보류 시각", dt(h.held_at)], ["보류 처리자", h.held_by], ["결과", h.result], ["해제 · 폐기 시각", dt(h.freed_at)], ["해제 · 폐기 처리자", h.freed_by]]; }
+  else return;
+  rows = rows.filter(r=>r[1] != null && String(r[1]).trim() !== "" && String(r[1]).trim() !== "—"); let ov = $("trRowDlg"); if (ov) ov.remove(); ov = document.createElement("div"); ov.id = "trRowDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9995;display:flex;align-items:center;justify-content:center;padding:14px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(520px,100%);max-height:90vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="display:flex;align-items:center;gap:10px"><div style="font-size:18px;font-weight:800">${xh(title)} 기록 상세</div><span style="flex:1"></span><button class="btn primary" id="trRowX">닫기</button></div>
+    <table style="width:100%;margin-top:12px;border-collapse:collapse"><tbody>${rows.map(r=>`<tr><td style="width:36%;padding:8px 6px;color:var(--soft);font-size:13px;border-bottom:1px solid var(--line);vertical-align:top">${xh(r[0])}</td><td style="padding:8px 6px;font-weight:700;border-bottom:1px solid var(--line);white-space:normal;word-break:break-all" data-f="${xh(r[0])}">${xh(String(r[1]))}</td></tr>`).join("")}</tbody></table>
+    <div class="hint" style="padding:10px 0 0">시각 · 기록자가 남지 않은 과거 기록은 해당 항목이 표시되지 않습니다</div></div>`;
+  document.body.appendChild(ov); ov.querySelector("#trRowX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }
 function renderTrace(){
   const q = ($("trQ").value||"").trim().toLowerCase();
   /* 품목 고르기 — 고르면 그 품목의 생산(과 그 생산이 쓴 배치)만 (Lee 2026-10-30) */
@@ -29986,46 +30158,57 @@ function renderTrace(){
   if (!logs.length && !ords.length && !mms.length && !lotHits.length && gHits.length) { $("trOut").innerHTML = gHtml; return; }
   if (!logs.length && !ords.length && !mms.length && !lotHits.length) { TR_SHOWN = []; $("trOut").innerHTML = `<div class="wempty">검색된 기록이 없습니다</div>`; return; }
 
-  $("trOut").innerHTML = lotHtml + gHtml + mms.slice(0,6).map(batchCard).join("") + logs.map(l=>{
-    const p = prodById(l.product_id);
-    const o = DB.orders.find(x=>x.log_id===l.id);
-    const cs = CONSL().filter(c=>c.log_id===l.id);          /* C-4 살아 있는 것만 */
-    const fixed = DB.consumptions.filter(c=>c.log_id===l.id && !consLive(c));
-    const ng = PQCL().filter(x=>x.product_id===l.product_id && x.date===l.work_date);
-    const step = (on,t,sub) => `<div class="tstep ${on?"on":""}"><div class="dot"></div>
-      <div><b>${t}</b>${sub?`<br><span>${sub}</span>`:""}</div></div>`;
-    return `<div class="panel" style="margin-bottom:14px">
-      <div class="panel-h">${canPurge() && !l.void_of ? `<input type="checkbox" class="selbox" ${TR_SEL.has("log:"+l.id)?"checked":""} onclick="trToggle('log:${l.id}',this.checked)" title="선택 일괄 삭제" style="margin-right:8px">` : ""}${pName(l)} <span class="r hint">${l.serial}${canPurge() && !l.void_of ? ` <button class="btn" style="height:26px;color:var(--bad);margin-left:8px" onclick="purgeOne('log','${l.id}')" title="시스템 관리자 — 이 생산 1건을 기록과 함께 삭제합니다">이 기록 삭제</button>` : ""}</span></div>
-      <div class="trace">
-        ${(l.rework && !cs.length)
-          ? step(!!l.batch_codes, "원두 로스팅 (재작업 승계)",
-              l.batch_codes ? `${l.batch_codes} — 최초 생산 시 사용한 배치가 그대로 승계됩니다`
-                            : "원 생산분을 선택하지 않아 배치가 승계되지 않았습니다")
-          : step(cs.length, "원두 로스팅", cs.map(c=>{
-          const b = DB.mms.find(m=>m.id===c.mms_id);
-          const full = c.batch_full || (b?batchFull(b):`${c.roast_date}-${String(c.batch||0).padStart(2,"0")}`);
-          const sh = b ? batchShort(b) : String(full).slice(-5).replace("-","").slice(-4);
-          return `${c.bean} · 로스팅 <b>${c.roast_date}</b> ${c.batch}번 · 전체번호 <b>${full}</b> · 현장 ${sh} · ${fmt(c.used_kg)}kg`;
-        }).join("<br>") || "기록 없음")}
-        ${l.rework ? step(true, `완제품 재작업 · ${l.rework_kind||""}`,
-            `${DB.rework_in.filter(x=>x.rework_id===(DB.rework.find(w=>w.log_id===l.id)||{}).id)
-               .map(x=>`${x.product_name} ${fmt(x.qty)}개${x.from_serial?` (${x.from_serial})`:""}`).join(" + ") || "투입 기록 없음"}`
-            + ` → ${pName(l)} ${fmt(l.qty_ea)}개`)
-          : step(true, "포장 생산", `${l.work_date} · ${l.machine||"설비 미기록"} · ${l.worker||"—"} · ${fmt(l.qty_ea)}EA · 투입 ${fmt(l.input_kg)}kg${l.carried_kg>0?` (+이전 잔량 ${fmt(l.carried_kg)}kg)`:""}` +
-              `<br>시작 <b>${dtFull(o?.first_started_at||o?.started_at)}</b> → 완료 <b>${dtFull(o?.done_at || l.created_at)}</b>` +
-              (l.leftover_to ? `<br>잔여 원두 ${fmt(l.leftover_kg)}kg → ${({next:"다음 생산에 합산",loss:"이 건의 로스",keep:"잔량 보관"})[l.leftover_to]||""} · 로스 ${l.loss_flag==="open"?"미확정":`${fmt(l.loss_kg)}kg (${l.loss_pct_actual}%) ${LOSS_FLAG_T[l.loss_flag]||""}`}${l.loss_reason?` · 사유: ${l.loss_reason}${l.loss_note?" — "+l.loss_note:""}`:""}` : ""))}
-        ${step(!!l.lot, "LOT · 일련번호", `LOT ${l.lot||"—"} / 일련번호 ${l.serial}${(()=>{ const M = bagMatOf(prodById(l.product_id)); const led = M && l.lot ? lotLedger(M).find(x=>x.lot===l.lot) : null; return led ? ` · LOT 입고 ${dtFull(led.at)} ${led.by||""}` : ""; })()}`)}
-        ${(()=>{ const rj = o ? DB.order_events.filter(e=>e.order_id===o.id && ["qc_reject","qc_resubmit"].includes(e.event)).sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0)) : [];
-           return rj.length ? step(true, `검수 반려 · 조치 (${rj.filter(e=>e.event==="qc_reject").length}회)`, rj.map(e=>`${e.event==="qc_reject"?"⛔ 반려":"🔁 조치 완료 → 재검수"} <b>${dtFull(e.at)}</b> ${e.user_name||""}${e.note?` — ${e.note}`:""}`).join("<br>")) : ""; })()}
-        ${step(!!(o?.qc_by||l.checked_by), "검수 완료", (o?.qc_by||l.checked_by) ? `${o?.qc_by||l.checked_by} · <b>${dtFull(o?.qc_at||l.checked_at)}</b>` : "미검수")}
-        ${step(ng.length, "부적합", ng.length ? ng.map(x=>`${x.type} ${fmt(x.qty)}EA`).join("<br>") : "없음")}
-        ${step(o?.status==="출고완료", "출고", o?.status==="출고완료" ? `${o.channel} · <b>${dtFull(o.ship_at)}</b> · ${o.ship_by}` : (o?`${o.channel} · ${o.status}`:"출고 기록 없음"))}
-        ${(()=>{ const evs = o ? DB.order_events.filter(e=>e.order_id===o.id).sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0) || String(a.at).localeCompare(String(b.at))) : [];
-           const T = { create:"작업지시 생성", start:"작업 시작", finish:"생산 완료", stop:"작업 중단", pause:"일시정지", resume:"재개", join:"참여", leave:"참여 종료", qc_close:"반려 종료(폐기·원두환원)", ship_reject_split:"출고 반려(일부 분할)", edit_serial:"일련번호 수정", qc_reject:"검수 반려", qc_resubmit:"조치 완료 → 재검수", qc_pass:"검수 완료", ship:"출고 완료", unship:"출고 취소", edit:"수정", cancel:"취소" };
-           return evs.length ? step(true, `작업 이력 (${evs.length}건 · 일시)`, evs.map(e=>`<b>${dtFull(e.at)}</b> ${T[e.event]||e.event} ${e.from_status&&e.to_status?`(${e.from_status} → ${e.to_status})`:""} · ${e.user_name||"—"}${e.note?` — ${e.note}`:""}`).join("<br>")) : ""; })()}
+  $("trOut").innerHTML = lotHtml + gHtml + mms.slice(0,6).map(batchCard).join("") + traceLogList(logs);
+}
+/* ★ 2026-12-14 생산 기록은 목록 한 줄씩 — 줄을 누르면 ① ~ ⑤ 표가 새 창으로 뜬다 (Lee "창이 뜨게 해주면 좋을거 같아") */
+function traceLogList(logs){ if (!logs.length) return ""; const adm = canPurge();
+  const st = o => !o ? `<span class="tag">작업지시 없음</span>` : o.status === "출고완료" ? `<span class="tag ok">확인 완료</span>` : o.status === "검수완료" ? `<span class="tag warn">출고 확인 대기</span>` : o.status === "생산완료" ? `<span class="tag warn">검수 대기</span>` : `<span class="tag">${xh(o.status)}</span>`;
+  return `<div class="panel" id="trLogs" style="margin-bottom:14px"><div class="panel-h">생산 기록 ${logs.length}건 <span class="r hint">줄을 누르면 사용한 원두 · 포장 생산 · 검수 · 출고 내역을 새 창으로 표시합니다</span></div>
+    <div class="panel-b" style="overflow-x:auto"><table id="trLogTbl" style="width:100%"><thead><tr>${adm ? "<th></th>" : ""}<th>생산일</th><th class="l">품목</th><th>일련번호</th><th>생산 수량</th><th>사용 원두</th><th class="l">작업자</th><th>생산 완료</th><th class="l">검수</th><th>상태</th></tr></thead><tbody>${logs.map(l=>{ const o = DB.orders.find(x=>x.log_id===l.id), kg = CONSL().filter(c=>c.log_id===l.id).reduce((t, c)=>t + (Number(c.used_kg) || 0), 0), qcBy = o?.qc_by || l.checked_by;
+      return `<tr class="trLogRow" data-log="${l.id}" style="cursor:pointer" onclick="traceLogDlg('${l.id}')" title="누르면 이 생산의 상세 내역을 새 창으로 표시합니다">${adm ? `<td class="c" onclick="event.stopPropagation()">${!l.void_of ? `<input type="checkbox" class="selbox" ${TR_SEL.has("log:"+l.id)?"checked":""} onclick="trToggle('log:${l.id}',this.checked)" title="선택 일괄 삭제">` : ""}</td>` : ""}<td class="c">${xh(l.work_date || "—")}</td><td class="l"><b style="text-decoration:underline dotted;text-underline-offset:3px">${pName(l)}</b></td><td class="c"><b>${xh(l.serial || "—")}</b></td><td><b>${fmt(l.qty_ea)}EA</b></td><td>${kg ? `${fmt(kg)}kg` : "—"}</td><td class="l">${xh(l.worker || "—")}</td><td class="c">${o?.done_at || l.created_at ? dtFull(o?.done_at || l.created_at) : "—"}</td><td class="l">${qcBy ? `${xh(qcBy)} ${dtFull(o?.qc_at || l.checked_at)}` : "전"}</td><td class="c">${st(o)}</td></tr>`; }).join("")}</tbody></table></div></div>`; }
+function traceLogDlg(logId){ const l = DB.logs.find(x=>x.id===logId); if (!l) return; let ov = $("trLogDlg"); if (ov) ov.remove(); ov = document.createElement("div"); ov.id = "trLogDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:12px";
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(980px,100%);max-height:92vh;overflow:auto;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="display:flex;align-items:center;gap:10px;margin:0 4px 10px"><div style="font-size:18px;font-weight:800">생산 기록 상세</div><span style="flex:1"></span><button class="btn primary" id="trLogX">닫기</button></div>${traceLogCard(l, true)}</div>`;
+  document.body.appendChild(ov); const d = ov.querySelector("details"); if (d) d.open = true; ov.querySelector("#trLogX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }
+/* ★ 2026-12-14 이력추적의 생산 1건 — 요약 한 줄 + 번호를 붙인 표로 (Lee "언제 어떻게 사용되었는지 이력 추적에 이런식으로 나오면 좋을 거 같은데 · 지금 현 이력추적은 조금 보기 어렵다")
+   전: 세로 단계 목록에 글이 줄줄이 이어져 시각 · 담당자 · 수량을 찾기 어려웠다
+   이제: ① 사용한 원두 ② 포장 생산 ③ 검수 ④ 출고 ⑤ 작업 이력 — 각 표에 시각 · 담당자 · 수량이 칸으로 나뉜다 (내용은 전과 같다) */
+function traceLogCard(l, inDlg){
+  const p = prodById(l.product_id), o = DB.orders.find(x=>x.log_id===l.id), cs = CONSL().filter(c=>c.log_id===l.id), ng = PQCL().filter(x=>x.product_id===l.product_id && x.date===l.work_date);
+  const T = (heads, body, empty, k) => `<div class="panel-b" style="margin:6px 0 14px;overflow-x:auto"><table data-tr="${k}" style="width:100%"><thead><tr>${heads.map(h=>`<th${h[1] ? ` class="${h[1]}"` : ""}>${h[0]}</th>`).join("")}</tr></thead><tbody>${body.length ? body.join("") : `<tr><td colspan="${heads.length}" class="c hint">${empty}</td></tr>`}</tbody></table></div>`;
+  const dt = v => v ? dtFull(v) : "—", who = v => xh(v || "—"), H = t => `<b style="display:block;margin-top:2px">${t}</b>`;
+  /* ① 사용한 원두 */
+  const s1 = (l.rework && !cs.length)
+    ? T([["구분", "l"], ["내용", "l"]], [`<tr><td class="l">재작업 승계</td><td class="l" style="white-space:normal">${l.batch_codes ? `${xh(l.batch_codes)} — 최초 생산 시 사용한 배치가 그대로 승계됩니다` : "원 생산분을 선택하지 않아 배치가 승계되지 않았습니다"}</td></tr>`], "", "bean")
+    : T([["원두", "l"], ["배치 (전체번호)", "l"], ["현장번호"], ["로스팅일"], ["사용"], ["원두 입고", "l"]], cs.map(c=>{ const b = DB.mms.find(m=>m.id===c.mms_id), full = c.batch_full || (b ? batchFull(b) : `${c.roast_date}-${String(c.batch||0).padStart(2,"0")}`), sh = b ? batchShort(b) : String(full).slice(-5).replace("-","").slice(-4), rl = b ? DB.roast_lines.find(x=>x.mms_id===b.id && (x.received_at || x.received_by)) : null;
+        return `<tr><td class="l">${xh(c.bean || "")}</td><td class="l"><b>${xh(full)}</b></td><td class="c">${xh(sh)}</td><td class="c">${xh(c.roast_date || "—")}</td><td><b>${fmt(c.used_kg)}kg</b></td><td class="l">${rl ? `${dt(rl.received_at)} ${who(rl.received_by)}` : (b && b.in_date ? xh(b.in_date) : "—")}</td></tr>`; }), "사용한 원두 기록이 없습니다", "bean");
+  /* ② 포장 생산 */
+  const led = (()=>{ const M = bagMatOf(p); return M && l.lot ? lotLedger(M).find(x=>x.lot===l.lot) : null; })();
+  const rwIn = l.rework ? (DB.rework_in.filter(x=>x.rework_id===(DB.rework.find(w=>w.log_id===l.id)||{}).id).map(x=>`${x.product_name} ${fmt(x.qty)}개${x.from_serial?` (${x.from_serial})`:""}`).join(" + ") || "투입 기록 없음") : "";
+  const s2 = T([["생산일"], ["설비", "l"], ["작업자", "l"], ["시작"], ["완료"], ["생산 수량"], ["투입"], ["봉투 LOT", "l"]], [`<tr><td class="c">${xh(l.work_date || "—")}</td><td class="l">${xh(l.machine || "설비 미기록")}</td><td class="l">${who(l.worker)}</td><td class="c">${dt(o?.first_started_at || o?.started_at)}</td><td class="c"><b>${dt(o?.done_at || l.created_at)}</b></td><td><b>${fmt(l.qty_ea)}EA</b></td><td>${fmt(l.input_kg)}kg${l.carried_kg > 0 ? `<br><span class="aggMut">+이전 잔량 ${fmt(l.carried_kg)}kg</span>` : ""}</td><td class="l">${xh(l.lot || "—")}${led ? `<br><span class="aggMut">LOT 입고 ${dt(led.at)} ${xh(led.by || "")}</span>` : ""}</td></tr>`,
+      ...(l.rework ? [`<tr><td class="l" colspan="8" style="white-space:normal"><span class="tag">완제품 재작업 · ${xh(l.rework_kind || "")}</span> ${xh(rwIn)} → ${xh(pName(l))} ${fmt(l.qty_ea)}개</td></tr>`] : []),
+      ...(l.leftover_to ? [`<tr><td class="l" colspan="8" style="white-space:normal">잔여 원두 <b>${fmt(l.leftover_kg)}kg</b> → ${({next:"다음 생산에 합산",loss:"이 건의 로스",keep:"잔량 보관"})[l.leftover_to]||""} · 로스 ${l.loss_flag==="open"?"미확정":`${fmt(l.loss_kg)}kg (${l.loss_pct_actual}%) ${LOSS_FLAG_T[l.loss_flag]||""}`}${l.loss_reason?` · 사유: ${xh(l.loss_reason)}${l.loss_note?" — "+xh(l.loss_note):""}`:""}</td></tr>`] : [])], "", "pack");
+  /* ③ 검수 */
+  const rj = o ? DB.order_events.filter(e=>e.order_id===o.id && ["qc_reject","qc_resubmit"].includes(e.event)).sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0)) : [], qcBy = o?.qc_by || l.checked_by, qcAt = o?.qc_at || l.checked_at;
+  const s3 = T([["시각"], ["구분"], ["담당", "l"], ["내용", "l"]], [...rj.map(e=>`<tr><td class="c">${dt(e.at)}</td><td class="c"><span class="tag ${e.event==="qc_reject"?"bad":"warn"}">${e.event==="qc_reject"?"반려":"조치 완료 → 재검수"}</span></td><td class="l">${who(e.user_name)}</td><td class="l" style="white-space:normal">${xh(e.note || "")}</td></tr>`),
+      ...(qcBy ? [`<tr><td class="c"><b>${dt(qcAt)}</b></td><td class="c"><span class="tag ok">검수 완료</span></td><td class="l">${who(qcBy)}</td><td class="l"></td></tr>`] : []),
+      ...ng.map(x=>`<tr><td class="c">${xh(x.date || "—")}</td><td class="c"><span class="tag bad">부적합</span></td><td class="l">${who(x.user || x.by)}</td><td class="l">${xh(x.type || "")} ${fmt(x.qty)}EA</td></tr>`)], "검수 전입니다", "qc");
+  /* ④ 출고 — 확인 완료(출고장 입고)와 출고 확정(출고장 재고에서 뺀 기록) */
+  const parts = o && ["검수완료","출고완료"].includes(o.status) ? shipParts(o) : [], lotIds = o ? YARD_LOTS.filter(y=>y.order_id===o.id).map(y=>y.id) : [], outs = YARD_OUTS.filter(x=>lotIds.includes(x.lot_id) && !x.cancelled_at).sort((a,b)=>String(a.at||"").localeCompare(String(b.at||"")));
+  const s4 = T([["구분"], ["출고처", "l"], ["수량"], ["시각"], ["담당", "l"]], [...parts.map(pt=>{ const at = pt.shipped_at || (o.status==="출고완료" ? o.ship_at : ""), by = pt.shipped_by || (o.status==="출고완료" ? o.ship_by : "");
+        return `<tr><td class="c"><span class="tag ${at ? "ok" : "warn"}">${at ? "확인 완료" : "확인 대기"}</span></td><td class="l">${xh(chName(pt.ch))}${pt.note ? ` <span class="aggMut">${xh(pt.note)}</span>` : ""}</td><td><b>${fmt(pt.qty)}</b></td><td class="c">${at ? `<b>${dt(at)}</b>` : "—"}</td><td class="l">${who(by)}</td></tr>`; }),
+      ...outs.map(x=>`<tr><td class="c"><span class="tag ok">${x.kind === "dispatch" ? "출고 확정" : "출고장 처리"}</span></td><td class="l">${x.kind === "dispatch" ? `${xh(x.out_date || "")} 출고분` : xh(x.note || x.kind || "")}</td><td><b>${fmt(x.qty)}</b></td><td class="c"><b>${dt(x.at)}</b></td><td class="l">${who(x.by_name)}</td></tr>`)], o ? `${xh(o.channel || "")} · ${xh(o.status)} — 아직 검수가 끝나지 않았습니다` : "출고 기록이 없습니다", "ship");
+  /* ⑤ 작업 이력 */
+  const evs = o ? DB.order_events.filter(e=>e.order_id===o.id).sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0) || String(a.at).localeCompare(String(b.at))) : [];
+  const ET = { create:"작업지시 생성", start:"작업 시작", finish:"생산 완료", stop:"작업 중단", pause:"일시정지", resume:"재개", join:"참여", leave:"참여 종료", qc_close:"반려 종료(폐기·원두환원)", ship_reject_split:"출고 반려(일부 분할)", edit_serial:"일련번호 수정", qc_reject:"검수 반려", qc_resubmit:"조치 완료 → 재검수", qc_pass:"검수 완료", ship:"출고 완료", unship:"출고 취소", edit:"수정", cancel:"취소" };
+  const s5 = evs.length ? `<details style="margin:2px 0 6px"><summary style="cursor:pointer;font-weight:800">⑤ 작업 이력 — ${evs.length}건 (눌러서 펼치기)</summary>${T([["시각"], ["내용", "l"], ["상태 변화", "l"], ["담당", "l"], ["비고", "l"]], evs.map(e=>`<tr><td class="c">${dt(e.at)}</td><td class="l"><b>${xh(ET[e.event] || e.event)}</b></td><td class="l">${e.from_status && e.to_status ? `${xh(e.from_status)} → ${xh(e.to_status)}` : ""}</td><td class="l">${who(e.user_name)}</td><td class="l" style="white-space:normal">${xh(e.note || "")}</td></tr>`), "", "ev")}</details>` : "";
+  const stTag = !o ? `<span class="tag">작업지시 없음</span>` : o.status === "출고완료" ? `<span class="tag ok">확인 완료</span>` : o.status === "검수완료" ? `<span class="tag warn">출고 확인 대기</span>` : o.status === "생산완료" ? `<span class="tag warn">검수 대기</span>` : `<span class="tag">${xh(o.status)}</span>`;
+  return `<div class="panel trLog" data-log="${l.id}" style="margin-bottom:${inDlg ? 0 : 14}px">
+      <div class="panel-h">${pName(l)} <span class="r hint">일련번호 ${xh(l.serial || "—")}${canPurge() && !l.void_of ? ` <button class="btn" style="height:26px;color:var(--bad);margin-left:8px" onclick="purgeOne('log','${l.id}')" title="시스템 관리자 — 이 생산 1건을 기록과 함께 삭제합니다">이 기록 삭제</button>` : ""}</span></div>
+      <div style="padding:10px 18px 12px">
+        <div data-tr="sum" style="margin:0 0 12px;line-height:1.9">생산일 <b>${xh(l.work_date || "—")}</b> · 생산 <b>${fmt(l.qty_ea)}EA</b> · 원두 <b>${fmt(cs.reduce((t, c)=>t + (Number(c.used_kg) || 0), 0))}kg</b> (${cs.length}배치) · 작업자 <b>${who(l.worker)}</b> · 검수 <b>${qcBy ? who(qcBy) : "전"}</b> ${stTag}</div>
+        ${H("① 사용한 원두")}${s1}${H("② 포장 생산")}${s2}${H("③ 검수")}${s3}${H("④ 출고")}${s4}${s5}
       </div>
     </div>`;
-  }).join("");
 }
 
 /* ══════════════════════════════════════════════════════════════
