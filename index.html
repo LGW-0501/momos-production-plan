@@ -9085,6 +9085,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-17","엑셀 붙여넣기 — 글상자 팝업을 표(일괄 입력 창)로 변경","로스팅 / MMS › 입고 확인의 [엑셀 붙여넣기]와 재고 실사의 [엑셀 붙여넣기]를 MMS 배치 일괄 입력과 같은 표 방식으로 변경했습니다. 붙여넣으면 줄마다 칸에 들어가고, 줄별 상태를 확인 · 수정한 뒤 [저장]합니다."],
   ["2026-12-17","생산계획 엑셀 붙여넣기 — 등록한 품목이 잡히지 않던 문제","같은 MMS 코드를 쓰는 원두가 둘 이상일 때(예: 일반 · 정기) 한쪽 원두만 보고 「품목이 없음」 으로 표시되던 것을 고쳤습니다. 붙여넣은 이름과 가장 가까운 원두부터 찾고, 그 원두에 품목이 없으면 같은 코드의 다른 원두에서도 찾습니다. 그래도 없으면 등록된 품목이 왜 잡히지 않는지(규격 · 원두 연결 · 사용 중지 등)를 함께 표시합니다."],
   ["2026-12-17","로스팅 입고 확인 — 엑셀 붙여넣기","로스팅 / MMS › 입고 확인에 [엑셀 붙여넣기]를 추가했습니다. 로스팅팀 표를 복사해 붙여넣으면 입고 예정 배치가 한 번에 만들어집니다(한 줄 = 한 배치 · 원두 이름 또는 MMS 코드 · kg 필수 · 로스팅일 · 입고일 · 로스터기 · 배치번호 · 배치 수는 있으면 반영). 저장 전에 인식 결과를 먼저 보여 주며, 실제 입고는 지금처럼 확인 후 [입고]를 누릅니다."],
   ["2026-12-16","품질관리 통계 기준 · 정상품 복귀 승인 담당자 지정","① 품질관리 통계를 「X-ray 검출 현황」 과 「이물 확정 통계」 로 구분했습니다. 이물 확정 건수와 발생률에는 「이물 확인」 으로 판정된 건만 들어가며, 판정 전 · 판정 보류 · 오검출은 넣지 않습니다. 발생률 카드에 계산 기준(이물 확정 수량 ÷ 이달 생산 수량)을 함께 표시합니다. ② 「건」(기록 수)과 「개」(수량)를 구분하여 표시합니다(예: X-ray 검출 5건 · 10개, 이물 확인 1건 · 2개). 정상품 복귀 · 폐기 완료 · 현재 분리 보관 수량을 따로 표시합니다. ④ 생산 목록에 없는 품목도 실물 봉투의 일련번호로 품질 건을 등록할 수 있습니다(검수 · 품질관리 화면의 [일련번호로 등록]). 품질관리에 「생산 기록 미연결」 로 표시되고 판정 · 조치를 기록할 수 있으며, 생산실적이 올라오면 [생산 기록 연결]에서 수량을 차감하며 연결하거나 기록만 연결합니다(서버 118). ⑤ X-ray 검출 현황의 「폐기 완료」 를 「폐기 조치 등록」 으로 변경했고, 현재 분리 보관 수량은 폐기 조치 등록만으로는 줄지 않습니다. ⑥ 같은 생산분에 재포장이 이미 등록되어 있으면 시각 · 등록자 · 수량을 표시하고 다시 확인합니다. ⑦ [생산 기록 연결] 창에서 품목 · 제조일 · 일련번호를 대조하고, 이미 차감한 분리 건과 다른 사유로 정정된 수량을 구분하여 표시합니다. ⑨ [기록만 연결]할 때 그 수량을 실제로 차감한 최초 기록(분리 기록 또는 인수 수량 정정)을 선택하며, 오검출로 판정되면 [최초 차감 기록에서 복귀 승인]으로 바로 이동합니다(서버 118 다시 실행). ⑩ 재고 현황 — 화면 전체 스크롤 하나로 통일하고, [출고장 보유 재고]는 채널 선택 없이 품목별 보유 수량을 바로 표시합니다. ⑪ 연결한 건과 최초 차감 기록의 판정이 다르면 양쪽 줄과 X-ray 검출 현황 아래에 어느 기록에 판정이 필요한지 표시합니다(집계 기준 = 최초 차감 기록의 판정). ⑫ 품질관리 목록 간소화 — 실제 분리 건당 한 줄(품목 · 일련번호 · 수량 · 내용 · 상태 · 처리), 확인이 필요한 줄에 [이물 여부 확인] 버튼, 연결 이력 · 최초 차감 기록 · 집계 기준은 [상세]. ⑬ [이물 확인]일 때 이물 종류(돌 · 나무 · 플라스틱 · 금속 · 유리 · 고무·실리콘 · 종이 · 기타 · 종류 미확인)와 상세를 입력하며 목록에 「이물 확인 · 플라스틱(케이블타이 조각)」 으로 표시합니다. ⑭ 이물 여부 확인과 조치 기록을 나눴습니다 — [이물 여부 확인]은 결과와 이물 종류만 먼저 저장하고(서버 118 다시 실행), 다음 할 일로 [조치 등록]이 표시됩니다. ⑮ 기록만 연결할 때 최초 차감 기록에 결과가 없으면 연결한 건의 결과를 옮기며, [상세]에 입력자와 출처를 표시합니다. ⑯ 한 줄로 합쳐진 분리 건에서 연결한 품질 건에 이미 조치가 기록되어 있으면 목록에 「연결 건 조치 기록」 으로 표시하고, [상세]에 조치 내용과 기록 위치를, [조치 등록]에서는 [기록된 조치 가져오기]를 먼저 보여 줍니다. ⑰ 정상품 복귀 뒤 이물 확인으로 바뀐 수량은 출고 보류로 표시하고 출고를 막으며, 승인 담당자가 [복귀 취소 · 재분리]로 수량 · 사유를 입력하면 정상품 재고에서 빼고 다시 분리 상태로 기록합니다(서버 118 다시 실행 · 이미 출고한 건은 자동 정정 없이 확인 필요). ⑱ 「폐기 조치 등록」 통계는 연결한 품질 건의 폐기 조치도 같은 분리 건으로 한 번만 집계합니다. ⑲ 출고 보류는 이물 여부를 다른 결과로 바꿔도 풀리지 않으며, 재분리로 0이 되거나 승인 담당자가 사유를 남겨 [출고 보류 해제]할 때만 풀립니다(서버 118 다시 실행). 출고 카드 문구를 「출고 보류 N개 · 재분리 후 N개 출고 가능」 으로 변경했습니다. ⑳ [출고 보류 해제]는 이물 여부가 오검출일 때만 가능하며(이물 확인 · 판정 보류에서는 보류 유지 · 재분리 가능), 이미 출고한 건은 [출고 건 확인 완료]로 확인 내용을 남깁니다(서버 118 다시 실행). ⑧ X-ray 검출 현황의 「현재 분리 보관」 을 「분리 수량 중 미복귀 수량」 으로 변경했습니다(실물 보관 수량과 다를 수 있음). ③ 정상품 재고 복귀는 기준정보 › 계정 관리에서 「정상품 복귀 승인」 으로 지정된 계정만 승인할 수 있습니다(시스템 관리자가 지정 · 서버 118). 지정되지 않은 계정이 조치를 등록하면 승인 대기로 남습니다."],
@@ -17730,40 +17731,8 @@ function inPasteParse(text){
     else if (seen.has(k)) x.dup = "표 안에서 번호가 겹침"; seen.add(k); });
   return { rows, bad, header:hi >= 0 };
 }
-async function inPaste(){
-  if (!(await requireUser({ ask:"입고 예정 배치 붙여넣기" }))) return;
-  const t = await ask("로스팅팀 표(엑셀)를 복사하여 붙여넣으십시오 — 한 줄이 한 배치입니다.\n\n· 필요한 열: 원두(이름 또는 MMS 코드) · kg\n· 있으면 반영하는 열: 로스팅일 · 입고일 · 로스터기 · 배치번호(1~99 또는 현장번호 네 자리) · 배치 수\n· 제목 줄이 있으면 열 순서와 상관없이 알아봅니다. 로스팅일이 없으면 오늘 일자로 넣습니다.\n\n붙여넣으면 입고 예정 배치만 만들어집니다 — 저장 전에 인식 결과를 먼저 보여 주고, 실제 입고는 표에서 확인한 뒤 [입고]를 누릅니다.", { prompt:true, multi:true, value:"", title:"입고 예정 배치 — 엑셀 붙여넣기" });
-  if (!t || !String(t).trim()) return;
-  const P = inPasteParse(t), ok = P.rows.filter(x=>!x.dup), dup = P.rows.filter(x=>x.dup);
-  if (!ok.length) return ask(`만들 수 있는 배치가 없습니다.\n\n${dup.length ? `겹쳐서 제외 ${dup.length}줄\n${dup.slice(0, 8).map(x=>`· ${x.bean} ${x.date.slice(5)} ${x.no}번 — ${x.dup}`).join("\n")}\n\n` : ""}${P.bad.length ? `알아보지 못한 줄 ${P.bad.length}줄\n${P.bad.slice(0, 8).map(x=>`· ${x.raw.slice(0, 60)} — ${x.why}`).join("\n")}` : "원두(이름 또는 MMS 코드)와 kg 가 있는 줄이 필요합니다."}`, { title:"엑셀 붙여넣기", yes:"확인", only:true });
-  /* 묶음 = 원두 · 로스팅일 · 로스터기 → 로스팅 계획 한 건 */
-  const groups = []; ok.forEach(x=>{ const k = `${x.bean}|${x.date}|${x.roaster || ""}`; let g = groups.find(v=>v.k === k); if (!g) groups.push(g = { k, bean:x.bean, date:x.date, roaster:x.roaster, rows:[] }); g.rows.push(x); });
-  groups.sort((a, b)=>a.date.localeCompare(b.date) || beanCmp(a.bean, b.bean));
-  const kgSum = rs => Math.round(rs.reduce((s, x)=>s + x.kg, 0) * 100) / 100, near = ok.filter(x=>x.near), noDate = ok.some(x=>x.noDate);
-  const msg = `입고 예정 배치 ${ok.length}개 · ${fmt(kgSum(ok))}kg 를 만듭니다 (원두 ${new Set(ok.map(x=>x.bean)).size}종).\n\n`
-    + groups.slice(0, 30).map(g=>`· ${g.date.slice(5).replace("-", "/")} ${g.bean}${g.roaster ? ` (${g.roaster})` : ""} — ${g.rows.length}배치 ${fmt(kgSum(g.rows))}kg${g.rows.some(x=>x.no != null) ? ` · 번호 ${g.rows.map(x=>x.no ?? "자동").join(", ")}` : ""}`).join("\n") + (groups.length > 30 ? `\n… 외 ${groups.length - 30}건` : "")
-    + (noDate ? `\n\n※ 로스팅일이 없는 줄은 오늘(${today()}) 일자로 넣습니다 — 표에서 바꿀 수 있습니다.` : "")
-    + (near.length ? `\n\n※ 이름이 정확히 같지 않아 비슷한 원두로 맞춘 줄 ${near.length}개 — 확인하십시오\n${[...new Set(near.map(x=>`· ${x.raw.slice(0, 40)} → ${x.bean}`))].slice(0, 6).join("\n")}` : "")
-    + (dup.length ? `\n\n제외 — 번호가 겹치는 ${dup.length}줄\n${dup.slice(0, 6).map(x=>`· ${x.bean} ${x.date.slice(5)} ${x.no}번 — ${x.dup}`).join("\n")}` : "")
-    + (P.bad.length ? `\n\n제외 — 알아보지 못한 ${P.bad.length}줄\n${P.bad.slice(0, 6).map(x=>`· ${x.raw.slice(0, 50)} — ${x.why}`).join("\n")}` : "")
-    + `\n\n아직 입고되지 않습니다 — 표에서 번호 · 일자 · kg 를 확인한 뒤 [입고]를 누르십시오.`;
-  if (!(await ask(msg, { title:"엑셀 붙여넣기 — 인식 결과 확인", yes:`입고 예정 배치 ${ok.length}개 만들기` }))) return;
-  const busy = setBusy(`입고 예정 배치를 만드는 중… (${groups.length}건)`); let made = 0; const fail = [];
-  try { for (const g of groups) {
-      const res = await mesUpsertRoast({ id:null, patch:{ plan_date:g.date, bean:g.bean, plan_kg:kgSum(g.rows), batches:g.rows.length, ...(g.roaster ? { roaster:g.roaster } : {}) }, idem:`rp-paste-${uid()}` });
-      if (!res || res.ok === false || !res.plan_id) { fail.push(`${g.bean} ${g.date.slice(5)}${res?.message ? ` (${res.message})` : ""}`); continue; }
-      if (sb) { try { await pullWhere("roasting", "id", res.plan_id); await pullWhere("roast_lines", "plan_id", res.plan_id); } catch(e){ errQuiet(e); } }
-      const ls = DB.roast_lines.filter(l=>l.plan_id === res.plan_id && !l.done).sort((a, b)=>Number(a.seq) - Number(b.seq));
-      for (let i = 0; i < g.rows.length; i++) { const x = g.rows[i], l = ls[i]; if (!l) { fail.push(`${g.bean} ${g.date.slice(5)} — 배치 줄이 ${ls.length}개만 만들어짐`); break; }
-        const patch = {}; if (Math.abs(Number(l.kg || 0) - x.kg) > 0.001) patch.kg = x.kg; if (x.no != null && Number(l.batch_no) !== x.no) patch.batch_no = x.no; if (x.ind && x.ind !== l.in_date) l.in_date = x.ind;
-        if (Object.keys(patch).length) { const r2 = await mesEditRoastLine({ line_id:l.id, patch, idem:`rl-paste-${l.id}-${uid()}` }); if (!r2 || r2.ok === false) { fail.push(`${g.bean} ${g.date.slice(5)} ${i + 1}번째 줄${r2?.message ? ` (${r2.message})` : ""}`); continue; } Object.assign(l, patch); }
-        made++; } } }
-  finally { busy(); }
-  IN_BEAN = ""; IN_OPEN = new Set(groups.map(g=>g.bean)); renderRoast(); renderIn();
-  if (fail.length) await ask(`입고 예정 배치 ${made}개를 만들었습니다.\n\n저장하지 못한 ${fail.length}건 — 표에서 확인하십시오\n${fail.slice(0, 10).map(x=>`· ${x}`).join("\n")}`, { title:"엑셀 붙여넣기", yes:"확인", only:true });
-  else toast(`입고 예정 배치 ${made}개 · ${fmt(kgSum(ok))}kg 를 만들었습니다 — 번호 · 일자 · kg 를 확인한 뒤 [입고]를 누르십시오`);
-  logAudit("입고 예정 배치 붙여넣기", `${made}배치`, `${groups.length}건 · ${fmt(kgSum(ok))}kg${fail.length ? ` · 실패 ${fail.length}건` : ""}`);
-}
+/* ★ 2026-12-17 글상자 팝업 → 표(일괄 입력 창)로 (Lee "내가 원하는 게 2번 같은 엑셀 — 1번처럼 되어 있는 것은 다 변경") — 붙여넣으면 줄마다 칸에 들어가고, 줄별 상태를 보고 고친 뒤 [저장] */
+async function inPaste(){ openBulk("roastin"); }
 /* ★ 2026-11-03 받기 전 배치 줄의 배치번호 바꾸기 (Lee "배치번호 수정은 여기서 안 되네") */
 async function setLineNo(id, v){
   if (!(await requireUser())) return;
@@ -21479,7 +21448,7 @@ const sel = (t,id,k,v,list) => {
     opts.map(o=>`<option ${o===v?"selected":""}>${o}</option>`).join("") + `</select>`;
 };
 
-const TCAP = { roasting:"roast", mms:"stock", orders:"plan" };     // 표마다 필요한 권한 (나머지는 기준정보)
+const TCAP = { roasting:"roast", mms:"stock", orders:"plan", roastin:"roast" };     // 표마다 필요한 권한 (나머지는 기준정보)
 document.addEventListener("change", e=>{
   const el = e.target, { t, id, k } = el.dataset || {};
   if (!t || !id || !k) return;
@@ -32146,6 +32115,51 @@ const BULK_DEFS = {
         logAudit("이전 일련번호 지시 삭제", d, `${n} / ${old.length}건 (붙여넣기)`); if (n < old.length) toast(`이전 지시 ${old.length}건 중 ${n}건만 삭제되었습니다 — 나머지는 목록에서 확인하십시오`); }
       return vals.map((v, ri)=>{ if (out[ri]) return out[ri]; const S = st[ri];
         return S.fail.length ? { ok:false, message:`${S.done.length ? `${S.done.map(x=>`${specLabel(x.g)} ${x.qty}`).join(" · ")} 는 만들었고, ` : ""}실패: ${S.fail.join(" · ")} — 만든 지시는 목록에서 확인하십시오` } : { ok:true, same: !S.nNew && !S.nUpd, upd: !S.nNew && S.nUpd > 0 }; }); } },
+  /* ★ 2026-12-17 입고 예정 배치 — 엑셀 붙여넣기 (로스팅 / MMS › 입고 확인). 한 줄 = 한 배치 · 저장하면 입고 예정 배치만 만들어진다(입고는 표에서 확인 후) */
+  roastin: { title:"입고 예정 배치 — 엑셀 붙여넣기 (로스팅팀 입고 예정)", table:"", tab:"",
+    hint:"로스팅팀 표(엑셀)를 복사해 표에 그대로 붙여넣으면 항목에 맞춰 들어갑니다 — 한 줄이 한 배치 · 제목 줄이 있으면 열 순서와 상관없이 알아봅니다 · 원두(이름 또는 MMS 코드)와 kg 는 필수 · 로스팅일을 비우면 오늘 · \"배치번호\" 항목에 당일 순번(1~99)이나 현장번호(2801 = 28일 1번)를 넣으면 그 번호로, 비우면 자동 · 저장하면 입고 예정 배치만 만들어지고 실제 입고는 입고 확인 표에서 확인한 뒤 [입고]",
+    cols:[ { k:"bean", l:"원두", w:220, req:true, list:"beanDL" }, { k:"roast_date", l:"로스팅일", w:130, date:true }, { k:"batch", l:"배치번호 (또는 2801)", w:120 }, { k:"kg", l:"입고 kg", w:90, num:true, req:true }, { k:"roaster", l:"로스터기", w:90 }, { k:"in_date", l:"입고일", w:130, date:true } ],
+    validate(v, i, all){
+      if (!v.bean) return "원두 없음";
+      if (!DB.beans.some(b=>b.name === v.bean.trim())) { const hit = beanByCode(v.bean)?.name || (DB.beans.find(b=>beanNrm(b.name) === beanNrm(v.bean)) || {}).name || matchBean(v.bean) || matchBean(String(v.bean).replace(/^원두\s+/, "")) || nearBean(v.bean)?.bean;
+        if (hit) v.bean = hit; else return `원두 "${v.bean}" 가 원두 표에 없음`; }
+      { const raw = String(v.batch || "").replace(/[^\d]/g, "");
+        if (raw.length === 8) { v.roast_date = `20${raw.slice(0,2)}-${raw.slice(2,4)}-${raw.slice(4,6)}`; v.batch = String(Number(raw.slice(6))); }
+        else if (raw.length === 4) { const d = Number(raw.slice(0,2)); if (!v.roast_date) { const t = new Date(today()); let y = t.getFullYear(), mo = t.getMonth()+1; if (d > t.getDate()) { mo--; if (mo < 1) { mo = 12; y--; } } v.roast_date = `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`; } v.batch = String(Number(raw.slice(2))); }
+        else v.batch = raw ? String(Number(raw)) : ""; }
+      if (!v.roast_date) v.roast_date = today();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.roast_date)) return "로스팅일 형식 오류"; if (v.batch && !(Number(v.batch) >= 1 && Number(v.batch) <= 99)) return "배치번호는 1~99"; if (!(Number(v.kg) > 0)) return "kg 없음";
+      if (v.in_date && v.in_date < v.roast_date) return "입고일이 로스팅일보다 빠름";
+      if (v.roaster) { const k = String(v.roaster).replace(/\s+/g, "").toUpperCase(), ro = (DB.roasters || []).find(r=>String(r.name || "").replace(/\s+/g, "").toUpperCase() === k); if (!ro) return `로스터기 "${v.roaster}" 가 기준정보에 없음`; v.roaster = ro.name; }
+      if (v.batch) { const no = Number(v.batch);
+        if (DB.mms.some(m=>m.bean === v.bean && m.roast_date === v.roast_date && Number(m.batch) === no)) return `이미 입고된 배치 (${v.roast_date.slice(5)} ${no}번)`;
+        if (DB.roast_lines.some(l=>!l.done && l.bean === v.bean && l.roast_date === v.roast_date && Number(l.batch_no) === no)) return `입고 예정에 이미 있는 번호 (${no}번)`;
+        if (all.slice(0, i).some(x=>String(x.bean || "").trim() === v.bean && (x.roast_date || today()) === v.roast_date && Number(String(x.batch || "").replace(/[^\d]/g, "").slice(-2)) === no && String(x.batch || "").trim() !== "")) return `위 행과 번호가 겹침 (${no}번)`; }
+      return ""; },
+    plan(v){ return { kind:"new", note:`입고 예정 · ${String(v.roast_date || today()).slice(5).replace("-", "/")}${v.batch ? ` ${v.batch}번` : " 번호 자동"}` }; },
+    async saveAll(vals){ const out = vals.map(()=>null), groups = [];
+      vals.forEach((v, i)=>{ const k = `${v.bean}|${v.roast_date}|${v.roaster || ""}`; let g = groups.find(x=>x.k === k); if (!g) groups.push(g = { k, bean:v.bean, date:v.roast_date, roaster:v.roaster || "", rows:[] }); g.rows.push({ v, i }); });
+      for (const g of groups) { const sum = Math.round(g.rows.reduce((t, x)=>t + Number(x.v.kg), 0) * 100) / 100;
+        const res = await mesUpsertRoast({ id:null, patch:{ plan_date:g.date, bean:g.bean, plan_kg:sum, batches:g.rows.length, ...(g.roaster ? { roaster:g.roaster } : {}) }, idem:`rp-paste-${uid()}` });
+        if (!res || res.ok === false || !res.plan_id) { g.rows.forEach(x=>{ out[x.i] = { ok:false, message:res?.message || "로스팅 계획을 만들지 못함" }; }); continue; }
+        if (sb) { try { await pullWhere("roasting", "id", res.plan_id); await pullWhere("roast_lines", "plan_id", res.plan_id); } catch(e){ errQuiet(e); } }
+        const ls = DB.roast_lines.filter(l=>l.plan_id === res.plan_id && !l.done).sort((a, b)=>Number(a.seq) - Number(b.seq));
+        for (let n = 0; n < g.rows.length; n++) { const x = g.rows[n], l = ls[n]; if (!l) { out[x.i] = { ok:false, message:`배치 줄이 ${ls.length}개만 만들어짐 — 입고 확인 표에서 확인` }; continue; }
+          const kg = Math.round(Number(x.v.kg) * 100) / 100, patch = {}; if (Math.abs(Number(l.kg || 0) - kg) > 0.001) patch.kg = kg; if (x.v.batch && Number(l.batch_no) !== Number(x.v.batch)) patch.batch_no = Number(x.v.batch); if (x.v.in_date) l.in_date = x.v.in_date;
+          if (Object.keys(patch).length) { const r2 = await mesEditRoastLine({ line_id:l.id, patch, idem:`rl-paste-${l.id}-${uid()}` }); if (!r2 || r2.ok === false) { out[x.i] = { ok:false, message:`배치는 만들어졌으나 kg · 번호를 넣지 못함 — 입고 확인 표에서 수정${r2?.message ? ` (${r2.message})` : ""}` }; continue; } Object.assign(l, patch); }
+          out[x.i] = { ok:true }; } }
+      try { IN_BEAN = ""; IN_OPEN = new Set(groups.map(g=>g.bean)); } catch(e){}
+      return out; } },
+  /* ★ 2026-12-17 재고 실사 — 엑셀 붙여넣기(글상자 팝업)를 표로. 코드(또는 이름)와 수량 · CFE 완제품 · 부자재 혼합 가능 · 저장하면 실사 화면의 "실제" 칸에 들어간다(장부는 [차이 전체 반영] 때) */
+  cntpaste: { title:()=>`재고 실사 — 엑셀 붙여넣기 (실사일 ${cntDayOf()})`, table:"", tab:"",
+    hint:"엑셀에서 복사한 표를 그대로 붙여넣으면 항목에 맞춰 들어갑니다 — CFE 완제품 · 부자재 혼합 가능 · 코드 또는 이름과 수량은 필수(묶음 · 낱장을 적으면 장수로 환산) · CFE 완제품은 제조일자 · 일련번호를 적으면 제조일자별 수량으로 넣습니다 · 날짜가 가로로 놓인 재고표는 붙여넣으면 [재고표 붙여넣기] 창으로 넘어갑니다 · [저장]하면 실사 화면의 \"실제\" 항목에 입력되며 장부는 [차이 전체 반영]에서 바뀝니다",
+    cols:[ { k:"code", l:"코드", w:110 }, { k:"name", l:"이름", w:260 }, { k:"qty", l:"수량", w:80, num:true }, { k:"bund", l:"묶음", w:70, num:true }, { k:"loose", l:"낱장", w:70, num:true }, { k:"mfg", l:"제조일자", w:130, date:true }, { k:"sn", l:"일련번호", w:90 } ],
+    validate(v){ if (!v.code && !v.name) return "코드 또는 이름 없음"; if (v.qty === "" && v.bund === "" && v.loose === "") return "수량 없음";
+      CNT_IMPORT_HINT = ""; const m = cntMatchRow(v.code, v.name); if (!m) return "일치하는 품목 · 자재가 없음"; if (m.type !== "cfe" && (v.mfg || v.sn)) return "제조일자 · 일련번호는 CFE 완제품만"; return ""; },
+    plan(v){ CNT_IMPORT_HINT = ""; const m = cntMatchRow(v.code, v.name); return { kind:"new", note:m ? `${m.type === "cfe" ? "CFE" : "부자재"} · ${m.label}` : "" }; },
+    async saveAll(vals){ const num = x => x === "" || x == null ? null : Number(String(x).replace(/,/g, ""));
+      const rows = vals.map(v=>({ code:v.code, name:v.name, qty:num(v.qty), bund:num(v.bund), loose:num(v.loose), mfg:v.mfg || "", sn:v.sn || "", sheet:"" }));
+      const ok = await cntImportApply(rows, { noAsk:true }); return vals.map(()=>ok ? { ok:true } : { ok:false, message:"입력하지 못함" }); } },
   mms: { title:"MMS 배치 일괄 입력 (로스팅 입고)", table:"mms", tab:"mms",
     hint:"이전 원두 일괄 등록 — 엑셀 재고표(날짜 · 원두 · 순번 · kg)를 복사해 표에 그대로 붙여넣으면 항목에 맞춰 들어갑니다 (날짜 \"11월 19일\" · 공란 · 빈 행 가능) · 원두(\"쇼콜라\" 와 같이 줄여 입력 가능) · 로스팅일 · 당일 순번 · kg · 로스팅일 대신 \"당일 순번\" 항목에 현장번호(2801 = 28일 1번) 또는 전체번호(26102801)를 입력해도 됩니다 · 이미 있는 배치(같은 날짜 · 같은 번호)는 재고 kg 을 적은 값으로 변경합니다 (같으면 제외)",
     cols:[ { k:"bean", l:"원두", w:220, req:true, list:"beanDL" }, { k:"roast_date", l:"로스팅일", w:130, date:true }, { k:"batch", l:"당일 순번 (또는 2801)", w:120, req:true }, { k:"kg", l:"재고(kg)", w:90, num:true, req:true } ],
@@ -32324,7 +32338,7 @@ function openBulk(t){
   const def = BULK_DEFS[t]; if (!def) return;
   const need = TCAP[t] || "base";
   if (t === "cfestock") CFS_DAYS = null;
-  if (t === "cfecount" || t === "cfestock") { if (!(can("stock") || can("work") || can("qc") || isManager())) return deny("stock"); }
+  if (t === "cfecount" || t === "cfestock" || t === "cntpaste") { if (!(can("stock") || can("work") || can("qc") || isManager())) return deny("stock"); }
   else if (t === "workers" ? !isSystemAdmin() : !can(need)) return toast(t === "workers" ? "시스템 관리자만 작업자를 추가할 수 있습니다" : `권한이 없습니다 — ${need === "stock" ? "재고 담당만" : need === "roast" ? "로스팅 담당만" : need === "plan" ? "계획 담당만" : "기준정보 담당만"}`);
   bulkT = t; $("bkTitle").textContent = typeof def.title === "function" ? def.title() : def.title; $("bkHint").textContent = def.hint;
   if ($("bkFileBtn")) $("bkFileBtn").style.display = (t === "orders" || t === "cfecount" || t === "cfestock") ? "" : "none";
@@ -32356,7 +32370,7 @@ function bulkRows(){
 }
 async function bulkSave(){
   const def = BULK_DEFS[bulkT]; if (!def) return;
-  if (!(await requireUser(bulkT === "cfecount" || bulkT === "cfestock" ? { ask:"실사 입력", station:"ship" } : undefined))) return;
+  if (!(await requireUser(bulkT === "cfecount" || bulkT === "cfestock" || bulkT === "cntpaste" ? { ask:"실사 입력", station:"ship" } : bulkT === "roastin" ? { ask:"입고 예정 배치 붙여넣기" } : undefined))) return;
   const rows = bulkRows().filter(r=>r.filled);
   rows.forEach(r=>{ r.tr.className = ""; r.tr.querySelector(".why").textContent = ""; });
   if (!rows.length) return toast("입력된 행이 없습니다");
@@ -32467,6 +32481,14 @@ $("bkTbl").addEventListener("paste", e=>{
   const def = BULK_DEFS[bulkT]; if (!def) return;
   if (bulkT === "cfestock") { cfsFill(parseTSV(txt)); return; }                          // ★ 2026-12-02 재고현황 양식 그대로
   if (bulkT === "orders" || bulkT === "cfecount") { bulkOrdFill(parseTSV(txt)); return; }                     // ★ 2026-11-24 생산계획 양식 그대로 · 12-02 CFE 실사도 같은 양식
+  if (bulkT === "roastin" || bulkT === "cntpaste") {                                       // ★ 2026-12-17 제목 줄 · 열 순서를 알아보고 첫 빈 행부터 채운다
+    let fill = [];
+    if (bulkT === "roastin") { const P = inPasteParse(txt); fill = [ ...P.rows.map(x=>({ bean:x.bean, roast_date:x.noDate ? "" : x.date, batch:x.no != null ? String(x.no) : "", kg:String(x.kg), roaster:x.roaster || "", in_date:x.ind || "" })), ...P.bad.map(x=>{ const c = x.raw.split(" · "); return { bean:c[0] || "", kg:(c.find(t=>/^[\d,.]+(kg)?$/i.test(t)) || "").replace(/[^\d.]/g, "") }; }) ]; }
+    else { const R = cntParseGrid(parseTSV(txt)); if (R.some(r=>r.full)) { openBulk("cfestock"); cfsFill(parseTSV(txt)); return void toast("날짜가 가로로 놓인 재고표입니다 — [재고표 붙여넣기] 창으로 넘겼습니다"); }
+      fill = R.map(r=>({ code:r.code || "", name:r.name || "", qty:r.qty != null ? String(r.qty) : "", bund:r.bund != null ? String(r.bund) : "", loose:r.loose != null ? String(r.loose) : "", mfg:r.mfg || "", sn:r.sn || "" })); }
+    if (fill.length) { const tb0 = $("bkTbl").querySelector("tbody"); let r0 = [...tb0.rows].findIndex(r=>![...r.querySelectorAll("[data-bk]")].some(el=>String(el.value || "").trim())); if (r0 < 0) r0 = tb0.rows.length;
+      fill.forEach(f=>{ while (r0 >= tb0.rows.length) bulkAddRows(1); const row = tb0.rows[r0++]; Object.entries(f).forEach(([k, v])=>{ const el = row.querySelector(`[data-bk="${k}"]`); if (el) el.value = v; }); });
+      return void toast(`${fill.length}행을 붙여넣었습니다 — 확인 후 [저장]`); } }
   const cell = e.target.closest("td"), tr = cell?.closest("tr"); if (!tr) return;
   const colKeys = def.cols.map(c=>c.k);
   const startKey = e.target.dataset?.bk || colKeys[0]; let ci0 = Math.max(0, colKeys.indexOf(startKey));
@@ -32687,6 +32709,7 @@ async function cntTemplate(){
 async function cntImport(how){
   if (!(await requireUser())) return;
   let grids = [];
+  if (how === "paste") return openBulk("cntpaste");      /* ★ 2026-12-17 글상자 팝업 → 표(일괄 입력 창) */
   if (how === "paste") {
     const t = await ask("엑셀에서 표를 복사하여 붙여넣으십시오 (부자재·CFE 혼합 가능)\n코드 · 이름 · 수량 열이 있으면 그대로 적용하며, 묶음 · 낱장 열이 있으면 장수로 환산합니다.\nCFE 완제품은 [제조일자] 열이 있으면 제조일자별 수량으로 넣습니다 (같은 품목을 제조일자마다 한 행씩).\n재고표처럼 날짜가 가로로 놓인 표(품목코드 · 품목명 · 실재고 · 11월 24일 · 11월 25일 · … · 기타)도 그대로 붙여넣을 수 있습니다 — 배치번호는 없어도 됩니다.", { prompt:true, multi:true, value:"", title:"재고 실사 — 붙여넣기" });
     if (!t) return;
@@ -32702,6 +32725,10 @@ async function cntImport(how){
   }
   const rows = grids.filter(g=>!/^안내/.test(String(g.sheet||"").trim())).flatMap(g=>cntParseGrid(g).map(r=>({ ...r, sheet:g.sheet||"" })));
   if (!rows.length) return ask("인식 가능한 행이 없습니다 — 코드 또는 이름과 수량이 포함된 행이 필요합니다.", { title:"재고 실사", yes:"확인", only:true });
+  return cntImportApply(rows);
+}
+/* 읽어 낸 행을 실사 화면의 "실제" 칸에 넣는다 (엑셀 업로드 · 표 붙여넣기 공용) — opt.noAsk: 표에서 이미 확인했으므로 다시 묻지 않는다 */
+async function cntImportApply(rows, opt){ opt = opt || {};
   const hit = [], miss = [];
   const sum = {};                                    // 같은 품목이 여러 줄(시트)이면 더한다
   rows.forEach(r=>{
@@ -32726,8 +32753,8 @@ async function cntImport(how){
       const base = x.full ? {} : (D.cfe && D.cfe[x.id] != null && D.mfg && D.mfg[x.id]) ? D.mfg[x.id] : (YARD_OK === true ? yardMapOf(x.id) : {});
       x.kept = mfgKept(base, x.mfg); x.mfg = mfgMerge(base, x.mfg); x.q = Object.values(x.mfg).reduce((t,v)=>t+v, 0); }); }
   const nC = list.filter(x=>x.type==="cfe").length, nM = list.filter(x=>x.type==="mat").length;
-  if (!list.length) return ask(`일치하는 품목·자재를 찾지 못했습니다.\n\n${miss.slice(0,10).map(x=>"· "+x).join("\n")}`, { title:"재고 실사", yes:"확인", only:true });
-  if (!(await ask(`${rows.length}행을 인식했습니다 — CFE ${nC}개 · 부자재 ${nM}개를 "실제" 항목에 입력합니다 (장부는 아직 변경되지 않음):\n\n` +
+  if (!list.length) { if (!opt.noAsk) await ask(`일치하는 품목·자재를 찾지 못했습니다.\n\n${miss.slice(0,10).map(x=>"· "+x).join("\n")}`, { title:"재고 실사", yes:"확인", only:true }); return false; }
+  if (!opt.noAsk && !(await ask(`${rows.length}행을 인식했습니다 — CFE ${nC}개 · 부자재 ${nM}개를 "실제" 항목에 입력합니다 (장부는 아직 변경되지 않음):\n\n` +
       list.slice(0,12).map(x=>`· ${x.label} → ${fmt(x.q)}${x.full ? (x.tot != null && x.tot !== x.q ? ` (표의 실재고 ${fmt(x.tot)} 과 다름)` : "") : x.dated ? (x.kept ? ` (기존 ${x.kept}줄 유지)` : "") + (x.dup ? ` (겹친 ${x.dup}행은 아래 줄 값)` : "") : x.n>1?` (${x.n}행 합산)`:""}${x.dated ? ` — 제조 ${cntMfgText(x.mfg)}` : ""}`).join("\n") + (list.length>12?`\n… 외 ${list.length-12}개`:"") +
       (list.some(x=>x.dated) ? `\n\n제조일자를 적은 CFE ${list.filter(x=>x.dated).length}개는 [반영]하면 출고장 재고가 그 제조일자별 수량으로 맞춰집니다.${list.some(x=>x.dated && !x.full) ? "\n같은 제조일자 · 일련번호는 새 수량으로 바꾸고 새 번호는 추가합니다 — 이번에 넣지 않은 기존 행은 그대로 둡니다 (삭제하려면 수량 0)." : ""}${list.some(x=>x.full) ? "\n날짜가 가로로 놓인 표(실재고 | 날짜별 | 기타)는 표의 수량이 그 품목의 전부입니다 — 표에 없는 제조일자의 기존 재고는 빠집니다." : ""}` : "") +
       (miss.length ? `\n\n미매칭 행 ${miss.length}개 (제외):\n${miss.slice(0,8).map(x=>"· "+x).join("\n")}${miss.length>8?`\n… 외 ${miss.length-8}개`:""}` : ""),
@@ -32738,6 +32765,7 @@ async function cntImport(how){
   renderCount();
   logAudit("재고 실사 엑셀 업로드", `CFE ${nC} · 부자재 ${nM}`, miss.length ? `미매칭 ${miss.length}행` : "");
   toast(`실제 항목에 입력했습니다 — CFE ${nC} · 부자재 ${nM}${nC&&nM?" (위에서 CFE/부자재를 전환하여 각각 확인)":""} · 확인 후 [차이 전체 반영]`);
+  return true;
 }
 async function cntDraftClear(){
   const k = cntDayOf(), all = cntAll(), e = all[k];
