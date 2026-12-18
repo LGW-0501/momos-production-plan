@@ -9114,6 +9114,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-18","대시보드 — 「계획 대비」 · 채널별 현황의 기준을 생산 목표로 통일","생산 진척 게이지는 확정된 오늘 생산 목표(작업지시 수량 합계)를 쓰는데, 위쪽 「계획 대비」와 채널별 현황 표는 남은 계획(집계 + 여유분 − 이미 만든 수량)을 써서 생산이 진행될수록 계획이 줄고 완료율이 100%로 표시됐습니다. 이제 세 곳 모두 같은 기준입니다 — 목표 = 오늘 작업지시 수량 합계, 완료 = 그 지시의 포장 완료 수량. 표의 열 이름도 「포장 완료(EA)」 · 「생산 목표(EA)」 로 바꿨습니다."],
   ["2026-12-18","일자별 보유량 — 원두 1종은 배치표로","원두를 하나 고르면 배치가 한 행씩 아래로 길게 늘어나던 화면을 표로 바꿨습니다 — 아래로 배치 번호(1번 · 2번 …), 옆으로 로스팅 일자이고 칸에는 그 배치의 현재 잔량(kg)이 표시됩니다. 잔량이 남은 배치가 있는 로스팅 일자만 나오고, 다 쓴 배치는 흐린 0, 보류 배치는 표시가 붙습니다. 칸을 누르면 배치 이력이 열립니다. 전의 날짜별 추이는 [일자별 추이로 보기]로 볼 수 있습니다."],
   ["2026-12-18","현장 자체 운영 권한 — 현장 관리자 권한 확대 · 세부 권한 항목 (서버 119)","① 현장 관리자가 생산계획 수립 · 확정, 작업지시 생성 · 삭제, 로스팅 요청 · 원두 입고, 검수 · 출고, 재작업 · 전환 등록까지 직접 처리할 수 있습니다. ② 권한 항목이 늘었습니다 — 「생산계획 수립 · 작업지시 생성」, 「원두 입고」, 「재작업 · 전환」, 「기준정보 삭제 · 병합」(관리자만). 기준정보 › 권한설정에서 역할별로 켜고 끕니다. ③ 현장 작업자는 작업 운영(순서 · 설비 · 배치 · 수량)은 그대로 쓰고, 작업지시 생성 · 삭제는 할 수 없습니다. ④ 생산계획 · 집계 · 캘린더 · 기준정보 저장이 관리자 계정에서만 되던 서버 제한을 권한 항목 기준으로 바꿨습니다. 서버에 119_field_ops_perms.sql 실행이 필요합니다."],
   ["2026-12-18","현장 작업 카드 — 표시 정보 정리","① 배치 중량 · 이력, 원두 계산 내역, 한글표시사항의 컬러는 접어 두고 카드의 [상세 보기 ▾]로 펼칩니다(펼친 카드는 유지). ② 「생산 가능 수량」 은 접지 않고 항상 표시합니다(전에는 원두 계산을 펼쳐야 보였습니다). ③ 일련번호 · 봉투 LOT 는 한 곳에만 표시합니다 — 일련번호는 한글표시사항 칸, 봉투 LOT 는 아래 줄([변경] · [LOT 관리] 버튼은 그대로). ④ 진행률 % 숫자와 카드의 ▲▼ 순서 버튼을 없앴습니다(순서는 [작업 순서] 화면에서). 품목보고번호 · 원산지는 그대로 표시합니다."],
@@ -10944,8 +10945,13 @@ function renderDash(){
   const mtRun  = mtAll.filter(t=>t.status==="작업중");
   const mtShort = mtWait.filter(t=>Number(matById(t.material_id)?.stock||0) < Number(t.order_qty||0));
   const todayEA = tl.reduce((s,l)=>s+Number(l.qty_ea||0),0);
-  const planned = planRows().reduce((s,r)=>s+r.ea,0);
-  const donePct = planned ? Math.min(100, todayEA/planned*100) : (todayEA?100:0);
+  /* ★ 2026-12-18 「계획 대비」 · 채널별 현황도 생산 진척 게이지와 같은 기준으로 (Lee "전체 생산 목표 4,995개 · 채널별 생산계획 합계 1,021개 · 채널별 완료율 표시 100%")
+       게이지는 12/8 에 「확정된 오늘 생산 목표(작업지시 수량 합계)」 로 바꿨는데, 이 두 곳은 전처럼 「남은 계획」(집계 + 여유분 − 이미 만든 수량)을 분모로 써서
+       생산이 진행될수록 계획이 줄고 완료율이 100% 로 나왔다. 이제 작업지시가 있으면 목표 = 지시 수량 합계 · 완료 = 그 지시의 포장 완료 수량 (작업지시가 없을 때만 미확정 계획) */
+  const G0 = dashTarget(today());
+  const planned = G0.fixed ? G0.target : planRows().reduce((s,r)=>s+r.ea,0);
+  const doneEA = G0.fixed ? G0.done : todayEA;
+  const donePct = planned ? Math.min(100, doneEA/planned*100) : (doneEA?100:0);
   const pqcToday = PQCL().filter(q=>q.date===today());
   const foreignToday = pqcToday.filter(isForeignNg).reduce((s,q)=>s+Number(q.qty||0),0);
   const pqcMonth = PQCL().filter(q=>monthKey(q.date)===monthKey(today()) && isForeignNg(q))
@@ -11023,11 +11029,15 @@ function renderDash(){
   PRODS().forEach(p=>{ const k=p.channel||"일반";
     chAgg[k]=chAgg[k]||{safety:0,cfe:0,short:0,ea:0,plan:0};
     chAgg[k].safety+=Number(p.safety||0); chAgg[k].cfe+=Number(p.cfe||0); chAgg[k].short+=shortage(p); });
+  if (G0.fixed) ordsOf(today()).filter(o=>o.status !== "폐기").forEach(o=>{ const k = prodById(o.product_id)?.channel || "일반";
+    chAgg[k]=chAgg[k]||{safety:0,cfe:0,short:0,ea:0,plan:0}; chAgg[k].plan += ordPlan(o); chAgg[k].ea += Number(o.qty_done) || 0; });
+  else {
   tl.forEach(l=>{ const p=prodById(l.product_id); if(!p) return; const k=p.channel||"일반";
     chAgg[k]=chAgg[k]||{safety:0,cfe:0,short:0,ea:0,plan:0}; chAgg[k].ea+=Number(l.qty_ea||0); });
   planRows().forEach(r=>{ const k=r.p.channel||"일반";
     chAgg[k]=chAgg[k]||{safety:0,cfe:0,short:0,ea:0,plan:0}; chAgg[k].plan+=r.ea; });
-  tbl("dashChannel", ["채널","오늘 생산(EA)","계획(EA)","완료율","CFE 재고","안전재고","부족(EA)"],
+  }
+  tbl("dashChannel", ["채널","포장 완료(EA)",G0.fixed ? "생산 목표(EA)" : "계획(EA) · 미확정","완료율","CFE 재고","안전재고","부족(EA)"],
     CHANNELS.filter(c=>chAgg[c]).map(c=>{ const v=chAgg[c];
       const pct = v.plan ? Math.min(100, v.ea/v.plan*100) : (v.ea?100:0);
       return `<tr><td class="l"><span class="tag">${c}</span></td>
@@ -11035,7 +11045,7 @@ function renderDash(){
         <td class="${pct>=100?'ok':pct>0?'warn':''}">${v.plan||v.ea?fmt(pct)+"%":"—"}</td>
         <td>${fmt(v.cfe)}</td><td>${fmt(v.safety)}</td>
         <td class="${v.short>0?'bad':''}">${v.short?fmt(v.short):"—"}</td></tr>`; }),
-    `<td class="c">합 계</td><td>${fmt(todayEA)}</td><td>${fmt(planned)}</td><td>${fmt(donePct)}%</td>
+    `<td class="c">합 계</td><td>${fmt(doneEA)}</td><td>${fmt(planned)}</td><td>${fmt(donePct)}%</td>
      <td>${fmt(PRODS().reduce((s,p)=>s+Number(p.cfe||0),0))}</td>
      <td>${fmt(PRODS().reduce((s,p)=>s+Number(p.safety||0),0))}</td>
      <td>${fmt(shortEA)}</td>`);
