@@ -9086,6 +9086,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-18","출고장 재고 — 기록이 1,000행을 넘어도 전부 표시","출고장 재고의 묶음 · 차감 기록을 서버에서 한 번에 1,000행까지만 받고 있었습니다. 기록이 그보다 많아지면 일부 묶음(방금 재고 실사로 반영한 것 포함)이 화면에 오지 않아, 반영해도 재고가 없는 것처럼 보였습니다. 이제 1,000행씩 끝까지 받습니다."],
   ["2026-12-18","재고 실사 — 실사 일자가 전날로 남는 문제 · 지난 날짜 실사는 차이만큼만 반영","① 화면을 전날부터 열어 두면 「실사 일자」가 전날 날짜로 남아, 오늘 센 수량이 전날 날짜의 차감으로 기록됐습니다 — 날이 바뀌면 자동으로 오늘로 변경됩니다. 실사 일자가 오늘이 아니면 위쪽에 경고와 [오늘로 변경] 버튼이 표시되고, 반영 전에 한 번 더 확인합니다. ② 지난 날짜로 CFE 완제품 실사를 반영하면 지금 재고를 그 수량으로 통째로 맞춰, 그날 이후의 생산 입고가 사라지고 출고가 되살아났습니다 — 이제 그날 마감 기준 재고와 비교한 차이만큼만 지금 재고에 더하거나 빼고, 그날 이후의 입고 · 출고는 그대로 둡니다."],
   ["2026-12-18","일련번호만 있는 지시 — 그 배치가 입고 전이면 생산 시작 불가","생산계획 엑셀을 원두 입고 전에 붙여넣으면 지시에 일련번호(예: 1801)만 있고 배치는 비어 있어, 같은 원두의 다른 남은 배치를 세어 「원두 부족」 경고만 표시하고 [생산 시작]이 열려 있었습니다. 이제 그 번호의 배치가 입고 예정에 남아 있거나 최근 3일 안의 번호인데 입고된 배치가 없으면 「원두 없음 — 1801 배치 입고 전」 으로 표시하고 시작을 막습니다. 입고하면 자동으로 풀립니다."],
   ["2026-12-17","입고 확인 — 생산계획 엑셀로 입고 예정 + 작업지시 · 팝업 창 이동 · 나란히 보기 좌우 끌기","① 로스팅 / MMS › 입고 확인의 붙여넣기를 생산계획 엑셀 양식(날짜 · 품목명 · 배치 · MK · kg · 1kg · 500g · 200g · 100g)으로 변경했습니다. 저장하면 배치는 입고 예정으로, 채널(MK = 컬리 · 네이버)과 규격별 수량은 작업지시로 함께 만들어집니다. ② 팝업 창(붙여넣기 표 · 확인창 · 상세 창 등)의 제목 줄을 잡고 끌어 옮길 수 있습니다(두 번 누르면 제자리). ③ 나란히 보기에서 탭 줄의 빈 곳을 잡고 반대쪽으로 끌면 좌우가 바뀝니다 — 열어 둔 화면과 입력값은 그대로입니다."],
@@ -30460,10 +30461,12 @@ async function loadYard(){
   if (!sb) { YARD_OK = true; return; }
   try {
     const since = (()=>{ const d = new Date(); d.setDate(d.getDate()-120); return ymdLocal(d); })();
-    const [a, b] = await Promise.all([ sb.from(tb("cfe_lots")).select("*").or(`left_qty.gt.0,in_date.gte.${since}`).limit(5000),
-                                       sb.from(tb("cfe_outs")).select("*").gte("out_date", since).limit(5000) ]);
-    if (a.error) throw a.error; if (b.error) throw b.error;
-    YARD_LOTS = a.data || []; YARD_OUTS = b.data || []; YARD_OK = true;
+    /* ★ 2026-12-18 1,000행씩 끝까지 받는다 (Lee "실사를 넣어도 다 사라지네" · "아직도 안되는데")
+         서버는 한 번에 1,000행까지만 준다 — 묶음 · 차감 기록이 1,000행을 넘으면 뒤의 것(방금 실사로 넣은 묶음 포함)이 화면에 오지 않아, 재고가 없는 것처럼 보이고 마지막 차감만 표시됐다 */
+    const pageAll = async build => { const out = []; for (let from = 0; from < 100000; from += 1000) { const { data, error } = await build().order("id").range(from, from + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
+    const [a, b] = await Promise.all([ pageAll(()=>sb.from(tb("cfe_lots")).select("*").or(`left_qty.gt.0,in_date.gte.${since}`)),
+                                       pageAll(()=>sb.from(tb("cfe_outs")).select("*").gte("out_date", since)) ]);
+    YARD_LOTS = a; YARD_OUTS = b; YARD_OK = true;
   } catch(e){ YARD_OK = "missing"; }
 }
 const yardQty = pid => YARD_LOTS.filter(l=>l.product_id===pid).reduce((t,l)=>t+Number(l.left_qty||0),0);
