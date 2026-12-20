@@ -9114,6 +9114,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-20","집계 중복 확인 · 여유분 잔량 계산 바로잡음","① 생산계획에서 출고지시서(집계)를 올릴 때 그 날짜 · 차수에 이미 집계가 든 품목이 겹치면 저장 전에 묻습니다 — [더하기](기존 수량에 더함 · 추가 주문분) · [바꾸기](겹치는 품목을 지금 올리는 수량으로 바꿈 · 같은 지시서를 다시 올릴 때) · [취소]. 전에는 같은 지시서를 두 번 올리면 집계와 생산계획이 두 배가 됐습니다. ② 요일별 여유분은 배치 잔량 안에서만 잡히는데, 집계 수량이 바뀌거나 원두를 써서 재고가 줄어도 다시 계산되지 않아 잔량을 넘는 여유분이 남던 것을 고쳤습니다. ③ 상미기한이 지난 배치는 여유분 잔량에서 뺍니다 (전에는 보류 배치만 뺐습니다)."],
   ["2026-12-18","대시보드 — 「계획 대비」 · 채널별 현황의 기준을 생산 목표로 통일","생산 진척 게이지는 확정된 오늘 생산 목표(작업지시 수량 합계)를 쓰는데, 위쪽 「계획 대비」와 채널별 현황 표는 남은 계획(집계 + 여유분 − 이미 만든 수량)을 써서 생산이 진행될수록 계획이 줄고 완료율이 100%로 표시됐습니다. 이제 세 곳 모두 같은 기준입니다 — 목표 = 오늘 작업지시 수량 합계, 완료 = 그 지시의 포장 완료 수량. 표의 열 이름도 「포장 완료(EA)」 · 「생산 목표(EA)」 로 바꿨습니다."],
   ["2026-12-18","일자별 보유량 — 원두 1종은 배치표로","원두를 하나 고르면 배치가 한 행씩 아래로 길게 늘어나던 화면을 표로 바꿨습니다 — 아래로 배치 번호(1번 · 2번 …), 옆으로 로스팅 일자이고 칸에는 그 배치의 현재 잔량(kg)이 표시됩니다. 잔량이 남은 배치가 있는 로스팅 일자만 나오고, 다 쓴 배치는 흐린 0, 보류 배치는 표시가 붙습니다. 칸을 누르면 배치 이력이 열립니다. 전의 날짜별 추이는 [일자별 추이로 보기]로 볼 수 있습니다."],
   ["2026-12-18","현장 자체 운영 권한 — 현장 관리자 권한 확대 · 세부 권한 항목 (서버 119)","① 현장 관리자가 생산계획 수립 · 확정, 작업지시 생성 · 삭제, 로스팅 요청 · 원두 입고, 검수 · 출고, 재작업 · 전환 등록까지 직접 처리할 수 있습니다. ② 권한 항목이 늘었습니다 — 「생산계획 수립 · 작업지시 생성」, 「원두 입고」, 「재작업 · 전환」, 「기준정보 삭제 · 병합」(관리자만). 기준정보 › 권한설정에서 역할별로 켜고 끕니다. ③ 현장 작업자는 작업 운영(순서 · 설비 · 배치 · 수량)은 그대로 쓰고, 작업지시 생성 · 삭제는 할 수 없습니다. ④ 생산계획 · 집계 · 캘린더 · 기준정보 저장이 관리자 계정에서만 되던 서버 제한을 권한 항목 기준으로 바꿨습니다. 서버에 119_field_ops_perms.sql 실행이 필요합니다."],
@@ -19011,15 +19012,23 @@ function planWhy(p, day){
      여유분 때문에 로스팅을 더 하지 않는다. 잔량이 모자라면 품목 순서대로 채우고 나머지는 깎인다. */
 let BUF_CAP_CACHE = { d:"", map:{} };
 function bufCapMap(d){
-  if (BUF_CAP_CACHE.d === d && BUF_CAP_CACHE.at === bufCapSig()) return BUF_CAP_CACHE.map;
-  const left = {}; DB.mms.forEach(m=>{ if (Number(m.stock_kg)>0 && !isHeld(m)) left[m.bean] = (left[m.bean]||0) + Number(m.stock_kg); });
+  /* ★ 2026-12-20 ① 집계 수량 · 원두 재고 · 생산 완료 수량 · 수동 계획이 바뀌면 다시 계산한다 — 전에는 배치 개수 · 집계 줄 수가 같으면 예전 값을 그대로 써서,
+       집계가 늘거나 원두를 써서 재고가 줄어도 여유분이 그대로 남아 배치 잔량을 넘었다 (57kg 배치 · 200g 200개 → 280개로 늘려도 여유 85개 그대로)
+     ② 상미기한이 지난 배치는 잔량에서 뺀다 — 전에는 보류 배치만 빼서, 기한이 지난 원두로도 여유분이 잡혔다 */
+  const useDay = d < today() ? today() : d;
+  const sig = bufCapSig() + "|" + DB.mms.reduce((t,m)=>t + (Number(m.stock_kg) > 0 && !isHeld(m) && daysLeftOn(m.roast_date, useDay, m.bean) >= 0 ? Number(m.stock_kg) : 0), 0).toFixed(2)
+    + "|" + DB.tallies.reduce((t,x)=>t + (x.date === d ? Number(x.qty||0) : 0), 0)
+    + "|" + DB.orders.reduce((t,o)=>t + (o.work_date === d ? Number(o.qty_done||0) : 0), 0)
+    + "|" + JSON.stringify(planEA) + "|" + useDay;
+  if (BUF_CAP_CACHE.d === d && BUF_CAP_CACHE.at === sig) return BUF_CAP_CACHE.map;
+  const left = {}; DB.mms.forEach(m=>{ if (Number(m.stock_kg)>0 && !isHeld(m) && daysLeftOn(m.roast_date, useDay, m.bean) >= 0) left[m.bean] = (left[m.bean]||0) + Number(m.stock_kg); });
   const ps = PRODS();
   ps.forEach(p=>{ const need = p.id in planEA ? 0 : planNeedRaw(p, d) + autoEA(p, d); left[p.bean] = (left[p.bean]||0) - needKg(p, need); });   // 필요분 + 기본 여유 먼저
   const map = {};
   ps.forEach(p=>{ const want = bufEA(p, d); if (!(want > 0)) { map[p.id] = 0; return; }
     const g = Number(p.std_g||0)/1000 * (1 + lossPctOf(p)/100), can = g > 0 ? Math.max(0, Math.floor((left[p.bean]||0) / g + 0.0001)) : 0;
     const ea = Math.min(want, can); map[p.id] = ea; left[p.bean] = (left[p.bean]||0) - ea*g; });
-  BUF_CAP_CACHE = { d, map, at: bufCapSig() };
+  BUF_CAP_CACHE = { d, map, at: sig };
   return map;
 }
 function planNeedRaw(p, d){
@@ -25379,6 +25388,24 @@ async function applyPaste(){
   if (mode==="tally") {
     const d = tallyDay(), rd = tallyRound;
     let qty = 0;
+    /* ★ 2026-12-20 같은 출고지시서를 같은 차수에 두 번 올리면 집계가 두 배가 되던 것 — 이미 집계가 있는 품목이 겹치면 저장 전에 묻는다 (더하기 · 바꾸기 · 취소) */
+    { const chOfRow = r => r.ch || (prodChan(r.p) !== "일반" ? prodChan(r.p) : tallyCh) || "일반";
+      const sumBy = new Map();
+      pRows.forEach(r=>{ const q = Math.round(numOf(r.qty)); if (r.qty == null || !r.p || !q) return; const c = chOfRow(r), k = r.p.id + "\u0001" + c, x = sumBy.get(k) || { pid:r.p.id, c, q:0 }; x.q += q; sumBy.set(k, x); });
+      const hit = []; let same = 0;
+      sumBy.forEach(x=>{ const old = DB.tallies.find(t=>t.date === d && t.round === rd && t.product_id === x.pid && tallyChOf(t) === x.c);
+        if (old && Math.round(Number(old.qty||0)) > 0) { hit.push(old); if (Math.round(Number(old.qty)) === x.q) same++; } });
+      if (hit.length) {
+        const pick = await ask(`[${d} · ${rd}] 에 이미 집계가 들어 있는 품목이 ${hit.length}개 겹칩니다` + (same ? ` — 그중 ${same}개는 지금 올리는 수량과 똑같습니다 (같은 출고지시서를 다시 올리는 것일 수 있습니다)` : "") + `.\n\n· 더하기 — 기존 수량에 더합니다 (추가 주문분을 올릴 때)\n· 바꾸기 — 겹치는 품목의 수량을 지금 올리는 수량으로 바꿉니다 (같은 지시서를 다시 올릴 때)`,
+          { title:"집계 중복 확인", choices:[{ v:"add", label:"더하기" }, { v:"repl", label:"바꾸기", cls:"primary" }, { v:null, label:"취소" }] });
+        if (!pick) return;
+        if (pick === "repl") {
+          hit.forEach(o=>{ o.qty = 0; });                                  // 아래 putTally 가 새 수량을 넣고 저장한다
+          if (pGrind.length) { const gp = new Set(pGrind.map(g=>(g.p || (g.row && g.row.p) || {}).id).filter(Boolean));
+            const oldG = (DB.grind_tallies||[]).filter(t=>t.date === d && (t.round||"") === rd && gp.has(t.product_id));
+            if (oldG.length) { const ids = new Set(oldG.map(t=>t.id)); oldG.forEach(t=>del("grind_tallies", t.id)); DB.grind_tallies = DB.grind_tallies.filter(t=>!ids.has(t.id)); } }
+          logAudit("집계 바꾸기", `${d} ${rd}`, `겹치는 ${hit.length}품목을 새로 올린 수량으로 바꿈`);
+        } } }
     /* ★ 2026-11-24 집계를 지우고 다시 올릴 때 분쇄 수량이 두 배가 되던 것 (Lee "분쇄 쪽이 이상해 · 초기화를 진행한건데 수량이 이상하네")
          집계 줄을 지워도(줄 삭제 · 선택 삭제) 그 차수의 분쇄 집계 줄은 남아 있어, 엑셀을 다시 올리면 남은 분쇄 수량에 새 수량이 더해졌다
          → 그 날 그 차수의 집계가 하나도 없는 상태(= 지우고 새로 올리는 것)에서 분쇄 줄이 붙어 오면, 남아 있던 그 차수의 분쇄 줄을 먼저 지운다 */
