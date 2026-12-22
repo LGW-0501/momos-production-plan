@@ -4136,9 +4136,6 @@ body.uxw .gnb #menu button.on{background:var(--blue-600) !important; color:#fff 
 body.uxw .gnb #menu button.on .ico{opacity:1;}
 body.uxw .gnb #menu button.on::before{display:none;}
 body.uxw .gnb #menu button .badge{top:50%; transform:translateY(-50%); right:10px;}
-body.uxw .gnb #menu button[data-ux="floor"] .lb::after{content:"그대로"; margin-left:auto; padding-left:8px; font-size:10.5px; font-weight:700; color:#E08600;}
-body.uxw .gnb #menu button[data-ux="floor"]{justify-content:flex-start;}
-body.uxw .gnb #menu button[data-ux="floor"] .lb{display:flex; flex:1; align-items:center;}
 body.uxw .gnb #menu .uxh{display:flex !important; align-items:center; justify-content:space-between; margin:12px 18px 3px 22px; font-size:11.5px; font-weight:800; color:var(--soft); letter-spacing:-.1px; cursor:default; user-select:none;}
 body.uxw .gnb #menu .uxh small{font-size:10.5px; font-weight:700; color:#E08600;}
 body.uxw .gnb #menu .uxh[data-g="day"]{margin-top:2px;}
@@ -4149,7 +4146,6 @@ body.uxw:not(.uxmore) .gnb #menu button[data-ux="more"]:not(.on){display:none !i
 body.uxw .gnb .gnbOut{margin-top:12px;}
 .gnb #menu .uxh{display:none;}
 body.uxw #tabBar{left:216px;}
-body.uxw .gnb #menu button.on[data-ux="floor"] .lb::after{color:#FFE2B0;}
 
 body.uxw .gnb #menu .uxh[data-g="day"]{order:100;}
 body.uxw .gnb #menu button[data-s="atoday"]{order:101;}
@@ -36042,7 +36038,7 @@ function uxWide(){ try { const on = (typeof ROLE !== "undefined" && ROLE === "ad
 function uxMore(){ document.body.classList.toggle("uxmore"); }
 (function(){ const m = document.getElementById("menu"); if (!m) return;
   m.querySelectorAll("button[data-s]").forEach(b=>{ const g = UX4_MAP[b.dataset.s]; if (g) b.dataset.ux = g; });
-  m.insertAdjacentHTML("afterbegin", "<div class=\"uxh\" data-g=\"day\">매일</div><div class=\"uxh\" data-g=\"floor\">현장 화면<small>화면 그대로</small></div><div class=\"uxh\" data-g=\"roast\">재고 · 로스팅</div><div class=\"uxh\" data-g=\"look\">조회 · 분석</div><div class=\"uxh\" data-g=\"mng\">관리</div><div class=\"uxh\" data-g=\"more\" onclick=\"uxMore()\">더보기</div>");
+  m.insertAdjacentHTML("afterbegin", "<div class=\"uxh\" data-g=\"day\">매일</div><div class=\"uxh\" data-g=\"floor\">현장 화면</div><div class=\"uxh\" data-g=\"roast\">재고 · 로스팅</div><div class=\"uxh\" data-g=\"look\">조회 · 분석</div><div class=\"uxh\" data-g=\"mng\">관리</div><div class=\"uxh\" data-g=\"more\" onclick=\"uxMore()\">더보기</div>");
   const sr = window.setRole; if (typeof sr === "function") window.setRole = function(){ const r = sr.apply(this, arguments); uxWide(); return r; };
   const tm = window.toggleMobile; if (typeof tm === "function") window.toggleMobile = function(){ const r = tm.apply(this, arguments); uxWide(); return r; };
   window.addEventListener("resize", uxWide); uxWide(); setInterval(uxWide, 1500); })();
