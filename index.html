@@ -2923,7 +2923,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <span id="planMode"></span>
     <details class="toolMenu" id="planCfgMenu"><summary class="btn" id="planCfgSum" title="안전재고 자동 보충 · 배치별 분할 · 간략 보기 · 1배치 kg · 로스율 — 자주 바꾸지 않는 계획 기준">계획 설정 ▾</summary><div class="tm" id="planCfg"></div></details>
     <details class="toolMenu" id="planToolMenu"><summary class="btn" title="가끔 사용하는 기능">도구 ▾</summary><div class="tm">
-      <button class="btn" onclick="openPaste('ship')" title="출고지시서의 품목·수량을 입력합니다 — CFE 현재고에서 차감하고 부족분을 계획에 반영합니다">출고지시서 붙여넣기</button>
+      <button class="btn" onclick="openPaste('ship')" title="출고지시서의 품목·수량을 주문 집계로 등록합니다 — 재고 · 출고 기록은 바뀌지 않습니다">출고지시서 붙여넣기</button>
       <button class="btn" onclick="resetPlan()">부족수량 재조회</button>
       <button class="btn" onclick="backToTally()" title="수동으로 수정한 계획을 집계 기준으로 복원합니다">집계 기준 복원</button>
       <button class="btn" onclick="csvPlan()">계획표 엑셀 다운로드</button>
@@ -4371,7 +4371,7 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
       <div>모드 <select id="pMode" onchange="onPasteModeChange()">
         <option value="tally">집계 — 당일 1차·2차 주문수량 (누적 · 덮어쓰지 않음)</option>
         <option value="log">생산실적 — 과거 일자 생산 일괄 등록 (일자 · CFE코드 · 수량)</option>
-        <option value="ship">출고지시서 — CFE 차감 + 부족분 자동 계획</option>
+        <option value="ship" disabled hidden>출고지시서 (사용 중지 — 집계로 등록됩니다)</option>
         <option value="plan">계획EA — 당일 필요수량</option>
         <option value="cfe">CFE 현재고 — 덮어쓰기</option>
         <option value="roast">로스팅 계획 — 원두별 필요 kg</option>
@@ -25530,7 +25530,7 @@ const csvProducts = () => csv("품목기준정보", ["CFE코드","구분","채�
    ══════════════════════════════════════════════════════════════ */
 const HELP = {
   log:"[일자 | CFE코드(또는 품목명) | 수량 | (작업자) | (설비)] 형식. 일자순으로 생산실적을 등록합니다 — 배치·일련번호는 해당 원두의 선입 배치부터 자동으로 지정되며, 봉투 LOT 도 입고 기록에 따라 지정됩니다. ※ 해당 일자 이전에 로스팅 입고(배치)가 등록되어 있어야 합니다. 원두가 부족한 행은 등록되지 않으며 사유가 표시됩니다.",
-  ship:"출고지시서 — [SKU코드 | 품목명 | 수량] 형식. 플토 출고지시서 엑셀(.xlsx)을 [파일]로 업로드하면 '마스터파일' 시트에서 CFE 코드로 매칭합니다 (드립백·콜드브루 등 원두 외 코드는 자동 제외). 출고 수량만큼 CFE 현재고에서 차감하고, 부족분(안전재고 − 현재고)을 생산계획에 반영합니다. ※ 주문 수량 그대로 생산하려면 [엑셀로 집계 추가]를 사용하십시오.",
+  ship:"출고지시서 — [SKU코드 | 품목명 | 수량] 형식. 플토 출고지시서 엑셀(.xlsx)을 [파일]로 업로드하면 '마스터파일' 시트에서 CFE 코드로 매칭합니다 (드립백·콜드브루 등 원두 외 코드는 자동 제외). 주문 집계로 등록합니다 — 재고 · 출고 기록은 바뀌지 않습니다.",
   plan:"품목별 생산수량을 계획EA에 그대로 반영합니다 (덮어쓰기).",
   tally:"[CFE코드 | 품목명 | 수량] 형식 — 코드가 있으면 코드로 우선 매칭합니다 (플토 엑셀을 [파일]로 업로드해도 됨). 현재 선택한 차수로 집계에 누적됩니다 — 기존 차수 데이터는 삭제하지 않고 합산합니다.",
   cfe:"품목별 CFE 현재고를 덮어씁니다.",
@@ -25923,9 +25923,14 @@ function matchBean(nameRaw){
 }
 /* ★ 2026-11-01 — 연 화면에 맞는 모드만 (Lee "해당 시트에는 해당 시트 양식만 나오게 — 이것저것 다 나오더라") */
 const PASTE_GROUP = { stock_cfe:["cfe_lot","stock_cfe"], cfe_lot:["cfe_lot","stock_cfe"], mms_batch:["mms_batch"], stock_mms:["mms_batch"],
-  tally:["tally"], plan:["plan"], ship:["ship"], roast:["roast"], log:["log"], cfe:["cfe"], cfecode:["cfecode"], mmscode:["mmscode"], beanmaster:["beanmaster"], beanroaster:["beanroaster"] };
+  tally:["tally"], plan:["plan"], ship:["tally"], roast:["roast"], log:["log"], cfe:["cfe"], cfecode:["cfecode"], mmscode:["mmscode"], beanmaster:["beanmaster"], beanroaster:["beanroaster"] };
+let P_SHIP_ENTRY = false;          /* ★ IN27 「출고지시서 붙여넣기」 로 열었는지 — 안내 문구에만 씀 */
+const pasteHelp = mode => { if (mode !== "tally") return HELP[mode] || "";
+  let on = false; try { on = !!finOn(); } catch(_){}
+  return `[${tallyDay()} · ${tallyRound}] 에 누적됩니다 — ` + (P_SHIP_ENTRY ? `출고지시서의 품목 · 수량을 주문 집계로 등록합니다. 재고 · 출고 · 작업지시는 바뀌지 않습니다 (실제 출고는 [출고] 화면에서). ${on ? "생산계획은 출고 가능한 완제품을 먼저 빼고 부족분만 잡습니다." : "지금은 완제품 차감이 꺼져 있어 주문 수량이 그대로 생산계획에 잡힙니다."} 라벨 · 원두 · 부자재가 모자라도 등록은 되고 생산계획에 부족으로 표시됩니다. ` : "") + (HELP[mode] || ""); };
 function openPaste(mode){
-  const group = PASTE_GROUP[mode] || [mode];
+  P_SHIP_ENTRY = mode === "ship"; if (mode === "ship") mode = "tally";          /* ★ IN27 출고지시서 = 주문 집계 등록 (예전에는 실제 출고로 이어졌음) */
+  const group = PASTE_GROUP[P_SHIP_ENTRY ? "ship" : mode] || [mode];
   if (mode === "stock_mms") mode = "mms_batch";                  // 원두는 날짜(배치)째로만 — 합계로 넣으면 날짜가 사라진다
   [...$("pMode").options].forEach(o=>{ o.hidden = !group.includes(o.value); o.disabled = !group.includes(o.value); });
   $("pMode").value = mode;
@@ -25934,10 +25939,10 @@ function openPaste(mode){
   }
   $("pMode").style.pointerEvents = group.length > 1 ? "" : "none";  // 하나뿐이면 고를 것도 없다
   $("overlay").style.display = "block";
-  $("pHelp").textContent = (mode==="tally" ? `[${tallyDay()} · ${tallyRound}] 에 누적됩니다 — ` : "") + (HELP[mode]||"");
+  $("pHelp").textContent = pasteHelp(mode);
   $("pText").focus();
 }
-function closePaste(){ P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
+function closePaste(){ P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
   $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML=""; }
 /* ══ 엑셀 파일의 시트 고르기 (★ 2026-11-08) ══
    플토 출고지시서 파일처럼 시트가 여러 장이면 — 모드에 맞는 시트를 먼저 고른다.
@@ -26492,7 +26497,7 @@ async function previewBiz(){
 function preview(){
   pRows = []; pHdr = null; pSkip = []; pGrind = []; pBeanFix = {};
   const mode = $("pMode").value;
-  $("pHelp").textContent = HELP[mode] || "";
+  $("pHelp").textContent = P_SHIP_ENTRY ? pasteHelp(mode) : (HELP[mode] || "");
   const L = lines();
 
   // ── 원두 마스터 표 — MMS코드 모드로 붙여넣어도 머리글을 보고 알아서 넘어온다 ──
@@ -27164,6 +27169,8 @@ async function applyPaste(){
     return toast("붙여넣기 모드를 자동으로 판별하지 못했습니다 — 위 [모드]에서 직접 선택한 후 다시 누르십시오");
   const need = PASTE_CAP[mode];
   if (need && !can(need)) { closePaste(); return deny(need); }
+  /* ★ IN27 예전 「출고지시서」 모드는 실제 출고(재고 차감 · 수불)로 이어졌다 — 여기서 멈춘다. 아무것도 저장하지 않음 */
+  if (mode === "ship") return ask("이 방식(출고지시서 → 바로 출고)은 더 이상 쓰지 않습니다 — 아무것도 저장하지 않았습니다.\n\n· 주문 등록: 창을 닫고 [출고지시서 붙여넣기] 또는 [엑셀로 집계 추가] 를 다시 여십시오 (주문 집계로 등록됩니다)\n· 실제 출고: [출고] 화면에서 하십시오", { title:"출고지시서 등록", only:true });
   /* ★ 저장 전에 한 번 묻는다 — 모드마다 따로 묻는 것(생산실적·출고)은 거기서 묻는다 */
   if (!["log","ship"].includes(mode)) {
     const MODE_NAME = { tally:"집계", plan:"계획EA", cfe:"CFE 현재고", roast:"로스팅 계획", stock_cfe:"재고 현황(CFE)", stock_mms:"재고 현황(MMS)", mms_batch:"MMS 배치별 무게", cfe_lot:"CFE 제조일자별 실재고",
@@ -27395,32 +27402,7 @@ async function applyPaste(){
   /* ★ 2026-10-18 — 붙여넣은 숫자로 cfe 를 바로 덮어쓰거나 깎지 않습니다.
        · 보유수량 → [재고확인] 의 실측값으로 올려 두고, 장부와 견준 뒤 반영합니다.
        · 출고     → 채널과 일자 없이 재고만 깎지 않습니다. 출고 화면으로 보냅니다. */
-  if (mode === "ship") {
-    const lines = [];
-    pRows.forEach(r=>{ if (r.qty==null) return;
-      const p = ensureProduct(r); if (!p) return;
-      lines.push({ product_id:p.id, qty:Number(r.qty), name:p.name, have:Number(p.cfe||0) }); });
-    if (!lines.length) return toast("내보낼 품목이 없습니다");
-    const short = lines.filter(x=>x.have < x.qty);
-    const ch = await ask(
-      `${lines.length}개 품목을 출고합니다.\n\n` +
-      lines.slice(0,8).map(x=>`· ${x.name}  ${fmt(x.qty)}개 (보유 ${fmt(x.have)})`).join("\n") +
-      (lines.length>8?`\n… 외 ${lines.length-8}건`:"") +
-      (short.length?`\n\n⚠ 재고 부족 품목 ${short.length}건 — 이대로는 출고할 수 없습니다`:"") +
-      `\n\n출고 채널을 선택하십시오.`,
-      { title:"출고 — 채널 선택",
-        choices:[...CHANNELS.map(c=>({ v:c, label:c, cls:"primary" })), { v:null, label:"취소" }] });
-    if (!ch) return;
-    const d = await askText("출고일", today(), "출고일");
-    if (d === null) return;
-    const r = await mesShipDirect({ lines:lines.map(x=>({ product_id:x.product_id, qty:x.qty })),
-      channel:ch, ship_date:d || today(), note:"엑셀 붙여넣기", idem:`sd-${uid()}` });
-    if (!r || !r.ok) { renderAll(); return toast(r?.message || "출고하지 못했습니다"); }
-    if (mkP) logAudit("품목 자동등록", `${mkP}건`, "엑셀 붙여넣기로 신규 품목 생성 (안전재고 0)");
-    const gN = saveGrinds(d || today(), "출고", ensureProduct); if (gN) logAudit("분쇄 집계", `${d || today()} 출고`, `${gN}행`);
-    closePaste(); renderAll(); go("ship");
-    return toast(`${ch} · ${r.count}개 품목 출고${mkMsg()} — 수불에 기록되었습니다`);
-  }
+  /* ★ IN27 예전 ship 모드의 출고 처리(실제 출고 함수 호출)는 지웠다 — 위에서 이미 멈춤 */
 
   if (mode === "plan") {
     pRows.forEach(r=>{ if (r.qty==null) return;
