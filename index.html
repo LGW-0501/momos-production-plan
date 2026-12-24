@@ -5983,7 +5983,7 @@ async function initDB(){
       DB.products.filter(p=>p.ica && p.label_id).forEach(p=>{ p.label_id = null; save("products", p); if (p.id in planLabel) delete planLabel[p.id]; });
       DB.products.filter(p=>isCostcoProd(p) && p.pack_type !== PACK_FULL && !p.ica).forEach(p=>{ p.pack_type = PACK_FULL; p.label_id = null; save("products", p); if (p.id in planLabel) delete planLabel[p.id]; });
       const np = syncAllPack(); if (np) renderBase(); } } catch(e){ console.warn(e); } }, 2600);
-  setTimeout(()=>{ try { snLinkSoon(); yardShelfSync(); } catch(_){ errQuiet(_); } }, 2500);
+  setTimeout(()=>{ try { yardShelfSync(); } catch(_){ errQuiet(_); } }, 2500);
   setTimeout(()=>{ try { if (can("base")) { const r = syncMatCodes(); const c = offBeanCleanup({ quiet:true }); if (r.fixed || r.made || r.dropped || c.prods || c.mats) { logAudit("부자재 코드 자동 동기화", `코드 ${r.fixed} · 풀패키지 ${r.made} · 라벨 제거 ${r.dropped}`, ""); renderBase(); } } } catch(e){ console.warn(e); } }, 2200);
 }
 
@@ -25254,7 +25254,6 @@ function rtApply(t, ev, row, old){
   if (cur) Object.assign(cur, row);       // 같은 객체를 고쳐 쓴다 — 다른 곳이 잡고 있는 참조도 함께 변경된다
   else DB[t].push(row);
   try { notifyChange(t, prev, cur || row, ev); } catch(e){ console.warn("알림", e); }
-  if (t === "mms" && !prev) { try { snLinkSoon(); } catch(_){ errQuiet(_); } }      /* ★ 2026-11-30 새 배치가 들어오면 일련번호만 있던 지시에 이어 준다 */
 }
 /* ★ 처리 직후 그 줄을 서버에서 다시 받는다 — 실시간이 늦거나 끊겨도 화면이 서버와 같게
      (현장에서 [생산 완료]를 눌렀는데 카드가 "생산중" 으로 남던 문제) */
@@ -28024,6 +28023,7 @@ async function startWork(id, opt){
     if (!LC.ok) { const go = await ask(`${prodById(o.product_id)?.name||""}\n\n봉투 LOT 확인 필요 — ${LC.why}\n\n생산은 시작할 수 있지만, 입고 LOT 이 등록되지 않으면 [생산 완료]를 할 수 없습니다.\n카드의 [LOT 관리]에서 입고 LOT 을 고르십시오.`, { title:"⚠ 봉투 LOT 확인 필요", choices:[ { v:"go", label:"확인 — 생산 시작", cls:"primary" }, { v:null, label:"취소" } ] });
       if (go !== "go") return; } }
   { const rd = ordReady(o);                                        // ★ 2026-11-16 원두가 없으면 시작 못 함 (라벨·봉투 부족은 경고만)
+    if (rd.lotReason) return ask(rd.lotReason, { title:rd.batchDateCheck ? "배치 날짜 확인 필요" : "지정 배치 확인 필요", yes:"확인", only:true });
     if (rd.beanNone) return ask(`${prodById(o.product_id)?.name||""}\n\n${rd.msgs[0]}\n\n원두 재고가 없어 생산을 시작할 수 없습니다.\n· 카드의 일련번호 [변경]으로 원두가 있는 배치를 선택하거나\n· 로스팅 입고 처리 후 다시 시도하십시오`, { title:"원두 없음 — 시작할 수 없습니다", yes:"확인", only:true }); }
   { const rd = ordReady(o);                                        // ★ 2026-11-19 라벨 · 봉투가 입고되지 않았으면 시작 못 함
     if (rd.labelNone || rd.bagNone) return ask(`${prodById(o.product_id)?.name||""}\n\n${rd.msgs.filter(t=>/미입고/.test(t)).join("\n")}\n\n${rd.blocks.filter(b=>b!=="원두").join(" · ")} 입고가 등록되지 않아 생산을 시작할 수 없습니다.\n· 라벨 — 라벨작업 › 입고 등록 (또는 오늘 이 품목의 라벨 작업 완료)\n· 봉투 — 기준정보 › 부자재 [입고]\n입고를 등록한 뒤 다시 시도하십시오.`, { title:`${rd.blocks.filter(b=>b!=="원두").join(" · ")} 미입고 — 시작 불가`, yes:"확인", only:true }); }
@@ -28514,6 +28514,7 @@ async function editLoss(logId){
    이제: ① 지시에 배치가 적혀 있으면 그 배치에서만 · 모자라면 있는 만큼만 빼고 끝 (capped = 못 뺀 kg · 다른 배치는 건드리지 않는다)
         ② 지시에 배치가 없을 때만 오래된 순으로 — 상미기한이 지난 배치는 빼고 (서버 102 와 같은 규칙) */
 function beanAlloc(o, p, kg){
+  if (orderLotCheck(o,p,batchParts(o?.batch_plan))) return {rows:[],short:Math.max(0,Number(kg)||0),capped:0,own:true};
   const fulls = batchParts(o?.batch_plan).map(x=>x.full).filter(Boolean), own = fulls.length > 0;      // 지시에 실제로 기재된 배치만 (기재된 게 없을 때 orderMms 가 대신 골라 주는 배치는 "지시 배치"가 아니다)
   const first = new Set(own ? DB.mms.filter(m=>m.bean===p.bean && fulls.includes(batchFull(m))).map(m=>m.id) : []);
   const list = DB.mms.filter(m=>m.bean===p.bean && !isHeld(m) && Number(m.stock_kg) > 0 && (own ? first.has(m.id) : daysLeft(m.roast_date, m.bean) >= 0))
@@ -28845,7 +28846,7 @@ function machCtx(d){ const now = Date.now(), C = MACH_CTX; if (C.sum && C.d === 
   C.at = now; C.d = d; C.sum = new Map(); C.sn = new Map();
   DB.orders.forEach(o=>{ if (o.work_date !== d || !["대기","생산중"].includes(o.status || "대기")) return; const p = prodById(o.product_id); if (!p || !p.bean) return;
     const k = `${p.bean}|${Number(p.spec_g) || 0}`; C.sum.set(k, (C.sum.get(k) || 0) + (Number(o.qty_plan) || 0));
-    let S = C.sn.get(p.bean); if (!S) C.sn.set(p.bean, S = new Set()); const ps = batchParts(o.batch_plan); (ps.length ? ps.map(x=>x.short) : [o.serial]).forEach(x=>{ if (x) S.add(x); }); });
+    let S = C.sn.get(p.bean); if (!S) C.sn.set(p.bean, S = new Set()); const ps = batchParts(o.batch_plan); (ps.length ? ps.map(x=>x.full) : [orderBatchKey(o) || o.serial]).forEach(x=>{ if (x) S.add(x); }); });
   return C; }
 /* 이 지시에 설비 선택이 필요한가 → null 또는 { why, cur, grp:[같이 정할 지시] } */
 function machAsk(o){
@@ -29142,7 +29143,8 @@ function finishDialog(o, p, ctx){
 function orderMms(o, p){
   const fulls = batchParts(o?.batch_plan).map(x=>x.full).filter(Boolean);
   const hit = DB.mms.filter(m=>m.bean===p?.bean && canUse(m) && fulls.includes(batchFull(m)));
-  if (hit.length) return sortBatches(hit);
+  if (fulls.length) return orderBatchKey(o) && fulls.every(f=>exactOrderLot(p?.bean,f)) ? sortBatches(hit) : [];
+  if (o?.serial_full || /^\d{4}$/.test(String(o?.serial || "").trim())) return [];
   const fb = freeBatches(p?.bean); return fb.length ? [fb[0]] : [];
 }
 const beanReceived = p => !!p && mmsByBean(p.bean) > 0;
@@ -29200,7 +29202,8 @@ function ecDoneParse(txt, day){
     const qc = after.find(c=>/^\d{1,3}(,\d{3})*$|^\d+$/.test(c) && !/^0\d{3}$/.test(c));
     const qty = qc ? Number(qc.replace(/,/g,"")) : 0;
     if (!p && !qty) return;
-    out.push({ pid:p?.id || "", d, sn, qty, raw:line });
+    const roast = bc ? `20${bc[1]}-${bc[2]}-${bc[3]}` : memo ? bulkPlanDate(`${memo[1]}/${memo[2]}`,d) : "";
+    out.push({ pid:p?.id || "", d, sn, qty, raw:line, roast, badRoast:!!(bc || memo) && !roastDateValid(roast) });
   });
   return out;
 }
@@ -29212,11 +29215,18 @@ function ecDonePlan(rows, day){
     if (!(r.qty > 0)) return { ...r, act:"skip", why:"수량 인식 불가" };
     const open = DB.orders.filter(o=>o.product_id===p.id && (o.status==="대기" || o.status==="생산중") && !(o.log_id && DB.logs.some(l=>l.id===o.log_id)) && !used.has(o.id));
     const near = (a,b)=>Math.abs(new Date(a.work_date)-new Date(r.d)) - Math.abs(new Date(b.work_date)-new Date(r.d)) || String(a.work_date).localeCompare(String(b.work_date)) || (a.priority||0)-(b.priority||0);
-    const o = (r.sn && open.filter(o=>String(o.serial||"")===r.sn).sort(near)[0]) || open.filter(o=>o.work_date===day).sort(near)[0] || open.sort(near)[0];
+    if (r.badRoast) return { ...r, act:"skip", why:"로스팅일 확인 필요" };
+    const matches = open.filter(x=>(!r.sn || String(x.serial||"")===r.sn)
+      && (!r.roast || orderBatchKey(x) === r.roast + "-" + r.sn.slice(-2)));
+    if (r.sn && !matches.length) return { ...r, act:"skip", why:"일련번호와 로스팅일이 일치하는 대기·생산중 지시 없음" };
+    if (new Set(matches.map(x=>orderBatchKey(x) || ("unlinked:" + x.id))).size > 1)
+      return { ...r, act:"skip", why:"배치 날짜가 여러 개입니다. 로스팅일과 배치번호를 확인하세요" };
+    const o = matches.filter(x=>x.work_date===r.d).sort(near)[0] || matches.sort(near)[0];
+    if (o) { const why = orderLotCheck(o,p,batchParts(o.batch_plan)); if (why) return { ...r, act:"skip", why }; }
     if (!o) { const done = DB.orders.find(o=>o.product_id===p.id && r.sn && String(o.serial||"")===r.sn && o.log_id);
       return { ...r, act:"skip", why: done ? `이미 완료 (${o2n(done)})` : "잔여 지시 없음" }; }
     used.add(o.id);
-    return { ...r, act:"done", o, why:`${o.work_date.slice(5)} ${o2n(o)} · 지시 ${fmt(o.qty_plan)}개${r.sn && String(o.serial||"")!==r.sn?` · 일련번호 ${o.serial||"—"} (표 ${r.sn})`:""}${o.status==="생산중"?" · 생산중":""}` };
+    return { ...r, act:"done", o, previewBatch:orderBatchKey(o), why:`${o.work_date.slice(5)} ${o2n(o)} · 지시 ${fmt(o.qty_plan)}개${r.sn && String(o.serial||"")!==r.sn?` · 일련번호 ${o.serial||"—"} (표 ${r.sn})`:""}${o.status==="생산중"?" · 생산중":""}` };
   });
 }
 const o2n = o => String(o.order_no||"").replace(/^WO-\d{8}-/,"#") || (o.serial||"");
@@ -29288,6 +29298,8 @@ async function ecDoneApply(pick){
     const o = ordById(r.o.id), p = prodById(r.pid); const nm = `${p?.name||""} ${r.sn||o?.serial||""}`;
     try {
       if (!o || !p) { fail.push(`${nm} (지시 없음)`); continue; }
+      if (o.product_id !== r.pid || r.previewBatch !== orderBatchKey(o)) { fail.push(`${nm} (지시 배치 변경 — 다시 확인)`); continue; }
+      { const why = orderLotCheck(o,p,batchParts(o.batch_plan)); if (why) { fail.push(`${nm} (${why})`); continue; } }
       { const BS = bagShortDirect(o, r.qty); if (BS.length) { fail.push(`${nm} (봉투 재고 부족 — ${BS.map(x=>`${x.M.name} 부족 ${fmt(x.short)}`).join(" · ")} · 입고 또는 재고 정정 뒤 다시)`); continue; } }   // ★ IN7 대기에서 바로 완료 · 봉투 부족
       { const PR = await ordLotPreReg(o, r.qty + Number(o.qty_ng||0)); if (!PR.ok) { fail.push(`${nm} (봉투 LOT — ${PR.why})`); continue; } }      // ★ IN2 일괄 완료도 봉투 LOT 확인
       if (!o.serial) { const sn = r.sn || makeSerial(o.work_date); const er = await mesEditOrder({ order_id:o.id, patch:{ serial:sn }, idem:`sn-${o.id}-${uid()}` }); if (er && er.ok) o.serial = sn; }
@@ -29333,6 +29345,8 @@ async function finishWork(id, preset){
   if (o.log_id && DB.logs.some(l=>l.id===o.log_id))
     return qcState(o).rejected ? resubmitQc(id) : alreadyDone(o);
   const p = prodById(o.product_id); if(!p) return toast("품목을 찾을 수 없습니다");
+  { const why = orderLotCheck(o,p,batchParts(o.batch_plan));
+    if (why) return ask(why, { title:"배치 확인 필요", yes:"확인", only:true }); }
   if (await labelBlocked(o)) return;                               // ★ 2026-11-15 한글표시사항 값이 없으면 완료도 못 함
   { const LC = ordLotCheck(o);                                     // ★ IN2 봉투 LOT 미등록 · 입고 기록에 없는 LOT → 완료 못 함 (우회 없음)
     if (!LC.ok) { await ask(`${p.name}\n\n${LC.why}\n\n봉투 LOT 이 확인되지 않아 생산 완료할 수 없습니다.\n카드의 [LOT 관리]에서 입고 LOT 을 고른 뒤 다시 완료하십시오 (입고 기록이 없으면 부자재 입고에서 LOT 을 먼저 등록).`, { title:"⛔ 봉투 LOT 미등록 — 완료할 수 없습니다", yes:"확인", only:true }); return; } }
@@ -29550,39 +29564,69 @@ async function resumeWork(id, quiet){
    그 원두의 남은 배치를 오래된 순으로 보여 주고 고르면 배치·일련번호가 같이 바뀐다 · 원두는 생산 완료 때 고른 배치부터 차감된다
    목록에 없는 번호는 [직접 적기] — 일련번호만 바꾼다 · 대기·생산중 지시만 (서버 063) */
 /* 지시에 적힌 배치 → MMS 배치 (원두 · 전체번호로 찾음) */
-/* ★ 2026-11-30 일련번호만 적힌 지시 ↔ 나중에 입고된 배치 (Lee "원두 입고 되었는데 제조일자 없다고 뜨네")
-   생산계획을 붙여넣을 때 그 배치가 아직 입고 전이면 지시에는 일련번호(3002)만 남고 배치는 비어 있었다 — 입고된 뒤에도 이어 주는 것이 없어 제조일자 없음 · 배치 — 로 남았다
-   이제: 같은 원두에서 현장번호가 그 일련번호와 같은 배치(작업일 이전 · 35일 안 · 가장 최근)를 찾아 ① 화면에는 바로 그 배치로 보이고 ② 지시에도 배치를 적어 둔다 (완료 때 그 배치에서 원두를 뺌) */
-function ordSerialMms(o){
-  if (!o || batchParts(o.batch_plan)[0]) return null;
-  const sn = String(o.serial||"").trim(); if (!/^\d{4}$/.test(sn)) return null;
-  const bean = prodById(o.product_id)?.bean; if (!bean) return null;
-  const wd = o.work_date || today(); let best = null;
-  for (const m of DB.mms) { if (m.bean !== bean || !m.roast_date || m.roast_date > wd || batchShort(m) !== sn) continue; if (!best || m.roast_date > best.roast_date) best = m; }
-  if (!best) return null;
-  return (new Date(wd) - new Date(best.roast_date)) / 864e5 <= 35 ? best : null;
+/* 배치 식별 — 현장 네 자리는 표시용. 새 작업은 입고 전부터 원두 + 로스팅일 + 순번을 기록한다.
+   날짜를 잃어버린 과거 지시는 추측해 덮어쓰지 않고 배치 선택 창에서 원본과 대조한다. */
+function roastDateValid(v){
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(v || "")) return false;
+  const dt = new Date(v + "T00:00:00Z");
+  return Number.isFinite(dt.getTime()) && dt.toISOString().slice(0,10) === v;
 }
-const SNLINK_TRIED = new Set(); let SNLINK_T = null, SNLINK_BUSY = false;
-function snLinkSoon(){ clearTimeout(SNLINK_T); SNLINK_T = setTimeout(()=>{ linkSerialOrders().catch(errQuiet); }, 700); }
-async function linkSerialOrders(){
-  if (SNLINK_BUSY || BULK_FAST || (typeof can === "function" && !can("plan"))) return 0;
-  const jobs = DB.orders.filter(o=>["대기","생산중"].includes(o.status)).map(o=>({ o, m:ordSerialMms(o) })).filter(x=>x.m && !SNLINK_TRIED.has(x.o.id + "|" + x.m.id));
-  if (!jobs.length) return 0; SNLINK_BUSY = true; let n = 0;
-  try { await poolRun(jobs, 6, async ({ o, m })=>{ SNLINK_TRIED.add(o.id + "|" + m.id);
-      const p = prodById(o.product_id), need = p ? needKg(p, ordPlan(o)) : 0;
-      const text = `${batchLabel(m)} ${fmt(Math.round(Math.min(need || Number(m.stock_kg), Number(m.stock_kg))*100)/100)}kg`, bp = batchParts(text)[0];
-      const r = await mesEditOrder({ order_id:o.id, patch:{ batch_plan:text, serial_full:bp?.full || batchFull(m) }, idem:`lnk-${o.id}-${m.id}` });
-      if (r && r.ok !== false) n++; });
-  } finally { SNLINK_BUSY = false; }
-  if (n) { logAudit("지시 ↔ 입고 배치 연결", `${n}건`, "일련번호만 있던 지시에 입고된 배치를 적음"); try { quickRender(); } catch(_){ errQuiet(_); } }
-  return n;
+function orderBatchKey(o){
+  const parts = batchParts(o?.batch_plan), stored = String(o?.serial_full || "").trim();
+  if (parts.length) {
+    const planned = parts.map(x=>x.full).join(" + ");
+    if (stored && stored.replace(/\s*\+\s*/g," + ") !== planned) return "";
+    return planned;
+  }
+  return /^20\d{2}-\d{2}-\d{2}-\d{2}$/.test(stored) && roastDateValid(stored.slice(0,10)) ? stored : "";
+}
+function exactOrderLot(bean, full){
+  if (!bean || !full) return null;
+  const d = full.slice(0,10), n = Number(full.slice(11));
+  if (!(n >= 1 && n <= 99 && Number.isInteger(n))) return null;
+  const matches = DB.mms.filter(x=>x.bean === bean && x.roast_date === d && Number(x.batch) === n);
+  return matches.length === 1 ? matches[0] : null;
+}
+function ordSerialMms(o){
+  if (!o || o.batch_plan) return null;
+  const key = orderBatchKey(o);
+  return key ? exactOrderLot(prodById(o.product_id)?.bean, key) : null;
 }
 function ordBatchMms(o){
-  const bp = batchParts(o?.batch_plan)[0]; if (!bp) return ordSerialMms(o);
-  const bean = prodById(o.product_id)?.bean;
-  /* ★ 2026-11-16 — 품목의 원두를 알면 그 원두의 배치만. 아직 입고 전이면 null (다른 원두의 같은 번호 배치로 계산하지 않는다) */
-  const hit = DB.mms.find(m=>(!bean || m.bean===bean) && batchFull(m)===bp.full);
-  return hit || (bean ? null : (DB.mms.find(m=>batchFull(m)===bp.full) || null));
+  if (!o) return null;
+  const bp = batchParts(o.batch_plan)[0];
+  if (!bp) return ordSerialMms(o);
+  if (!orderBatchKey(o)) return null;
+  return exactOrderLot(prodById(o.product_id)?.bean, bp.full);
+}
+function datedBatchAvailable(m, day){
+  return !!m && canUse(m) && m.roast_date <= day && (!m.in_date || m.in_date <= day)
+    && daysLeftOn(m.roast_date, day, m.bean) >= 0;
+}
+function orderLotCheck(o,p,bps){
+  const day = o.work_date && o.work_date > today() ? o.work_date : today();
+  const sn = String(o.serial || "").trim();
+  if (!bps.length) {
+    if (/^\d{4}$/.test(sn) || o.serial_full)
+      return "배치 날짜 확인 필요 — 일련번호 [변경]에서 실제 로스팅일과 배치를 선택하세요";
+    return "";
+  }
+  if (!orderBatchKey(o)) return "배치 날짜 불일치 — 일련번호 [변경]에서 실제 로스팅일을 확인하세요";
+  for (const b of bps) {
+    const m = exactOrderLot(p.bean,b.full), label = b.full.slice(0,10) + " · " + b.short;
+    if (!m) return DB.mms.some(x=>x.bean===p.bean && batchFull(x)===b.full)
+      ? "배치 날짜·순번 중복 — " + label + " 등록 내역 확인 필요" : label + " 배치 입고 전";
+    if (m.roast_date > day || (m.in_date && m.in_date > day)) return label + " 배치 입고일 확인 필요";
+    if (isHeld(m)) return label + " 배치 보류 중";
+    if (!Number.isFinite(Number(m.stock_kg))) return label + " 배치 잔량 확인 필요";
+    if (daysLeftOn(m.roast_date, day, m.bean) < 0 || Number(m.stock_kg) <= 0) {
+      const other = DB.mms.filter(x=>x.bean === p.bean && batchShort(x) === b.short && x.roast_date !== m.roast_date && datedBatchAvailable(x,day));
+      if (other.length) return "배치 날짜 확인 — 지정 " + label + " · 같은 번호 입고 " + other.map(x=>x.roast_date).join(", ") + " · 실물 확인 후 일련번호 [변경]";
+      if (daysLeftOn(m.roast_date, day, m.bean) < 0) return label + " 배치 상미기한 초과";
+      if (bps.length===1) return label + " 배치 잔량 없음";
+    }
+  }
+  return "";
 }
 /* ══ ★ 2026-11-23 중량 변경 — 대기 중인 지시를 같은 원두의 다른 품목(200g · 500g …)으로 바꾼다 (Lee "200g / 500g 다른 중량으로 생산 하고 싶은데 그걸 변경이 안돼")
    창에서 같은 원두의 품목을 골라 수량을 적는다 (여러 개 가능 — 1kg 20개 → 500g 20개 + 200g 40개)
@@ -29594,8 +29638,8 @@ function ordBatchMms(o){
    원인: [작업지시 생성]을 두 번 하면(2차 집계 · 여유분 변경 뒤 [추가로 생성]) 두 번째에는 그 배치에 남은 원두로 지시를 새로 만든다 — 먼저 만든 지시에 더하지 않는다
    → 같은 날 · 같은 품목 · 같은 출고처 · 같은 설비 · 같은 배치(일련번호)인 대기 지시가 둘 이상이면 카드와 작업지시 표에 [합치기] 가 보인다
    · 순서가 앞선 지시에 수량과 원두 kg 를 더하고 나머지 지시는 삭제한다 · 대기 중이고 실적이 없는 지시만 · 서버 SQL 은 그대로 ══ */
-const mergeKey = o => [o.work_date, o.product_id, o.channel||"", o.machine||"", o.serial_full||o.serial||"", o.pack_type||""].join("|");
-const canMerge = o => !!o && o.status === "대기" && !o.log_id && !Number(o.qty_done) && !o.split_from && !!(o.serial_full||o.serial) && batchParts(o.batch_plan).length <= 1 && !/^\[반려/.test(String(o.note||""));
+const mergeKey = o => [o.work_date, o.product_id, o.channel||"", o.machine||"", orderBatchKey(o) || ("unlinked:" + o.id), o.pack_type||""].join("|");
+const canMerge = o => !!o && o.status === "대기" && !o.log_id && !Number(o.qty_done) && !o.split_from && !!orderBatchKey(o) && batchParts(o.batch_plan).length === 1 && !/^\[반려/.test(String(o.note||""));
 const mergeMates = o => canMerge(o) ? DB.orders.filter(x=>x.id !== o.id && canMerge(x) && mergeKey(x) === mergeKey(o)) : [];
 const mergeBtn = (o, h) => { if (!(can("plan") || isManager())) return ""; const n = mergeMates(o).length; return n ? ` <button class="btn mergeBtn" style="height:${h||26}px;padding:0 8px;font-size:12px;margin-left:6px;border-color:var(--warn);color:var(--warn);font-weight:800" onclick="event.stopPropagation();mergeOrder('${o.id}')" title="같은 품목 · 같은 배치(일련번호) · 같은 설비 · 같은 출고처의 대기 지시가 ${n + 1}건 있습니다 — 한 건으로 병합합니다">같은 배치 ${n + 1}건 병합</button>` : ""; };
 async function mergeOrder(id){
@@ -29769,9 +29813,17 @@ async function pickOrderBatch(id){
   } else if (pick.type === "serial") {
     if (!batchPlanner()) return toast("일련번호를 직접 적는 것은 계획 권한이 있는 계정만 할 수 있습니다");
     const v = String(pick.value||"").trim(); if (!v) return toast("일련번호를 입력하십시오");
+    if (/^\d{4}$/.test(v) && (v === o.serial || (cur && cur.short !== v)))
+      return toast("번호만 입력하면 배치 날짜는 바뀌지 않습니다. 위 목록에서 로스팅일이 맞는 배치를 선택하세요");
     patch = { serial:v };
   } else {
-    const m = DB.mms.find(x=>x.id===pick.value); if (!m) return;
+    const m = DB.mms.find(x=>x.id===pick.value); if (!m || !bean || m.bean !== bean) return;
+    if (exactOrderLot(bean,batchFull(m)) !== m) return toast("같은 로스팅일과 순번이 중복됩니다. 입고 내역을 확인하세요");
+    if (cur && cur.short === batchShort(m) && cur.full !== batchFull(m)) {
+      if (!datedBatchAvailable(m,dWork)) return toast("선택한 날짜의 배치가 사용 가능한 상태인지 확인하세요");
+      if (!(await ask(`같은 번호 ${batchShort(m)}의 연결을 ${cur.full.slice(0,10)} → ${m.roast_date} 배치로 변경합니다.\n실물 배치와 지시를 확인했습니까?`,
+          { title:"배치 날짜 변경", yes:"확인 후 변경" }))) return;
+    }
     if (isHeld(m) && !(await ask(`${batchShort(m)} 배치는 보류 중입니다 (${m.hold_why||"사유 미기재"}).\n이 배치를 그대로 사용하시겠습니까?`, { title:"보류 배치", yes:"그대로 사용", danger:true }))) return;
     const it = list.find(x=>x.m.id === m.id) || { held:0, free:Number(m.stock_kg), expired:false };
     if (it.expired && !(await ask(`${batchShort(m)} 배치는 상미기한이 지났습니다 (${shelfLabel(m.roast_date, m.bean)} · 로스팅 ${m.roast_date}).\n일반 출고용으로는 사용하지 않는 원두입니다. 이 배치를 그대로 사용하시겠습니까?`, { title:"상미기한 초과 배치", yes:"그대로 사용", danger:true }))) return;
@@ -30977,25 +31029,19 @@ function ordReady(o){
   const todo = Math.max(0, Math.round(Number(o.qty_plan||0) - Number(o.qty_done||0)));
   const per = labelKg1(p), m = isMultiBatch(o) ? null : ordBatchMms(o);      // ★ 2026-12-10 부족 판정은 표기 중량
   const kg = m ? (isHeld(m) ? 0 : Number(m.stock_kg||0)) : (batchParts(o.batch_plan).length ? orderMms(o, p).reduce((t,x)=>t+Number(x.stock_kg||0),0) : beanFreeKg(p.bean, o.work_date && o.work_date > today() ? o.work_date : today()));   // 배치 미지정 — 상미기한 안 · 다른 지시 몫을 뺀 남는 양 (beanPool)
-  /* ★ 2026-11-19 카드에 적힌 배치가 아직 입고 전이면 「원두 없음」 (Lee "오늘 원두를 안 받았고 원두가 없는데 어떻게 생산이 잡힐 수가 있는거지?")
-       전에는 적힌 배치(예: 1901)가 장부에 없으면 같은 원두의 다른 남은 배치 1개를 대신 세어 「원두 부족」으로만 표시하고 시작을 열어 두었다.
-       이제: 적힌 배치가 하나도 입고되지 않았으면 0kg 으로 보고 생산 시작을 막는다 — 남은 다른 배치를 쓰려면 일련번호 [변경]으로 그 배치를 고른다 */
   const bps = batchParts(o.batch_plan);
-  /* ★ 2026-12-18 일련번호만 적힌 지시(배치 칸은 비어 있음)도 같다 (Lee "원두가 입고 전인데 생산시작이 가능하네?")
-       생산계획 엑셀을 입고 전에 붙여넣으면 지시에는 일련번호(1801 = 18일 1번)만 남고 배치는 비어 있다. 이때는 「배치 미지정」 으로 보고 같은 원두의 다른 남은 배치를 세어
-       「원두 부족」 경고만 띄우고 시작을 열어 두었다 — 그대로 완료하면 다른 배치의 원두가 빠진다. 이제: 그 번호의 배치가 입고 예정에 남아 있거나(아직 [입고] 전),
-       작업일 기준 최근 3일 안의 번호인데 입고된 배치가 없으면 「원두 없음 — 1801 배치 입고 전」 으로 시작을 막는다. 입고되면 자동으로 이어진다(일련번호 ↔ 배치 연결) */
-  const snOnly = !bps.length && !m && /^\d{4}$/.test(String(o.serial || "").trim()) ? String(o.serial).trim() : "";
-  let snWait = false;
-  if (snOnly) { const dd = Number(snOnly.slice(0, 2)), no = Number(snOnly.slice(2)), wd = o.work_date && o.work_date > today() ? o.work_date : today();
-    snWait = DB.roast_lines.some(l=>!l.done && l.bean === p.bean && Number(l.batch_no) === no && Number(String(l.roast_date || "").slice(8, 10)) === dd && String(l.roast_date || "") >= addDaysStr(wd, -35))
-      || [0, 1, 2, 3].some(k=>Number(addDaysStr(wd, -k).slice(8, 10)) === dd); }
-  const notIn = snWait || (bps.length > 0 && !DB.mms.some(x=>x.bean === p.bean && bps.some(b=>b.full === batchFull(x)))), waitNos = bps.length ? bps.map(b=>b.short) : [snOnly];
-  R.beanKg = notIn ? 0 : kg; R.batchNotIn = notIn;
-  if (notIn && todo > 0 && per > 0) { R.beanNone = true; R.msgs.push(`원두 없음 — ${waitNos.join(" · ")} 배치 입고 전`);
-    /* ★ 2026-12-11 기다리는 배치 번호와 실제 입고된 배치 번호가 다른 경우를 바로 알 수 있게 — 같은 원두로 최근 입고되어 남아 있는 배치를 함께 알린다 (Lee "기다리는 배치 번호와 실제 입고된 배치 번호를 비교") */
-    try { const d0 = addDaysStr((bps[0] && /^\d{4}-\d{2}-\d{2}/.test(String(bps[0].full || "")) ? String(bps[0].full).slice(0, 10) : "") || today(), -3), got = sortBatches(DB.mms.filter(x=>x.bean === p.bean && Number(x.stock_kg) > 0 && !isHeld(x) && String(x.roast_date || "") >= d0)).slice(-6); R.batchGot = got.map(x=>batchShort(x));
-      if (got.length) R.msgs.push(`같은 원두로 입고된 배치 ${R.batchGot.join(" · ")} — 번호가 다르면 일련번호 [변경]에서 선택`); } catch(e){ errQuiet(e); } }
+  const problem = orderLotCheck(o,p,bps);
+  R.beanKg = problem ? 0 : kg;
+  R.batchNotIn = !!problem && (!bps.length || bps.some(b=>!exactOrderLot(p.bean,b.full)));
+  if (problem && todo > 0) {
+    R.beanNone = true; R.batchDateCheck = problem.startsWith("배치 날짜"); R.lotReason = problem; R.msgs.push(problem);
+    if (R.batchNotIn && bps.length) {
+      const day = o.work_date && o.work_date > today() ? o.work_date : today();
+      const got = sortBatches(DB.mms.filter(x=>x.bean === p.bean && datedBatchAvailable(x,day))).slice(-6);
+      R.batchGot = got.map(x=>batchShort(x));
+      if (got.length) R.msgs.push("같은 원두 입고 내역 " + got.map(x=>x.roast_date + " · " + batchShort(x)).join(", ") + " — 실제 배치를 확인하세요");
+    }
+  }
   else if (per > 0) { const can = Math.floor((kg + 0.0005) / per);
     if (can < 1 && todo > 0) { R.beanNone = true; R.msgs.push(m ? `원두 없음 — ${batchShort(m)} 배치 사용 가능 ${fmt(kg)}kg` : "원두 없음"); }
     else if (can < todo) { R.beanShort = true; R.msgs.push(`원두 부족 — ${fmt(todo-can)}개 분량`); }
@@ -31643,7 +31689,7 @@ function setWkMach(m){ wkMach = m; try { localStorage.setItem("momos.wkMach", m)
    · 한글표시사항(컬러 · 품목보고번호 · 원산지 · 제조일자 · 일련번호)은 카드에 그대로 · 봉투 LOT 은 중량마다 줄에
    · [따로 보기]를 누르면 그 묶음을 원래 카드로 펼친다 (LOT 관리 · 중량 변경 · 중단 등은 원래 카드에서) */
 const WKG_Q = {}, WKG_SPLIT = (()=>{ try { const d = (new Date(Date.now() + 9*3600000)).toISOString().slice(0,10); return new Set((JSON.parse(localStorage.getItem("momos.wkg.split") || "[]")).filter(k=>String(k).slice(0,10) >= d)); } catch(_){ return new Set(); } })();
-const wkgKeyOf = o => { const p = prodById(o?.product_id); return p && p.bean && o.serial && !isMultiBatch(o) ? `${o.work_date}|${o.machine||""}|${p.bean}|${o.serial}` : ""; };
+const wkgKeyOf = o => { const p = prodById(o?.product_id); return p && p.bean && o.serial && !isMultiBatch(o) ? `${o.work_date}|${o.machine||""}|${p.bean}|${orderBatchKey(o) || ("unlinked:" + o.id)}` : ""; };
 const wkgOk = o => !!o && machKind(o.machine) === "수동" && stIdx(o) < 2 && !qcState(o).rejected && !!wkgKeyOf(o);
 /* 그 설비 줄의 지시들 → [{ key, items }] (둘 이상일 때만 묶음) */
 function wkgGroups(items){ const by = {}; items.forEach(o=>{ if (!wkgOk(o)) return; const k = wkgKeyOf(o); (by[k] = by[k] || []).push(o); });
@@ -32334,7 +32380,7 @@ function renderWork(){
           ? (machineBusy(o)
               ? `<button class="go" disabled style="opacity:.45" title="이 설비에서 다른 지시가 생산중입니다">선행 작업 완료 후 시작</button>`
               : (()=>{ const rdS = ordReady(o); return rdS.noStart
-                ? `<button class="go" style="opacity:.6;background:var(--bad)" onclick="startWork('${o.id}')" title="누르면 사유가 표시됩니다">생산 불가 — ${rdS.blocks.join(" · ")} ${rdS.beanNone && rdS.blocks.length === 1 ? "없음" : "미입고"}</button>`
+                ? `<button class="go" style="opacity:.6;background:var(--bad)" onclick="startWork('${o.id}')" title="누르면 사유가 표시됩니다">생산 불가 — ${rdS.batchDateCheck ? "배치 날짜 확인" : rdS.batchNotIn ? "배치 입고 전" : rdS.lotReason ? "지정 배치 확인" : rdS.blocks.join(" · ") + (rdS.beanNone && rdS.blocks.length === 1 ? " 없음" : " 미입고")}</button>`
                 : `<button class="go" onclick="startWork('${o.id}')">생산 시작</button>`; })())
           : `<button class="go" onclick="finishWork('${o.id}')">생산 완료</button>`}
       </div>
@@ -34280,47 +34326,51 @@ const BULK_DEFS = {
     cols:[ { k:"roast_date", l:"날짜 (로스팅일)", w:130, date:true }, { k:"prod", l:"품목명 (원두)", w:230, req:true }, { k:"batch", l:"배치", w:60 }, { k:"mark", l:"구분 (MK · 네이버)", w:110 }, { k:"kg", l:"kg", w:60 },
            { k:"q1000", l:"1kg", w:64, num:true }, { k:"q500", l:"500g", w:64, num:true }, { k:"q200", l:"200g", w:64, num:true }, { k:"q100", l:"100g", w:64, num:true }, { k:"machine", l:"설비", w:100 } ],
     validate(v){
-      const R = bulkPlanRow(v); if (R.err) return R.err;
+      const R = bulkPlanRow(v), error = bulkBatchError(R,BULK_ORD_DAY()); if (error) return error;
       if (v.machine && !DB.machines.some(m=>m.name === v.machine)) { const hit = DB.machines.find(m=>m.name.includes(v.machine) || v.machine.includes(m.name)); if (hit) v.machine = hit.name; else return `설비 "${v.machine}" 이(가) 없음`; }
       return ""; },
     /* ★ 2026-11-27 이미 있는 지시 = 같은 작업일 · 같은 품목 · 같은 일련번호 · 같은 출고처의 대기 지시(아직 시작 전) */
     findOrd(R, it){ const d = BULK_ORD_DAY(), sn = R.mms ? batchShort(R.mms) : R.serial; if (!sn) return null;
       const ch = R.channel || it.p.channel || "일반";
-      return DB.orders.find(o=>o.work_date === d && o.product_id === it.p.id && String(o.serial||"") === sn && o.status === "대기" && !o.log_id && !(Number(o.qty_done) > 0) && !/^\[반려 삭제/.test(String(o.note||"")) && (o.channel || "일반") === ch) || null; },
+      return DB.orders.find(o=>o.work_date === d && o.product_id === it.p.id && orderBatchKey(o) === R.full && o.status === "대기" && !o.log_id && !(Number(o.qty_done) > 0) && !/^\[반려 삭제/.test(String(o.note||"")) && (o.channel || "일반") === ch) || null; },
     /* ★ 2026-12-07 같은 작업일 · 품목 · 일련번호 · 출고처의 지시가 이미 시작했거나 끝났으면 — 다시 붙여넣어도 새로 만들지 않는다 (전에는 "대기"만 찾아서, 생산을 시작한 뒤 다시 붙여넣으면 같은 지시가 하나 더 생겼다) */
     findBusy(R, it){ const d = BULK_ORD_DAY(), sn = R.mms ? batchShort(R.mms) : R.serial; if (!sn) return null; const ch = R.channel || it.p.channel || "일반";
-      return DB.orders.find(o=>o.work_date === d && o.product_id === it.p.id && String(o.serial||"") === sn && o.status !== "폐기" && !/^\[반려 삭제/.test(String(o.note||"")) && (o.channel || "일반") === ch) || null; },
+      return DB.orders.find(o=>o.work_date === d && o.product_id === it.p.id && orderBatchKey(o) === R.full && o.status !== "폐기" && !/^\[반려 삭제/.test(String(o.note||"")) && (o.channel || "일반") === ch) || null; },
     /* ★ 2026-12-07 일련번호가 바뀐 것으로 보이는 예전 지시 (Lee "일련번호 변경 했잖아? … 그 전에 일련번호 … 그대로 남아") —
          붙여넣은 표에 그 품목 · 출고처가 있는데, 같은 날의 시작 전 지시 가운데 표에 없는 일련번호를 가진 것 */
     stale(vals){ const d = BULK_ORD_DAY(), want = {}; vals.forEach(v=>{ const R = bulkPlanRow(v); if (R.err) return; const sn = R.mms ? batchShort(R.mms) : R.serial; if (!sn) return;
-        R.items.forEach(it=>{ const k = `${it.p.id}|${R.channel || it.p.channel || "일반"}`; (want[k] || (want[k] = new Set())).add(String(sn)); }); });
+        R.items.forEach(it=>{ const k = `${it.p.id}|${R.channel || it.p.channel || "일반"}`; (want[k] || (want[k] = new Set())).add(R.full); }); });
       return DB.orders.filter(o=>o.work_date === d && String(o.serial || "").trim() && (o.status || "대기") === "대기" && !o.log_id && !(Number(o.qty_done) > 0) && !/^\[반려 삭제/.test(String(o.note||""))
-        && want[`${o.product_id}|${o.channel || "일반"}`] && !want[`${o.product_id}|${o.channel || "일반"}`].has(String(o.serial).trim())); },
+        && want[`${o.product_id}|${o.channel || "일반"}`] && !!orderBatchKey(o) && batchParts(o.batch_plan).length===1
+        && ![...want[`${o.product_id}|${o.channel || "일반"}`]].some(k=>k===orderBatchKey(o) || k.slice(8,10)+k.slice(-2)===String(o.serial).trim())); },
     plan(v){ const R = bulkPlanRow(v); if (R.err) return { kind:"new", note:"" };
       const st = R.items.map(it=>{ const o = this.findOrd(R, it); if (!o && this.findBusy(R, it)) return ["same", `${specLabel(it.g)} 이미 진행 · 완료된 지시 — 신규 등록하지 않음`]; return !o ? ["new", `${specLabel(it.g)} 새 지시`] : Math.round(Number(o.qty_plan)||0) === it.qty ? ["same", `${specLabel(it.g)} 그대로`] : ["upd", `${specLabel(it.g)} ${fmt(o.qty_plan)} → ${fmt(it.qty)}개`]; });
       return { kind: st.some(x=>x[0] === "new") ? "new" : st.some(x=>x[0] === "upd") ? "upd" : "same", note: st.every(x=>x[0] === "new") ? "새 지시" : `이미 있는 지시 — ${st.map(x=>x[1]).join(" · ")}` }; },
     async save(v){ return (await this.saveAll([v]))[0]; },
     /* ★ 2026-11-30 표 전체를 한 번에 — 줄 순서 그대로 (위 줄부터 지시 번호 · 순서가 매겨진다) */
     async saveAll(vals){
+      const error = vals.map(v=>bulkBatchError(bulkPlanRow(v),BULK_ORD_DAY())).find(Boolean);
+      if (error) return vals.map(()=>({ok:false,message:error}));
       const d = BULK_ORD_DAY(), out = vals.map(()=>null), st = vals.map(()=>({ done:[], fail:[], nUpd:0, nSame:0, nNew:0 })), edits = [], news = [];
       /* 일련번호가 바뀐 예전 지시 — 지울지 남길지 먼저 묻는다 */
       const old = this.stale(vals); let dropOld = false;
       if (old.length) { const pk = await ask(`붙여넣은 표에 포함되지 않은 일련번호의 지시가 ${old.length}건 있습니다 (동일 작업일 · 동일 품목 · 미착수).\n\n${old.slice(0, 12).map(o=>`· ${o.product_name || prodById(o.product_id)?.name || ""} · 일련번호 ${o.serial} · ${fmt(o.qty_plan)}개`).join("\n")}${old.length > 12 ? `\n… 외 ${old.length - 12}건` : ""}\n\n일련번호를 변경하여 다시 등록하는 경우에는 이전 지시를 삭제하십시오. 해당 배치도 별도로 생산하는 경우에는 유지하십시오.`, { title:"이전 일련번호 지시", choices:[ { v:"del", label:`이전 지시 ${old.length}건 삭제`, cls:"primary" }, { v:"keep", label:"유지" }, { v:null, label:"취소 (저장하지 않음)" } ] }); if (!pk) return vals.map(()=>({ ok:false, message:"저장을 취소했습니다" })); dropOld = pk === "del"; }
       vals.forEach((v, ri)=>{ const R = bulkPlanRow(v), S = st[ri]; if (R.err) { out[ri] = { ok:false, message:R.err }; return; }
-        const m = R.mms, sn = m ? batchShort(m) : R.serial;
+        const m = R.mms, sn = R.serial;
         R.items.forEach(it=>{
-          const bpText = m ? `${batchLabel(m)} ${fmt(Math.round(Math.min(needKg(it.p, it.qty) || Number(m.stock_kg), Number(m.stock_kg))*100)/100)}kg` : "";
+          const need = needKg(it.p,it.qty);
+          const kg = m ? Math.min(need || Number(m.stock_kg),Number(m.stock_kg)) : need;
+          const bpText = R.lot ? `${batchLabel(R.lot)} ${fmt(Math.round(kg*100)/100)}kg` : "";
           const exo = this.findOrd(R, it);
           if (exo) { if (Math.round(Number(exo.qty_plan)||0) === it.qty) { S.nSame++; S.done.push(it); return; }
-            const pt = { qty_plan:it.qty }; if (m) pt.batch_plan = bpText;
+            const pt = { qty_plan:it.qty }; if (R.full) Object.assign(pt,{ batch_plan:bpText, serial:sn, serial_full:R.full });
             edits.push({ ri, it, id:exo.id, pt }); return; }
           if (this.findBusy(R, it)) { S.nSame++; S.done.push(it); return; }      // 이미 시작 · 완료된 같은 지시 — 새로 만들지 않는다
-          const key = sn ? `${it.p.id}|${sn}|${R.channel || ordShipCh({ product_id:it.p.id }) || ""}` : "";
+          const key = R.full ? `${it.p.id}|${R.full}|${R.channel || it.p.channel || "일반"}` : "";
           const mc = v.machine || planMachineOf(it.p.id, d);                    // 설비 항목이 비면 생산계획의 설비 배정을 따른다
           const patch = { qty_plan:it.qty }; if (R.channel) patch.channel = R.channel; if (R.note) patch.note = R.note;
           if (mc) Object.assign(patch, machPatch(mc));
-          if (m) { const bp = batchParts(bpText)[0]; patch.batch_plan = bpText; patch.serial = bp?.short || batchShort(m); patch.serial_full = bp?.full || batchFull(m); }
-          else if (R.serial) patch.serial = R.serial;
+          if (R.full) Object.assign(patch,{ batch_plan:bpText, serial:sn, serial_full:R.full });
           const prev = key ? news.find(n=>n.key === key) : null;                // 같은 표 안에 같은 지시가 또 있으면 뒤에 적은 값으로 (전에도 뒤 줄이 앞 행을 고쳤다)
           if (prev) { prev.patch = patch; prev.rows.push({ ri, it }); S.nUpd++; return; }
           S.nNew++; news.push({ key, product_id:it.p.id, patch, rows:[{ ri, it }] }); }); });
@@ -34348,7 +34398,7 @@ const BULK_DEFS = {
             if (!BULK_FAST && sb && r.order_id) { try { await pullOrder(r.order_id); } catch(_){ errQuiet(_); } }
             if (er && er.ok === false) mark(n, false, it=>`${it.p.name} — 지시는 만들었지만 수량 · 일련번호를 넣지 못함 (${er.message||""})`); else mark(n, true); })()); }
         await Promise.all(tails); }
-      if (dropOld) { let n = 0; for (const o of old) { const r = await mesDeleteOrder({ order_id:o.id, idem:`ods-${o.id}-${uid()}` }); if (r && r.ok) n++; }
+      if (dropOld && !st.some(x=>x.fail.length) && !out.some(x=>x && !x.ok)) { let n = 0; for (const o of old) { const r = await mesDeleteOrder({ order_id:o.id, idem:`ods-${o.id}-${uid()}` }); if (r && r.ok) n++; }
         logAudit("이전 일련번호 지시 삭제", d, `${n} / ${old.length}건 (붙여넣기)`); if (n < old.length) toast(`이전 지시 ${old.length}건 중 ${n}건만 삭제되었습니다 — 나머지는 목록에서 확인하십시오`); }
       return vals.map((v, ri)=>{ if (out[ri]) return out[ri]; const S = st[ri];
         return S.fail.length ? { ok:false, message:`${S.done.length ? `${S.done.map(x=>`${specLabel(x.g)} ${x.qty}`).join(" · ")} 는 만들었고, ` : ""}실패: ${S.fail.join(" · ")} — 만든 지시는 목록에서 확인하십시오` } : { ok:true, same: !S.nNew && !S.nUpd, upd: !S.nNew && S.nUpd > 0 }; }); } },
@@ -34369,6 +34419,8 @@ const BULK_DEFS = {
       const ln = !L ? "" : L.skip ? L.skip : `입고 예정 ${L.date.slice(5).replace("-", "/")} ${L.no}번 ${fmt(L.kg)}kg`;
       return { kind:(L && !L.skip) ? "new" : P.kind, note:[ln, ch ? `출고처 ${ch}` : "", P.note].filter(Boolean).join(" · ") }; },
     async saveAll(vals){
+      const error = vals.map(v=>bulkBatchError(bulkPlanRow(v),BULK_ORD_DAY())).find(Boolean);
+      if (error) return vals.map(()=>({ok:false,message:error}));
       /* ① 입고 예정 배치 — 원두 · 로스팅일별로 로스팅 계획 한 건, 줄마다 kg · 번호 */
       const lineMsg = vals.map(()=>""), groups = [], seen = new Set();
       vals.forEach((v, i)=>{ const L = this.lineOf(v); if (!L || L.skip) return; const key = `${L.bean}|${L.date}|${L.no}`; if (seen.has(key)) return; seen.add(key);
@@ -34437,19 +34489,44 @@ const bulkTitle = def => typeof def.title === "function" ? def.title() : def.tit
 function bulkOrdProd(t){ const v = String(t||"").trim(); if (!v) return null; const ck = codeKey(v);
   return PRODS().find(p=>p.name === v) || (ck && PRODS().find(p=>codeKey(p.code) === ck)) || PRODS().find(p=>normName(p.name) === normName(v)) || PRODS().find(p=>normName(p.name) === normName("원두 " + v))
     || (()=>{ const m = matchProduct(v) || matchProduct("원두 " + v); return m && !m.off ? m : null; })() || null; }
-function bulkOrdBatch(p, sn){ const t = String(sn||"").replace(/[^\d]/g, ""); if (!t || !p?.bean) return null;
-  return DB.mms.filter(m=>m.bean === p.bean && (batchShort(m) === t || String(batchFull(m)).replace(/[^\d]/g, "") === t || batchNo(m) === t)).sort((a,b)=>Number(b.stock_kg||0) - Number(a.stock_kg||0))[0] || null; }
+function bulkPlanDate(v, workDay){
+  const t = String(v ?? "").trim();
+  const md = t.match(/^(\d{1,2})\s*(?:월|\/|\.|-)\s*(\d{1,2})\s*일?$/);
+  if (!md) { const d = cntDateOf(v); return roastDateValid(d) ? d : ""; }
+  if (!roastDateValid(workDay)) return "";
+  const y = Number(workDay.slice(0,4)), mo = Number(md[1]), dd = Number(md[2]);
+  // 연도 없는 입력은 선택한 작업일에서 가장 가까운 연도로 표시한다. 다른 해의 윤일로 밀지 않는다.
+  const offset = mo - Number(workDay.slice(5,7));
+  const year = y + (offset > 6 ? -1 : offset < -6 ? 1 : 0);
+  const d = `${year}-${String(mo).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+  return roastDateValid(d) ? d : "";
+}
+function bulkLotConflict(R,it,d){
+  if (!R.full) return false;
+  const ch = R.channel || it.p.channel || "일반";
+  const matching = DB.orders.filter(o=>o.work_date===d && o.product_id===it.p.id && (o.channel || "일반")===ch
+    && o.status!=="폐기" && !/^\[반려 삭제/.test(String(o.note || "")) && String(o.serial||"").trim()===R.serial);
+  if (matching.some(o=>!orderBatchKey(o))) return true;
+  return matching.length > 0 && !matching.some(o=>orderBatchKey(o) === R.full);
+}
+function bulkBatchError(R, day){
+  if (R.err) return R.err;
+  if (R.items.some(it=>bulkLotConflict(R,it,day)))
+    return "같은 일련번호에 다른 로스팅일 또는 날짜 없는 지시가 있습니다. 기존 지시에서 배치 날짜를 확인하세요";
+  return "";
+}
 /* ★ 2026-12-07 겹친 지시 찾기 · 정리 (Lee "작업현장에 중복으로 올라오는게 있어 같은 일련번호에 같은 1kg … 한 배치에 kg 이상이 있을 경우 중복 삭제 해야돼")
    겹친 지시 = 같은 작업일 · 같은 품목 · 같은 일련번호 · 같은 출고처의 지시가 둘 이상 (취소 · 반려 삭제는 빼고).
    남길 것 = 이미 시작했거나 끝난 지시, 없으면 먼저 만든 지시.  지울 수 있는 것 = 아직 시작 전(대기 · 실적 없음)인 나머지.
    over = 그 지시들이 잡은 원두 합계가 배치에 남은 양보다 많다 (Lee 가 말한 "한 배치에 kg 이상") */
 function ordDupGroups(d){
   const open = DB.orders.filter(o=>o.work_date === d && String(o.serial || "").trim() && o.status !== "폐기" && !/^\[반려 삭제/.test(String(o.note || "")) && !isMovedOrd(o)), by = {};
-  open.forEach(o=>{ const k = `${o.product_id}|${String(o.serial).trim()}|${o.channel || "일반"}`; (by[k] || (by[k] = [])).push(o); });
+  open.forEach(o=>{ const key = orderBatchKey(o); if (!key || !batchParts(o.batch_plan).length) return;
+    const k = `${o.product_id}|${key}|${o.channel || "일반"}`; (by[k] || (by[k] = [])).push(o); });
   const fresh = o => (o.status || "대기") === "대기" && !o.log_id && !(Number(o.qty_done) > 0);
   return Object.values(by).filter(g=>g.length > 1).map(g=>{ const sorted = g.slice().sort((a, b)=>(fresh(a) ? 1 : 0) - (fresh(b) ? 1 : 0) || String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.order_no || "").localeCompare(String(b.order_no || "")));
     const keep = sorted[0], dels = sorted.slice(1).filter(fresh), p = prodById(keep.product_id), full = (batchParts(keep.batch_plan)[0] || {}).full;
-    const m = full ? DB.mms.find(x=>batchFull(x) === full) : null, need = p ? g.filter(o=>["대기","생산중"].includes(o.status || "대기") && !o.log_id).reduce((t, o)=>t + needKg(p, Math.max(0, (Number(o.qty_plan) || 0) - (Number(o.qty_done) || 0))), 0) : 0;
+    const m = full ? exactOrderLot(p?.bean,full) : null, need = p ? g.filter(o=>["대기","생산중"].includes(o.status || "대기") && !o.log_id).reduce((t, o)=>t + needKg(p, Math.max(0, (Number(o.qty_plan) || 0) - (Number(o.qty_done) || 0))), 0) : 0;
     return { keep, dels, all:g, p, m, need, over: !!m && need > Number(m.stock_kg || 0) + 0.0005 }; }).filter(G=>G.dels.length);
 }
 function ordDupBar(id, d){ const el = $(id); if (!el) return; const G = ordDupGroups(d); if (!G.length) { if (el.innerHTML) el.innerHTML = ""; return; }
@@ -34514,10 +34591,20 @@ function bulkPlanRow(v){
   const items = R.it, miss = R.ms.map(([bn, g])=>`${bn}${biz ? " 사업자" : ""} ${specLabel(g)}`);
   if (miss.length) { const why = [...new Set(R.ms.map(([bn, g])=>bulkPlanWhy(bn, g, biz)).filter(Boolean))].slice(0, 2).join(" / ");
     return { err:`품목이 없음 — ${miss.join(" · ")} (${why ? `확인: ${why}` : "기준정보 › 품목에 등록 필요"})` }; }
-  const bn = Math.round(Number(String(v.batch||"").replace(/[^\d]/g, "")) || 0);
-  if (v.roast_date && !/^\d{4}-\d{2}-\d{2}$/.test(v.roast_date)) return { err:"날짜를 읽을 수 없음" };
-  const serial = snOfDateBatch(v.roast_date, bn), mms = v.roast_date && bn ? DB.mms.find(x=>x.bean === bean && x.roast_date === v.roast_date && Number(x.batch) === bn) || null : null;
-  return { bean, channel, note, serial, mms, items }; }
+  if (typeof bulkT!=="undefined" && bulkT==="cfecount") {
+    if (v.roast_date && !/^\d{4}-\d{2}-\d{2}$/.test(v.roast_date)) return { err:"날짜를 읽을 수 없음" };
+    return { bean, channel, note, serial:snOfDateBatch(v.roast_date,v.batch), items };
+  }
+  const raw = String(v.batch ?? "").trim(), bn = Number(raw);
+  if (v.roast_date && !roastDateValid(v.roast_date)) return { err:"로스팅일을 확인하세요" };
+  if (raw && (!/^\d{1,2}$/.test(raw) || !bn || !v.roast_date)) return { err:"로스팅일과 배치 순번(1~99)을 확인하세요" };
+  const lot = bn && v.roast_date && bn < 100 && bn > 0 && Number.isInteger(bn) ? {bean,roast_date:v.roast_date,batch:bn} : null;
+  const full = lot ? batchFull(lot) : "", serial = lot ? batchShort(lot) : "";
+  const mms = lot ? exactOrderLot(bean,full) : null;
+  if (lot && !mms && DB.mms.some(x=>x.bean===bean && x.roast_date===lot.roast_date && Number(x.batch)===bn))
+    return {err:"같은 날짜와 순번의 배치가 여러 건입니다. 확인 후 등록하세요"};
+  if (lot && fullOfCode(batchLabel(lot)) !== full) return {err:"배치 표기와 로스팅일이 일치하지 않습니다"};
+  return { bean, channel, note, serial, mms, items, lot, full }; }
 /* 엑셀 표(붙여넣기 · 파일) → 입력 표. 머리줄이 있으면 칸 이름으로, 없으면 그의 양식 순서(날짜 · 품목명 · 배치 · 구분 · kg · 1kg · 500g · 200g · 100g)로 읽는다 */
 function bulkOrdFill(grid){
   const tb_ = $("bkTbl").querySelector("tbody"); let map = null, put = 0, skip = 0;
@@ -34529,10 +34616,13 @@ function bulkOrdFill(grid){
     if (hi(/^1kg(포장)?$/i) >= 0 || hi(/^500g(포장)?$/i) >= 0) { const nm = hi(/^(품목명|품목|원두|원두명)$/), dt = hi(/^(날짜|일자|로스팅일|제조일자)$/);
       map = { dt: dt >= 0 ? dt : 0, nm: nm >= 0 ? nm : 1, q1000:hi(/^1kg(포장)?$/i), q500:hi(/^500g(포장)?$/i), q200:hi(/^200g(포장)?$/i), q100:hi(/^100g(포장)?$/i) }; return; }
     const M = map || { dt:0, nm:1, q1000:5, q500:6, q200:7, q100:8 };
-    const d = cntDateOf(row[M.dt]) || cntDateOf(c[M.dt]); if (!d) { skip++; return; }                 // 날짜가 없는 줄(제목 · 안내)은 건너뛴다
+    const orderSheet = bulkT === "orders" || bulkT === "roastin";
+    const d = orderSheet ? bulkPlanDate(row[M.dt], BULK_ORD_DAY()) : cntDateOf(row[M.dt]) || cntDateOf(c[M.dt]);
+    if (!d && (!orderSheet || !c[M.nm])) { skip++; return; }                 // 날짜가 없는 줄(제목 · 안내)은 건너뛴다
     const num = i => i >= 0 ? String(c[i] || "").replace(/[^\d.]/g, "") : "";
-    const v = { roast_date:d, prod:c[M.nm] || "", batch:String(c[M.nm + 1] || "").replace(/[^\d]/g, ""), mark:c[M.nm + 2] || "", kg:num(M.nm + 3), q1000:num(M.q1000), q500:num(M.q500), q200:num(M.q200), q100:num(M.q100) };
-    if (!v.prod || !BULK_PLAN_SPECS.some(([k])=>Number(v[k]) > 0)) { skip++; return; }                  // 수량이 없는 줄도 건너뛴다
+    const v = { roast_date:d, prod:c[M.nm] || "", batch:orderSheet ? String(c[M.nm + 1] ?? "").trim().replace(/^(\d{1,2})\s*번$/,"$1") : String(c[M.nm + 1] || "").replace(/[^\d]/g, ""), mark:c[M.nm + 2] || "", kg:num(M.nm + 3), q1000:num(M.q1000), q500:num(M.q500), q200:num(M.q200), q100:num(M.q100) };
+    if (!v.prod || !BULK_PLAN_SPECS.some(([k])=>Number(v[k]) > 0)) { skip++; return; }
+    if (orderSheet && !d && !v.batch) v.batch = "날짜 확인";                  // 수량이 없는 줄도 건너뛴다
     while (ri >= tb_.rows.length) bulkAddRows(1);
     const tr = tb_.rows[ri]; Object.entries(v).forEach(([k, x])=>{ const el = tr.querySelector(`[data-bk="${k}"]`); if (el) el.value = x; });
     ri++; put++; });
@@ -34616,6 +34706,8 @@ async function bulkSave(){
   const checks = rows.map((r,i)=>({ r, err: def.validate(r.v, i, vals) }));
   const bad = checks.filter(c=>c.err), good = checks.filter(c=>!c.err);
   bad.forEach(c=>{ c.r.tr.className = "bad"; c.r.tr.querySelector(".why").textContent = c.err; });
+  if ((bulkT==="orders" || bulkT==="roastin") && bad.some(c=>/로스팅일|배치/.test(c.err)))
+    return ask("배치 날짜와 순번을 먼저 확인하세요. 일부 행만 등록되거나 다른 날짜의 지시가 지워지지 않도록 저장을 보류했습니다.", {title:"배치 확인 필요",yes:"확인",only:true});
   /* ★ 2026-12-10 원두 표에 없는 원두 — 넣을지 묻는다 (Lee "없으면 넣겠냐고 그 추가 창을 띄어줘"). 추가하면 그 줄의 원두 칸을 등록된 이름으로 바꾸고 저장을 처음부터 다시 진행한다 */
   { const miss = {}; bad.forEach(c=>{ const mm = /^원두 "(.+)" 가 원두 표에 없음$/.exec(c.err || ""); if (mm) (miss[mm[1]] = miss[mm[1]] || []).push(c); }); const names = Object.keys(miss);
     if (names.length && !bulkSave._asked) { const clean = n => String(n).replace(/\s*\[[^\]]*\]\s*$/, "").replace(/^원두\s+/, "").trim() || String(n).trim(), codeOf = n => { const mm = /\[([^\]]+)\]\s*$/.exec(String(n)); return mm ? mm[1].trim() : ""; };
