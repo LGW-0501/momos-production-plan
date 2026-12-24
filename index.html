@@ -12197,7 +12197,7 @@ const labelKg1 = p => { const g = Number(p && p.spec_g) || Number(p && p.std_g) 
 const labelRatio = p => { const n = needKg(p, 1); return n > 0 ? Math.min(1, labelKg1(p) / n) : 1; };
 /* 배치마다 대기 · 생산 중 지시가 잡은 kg — { mms.id:[{ o, kg }] } · exclude = 빼고 셀 지시 id (Set) */
 function batchHolds(exclude){
-  const H = {}, ix = {};
+  const H = {}, ix = {}, reconcile=[], byId=new Map(DB.mms.map(m=>[m.id,m]));
   DB.mms.forEach(m=>{
     const k = `${m.bean}|${batchFull(m)}`;
     ix[k] = Object.hasOwn(ix,k) ? null : m;
@@ -12206,8 +12206,33 @@ function batchHolds(exclude){
     const parts = batchParts(o.batch_plan); if (!parts.length) return;
     const p = prodById(o.product_id); if (!p) return;
     const todo = ordTodoEa(o); if (!(todo > 0)) return; const need = needKg(p, todo);
-    parts.forEach(bp=>{ const m = ix[`${p.bean}|${bp.full}`]; if (!m) return;
-      (H[m.id] = H[m.id] || []).push({ o, kg: parts.length === 1 ? need : bp.hasKg ? Math.min(need, bp.kg) : Math.min(need, bp.kg || need) }); }); });
+    const uniq = new Set(), required = Math.round(todo*labelKg1(p)*1000);
+    const stale = parts.length>1 && parts.reduce((s,x)=>s+Math.round(x.kg*1000),0)<required;
+    parts.forEach(bp=>{
+      const m=ix[`${p.bean}|${bp.full}`]; if(!m||uniq.has(m.id))return;
+      uniq.add(m.id);
+      // 구형 복수 배치의 기록 합계가 표기 중량보다 적으면, 단일 지시들의 몫을 먼저 보전한 뒤 보충한다.
+      const kg=parts.length===1 ? Math.max(need,required/1000) : bp.hasKg ? Math.min(need,bp.kg) : Math.min(need,bp.kg||need);
+      (H[m.id]=H[m.id]||[]).push({o,kg});
+    });
+    if(stale) reconcile.push({o,ids:[...uniq],required});
+  });
+  for(const {o,ids,required} of reconcile){
+    let rest=required;
+    const slots=ids.map(id=>{
+      const own=H[id].find(x=>x.o===o);
+      const other=H[id].reduce((s,x)=>s+(x===own?0:Math.round(x.kg*1000)),0);
+      const available=Math.max(0,Math.round((+byId.get(id).stock_kg||0)*1000)-other);
+      const used=Math.min(available,Math.round(own.kg*1000));
+      rest-=used;
+      return {own,spare:available-used};
+    });
+    for(const {own,spare} of slots){
+      if(!(rest>0))break;
+      const take=Math.min(rest,spare);
+      own.kg=r3(own.kg+take/1000);rest-=take;
+    }
+  }
   return H;
 }
 /* 그 원두에서 d 날짜에 쓸 수 있는 배치 (오래된 순) — [{ m, held, free }] */
@@ -12218,38 +12243,173 @@ function beanPool(bean, d, exclude, H){
     .map(m=>{ const held = r3((H[m.id]||[]).reduce((t,x)=>t+x.kg, 0)); return { m, held, free: Math.max(0, r3(Number(m.stock_kg) - held)) }; });
 }
 const beanFreeKg = (bean, d, exclude) => r3(beanPool(bean, d, exclude).reduce((t,x)=>t+x.free, 0));
-/* 배정을 다시 잡아야 하는 지시 — 대기 · 아직 시작 안 함 · 코스트코 제외
-   ① 적힌 배치가 입고 전  ② 그 배치를 앞선 지시가 먼저 써서 모자람  ③ 상미기한이 지난 배치 … 이면서, 남는 보유 배치가 1개분 이상 있을 때만 */
-function rebatchCands(d){
-  d = d || today(); const H = batchHolds(), short = new Set(), out = [];
-  Object.keys(H).forEach(mid=>{ const m = DB.mms.find(x=>x.id === mid); if (!m) return; let acc = 0;
-    H[mid].slice().sort((a,b)=>((b.o.status === "생산중") - (a.o.status === "생산중")) || String(a.o.work_date).localeCompare(String(b.o.work_date)) || (Number(a.o.priority)||0) - (Number(b.o.priority)||0))
-      .forEach(x=>{ acc += Math.min(x.kg, ordTodoEa(x.o) * labelKg1(prodById(x.o.product_id))); if (acc > Number(m.stock_kg) + 0.0005) short.add(x.o.id); }); });
-  ordsOf(d).forEach(o=>{ if (o.status !== "대기" || o.log_id || Number(o.qty_done) > 0 || Number(o.progress_qty) > 0 || isCostcoOrd(o)) return;
-    const p = prodById(o.product_id); if (!p || !(Number(p.std_g) > 0)) return;
-    const parts = batchParts(o.batch_plan); if (!parts.length) return;
-    const ms = parts.map(bp=>DB.mms.find(x=>x.bean === p.bean && batchFull(x) === bp.full)).filter(Boolean);
-    const why = !ms.length ? "입고 전 배치" : short.has(o.id) ? "앞선 지시가 먼저 사용 — 잔량 부족" : ms.every(m=>daysLeftOn(m.roast_date, d, m.bean) < 0) ? "상미기한 초과 배치" : "";
-    if (why) out.push({ o, p, why }); });
-  if (!out.length) return out;
-  const ex = new Set(out.map(x=>x.o.id)), H2 = batchHolds(ex), free = {};
-  return out.filter(x=>{ if (!(x.p.bean in free)) free[x.p.bean] = beanPool(x.p.bean, d, ex, H2).reduce((t,b)=>t+b.free, 0); return free[x.p.bean] >= needKg(x.p, 1) - 0.0005; });
+// 입고된 한 원두의 지시별 잔량 검토. 정수 g 단위, 현재 배정과 검토 가정은 분리한다.
+function allocationReview({orders, lots, planned=[]}){
+  const g = kg => Number.isFinite(+kg) && +kg>0 ? Math.round(+kg*1000) : 0;
+  const stock=new Map(), future=new Map(), seen=new Set(), occupied=new Set();
+  for(const m of lots){
+    stock.set(m.key, !seen.has(m.key) && m.usable ? g(m.kg) : 0);
+    if(m.reserved) occupied.add(m.key);
+    seen.add(m.key);
+  }
+  for(const l of planned) if(!seen.has(l.key)) future.set(l.key,future.has(l.key)?0:g(l.kg));
+  const plannedG=[...future.values()].reduce((s,n)=>s+n,0);
+  const byRank=(a,b)=>(+a.priority||0)-(+b.priority||0)||String(a.id).localeCompare(String(b.id));
+  const items=orders.filter(o=>Number.isSafeInteger(o.qty)&&o.qty>0&&Number.isSafeInteger(o.grams)&&o.grams>0)
+    .map(o=>({...o,keys:[...new Set(o.keys.filter(Boolean))].sort()})).sort(byRank);
+  const byKey=new Map(), groups=[], visited=new Set(), missing=[], suggestions=[], short=[];
+  for(const o of items) for(const key of o.keys){
+    if(!byKey.has(key)) byKey.set(key,[]);
+    byKey.get(key).push(o); occupied.add(key);
+  }
+  // 공유·연쇄된 배치를 한 묶음으로 본다. 같은 잔량을 여러 지시에 각각 더하지 않는다.
+  const balance=new Map(stock);
+  for(const root of items){
+    if(visited.has(root.id)) continue;
+    const keys=new Set(), part=[], queue=[root];
+    while(queue.length){
+      const o=queue.pop(); if(visited.has(o.id)) continue;
+      visited.add(o.id); part.push(o);
+      for(const k of o.keys) if(!keys.has(k)){keys.add(k);queue.push(...byKey.get(k));}
+    }
+    const needG=part.reduce((s,o)=>s+o.grams*o.qty,0);
+    const stockG=[...keys].reduce((s,k)=>s+(stock.get(k)||0),0);
+    const group={keys:[...keys].sort(),ids:part.map(o=>o.id),needG,stockG,gapG:Math.max(0,needG-stockG)};
+    groups.push(group);
+    // 진행·고정 건과 단일 배치부터 확보한다. 서로 다른 배치의 자투리를 합쳐 한 봉으로 보지 않는다.
+    part.sort((a,b)=>Number(!!b.fixed)-Number(!!a.fixed)||a.keys.length-b.keys.length||byRank(a,b));
+    for(const o of part){
+      let qty=o.qty;
+      for(const k of o.keys){
+        const left=balance.get(k)||0, use=Math.min(qty,Math.floor(left/o.grams));
+        qty-=use;balance.set(k,left-use*o.grams);
+      }
+      if(qty) missing.push({id:o.id,grams:o.grams,qty});
+    }
+  }
+  const candidates=[...stock.keys()].filter(k=>!occupied.has(k)&&stock.get(k)>0).sort();
+  const weights=new Map(), deficit=new Map(missing.map(x=>[x.id,x.qty]));
+  // 단일 배치에서 같은 중량 지시가 겹치는 경우 분할 없이 한 건 전체로 해소할 수 있는지 먼저 본다.
+  const index=new Map(items.map(o=>[o.id,o]));
+  for(const group of groups){
+    if(!group.gapG||group.keys.length!==1||group.ids.length<2)continue;
+    const members=group.ids.map(id=>index.get(id));
+    if(members.some(o=>o.fixed||o.grams!==members[0].grams))continue;
+    const fits=members.filter(o=>o.qty*o.grams>=group.gapG).sort((a,b)=>b.qty-a.qty||byRank(b,a));
+    for(const o of fits){
+      const k=candidates.find(key=>(!weights.has(key)||weights.get(key)===o.grams)&&balance.get(key)>=o.qty*o.grams);
+      if(!k)continue;
+      suggestions.push({id:o.id,key:k,qty:o.qty,grams:o.grams,whole:true});
+      balance.set(k,balance.get(k)-o.qty*o.grams);weights.set(k,o.grams);
+      for(const id of group.ids)deficit.delete(id);
+      break;
+    }
+  }
+  for(const o of items){
+    let qty=deficit.get(o.id)||0;
+    if(!qty)continue;
+    if(!o.fixed) for(const k of candidates){
+      if(weights.has(k)&&weights.get(k)!==o.grams)continue;
+      const left=balance.get(k), take=Math.min(qty,Math.floor(left/o.grams));
+      if(!take)continue;
+      weights.set(k,o.grams);balance.set(k,left-take*o.grams);
+      suggestions.push({id:o.id,key:k,qty:take,grams:o.grams});
+      qty-=take;if(!qty)break;
+    }
+    if(qty)short.push({id:o.id,grams:o.grams,qty});
+  }
+  return {groups,suggestions,short,plannedG,missing,items};
 }
-async function rebatch(){
-  if (!(await requireUser())) return; if (!can("plan")) return deny("plan");
-  const d = $("wkDate")?.value || $("woDate")?.value || today(), cs = rebatchCands(d);
-  if (!cs.length) return toast("다시 배정할 지시가 없습니다");
-  if (!(await ask(`배치를 다시 배정합니다 — ${cs.length}건\n(보유 배치를 오래된 순으로 먼저 · 부족한 만큼만 입고 예정 번호 · 한 지시가 두 배치에 걸치면 카드가 나뉩니다)\n\n` +
-      cs.slice(0,12).map(x=>`· ${x.p.name} ${fmt(x.o.qty_plan)}개 (${x.o.serial||"—"}) — ${x.why}`).join("\n") + (cs.length > 12 ? `\n… 외 ${cs.length-12}건` : ""), { title:"배치 다시 배정", yes:"다시 배정" }))) return;
-  const ids = new Set(), fail = [];
-  for (const x of cs) { const r = await mesEditOrder({ order_id:x.o.id, patch:{ batch_plan:"", serial:"", serial_full:"" }, idem:`rb-${x.o.id}-${uid()}` });
-    if (r && r.ok) { x.o.batch_plan = ""; x.o.serial = null; x.o.serial_full = null; ids.add(x.o.id); } else fail.push(`${x.p.name}: ${r?.message||"?"}`); }
-  const res = await applyBatchPlan(batchPlanOf(d).filter(x=>ids.has(x.o.id)), d);
-  try { logAudit("배치 다시 배정", d, `${res.ok}건 · ${cs.slice(0,5).map(x=>x.p.name).join(", ")}`); } catch(_){ errQuiet(_); }
-  renderAll(); const f = fail.concat(res.fail);
-  toast(f.length ? `${res.ok}건 다시 배정 · 실패 ${f.length}건 — ${f[0]}` : `${res.ok}건의 배치를 다시 배정했습니다`);
+// 현장 배정 검토 전용. 예약·재고·인쇄 일련번호는 기록하지 않는다.
+function allocationSnapshot(d){
+  const T=today(), day=d>T?d:T, valid=mmsLotCheck(T), pool=new Map();
+  const products=new Map(DB.products.map(p=>[p.id,p]));
+  const setFor=bean=>{
+    if(!pool.has(bean))pool.set(bean,{orders:[],lots:[],planned:[],locks:new Set(),issues:[]});
+    return pool.get(bean);
+  };
+  for(const o of DB.orders){
+    if(o.status==="폐기"||/^\[반려 삭제/.test(String(o.note||"")))continue;
+    const open=ordOpen(o);
+    if(!open&&o.work_date!==d)continue;
+    const p=products.get(o.product_id);
+    if(!p?.bean)continue;
+    const s=setFor(p.bean), parts=batchParts(o.batch_plan), key=orderBatchKey(o);
+    const keys=key?key.split(/\s*\+\s*/):[];
+    for(const k of [...parts.map(v=>v.full),...String(o.serial_full||"").split(/\s*\+\s*/)]) if(k)s.locks.add(k);
+    if(!open)continue;
+    const qty=ordTodoEa(o), grams=Math.round(labelKg1(p)*1000);
+    if(!qty)continue;
+    if(!keys.length||!grams||keys.some(k=>!/^20\d{2}-\d{2}-\d{2}-(?!00)\d{2}$/.test(k)||!roastDateValid(k.slice(0,10)))||
+      new Set(keys).size!==keys.length|| (o.batch_plan&&parts.length!==String(o.batch_plan).split("+").length)){
+      if(o.serial||o.serial_full||o.batch_plan){s.locked=true;if(o.work_date===d)s.issues.push(p.name||p.code);}
+      continue;
+    }
+    const fixed=o.work_date!==d||o.status!=="대기"||!!(o.log_id||o.started_at||o.first_started_at||o.paused_at)||
+      +o.qty_done>0||+o.progress_qty>0||+o.qty_ng>0||qty!==Number(o.qty_plan)||grams===20||
+      isCostcoOrd(o)||ordShipCh(o)!=="일반"||prodChan(p)!=="일반"||!parts.length;
+    s.orders.push({id:o.id,grams,qty,keys,fixed,priority:Number(o.priority)||0,day:o.work_date,
+      name:p.name||p.code, machine:o.machine, channel:ordShipCh(o)});
+  }
+  for(const m of DB.mms){
+    const s=pool.get(m.bean);if(!s)continue;
+    const key=batchFull(m);
+    s.lots.push({key,kg:m.stock_kg,reserved:s.locks.has(key)||!m.in_date,
+      usable:valid(m)&&!isHeld(m)&&Number.isInteger(+m.batch)&&+m.batch>0&&+m.batch<100&&daysLeftOn(m.roast_date,day,m.bean)>=0});
+  }
+  const plans=new Map((DB.roasting||[]).filter(r=>!r.done&&r.plan_date===d).map(r=>[r.id,r.bean]));
+  for(const l of DB.roast_lines||[]){
+    const s=pool.get(l.bean);
+    if(!s||l.done||l.mms_id||plans.get(l.plan_id)!==l.bean||l.roast_date!==d||!(+l.batch_no>0&&+l.batch_no<100&&Number.isInteger(+l.batch_no)))continue;
+    s.planned.push({key:batchFull({roast_date:l.roast_date,batch:l.batch_no}),kg:l.kg});
+  }
+  const result=[];
+  for(const [bean,s] of pool){
+    if(!s.orders.some(x=>x.day===d)&&!s.issues.length)continue;
+    if(s.locked) for(const m of s.lots)m.reserved=true;
+    const r=allocationReview(s);
+    const todayIds=new Set(s.orders.filter(x=>x.day===d).map(x=>x.id));
+    const groups=r.groups.filter(group=>group.ids.some(id=>todayIds.has(id)));
+    const ids=new Set(groups.flatMap(group=>group.ids));
+    result.push({...r,bean,groups,issues:s.issues,missing:r.missing.filter(x=>ids.has(x.id)),short:r.short.filter(x=>ids.has(x.id))});
+  }
+  return result;
 }
-/* 배치 번호 부여 계획을 실제로 적용 — [배치 번호 부여] · [다시 배정] 공용 */
+function allocationNotice(d){
+  if(!d||d<today())return "";
+  try{
+    const rows=allocationSnapshot(d).filter(r=>r.missing.length||r.issues.length);
+    if(!rows.length)return "";
+    const kg=g=>(g/1000).toLocaleString("ko-KR",{maximumFractionDigits:3})+"kg";
+    const lot=k=>xh(k.slice(0,10))+" · "+xh(k.slice(8,10)+k.slice(-2));
+    const lines=rows.map(r=>{
+      const index=new Map(r.items.map(o=>[o.id,o]));
+      const deficits=new Set(r.missing.map(x=>x.id));
+      const groups=r.groups.filter(g=>g.ids.some(id=>deficits.has(id)));
+      const renderGroup=g=>{
+        const dates=new Set(g.keys.map(k=>k.slice(0,10)));
+        const serial=dates.size===1?xh(g.keys[0].slice(0,10))+" · "+g.keys.map(k=>xh(k.slice(8,10)+k.slice(-2))).join(" / "):g.keys.map(lot).join(" + ");
+        const extra=g.ids.some(id=>index.get(id).day!==d)?" · 다른 날짜 지시 포함":"";
+        const lack=g.gapG?kg(g.gapG)+" 부족":"배치별 잔량 확인";
+        return '<div style="margin:5px 0"><b>'+serial+'</b> · 필요 '+kg(g.needG)+' / 가용 '+kg(g.stockG)+' · <strong>'+lack+'</strong>'+extra+'</div>';
+      };
+      const detail=x=>{const o=index.get(x.id);return xh(o.name)+" · "+xh(o.machine||o.channel)+" · "+o.keys.map(k=>lot(k)).join(" / ")+" · "+fmt(x.qty)+"개";};
+      const moved=r.suggestions.map(x=>'<div>'+detail(x)+' → '+lot(x.key)+' 후보'+(x.qty!==index.get(x.id).qty?' (분할 검토)':' (지시 전체)')+'</div>').join("");
+      return '<div style="border-top:1px solid currentColor;padding:9px 0"><b>'+xh(r.bean)+'</b>'+
+        (r.plannedG?' · 입고 예정 '+kg(r.plannedG)+' (가용 제외)':'')+
+        (r.issues.length?'<div>배치 날짜·규격 확인 후 추천 가능 · '+r.issues.map(xh).join(", ")+'</div>':'')+
+        groups.map(renderGroup).join("")+
+        (groups.length?'<div style="margin-top:7px"><b>재배정 추천</b>'+(moved||' · 현재 추천 가능한 빈 배치 없음')+'</div>':'')+
+        (r.short.length?'<div>추천 가정 후 미충족 · '+r.short.map(detail).join(" / ")+'</div>':'')+'</div>';
+    }).join("");
+    const gap=rows.reduce((t,r)=>t+r.groups.reduce((a,g)=>a+g.gapG,0),0);
+    return '<details class="lotReview" style="margin:8px 0;padding:10px 12px;border:1px solid #cc8a39;border-radius:8px;background:rgba(206,138,52,.09);font-size:13px;line-height:1.6;overflow-wrap:anywhere"><summary style="cursor:pointer;font-weight:700">배정 원두 확인 · '+rows.length+'종'+(gap?' · 현재 배정 기준 '+kg(gap)+' 부족':'')+' · 재배정 추천 보기</summary><div style="padding:5px 0">조회 전용 · 기존 지시와 재고 유지. 입고 예정은 제외하고 포장 표기 중량으로 계산합니다. 시작 전 실물과 인쇄 번호를 확인하세요.</div>'+lines+'</details>';
+  }catch(e){
+    errQuiet(e);
+    return '<div class="bn exp">원두 배정 검토를 불러오지 못했습니다. 생산 전 배치별 잔량을 확인하세요.</div>';
+  }
+}
+/* 배치 번호 부여 계획을 실제로 적용 — 미지정 지시 전용 */
 async function applyBatchPlan(plan, d){
   let ok = 0; const fail = [];
   for (const x of plan) {
@@ -13612,7 +13772,7 @@ function tp4Sync(F,rows,sts,saveN,locN){
  const warn=facts?'<div class="q4Warn'+(att.length?' q4Stop':'')+'"><div>'+flags+notes+'</div><button type="button" onclick="tp4ViewPart(\''+where+'\')">확인하기 ›</button></div>':"";
  const table=tr||'<div class="q4Empty">'+(A.has?"집계 품목의 기준정보를 확인하세요.":"등록된 주문이 없습니다.")+'</div>';
  const counts=metric("주문",A.has?qty(A.orderEA):"집계 전",title)+metric("남은 생산",badStock||A.lostN?"확인 필요":A.has||haveRows?qty(A.targetEA):"—",badStock||A.lostN?"집계 확인 중":haveRows?"준비 원두 "+(missingSpec?"확인 필요":kg(B.needKg)):A.has?"추가 생산 없음":"집계 대기","q4Primary")+metric("로스팅 요청안",draftHeld?(A.has?"확인 필요":"—"):kg(B.draftKg),draftHeld?"계산 대기":B.draftKg>0?"원두 "+B.draftN+"종 부족":"당일 추가 없음");
- const html='<div class="q4Wrap"><div class="q4Headline"><h2>생산계획</h2><span>'+xh(d)+' · 전체 집계'+(S.local?' · 로컬':'')+'</span></div><div class="q4Board">'+counts+'</div>'+warn+
+ const html='<div class="q4Wrap"><div class="q4Headline"><h2>생산계획</h2><span>'+xh(d)+' · 전체 집계'+(S.local?' · 로컬':'')+'</span></div><div class="q4Board">'+counts+'</div>'+warn+allocationNotice(d)+
  '<div class="q4Table"><div class="q4Head"><span>품목</span><span>주문 (개)</span><span>생산 (개)</span><span class="q4Kg">준비 원두</span><span></span></div>'+table+'</div>'+
  (tr?'<div class="q4Bottom"><span>품목을 누르면 계산 근거가 열립니다.</span><button type="button" onclick="tp4ViewPart(\'roast\')">로스팅 내역 ›</button></div>':'')+'</div>';
  if(host._q4HTML!==html||!host.firstElementChild){
@@ -30769,7 +30929,7 @@ async function pickOrderBatch(id){
       const msg = `${batchShort(m)} 배치는 ${[...new Set(hs.map(h=>chOf(h.o)))].join(" · ")} 작업에 배정되어 있습니다 (지시 ${hs.length}건).\n\n${hs.map(h=>`· ${nmOf(h.o)} — 필요 원두 ${fmt(r2(h.kg))}kg${(h.o.status || "대기") !== "대기" ? ` (${h.o.status})` : ""}`).join("\n")}\n\n` +
         `${batchShort(m)} 잔량 ${fmt(stock)}kg − 이 지시 ${fmt(r2(mine))}kg = ${fmt(leftKg)}kg → 위 지시에 원두 ${fmt(lack)}kg 부족\n\n` +
         (can2.length ? `${[...new Set(can2.map(h=>chOf(h.o)))].join(" · ")} 작업의 배치를 ${oldSn} 로 함께 변경하시겠습니까?\n(함께 변경하면 이 지시는 ${batchShort(m)}, 위 지시${can2.length < hs.length ? ` 중 ${can2.length}건` : ""}은 ${oldSn} 로 변경됩니다${cant.length ? ` · 생산 중이거나 배치가 여러 개인 지시 ${cant.length}건은 그대로` : ""})`
-          : `위 지시는 함께 변경할 수 없습니다 — ${!oldSn ? "이 지시에 기존 배치가 없습니다" : curAll.length > 1 ? "이 지시에 배치가 여러 개입니다" : oldDate !== String(m.roast_date) ? `제조일자가 다릅니다 (${oldSn} · ${batchShort(m)})` : "대기 중인 지시가 아닙니다"}\n이 지시만 변경하면 위 지시는 [다시 배정] 대상이 됩니다.`);
+          : `위 지시는 함께 변경할 수 없습니다 — ${!oldSn ? "이 지시에 기존 배치가 없습니다" : curAll.length > 1 ? "이 지시에 배치가 여러 개입니다" : oldDate !== String(m.roast_date) ? `제조일자가 다릅니다 (${oldSn} · ${batchShort(m)})` : "대기 중인 지시가 아닙니다"}\n이 지시만 변경하면 위 지시의 배정과 잔량을 다시 확인하세요.`);
       const pk = await ask(msg, { title:"배치 변경 — 다른 지시에 영향이 있습니다", choices: [ ...(can2.length ? [{ v:"swap", label:`함께 변경 (${[...new Set(can2.map(h=>chOf(h.o)))].join(" · ")} → ${oldSn})`, cls:"primary" }] : []), { v:"only", label:"이 지시만 변경" }, { v:null, label:"취소" } ] });
       if (!pk) return; if (pk === "swap") swap = can2.map(h=>h.o); }
     if (Number(m.stock_kg) + 0.0001 < need && !(await ask(`${batchShort(m)} 배치에 ${fmt(m.stock_kg)}kg 이 남아 있어 필요량 ${fmt(Math.round(need*100)/100)}kg 보다 입력합니다.\n부족분은 생산 완료 시 다른 배치에서 차감됩니다. 이 배치를 사용하시겠습니까?`, { title:"잔량 부족", yes:"이 배치로" }))) return;
@@ -32139,7 +32299,7 @@ function readyChecks(){
     DB.workers.filter(w=>w.active !== false && !ROLES[w.perm]).map(w=>xh(w.name||"")), "base", "기준정보");
   /* ④-2 자료 이상 — 숫자가 서로 맞지 않는 곳 */
   const H = batchHolds();
-  add("자료 이상", "overHold", "warn", "잔량보다 많이 배정된 배치", "여러 지시가 같은 배치를 잡아 합계가 잔량을 넘었습니다. 현장 작업의 [다시 배정]으로 풀립니다",
+  add("자료 이상", "overHold", "warn", "잔량보다 많이 배정된 배치", "여러 지시가 같은 배치를 잡아 합계가 잔량을 넘었습니다. 현장 작업의 [재배정 추천 보기]에서 확인하세요. 기존 배정은 유지됩니다",
     live.map(m=>({ m, kg:(H[m.id]||[]).reduce((t,x)=>t+Number(x.kg||0),0) })).filter(x=>x.kg > Number(x.m.stock_kg) + 0.05).map(x=>`${mrow(x.m)} · 배정 ${fmt(x.kg)}kg (${(H[x.m.id]||[]).length}건)`), "work", "현장 작업");
   add("자료 이상", "overIn", "warn", "입고량보다 잔량이 많은 배치", "입고 수량이 빠졌거나 조정이 잘못 들어간 배치입니다",
     live.filter(m=>Number(m.in_kg||0) > 0 && Number(m.stock_kg) > Number(m.in_kg) + 0.05).map(m=>`${mrow(m)} · 입고 ${fmt(m.in_kg)}kg`), "stock", "재고 현황");
@@ -36304,11 +36464,10 @@ function beanNoteHTML(d, where){
     fc.list.slice(0, 60).map(o=>{ const m = ordBatchMms(o), st = m ? shelfState(m.roast_date, m.bean) : "";
       return `${chChip(ordShipCh(o))} ${o.product_name || prodById(o.product_id)?.name || ""} <b>${fmt(ordTodoEa(o))}개</b>${m ? ` · ${batchShort(m)} 잔량 ${fmt(m.stock_kg)}kg <span class="${st === "ok" ? "" : st}" style="${st === "due" ? "background:var(--bad);color:#fff;padding:0 5px;border-radius:5px" : ""}">${shelfLabel(m.roast_date, m.bean)}</span>` : o.serial ? ` · ${o.serial}` : ""}`; }).join("<br>") +
     (fc.list.length > 60 ? `<br>… 외 ${fc.list.length-60}건` : ""), fc.list.length, bnCount(fc.list, o=>ordShipCh(o))));
-  if (where === "work" && d >= today()) { let cs = []; try { cs = rebatchCands(d); } catch(_){ errQuiet(_); }
-    if (cs.length) out.push(bnFold("rebatch", "fix", `🔁 배치를 다시 잡아야 하는 지시 ${cs.length}건 <span class="bnHint">(남아 있는 원두로 변경할 수 있음)</span>
-      ${can("plan") ? `<button class="btn" style="height:26px;padding:0 9px;font-size:12px;margin-left:6px" onclick="rebatch()">다시 배정</button>` : ""}`,
-      cs.slice(0, 60).map(x=>`${x.p.name} <b>${fmt(x.o.qty_plan)}개</b> · ${x.o.serial || "—"} <span class="hint" style="padding:0">${x.why}</span>`).join("<br>") + (cs.length > 60 ? `<br>… 외 ${cs.length-60}건` : ""), cs.length,
-      bnCount(cs, x=>/입고 전/.test(x.why) ? "입고 전" : /초과/.test(x.why) ? "상미 초과" : "잔량 부족"))); }
+  if (where === "work" || where === "plan") {
+    const review=allocationNotice(d);
+    if(review) out.push(review);
+  }
   if (where === "plan") { const inf = planBatches.info || { expired:[] };
     try { const bwh = bwNoteHTML(); if (bwh) out.push(bwh); } catch(_){ errQuiet(_); }              // ★ IN14 배치별 중량 · 20g 별도 · 예외 제안 · 채널 잔량 확인
     if ((inf.held||[]).length) out.push(`<div class="bn fix">다른 날짜의 지시가 잡고 있는 원두 ${fmt(Math.round(inf.held.reduce((t,x)=>t+x.kg,0)*100)/100)}kg — 이 계획에서는 사용하지 않습니다 : ${inf.held.slice(0,8).map(x=>`${x.m.bean} ${batchShort(x.m)} ${fmt(Math.round(x.kg*100)/100)}kg(${x.n}건)`).join(" · ")}${inf.held.length>8?" …":""}</div>`);
