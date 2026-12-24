@@ -29662,14 +29662,17 @@ function cuPair(id){
      DB.stock_moves.some(z=>[a.id,b.id].includes(z.mms_id)&&z.ref_id!==out.id&&z.ref_id!==inc.id&&Date.parse(z.at)>=Date.parse(me.at))||
      DB.adjust.some(z=>[a.id,b.id].includes(z.ref_id)&&![out.id,inc.id].includes(z.id)&&Date.parse(z.at)>=Date.parse(me.at)))
     issue.push("합친 뒤 사용 또는 재고 변동이 있습니다.");
-  const full=[out.batch_full,inc.batch_full], codes=full.map(f=>f.replace(/-/g,"").slice(2));
+  const full=[out.batch_full,inc.batch_full], digits=full.map(f=>f.replace(/-/g,""));
+  const allCodes=new Set([...full,...digits,...digits.map(f=>f.slice(2))]);
   if(DB.orders.some(w=>{
-    if(!["대기","생산중","진행중","일시정지","작업중","보류","중지"].includes(w.status))return false;
+    if(!["대기","생산중","진행중","일시정지","작업중","보류","중지"].includes(String(w.status||"").trim()||"대기"))return false;
+    if(w.order_no&&String(out.note).includes(w.order_no))return true;
     const prod=DB.products.find(p=>p.id===w.product_id);
-    const sameBean=!prod?.bean||prod.bean===a.bean;
-    return (w.order_no&&String(out.note).includes(w.order_no)) || (sameBean&&(full.includes(w.serial_full)||
-      (!w.serial_full&&codes.some(c=>c.slice(-4)===String(w.serial)))||
-      [...codes,...full].some(c=>String(w.batch_plan||"").includes(c))));
+    if(prod?.bean&&prod.bean!==a.bean)return false;
+    const serial=[w.serial_full,w.serial].join(" ");
+    const dated=Array.from((serial+" "+(w.batch_plan||"")).matchAll(/(?:^|[^0-9])([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}|[0-9]{8}|[0-9]{10})(?![0-9])/g),m=>m[1]);
+    if(dated.length)return dated.some(code=>allCodes.has(code));
+    return serial.split(/[^0-9]+/).some(code=>digits.some(f=>f.slice(-4)===code));
   }))issue.push("대기 또는 진행 중인 지시가 연결되어 있습니다.");
   return {out,inc,a,b,issue};
 }
@@ -30705,7 +30708,10 @@ async function finishWork(id, preset){
   /* ★ 잔량 원두 → 다음 배치로 이월 (배치 kg 를 실제로 옮기고 이력 두 줄) */
   if (!r.replayed && F.carry && F.carry.to) {
     const cr = await carryBatchKg(F.carry.from, F.carry.to, F.carry.kg, r.serial || o.serial || "");
-    if (cr?.ok !== true) toast(cr?.message || "합치기 이력을 다시 확인하세요.");
+    if (cr?.ok !== true) {
+      F._carryWarning = floorSafe(cr?.message || "두 배치의 이력을 확인하세요.");
+      F._carryMsg = "잔량 이월 확인 필요";
+    }
     else if (cr.kg > 0) {
       let addMsg = "";
       if (F.carry.add) { const x = ordById(F.carry.add.id), n = x ? Math.min(F.carry.add.n, extraEa(x).n) : 0;   // 이월이 완료된 뒤 다시 계산 — 창에서 본 수보다 늘리지 않는다
@@ -30730,6 +30736,7 @@ async function finishWork(id, preset){
   if (!r.replayed && BW.length) { F._bagWarn = ` · ⚠ 봉투 장부 음수 (${bagNegText(BW)}) — 관리자 확인 대상 · 입고 또는 재고 정정`;
     try { logAudit("봉투 부족 · 생산중 완료", o.order_no || o.id, `완료 허용(생산중 · 2026-11-16) · 봉투 장부 음수 — ${bagNegText(BW)} · 관리자 확인 대상`); } catch(_){ errQuiet(_); } }
   quickRender();
+  if (F._carryWarning) await ask("생산 완료는 저장됐습니다. 생산을 다시 완료하거나 원두를 다시 합치지 마세요.\n\n"+F._carryWarning+"\n\n새로고침 후 두 배치 이력을 확인하세요.",{ title:"잔량 이월 확인 필요", yes:"확인", only:true });
   if (quietFin) return true;
   if (F._bagWarn) F._unsMsg = (F._unsMsg || "") + F._bagWarn;
   toast(r.replayed

@@ -22,6 +22,7 @@ declare
   a public.momos_mms%rowtype; b public.momos_mms%rowtype;
   u uuid; v uuid; s uuid; t uuid; who text; memo text; n integer;
   today_k date := (statement_timestamp() at time zone 'Asia/Seoul')::date;
+  full_rx text; legacy_rx text;
   at_time timestamptz; short_a text; short_b text; left_note text; right_note text;
 begin
   if auth.uid() is null or public.is_admin() is not true then
@@ -100,14 +101,18 @@ begin
     return jsonb_build_object('ok',false,'code','used','message','수불 누락이나 후속 사용이 있어 실측 대조가 필요합니다');
   end if;
   -- 짧은 관리자 정정 중 새 지시가 끼어들지 않게 한다. 지시 작성 중이면 즉시 중단한다.
+  -- 묶음 지시의 각 번호를 비교한다. 전체 날짜가 있으면 네 자리만 같은 다른 달·연도는 제외한다.
+  full_rx:='(^|[^0-9])('||o.batch_full||'|'||i.batch_full||'|'||
+            replace(o.batch_full,'-','')||'|'||replace(i.batch_full,'-','')||'|'||
+            short_a||'|'||short_b||')([^0-9]|$)';
+  legacy_rx:='(^|[^0-9])('||right(short_a,4)||'|'||right(short_b,4)||')([^0-9]|$)';
   lock table public.momos_orders in share mode nowait;
   if exists(select 1 from public.momos_orders w left join public.momos_products p on p.id=w.product_id
-    where w.status in ('대기','진행중','생산중','일시정지','작업중','보류','중지') and
+    where coalesce(nullif(btrim(w.status::text),''),'대기') in ('대기','진행중','생산중','일시정지','작업중','보류','중지') and
      ((p.id is null or p.bean is null or p.bean=a.bean) and
-        (w.serial_full in(o.batch_full,i.batch_full) or
-         (nullif(btrim(w.serial_full),'') is null and w.serial in(right(short_a,4),right(short_b,4))) or
-         position(short_a in w.batch_plan)>0 or position(short_b in w.batch_plan)>0 or
-         position(o.batch_full in w.batch_plan)>0 or position(i.batch_full in w.batch_plan)>0)
+        (concat_ws(' ',w.serial_full,w.batch_plan,w.serial) ~ full_rx or
+         (concat_ws(' ',w.serial_full,w.batch_plan,w.serial) !~ '(^|[^0-9])([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}|[0-9]{8}|[0-9]{10})([^0-9]|$)'
+          and concat_ws(' ',w.serial_full,w.serial) ~ legacy_rx))
        or (w.order_no<>'' and position(w.order_no in o.note)>0))) then
     return jsonb_build_object('ok',false,'code','order','message','대기 또는 진행 중인 작업지시가 연결되어 있습니다');
   end if;

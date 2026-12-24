@@ -34,7 +34,20 @@ BEGIN
     '11-to-mismatch','12-sum-only-match','13-reversed-pair','14-same-id','15-missing-id',
     '16-insufficient','17-followup-consumed','18-net-zero-followup','19-followup-source',
     '20-missing-move','21-hold','22-different-bean','23-pair-time','24-pair-delta',
-    '25-injected-second-failure','26-measured-negative','27-mismatched-pair','28-stock-drift','29-active-order','30-waiting-source','31-in-progress-source','32-different-month'
+    '25-injected-second-failure','26-measured-negative','27-mismatched-pair','28-stock-drift','29-active-order','30-waiting-source','31-in-progress-source','32-different-month',
+    '34-multi-dated',
+    '35-multi-compact',
+    '36-full-long',
+    '37-legacy',
+    '38-empty',
+    '39-unknown',
+    '40-other-full',
+    '41-other-compact',
+    '42-plan-other',
+    '43-plan-match',
+    '44-done',
+    '45-boundary',
+    '46-short-plan'
   ] LOOP
     BEGIN
       uid_text := admin_id; a:=out_id; b:=in_id; x:=8.125; y:=12.375;
@@ -91,7 +104,24 @@ BEGIN
         WHEN '32-different-month' THEN
           INSERT INTO public.momos_orders(status,serial_full,serial,batch_plan,product_id,order_no)
           VALUES ('대기','2026-09-02-01','0201','QA-26090201 10kg','50000000-0000-4000-8000-000000000001','QA-TEST-ONLY');
-        ELSE NULL;
+        ELSE
+          INSERT INTO public.momos_orders(status,serial_full,serial,batch_plan,product_id,order_no)
+          SELECT z.st,z.sf,z.sn,z.plan_text,'50000000-0000-4000-8000-000000000001','QA-TEST-ONLY' FROM (VALUES
+            ('34-multi-dated','생산중','2026-12-09-02 + 2026-10-02-01',NULL,NULL),
+            ('35-multi-compact','대기','26100902+26100101',NULL,NULL),
+            ('36-full-long','대기',NULL,'2026100201',NULL),
+            ('37-legacy','대기','  ','0902·0101',NULL),
+            ('38-empty','  ','2026-10-01-01',NULL,NULL),
+            ('39-unknown',NULL,'26100201',NULL,NULL),
+            ('40-other-full','대기','2025-10-01-01 + 2025-10-02-01','0101·0201',NULL),
+            ('41-other-compact','대기','25100101+25100201','0101·0201',NULL),
+            ('42-plan-other','대기',NULL,'0101·0201','QA-25100101 8kg + QA-25100201 12kg'),
+            ('43-plan-match','대기','2026-09-02-01','0201','QA-26090201 12kg + QA-26100101 8kg'),
+            ('44-done','생산완료','2026-10-01-01',NULL,NULL),
+            ('45-boundary','대기','20261001010',NULL,NULL),
+            ('46-short-plan','생산중',NULL,'0101','QA-26100101 8kg')
+          ) z(case_name,st,sf,sn,plan_text) WHERE z.case_name=run_name;
+          IF NOT FOUND AND run_name NOT IN ('01-admin-success','02-repeat-after-success') THEN RAISE EXCEPTION 'invalid fixture'; END IF;
       END CASE;
       start_state:=qa_lab.snapshot();
       PERFORM set_config('qa_lab.uid',uid_text,true);
@@ -107,7 +137,7 @@ BEGIN
           did_error:=true; result:='{"ok":false,"code":"PQ002"}'::jsonb;
       END;
       RESET ROLE;
-      IF run_name IN ('01-admin-success','02-repeat-after-success','32-different-month') THEN
+      IF run_name IN ('01-admin-success','02-repeat-after-success','32-different-month','40-other-full','41-other-compact','42-plan-other','44-done','45-boundary') THEN
         IF result->'ok' IS DISTINCT FROM 'true'::jsonb OR result->'replay'='true'::jsonb THEN RAISE EXCEPTION 'success expected, received %',result; END IF;
         IF (SELECT stock_kg FROM public.momos_mms WHERE id=src) IS DISTINCT FROM 8.125
           OR (SELECT stock_kg FROM public.momos_mms WHERE id=dst) IS DISTINCT FROM 12.375
@@ -128,6 +158,7 @@ BEGIN
         END IF;
       ELSE
         IF result->'ok' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'expected refusal, received %',result; END IF;
+        IF left(run_name,2)::int>=34 AND result->>'code' IS DISTINCT FROM 'order' THEN RAISE EXCEPTION 'expected order guard %',result; END IF;
         IF start_state IS DISTINCT FROM qa_lab.snapshot() THEN RAISE EXCEPTION 'rejected request changed data'; END IF;
         IF run_name='25-injected-second-failure' AND NOT did_error AND coalesce(result::text,'') NOT LIKE '%PQ002%' THEN
           RAISE EXCEPTION 'could not verify injected error %',result;

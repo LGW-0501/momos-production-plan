@@ -165,6 +165,25 @@
     check(blocked() && $('cuPanel').innerText.includes('작업')||blocked() && $('cuPanel').innerText.includes('지시'),'order '+flag);
   }
   reset();DB.orders=[{status:'대기',product_id:product.id,serial_full:'2026-09-02-01',serial:'0201',batch_plan:'TEST-26090201 5kg'}];display(to);await ready(false);
+  for(const [name,status,serial_full,serial,batch_plan,stop] of [
+    ["34-multi-dated", "생산중", "2026-12-09-02 + 2026-10-02-01", null, null, true],
+    ["35-multi-compact", "대기", "26100902+26100101", null, null, true],
+    ["36-full-long", "대기", null, "2026100201", null, true],
+    ["37-legacy", "대기", "  ", "0902·0101", null, true],
+    ["38-empty", "  ", "2026-10-01-01", null, null, true],
+    ["39-unknown", null, "26100201", null, null, true],
+    ["40-other-full", "대기", "2025-10-01-01 + 2025-10-02-01", "0101·0201", null, false],
+    ["41-other-compact", "대기", "25100101+25100201", "0101·0201", null, false],
+    ["42-plan-other", "대기", null, "0101·0201", "QA-25100101 8kg + QA-25100201 12kg", false],
+    ["43-plan-match", "대기", "2026-09-02-01", "0201", "QA-26090201 12kg + QA-26100101 8kg", true],
+    ["44-done", "생산완료", "2026-10-01-01", null, null, false],
+    ["45-boundary", "대기", "20261001010", null, null, false],
+    ["46-short-plan", "생산중", null, "0101", "QA-26100101 8kg", true]
+  ]){
+    reset();DB.orders=[{status,serial_full,serial,batch_plan,product_id:product.id}];display();await panel();
+    check(stop ? !$('cuSubmit') && $('cuPanel').innerText.includes('지시가 연결') : !!$('cuSubmit'), 'batch match '+name);
+    check(req.length===0,'read only '+name);
+  }
   reset();DB.mms[0].hold=true;display();await panel();check(blocked(),'held');
   reset();DB.mms[0].roast_date='2025-10-01';display();await panel();check(blocked(),'same date last year');
   reset();DB.adjust.push({...DB.adjust[1],id:uidN(2,99)});display();await panel();check(blocked(),'ambiguous event');
