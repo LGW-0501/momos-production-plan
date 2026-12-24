@@ -4911,7 +4911,7 @@ async function connLogin(){
 async function connLogout(){
   clearMesLoginVerified();
   if (!sb) { location.reload(); return; }
-  await sb.auth.signOut(); location.reload();
+  reserveDrafts.clear(); await sb.auth.signOut(); location.reload();
 }
 async function devSave(){
   const t = ($("devToken").value||"").trim();
@@ -12320,6 +12320,344 @@ function allocationReview({orders, lots, planned=[]}){
   }
   return {groups,suggestions,short,plannedG,missing,items};
 }
+// 입고예정은 주문서 헤더의 총 kg이 아니라 실제로 열린 배치 행 단위로 세며 입고·중복·불명 건은 분리한다.
+function incomingLedger(plans,lines,mms,asOf){
+  const pending=[],legacy=[],warnings=[],seen=new Set(),count=new Map(),headers=new Map(),byId=new Map();
+  const key=(bean,date,seq)=>JSON.stringify([bean,date,+seq]);
+  const dateOK=d=>/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  const planIndex=new Map(plans.map(p=>[p.id,p]));
+  let source=null;
+  const warn=(bean,why)=>warnings.push({bean,why,date:source?.plan_date||"",plan_id:source?.id||""});
+  for(const m of mms)seen.add(key(m.bean,m.roast_date,m.batch));
+  for(const p of plans)if(!p.done)headers.set(p.id,p);
+  for(const l of lines){
+    if(l.done||l.mms_id){
+      const original=planIndex.get(l.plan_id);
+      seen.add(key(l.bean||original?.bean,l.roast_date||original?.plan_date,l.batch_no));
+      continue;
+    }
+    const p=headers.get(l.plan_id);if(!p)continue;
+    const k=key(l.bean,l.roast_date,l.batch_no);
+    count.set(k,(count.get(k)||0)+1);
+  }
+  for(const l of lines){
+    if(!byId.has(l.plan_id))byId.set(l.plan_id,[]);
+    byId.get(l.plan_id).push(l);
+  }
+  for(const p of headers.values()){
+    const batch=byId.get(p.id)||[], bean=p.bean;
+    source=p;
+    // 배치 미지정 예약은 확인 목록에만 보관한다. 요청·계획에 차감하지 않는다.
+    if(p.batches==null&&!+p.received_kg&&!+p.rejected_kg&&
+      batch.every(l=>l.batch_no==null&&!l.roast_date&&!l.mms_id&&(!l.bean||l.bean===bean))){
+      const kg=batch.length?batch.filter(l=>!l.done).reduce((n,l)=>n+Number(l.kg),0):Number(p.plan_kg);
+      if(bean&&dateOK(p.plan_date)&&Number.isFinite(kg)&&kg>0)
+        legacy.push({id:p.id,bean,plan_date:p.plan_date,kg,legacy:true});
+      warn(bean,dateOK(p.plan_date)&&p.plan_date<asOf?"입고 예정일 경과 · 배치 미지정 예약":"배치 미지정 예약");
+      continue;
+    }
+    if(!batch.length){warn(bean,"미입고 배치 내역 없음");continue;}
+    if(+p.batches>0&&+p.batches!==batch.length){warn(bean,"계획과 배치 수 불일치");continue;}
+    if(+p.received_kg>0&&!batch.some(l=>l.done||l.mms_id)){warn(bean,"부분 입고 내역 확인");continue;}
+    if(+p.rejected_kg>0){warn(bean,"반려 배치 확인");continue;}
+    for(const l of batch){
+      if(l.done||l.mms_id)continue;
+      const d=l.roast_date,n=+l.batch_no,kg=+l.kg,k=key(l.bean,d,n);
+      if(!bean||bean!==l.bean||!dateOK(d)||!dateOK(p.plan_date)||d!==p.plan_date||
+        !Number.isInteger(n)||n<1||n>99||!(kg>0)||!Number.isFinite(kg)){warn(bean,"배치 날짜·순번·중량 확인");continue;}
+      if(seen.has(k)||count.get(k)!==1){warn(bean,"기입고 또는 중복 번호 확인");continue;}
+      if(d<asOf){warn(bean,"입고 예정일 경과");continue;}
+      pending.push({id:l.id,plan_id:p.id,bean,plan_date:d,batch_no:n,kg:Math.round(kg*1000)/1000,arrive_time:p.arrive_time||null,want_date:p.want_date||null});
+    }
+  }
+  return {pending,legacy,warnings};
+}
+function incomingNow(){
+  return incomingLedger(DB.roasting||[],DB.roast_lines||[],DB.mms||[],today());
+}
+function bookedRoast(receipts){
+  return receipts.pending;
+}
+// 관리자가 검토할 예외다. 기존 입고 기록·지시를 수정하지 않는다.
+function pendingReviewText(warnings){
+  return [...new Set(warnings.map(x=>[x.bean||"원두 미지정",x.date,x.why].filter(Boolean).join(" · ")))];
+}
+function pendingReviewHTML(warnings,compact=false){
+  const reasons=pendingReviewText(warnings);
+  if(!reasons.length)return "";
+  const label="입고 미확인 · 차감 제외";
+  const first=xh(reasons[0]),more=reasons.length>1?" 외 "+(reasons.length-1)+"건":"";
+  if(compact)return ' <span class="tag warn" data-pending-review="bar" style="white-space:normal;overflow-wrap:anywhere" title="'+xh(reasons.join(" / "))+'">'+label+" · "+first+more+"</span>";
+  return '<details data-pending-review="list" style="padding:6px 10px;overflow-wrap:anywhere"><summary style="cursor:pointer;font-weight:700;color:var(--bad)">'+label+" · "+first+more+"</summary>"+
+    reasons.slice(1).map(t=>"<div>"+xh(t)+"</div>").join("")+
+    "<div>기존 예약과 실제 입고 여부를 확인한 뒤 추가 요청하세요.</div></details>";
+}
+async function reviewRoastSubmission(rows,day){
+  const beans=new Set(rows.map(r=>r.bean));
+  const relevant=x=>!x.bean||beans.has(x.bean);
+  const read=()=>{
+    const r=incomingNow();
+    const issues=r.warnings.filter(relevant);
+    return {issues,stamp:JSON.stringify([issues,r.pending.filter(relevant),r.legacy.filter(relevant),rows.map(x=>[x.id,x.bean,x.need_kg,x.roaster_id])])};
+  };
+  const old=read();
+  if(old.issues.length){
+    const reasons=pendingReviewText(old.issues);
+    const request=rows.map(r=>"· "+r.bean+" "+fmt(r.need_kg)+"kg").join("\n");
+    const answer=await ask("입고를 확인하지 못한 예약은 차감하지 않았습니다. 기존 요청과 중복될 수 있습니다.\n\n"+
+      reasons.map(t=>"· "+t).join("\n")+"\n\n"+day+" 등록 대상 "+rows.length+"건\n"+request+
+      "\n\n기존 예약과 실제 입고를 대조하고 추가 요청이 필요한 경우에만 등록하세요.",
+      {title:"미확인 입고 · 중복 요청 확인",choices:[{label:"취소",v:null,cls:"primary"},{label:"대조 완료 · 등록",v:"reviewed"}]});
+    // 공통 대화창의 Enter 기본 응답(true)은 명시적인 대조 확인으로 보지 않는다.
+    if(answer!=="reviewed")return false;
+  }else if(!(await ask(`요청 ${rows.length}건을 로스팅 계획으로 등록합니다.`, {title:"로스팅 계획 등록", yes:"등록"})))return false;
+  if(day!==($("rqWant").value||today())||old.stamp!==read().stamp){
+    toast("입고 또는 요청 내용이 바뀌었습니다. 다시 계산한 뒤 등록하세요.");
+    return false;
+  }
+  return true;
+}
+
+// 당일 배정에 쓴 잔량과 포장 중량 잠금을 다음 가동일 계산까지 이어 간다.
+// 요청 중복 방지에만 예정 배치를 쓰고, 실제 생산 가능 재고에는 넣지 않는다.
+function reserveLotLedger(I,R){
+  const plans=[];
+  for(const b of R.beans){
+    const available=I.lots.filter(m=>m.bean===b.bean&&!m.hold&&m.roast_date&&+m.kg>0)
+      .map(m=>({id:m.id,b:m,free:+m.kg,lock:m.lock||null,date:m.roast_date,until:m.useUntil,scheduled:false}));
+    for(const r of I.roastReq)if(r.bean===b.bean&&r.plan_date>=R.dT&&r.kg>0)
+      available.push({id:"due-"+r.id,b:r,free:+r.kg,date:r.plan_date,until:r.useUntil,scheduled:true});
+    available.sort((a,b)=>Number(a.scheduled)-Number(b.scheduled)||a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
+    const result=[];
+    for(const [i,day] of R.days.entries()){
+      const rows=day.lines.filter(x=>x.p?.bean===b.bean&&x.p.spec_g>0);
+      const items=rows.map((x,j)=>{
+        const spec=+x.p.spec_g, g=spec/1000*(1+Math.max(0,+x.p.loss_pct||0)/100);
+        const q=x.pack+(i?(x.carryUse||0):0),goal=Math.min(q,Math.max(0,x.newTgt||0));
+        return {key:"rv"+j,ch:"일반",spec,g,firm:q-goal,goal};
+      }).filter(x=>x.firm+x.goal>0);
+      const pools=available.filter(p=>p.free>0&&p.date<=day.d&&(!p.until||p.until>=day.d));
+      const plan=bwAlloc(items,pools,{preferStock:true}), usage={used:0,pending:0,extra:0,byWeight:new Map(),required:0,timeout:plan.local&&plan.timedOut};
+      for(const it of items){
+        const gap=plan.out[it.key].lackKg;
+        if(gap>0)usage.byWeight.set(it.spec,r3((usage.byWeight.get(it.spec)||0)+gap));
+        usage.extra=r3(usage.extra+gap);
+      }
+      for(const p of plan.pools){
+        const prev=pools[p.idx], k=prev.scheduled?"pending":"used";
+        usage[k]=r3(usage[k]+prev.free-p.free);
+        prev.free=p.free;prev.lock=p.lock;
+      }
+      usage.required=r3(usage.used+usage.pending+usage.extra);
+      usage.weights=[...usage.byWeight].map(([g,kg])=>g+"g "+kg+"kg").join(" · ");
+      result.push(usage);
+    }
+    plans.push({bean:b.bean,days:result});
+  }
+  return plans;
+}
+function reserveRun(input,applySuggested=false,includePending=true){
+  const products=input.products.filter(p=>p.active!==false&&+p.spec_g!==20&&p.channel==="일반"&&!/코스트코/.test(p.name||""));
+  const allowed=new Map(products.map(p=>[p.id,p]));
+  const live=(id,day)=>{const p=allowed.get(id);return p&&(!p.until||p.until>=day)&&(!p.since||p.since<=day);};
+  const general=x=>allowed.has(x.product_id)&&(x.channel||"일반")==="일반";
+  const I={...input,products,
+    tallies:input.tallies.filter(x=>general(x)&&live(x.product_id,x.date)),
+    made:input.made.filter(general),shipped:input.shipped.filter(general),orders:input.orders.filter(general),
+    fin:input.fin.filter(general),reserveReview:true,applySuggested,
+    roastReq:includePending?input.roastReq:[],safetyAuto:true,otherUse:[]};
+  const R=AP.plan(I,{});
+  R.current=I.existing?.[I.dT]||null;R.ledger=reserveLotLedger(I,R);
+  R.separate=[...new Set(input.tallies.filter(t=>[I.dT,I.dN].includes(t.date)&&!general(t))
+    .map(t=>input.products.find(p=>p.id===t.product_id)?.bean).filter(name=>R.beans.some(b=>b.bean===name)))];
+  R.receiptIssues=input.receiptIssues||[];R.noStock=input.noStock;R.incoming=I.roastReq;
+  return R;
+}
+// 검토용 장부에서는 일반 주문으로 충당할 수 없는 다른 일자·별도 채널 지시 몫을 먼저 보호한다.
+function reserveInput(day,next){
+  const I=apInputFromApp(day,next);
+  const own=new Set(DB.orders.filter(o=>(o.work_date===day||o.work_date===next)&&ordShipCh(o)==="일반"&&!isCostcoOrd(o)
+    &&+prodById(o.product_id)?.spec_g!==20&&hasTally(o.product_id,o.work_date)).map(o=>o.id));
+  const H=batchHolds(own),locks=bwLockOf(day),locksN=bwLockOf(next);
+  I.lots=I.lots.map(m=>({...m,lock:locks[m.id]&&locksN[m.id]&&(locks[m.id].spec!==locksN[m.id].spec||locks[m.id].ch!==locksN[m.id].ch)?{mixed:true}:locks[m.id]||locksN[m.id]||null,kg:Math.max(0,r3(m.kg-(H[m.id]||[]).reduce((t,x)=>t+x.kg,0)))}));
+  const channelUse=new Map(),general=[];
+  for(const t of I.tallies)if(t.date===day&&(t.channel||"일반")!=="일반")channelUse.set(t.product_id,true);
+  for(const m of I.fin){
+    if(!channelUse.has(m.product_id)){general.push(m);continue;}
+    const data=finDay(day).items[m.product_id],l=data?.lots.find(x=>x.id===m.lotId);
+    if(!l)continue;
+    const other=l.uses.filter(x=>x.ch!=="일반").reduce((t,x)=>t+x.qty,0);
+    general.push({...m,reserved:m.reserved+other});
+  }
+  I.fin=general;
+  return I;
+}
+// 관리자 화면의 조회 전용 비교. 검토 중 값은 탭 메모리에만 있고 요청·지시·기준정보는 저장하지 않는다.
+function reserveReviewHTML(R,night=false){
+  const d=R.days[night?1:0], n=v=>v==null?"미정":Number(v).toLocaleString("ko-KR",{maximumFractionDigits:3});
+  const k=v=>n(v)+" kg";
+  const selected=d.lines.filter(x=>x.p&&x.ch==="일반"&&+x.p.spec_g!==20&&x.p.active!==false&&
+    !(x.p.until&&x.p.until<d.d)&&x.p.channel==="일반"&&(x.conf||x.target||x.reserve?.suggest||x.pack||x.exp));
+  const summary=selected.filter(x=>x.reserve?.src==="품목 안전재고").length;
+  const rec=selected.filter(x=>x.reserve?.src==="요일 평균 제안").length;
+  const card=(label,value,desc)=>'<div class="rvMetric"><span>'+label+'</span><b>'+value+'</b><small>'+desc+'</small></div>';
+  const lines=selected.sort((a,b)=>b.pack-a.pack||b.conf-a.conf).map(x=>{
+    const goal=x.reserve, sug=goal?.src==="요일 평균 제안", base=x.p.name||x.pid;
+    const reason=goal?(sug?"제안 "+n(goal.suggest)+"개 · 평균 "+n(goal.mean)+"개 ("+goal.n+"일)":goal.src):"기준 확인";
+    const flags=[!night&&R.current&&x.pack!==(R.current[x.pid]||0)?"현재 계획 "+n(R.current[x.pid]||0)+"개":null,x.manual?"수동 검토":null,x.carryUse?"예상 이월 "+n(x.carryUse)+"개 조건부":null,x.madeTgtWait?"보류 수량 확인":null].filter(Boolean);
+    return '<tr><td><b>'+xh(base)+'</b><small>'+xh(x.p.grind||"홀빈")+' · '+n(x.p.spec_g)+'g</small></td><td>'+n(x.conf)+'<small>추가 예상 '+n(x.exp)+'</small></td><td>'+n(x.finUse)+' / '+n(x.madeOut)+'</td><td>'+(sug&&!x.target?'—':n(x.target))+'<small>'+xh(reason)+'</small></td><td><b>'+n(x.pack)+'</b><small>'+xh(flags.join(" · "))+'</small></td></tr>';
+  }).join("");
+  const alerts=R.receiptIssues||[];
+  const data=R.ledger.map(b=>({bean:b.bean,...b.days[night?1:0]})).filter(x=>x.required>0).sort((a,b)=>b.extra-a.extra);
+  const total=data.reduce((t,v)=>t+v.extra,0), potential=data.reduce((t,v)=>t+Math.min(v.pending,Math.max(0,v.required-v.used)),0);
+  const beanRows=data.map(b=>'<tr><td><b>'+xh(b.bean)+'</b>'+(b.timeout?'<small>배정 검토 필요</small>':'')+'</td><td>'+n(b.required)+'</td><td>'+n(b.used)+'</td><td>'+n(Math.min(b.pending,Math.max(0,b.required-b.used)))+'</td><td><b>'+n(b.extra)+'</b>'+(b.weights?'<small>'+xh(b.weights)+'</small>':'')+'</td></tr>').join("");
+  const table=(list,rows,empty)=>'<div class="rvScroll"><table><thead><tr>'+list.map(l=>'<th>'+l+'</th>').join("")+'</tr></thead><tbody>'+(rows||'<tr><td colspan="5">'+empty+'</td></tr>')+'</tbody></table></div>';
+  const caution=[...new Set(alerts.filter(x=>R.beans.some(b=>b.bean===x.bean)).map(x=>x.bean+" · "+x.why))];
+  const wait=(R.incoming||[]).filter(x=>x.plan_date<=d.d&&!x.arrive_time&&x.plan_date===R.dT&&R.beans.some(b=>b.bean===x.bean));
+  const missing=selected.filter(x=>!x.p.bean||!(x.p.spec_g>0));
+  return '<div class="rvBody"><div class="rvStats">'+card("설정된 안전재고",summary+'종',"일반 품목 "+selected.length+"종 중")+
+    card("요일 기준 제안",rec+'종',"추가 예상은 주문에서 제외")+
+    card("추가 로스팅 검토",R.noStock||missing.length?"확인 필요":k(total),"입고 예정 반영 "+k(potential))+'</div>'+
+    (R.noStock?'<p class="rvWarn">완제품 재고를 받지 못했습니다. 수량은 차감 전 참고값입니다.</p>':'')+
+    (missing.length?'<p class="rvWarn">규격 또는 원두 정보가 없는 품목이 있습니다. 수량 확인이 필요합니다.</p>':'')+
+    (R.separate?.length?'<p class="rvWarn">별도 주문과 공용 원두 확인 · '+R.separate.map(xh).join(" / ")+'</p>':'')+
+    (caution.length?'<p class="rvWarn">입고 차감 보류 · '+xh(caution.join(" / "))+'</p>':'')+
+    '<h4>로스팅 검토 <small>원두별 kg · 일반 주문 기준</small></h4>'+
+    table(["원두","준비 필요","재고 충당","예정 충당","추가 검토"],beanRows,"계산할 원두가 없습니다.")+
+    (wait.length?'<p class="rvWarn">오늘 입고 시각 미확인 '+k(wait.reduce((t,x)=>t+x.kg,0))+' · 예정분은 요청 검토에만 쓸 수 있습니다. 생산 전 입고를 확인하세요.</p>':'')+
+    '<h4>품목별 안전재고 <small>포장 단위 개 · 현재 계획과 다른 수량은 검토 후 선택</small></h4>'+
+    table(["품목","확정 주문","CFE / 기생산","남길 목표","포장 검토"],lines,"검토할 일반 품목이 없습니다.")+
+    '<p>목표는 당일 지정, 품목 안전재고, 요일별 설정 순으로 한 번만 적용합니다. 4주 중 같은 요일 표본 2일 이상일 때만 평균의 20%를 제안합니다. 마감 여부를 확인하지 못한 과거 집계가 포함될 수 있습니다.</p>'+
+    '<p>배치마다 한 중량으로 계산하며, 입고 예정은 재고와 구분합니다. 확정 주문을 안전재고보다 먼저 배정합니다. 예상 이월은 포장 검토에만 반영합니다. 이 화면에서는 지시나 요청을 등록하지 않습니다.</p></div>';
+}
+const reserveStyle=`
+.rvPanel{border:1px solid #879f954d;border-radius:9px;margin:12px 0;padding:12px 16px;color:inherit;line-height:1.5;font-size:14px}
+.rvPanel summary{cursor:pointer;font-weight:700}.rvPanel h4{margin:16px 0 6px;font-size:15px}
+.rvPanel small,.rvPanel p{font-weight:400;font-size:12px;opacity:.83;line-height:1.5;margin:5px 0}
+.rvPanel .rvControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0}
+.rvPanel label,.rvPanel select{cursor:pointer;font-size:13px}.rvPanel input[type=checkbox]{width:auto;height:auto;vertical-align:middle;accent-color:#11685b}
+.rvPanel .rvStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rvMetric{background:#42847111;border-radius:6px;padding:10px 12px}
+.rvPanel .rvMetric b{display:block;font-size:22px;line-height:1.32;letter-spacing:-.7px;margin-top:3px}
+.rvPanel .rvScroll{overflow:auto;max-height:300px}.rvPanel table{width:100%;min-width:610px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rvPanel td,.rvPanel th{padding:9px 8px!important;text-align:right;border-bottom:1px solid #879f953d;font-size:13px;white-space:normal}
+.rvPanel th{font-weight:500;background:#899b9711;position:static}.rvPanel th:first-child,.rvPanel td:first-child{text-align:left}
+.rvPanel td small{display:block;margin:0}.rvPanel .rvWarn{background:#d399311b;padding:7px 10px;border-left:3px solid #be8e43;opacity:1}
+@media(max-width:600px){.rvPanel{padding:10px}.rvPanel .rvStats{grid-template-columns:1fr 1fr}.rvPanel .rvMetric b{font-size:18px}.rvMetric:last-child{grid-column:1/-1}}
+`;
+// 승인 정보는 이 탭의 선택일 초안에만 둔다. 지시·기준정보·공용 여유분은 갱신하지 않는다.
+const reserveDrafts = new Map();
+const reserveNext=d=>ND_DATE&&ND_DATE>d?ND_DATE:ndNextDay(d);
+function reservePermitted(d){
+  return isManager()&&can("plan")&&d===tallyDay()&&d>=today()&&finOn()&&swOn("buf");
+}
+function reserveBasis(p,d){
+  if(!reservePermitted(d)||!p||p.off||p.active===false||!p.bean||!(+p.spec_g>0)||+p.spec_g===20||
+    prodChan(p)!=="일반"||isCostcoProd(p)||/코스트코/.test(p.name)||planEA[p.id]!=null||planAlloc[p.id]!=null||
+    bufOverride(p,d)!=null||bufBase(p,d)>0||p.since&&p.since>d)return null;
+  const next=reserveNext(d), bean=DB.beans.find(b=>b.name===p.bean);
+  if([p.until,rpEndOf(p.bean),bean?.end_date].some(x=>x&&(!roastDateValid(x)||x<next)))return null;
+  const q=tallyByCh(p.id,d);
+  if(!(q["일반"]>0)||Object.keys(q).some(ch=>ch!=="일반"&&q[ch]))return null;
+  const ord=DB.orders.filter(o=>o.product_id===p.id&&o.work_date===d&&planMadeValid(o));
+  if(ord.some(o=>ordShipCh(o)!=="일반"||["대기","생산중"].includes(o.status)))return null;
+  const yard=finDay(d), row=yard.items[p.id];
+  if(!yard.ok||!row)return null;
+  const days=Math.round((Date.parse(next)-Date.parse(d))/86400000), min=finMinOf("일반")+days;
+  const after=row.lots.reduce((n,l)=>n+(l.dl!=null&&l.dl>=min&&!l.why?Math.max(0,+l.free||0):0),0);
+  const from=addDaysStr(d,-28);
+  const recent=DB.tallies.filter(t=>t.date>=from&&t.date<=d&&tallyChOf(t)==="일반");
+  const stamp=JSON.stringify([d,next,today(),LOGIN_USER?.id,ROLE,CURRENT_USER,p.id,p.name,p.spec_g,p.bean,p.grind,
+    p.since,p.until,p.safety,after,min,row.lots,q,ord.map(o=>[o.id,o.status,o.qty_plan,o.qty_done,o.channel]),
+    recent.filter(t=>t.product_id===p.id).map(t=>[t.id,t.date,t.qty,t.round,t.special,t.bulk]),
+    [...new Set(recent.map(t=>t.date))].sort(),SETTINGS[TC_KEY],SETTINGS.nd_cfg,planAlloc[p.id],
+    DB.mms.filter(m=>m.bean===p.bean).map(m=>[m.id,m.roast_date,m.batch,m.stock_kg,isHeld(m)])]);
+  return {after,stamp};
+}
+function reserveApproved(p,d){
+  const rows=reserveDrafts.get(d), v=rows?.get(p.id);
+  if(!v)return null;
+  const b=reserveBasis(p,d);
+  if(!b||b.stamp!==v.stamp){rows.delete(p.id);return null;}
+  return v;
+}
+function approvedExtra(p,d){return reserveApproved(p,d)?.extra??null;}
+function reserveCandidates(d,R,includeSaved=false){
+  if(!reservePermitted(d)||!finDay(d).ok)return [];
+  if(!R)R=reserveRun(reserveInput(d,reserveNext(d)),true,true);
+  return R.days[0].lines.flatMap(x=>{
+    const saved=includeSaved&&x.reserve?.src==="품목 안전재고";
+    const qty=saved?x.reserve.qty:x.reserve?.suggest;
+    if(x.ch!=="일반"||(!saved&&x.reserve?.src!=="요일 평균 제안")||!(qty>0)||x.madeTgtWait||x.manual)return [];
+    const p=prodById(x.pid), b=reserveBasis(p,d);
+    if(!b)return [];
+    return [{id:p.id,name:p.name,saved,qty,extra:Math.max(0,qty-b.after),stamp:b.stamp}];
+  });
+}
+function reserveSet(d,selected){
+  if(!Array.isArray(selected)||!selected.length||!reservePermitted(d))return false;
+  const live=new Map(reserveCandidates(d,null,true).map(v=>[v.id,v]));
+  if(selected.some(v=>!live.has(v.id)||live.get(v.id).stamp!==v.stamp||live.get(v.id).saved!==v.saved||live.get(v.id).qty!==v.qty))return false;
+  const rows=new Map(reserveDrafts.get(d));
+  for(const v of selected)rows.set(v.id,live.get(v.id));
+  reserveDrafts.set(d,rows);BUF_CAP_CACHE={};return true;
+}
+function reserveReset(d){reserveDrafts.delete(d);BUF_CAP_CACHE={};}
+function reserveTools(el,R,trial,night){
+  el._choices=[];
+  const d=el.dataset.day, rows=PRODS().map(p=>reserveApproved(p,d)).filter(Boolean);
+  let status="";
+  if(rows.length){
+    const result=rows.map(v=>{const c=planCalc(prodById(v.id),d);return xh(v.name)+" 목표 "+v.qty+"개 → 포장 "+c.total+"개"+(c.cut?" (여유 "+c.cut+"개 미충족)":"");});
+    status='<p class="rvWarn">이 탭의 '+xh(d)+' 초안에 반영 중 · '+result.join(" / ")+' <button type="button" class="btn" onclick="reserveUndo(this)">반영 해제</button></p>';
+  }
+  if(night)return status+"<p>다음 가동일은 미리보기입니다. 해당 날짜의 생산계획에서 확인 후 반영하세요.</p>";
+  if(!reservePermitted(d)||!finDay(d).ok)return status+"<p>완제품 재고 수신과 재고 차감·여유분 설정을 확인하세요.</p>";
+  const choices=el._choices=reserveCandidates(d,R,true).filter(v=>(v.saved||trial)&&!rows.some(r=>r.id===v.id));
+  if(!trial)status+="<p>설정된 안전재고는 그대로 유지합니다. 미설정 품목은 요일 제안을 미리 본 후 선택하세요.</p>";
+  if(!choices.length&&!trial)return status;
+  if(!choices.length)return status+"<p>추가 반영 대상이 없습니다. 수동 지정, 진행 중 지시, 별도 채널, 미집계 품목은 유지합니다.</p>";
+  return status+'<div class="rvControls">'+choices.map((v,i)=>'<label><input type="checkbox" data-rv-pick="'+i+'"> '+xh(v.name)+(v.saved?' 설정 목표 ':' 제안 목표 ')+v.qty+'개</label>').join("")+
+    '<button type="button" class="btn primary" onclick="reserveConfirm(this)">선택한 목표 반영</button></div><p>잔량으로 가능한 수량만 이 탭의 계획에 반영합니다. 새로고침하거나 계산 기준이 바뀌면 다시 확인하세요.</p>';
+}
+function reserveReopen(d){
+  renderPlan();
+  const el=document.querySelector("#tp4Home .rvPanel");
+  if(el&&el.dataset.day===d){el.open=true;reserveRefresh(el);}
+}
+function reserveUndo(button){
+  const d=button.closest("details").dataset.day;
+  if(!isManager()||!can("plan")||d!==tallyDay())return;
+  reserveReset(d);reserveReopen(d);
+}
+async function reserveConfirm(button){
+  const el=button.closest("details"), d=el.dataset.day;
+  if(!reservePermitted(d)||el.querySelector("select").value!=="today")return;
+  const selected=Array.from(el.querySelectorAll("[data-rv-pick]:checked"),i=>el._choices[+i.dataset.rvPick]);
+  if(!el.querySelector("[data-trial]").checked&&selected.some(v=>!v.saved))return;
+  if(!selected.length){toast("반영할 품목을 선택하세요.");return;}
+  const msg=selected.map(v=>v.name+(v.saved?" · 기존 안전재고 ":" · 요일 제안 ")+v.qty+"개").join("\n");
+  if(!(await ask(d+" 생산계획 초안에 선택한 목표를 반영합니다.\n"+msg+"\n\n이 탭에만 적용하며, 실제 지시와 로스팅 요청은 등록하지 않습니다.",{title:"안전재고 확인",yes:"초안에 반영"})))return;
+  if(!button.isConnected||!reserveSet(d,selected)){toast("자료가 바뀌었습니다. 다시 확인하세요.");reserveRefresh(el);return;}
+  reserveReopen(d);
+}
+
+function reserveShell(day){
+  if(!roastDateValid(day)||day<today())return "";
+  const next=ND_DATE&&ND_DATE>day?ND_DATE:ndNextDay(day);
+  return '<details class="rvPanel" data-day="'+xh(day)+'" ontoggle="if(this.open)reserveRefresh(this)"><summary>안전재고 · 로스팅 검토'+(reserveDrafts.get(day)?.size?" · 초안 반영 중":"")+'</summary><div class="rvControls"><select aria-label="검토일" onchange="reserveRefresh(this.closest(\'details\'))"><option value="today">'+xh(day)+' 당일</option><option value="next">'+xh(next)+' 다음 가동일</option></select><label><input type="checkbox" data-trial onchange="reserveRefresh(this.closest(\'details\'))"> 요일 제안 미리보기</label><label><input type="checkbox" data-pend checked onchange="reserveRefresh(this.closest(\'details\'))"> 확인된 입고 예정 반영</label></div><div data-report></div></details>';
+}
+function reserveRefresh(el){
+  const target=el.querySelector("[data-report]"),day=el.dataset.day;
+  try{
+    if(day!==tallyDay()||!can("plan")||!isManager())throw Error("plan");
+    const next=ND_DATE&&ND_DATE>day?ND_DATE:ndNextDay(day);
+    const I=reserveInput(day,next);
+    const trial=el.querySelector("[data-trial]").checked,night=el.querySelector("select").value==="next";
+    const R=reserveRun(I,trial,el.querySelector("[data-pend]").checked);
+    target.innerHTML=reserveReviewHTML(R,night)+reserveTools(el,R,trial,night);
+  }catch(e){errQuiet(e);target.textContent="검토 자료를 불러오지 못했습니다. 날짜와 재고를 확인하세요.";}
+}
+
 // 현장 배정 검토 전용. 예약·재고·인쇄 일련번호는 기록하지 않는다.
 function allocationSnapshot(d){
   const T=today(), day=d>T?d:T, valid=mmsLotCheck(T), pool=new Map();
@@ -12578,7 +12916,7 @@ function bwAlloc(items, pools, opt){
     let sepF = 0, genF = 0, goalS = 0; its.forEach(it=>{ const s = R[it.key].short; if (it.ch === "일반") genF += s.firm * it.g; else sepF += s.firm * it.g; goalS += s.goal * it.g; });
     const touched = S.filter(P=>P.used > 0 && !P.b.virtual);
     const order = classes.map(c=>S.filter(P=>P.used > 0 && P.lock && `${P.lock.spec}|${P.lock.ch}` === c).map(P=>P.idx));
-    return { S, R, score:[r3(sepF), r3(genF), r3(goalS), touched.length, r3(touched.reduce((t,P)=>t + P.free, 0)), touched.reduce((t,P)=>t + P.idx, 0)], order };
+    return { S, R, score:[r3(sepF), r3(genF), r3(goalS), ...(opt.preferStock ? [r3(S.reduce((t,P)=>t+(P.scheduled?base[P.idx].free-P.free:0),0))] : []), touched.length, r3(touched.reduce((t,P)=>t + P.free, 0)), touched.reduce((t,P)=>t + P.idx, 0)], order };
   };
   const better = (a, b) => { for (let i = 0; i < a.score.length; i++) if (a.score[i] !== b.score[i]) return a.score[i] < b.score[i];
     for (let c = 0; c < a.order.length; c++) { const x = a.order[c], y = b.order[c]; for (let i = 0; i < Math.max(x.length, y.length); i++) { if (x[i] === y[i]) continue; if (x[i] == null) return false; if (y[i] == null) return true; return x[i] < y[i]; } }
@@ -13772,7 +14110,7 @@ function tp4Sync(F,rows,sts,saveN,locN){
  const warn=facts?'<div class="q4Warn'+(att.length?' q4Stop':'')+'"><div>'+flags+notes+'</div><button type="button" onclick="tp4ViewPart(\''+where+'\')">확인하기 ›</button></div>':"";
  const table=tr||'<div class="q4Empty">'+(A.has?"집계 품목의 기준정보를 확인하세요.":"등록된 주문이 없습니다.")+'</div>';
  const counts=metric("주문",A.has?qty(A.orderEA):"집계 전",title)+metric("남은 생산",badStock||A.lostN?"확인 필요":A.has||haveRows?qty(A.targetEA):"—",badStock||A.lostN?"집계 확인 중":haveRows?"준비 원두 "+(missingSpec?"확인 필요":kg(B.needKg)):A.has?"추가 생산 없음":"집계 대기","q4Primary")+metric("로스팅 요청안",draftHeld?(A.has?"확인 필요":"—"):kg(B.draftKg),draftHeld?"계산 대기":B.draftKg>0?"원두 "+B.draftN+"종 부족":"당일 추가 없음");
- const html='<div class="q4Wrap"><div class="q4Headline"><h2>생산계획</h2><span>'+xh(d)+' · 전체 집계'+(S.local?' · 로컬':'')+'</span></div><div class="q4Board">'+counts+'</div>'+warn+allocationNotice(d)+
+ const html='<div class="q4Wrap"><div class="q4Headline"><h2>생산계획</h2><span>'+xh(d)+' · 전체 집계'+(S.local?' · 로컬':'')+'</span></div><div class="q4Board">'+counts+'</div>'+warn+allocationNotice(d)+'<style>'+reserveStyle+'</style>'+reserveShell(d)+
  '<div class="q4Table"><div class="q4Head"><span>품목</span><span>주문 (개)</span><span>생산 (개)</span><span class="q4Kg">준비 원두</span><span></span></div>'+table+'</div>'+
  (tr?'<div class="q4Bottom"><span>품목을 누르면 계산 근거가 열립니다.</span><button type="button" onclick="tp4ViewPart(\'roast\')">로스팅 내역 ›</button></div>':'')+'</div>';
  if(host._q4HTML!==html||!host.firstElementChild){
@@ -13858,7 +14196,7 @@ function tpCompare(R){
     if(!Number.isFinite(current))return "";
     const diff=proposed-current;
     const text=diff===0?"같음":(diff>0?"+":"−")+fmt(Math.abs(diff))+"개";
-    return '<span id="tpDiff" title="추천량은 비교용입니다. 현재 계획에 더하지 않습니다.">현재 계획 '+fmt(current)+'개 · 추천 차이 '+text+'</span> ';
+    return '<span id="tpDiff" title="추천량은 비교용입니다. 추가 판매 예측과 자동 목표를 포함한 비교값입니다. 현재 계획에 더하지 않습니다.">현재 계획 '+fmt(current)+'개 · 추천 차이 '+text+'</span> ';
   }catch(e){errQuiet(e);return "";}
 }
 // 도구의 기존 등록 버튼을 그대로 호출한다. 등록 처리와 권한 판정을 복제하지 않는다.
@@ -20373,7 +20711,8 @@ function planWhy(p, day){
   const c = planCalc(p, d), parts = [];
   if (c.mode === "tally") parts.push(`집계 ${fmt(c.tally0)}${c.ded ? ` − 가용 완제품 ${fmt(c.ded)}` : ""}${c.made0 ? ` − 같은 채널 기생산 ${fmt(c.made0)}` : ""}`);
   else if (c.need > 0) parts.push(`안전재고 ${fmt(p.safety)} − 현재고 ${fmt(p.cfe)}`);
-  if (c.buf > 0) parts.push(`${bufOverride(p, d) != null ? "오늘 " : WD[dowOf(d)] + "요일 "}여유 +${fmt(c.buf)}`);
+  if(c.reviewTarget!=null)parts.push("관리자 확인 목표 "+c.reviewTarget+"개 · 추가 생산 "+c.buf+"개");
+  else if (c.buf > 0) parts.push(`${bufOverride(p, d) != null ? "오늘 " : WD[dowOf(d)] + "요일 "}여유 +${fmt(c.buf)}`);
   if (c.loss > 0) parts.push(`<span class="abuf" title="생산 수량에는 포함하지 않고 원두만 더 준비합니다">포장 로스 대비 ${fmt(c.loss)}개분</span>`);
   if (c.cut > 0) parts.push(`<span class="warn">여유 ${fmt(c.cut)} 미충족 (잔량 부족)</span>`);
   return parts.join(" · ") || "—";
@@ -20389,7 +20728,7 @@ function bufCapMap(d){
   /* ★ REL3 서명을 원두별 · 품목별로 — 전에는 전체 합만 봐서, 원두 A 를 10kg 쓰고 원두 B 가 10kg 들어오는 것처럼 총량이 같으면 예전 여유분을 그대로 썼다 */
   const agg = (arr, key, val) => { const o = {}; arr.forEach(x=>{ const v = val(x); if (v) o[key(x)] = Math.round(((o[key(x)] || 0) + v) * 1000) / 1000; }); return Object.keys(o).sort().map(k=>k + ":" + o[k]).join(","); };
   const teamFin = DB.products.filter(p=>teamWeightSku(p) && teamWeightEligible(p)).map(p=>[p.id,finUseCh(p.id,d)]);
-  const sig = bufCapSig() + "|" + JSON.stringify(PRODS().map(p=>[p.id,p.bean,p.std_g,p.spec_g,lossPctOf(p)])) + "|" + JSON.stringify(teamFin) + "|" + agg(DB.mms, m=>m.bean, m=>(Number(m.stock_kg) > 0 && !isHeld(m) && usableLot(m) && daysLeftOn(m.roast_date, useDay, m.bean) >= 0 ? Number(m.stock_kg) : 0))
+  const sig = bufCapSig() + "|" + (reserveDrafts.get(d)?.size?JSON.stringify(PRODS().map(p=>[p.id,approvedExtra(p,d)])):"") + "|" + JSON.stringify(PRODS().map(p=>[p.id,p.bean,p.std_g,p.spec_g,lossPctOf(p)])) + "|" + JSON.stringify(teamFin) + "|" + agg(DB.mms, m=>m.bean, m=>(Number(m.stock_kg) > 0 && !isHeld(m) && usableLot(m) && daysLeftOn(m.roast_date, useDay, m.bean) >= 0 ? Number(m.stock_kg) : 0))
     + "|" + JSON.stringify(DB.tallies.filter(x=>x.date===d).map(x=>[x.product_id,tallyChOf(x),x.qty]))
     + "|" + JSON.stringify(DB.orders.filter(o=>o.work_date===d && planMadeValid(o)).map(o=>[o.product_id,ordShipCh(o),o.qty_done,o.qty_plan])) + JSON.stringify(swState())
     + "|" + JSON.stringify(planEA) + "|" + useDay;
@@ -20398,10 +20737,10 @@ function bufCapMap(d){
   const ps = PRODS();
   ps.forEach(p=>{ const need = planEA[p.id]!=null ? Math.max(0,Number(planEA[p.id])||0) : planNeedRaw(p, d) + autoEA(p, d); left[p.bean] = (left[p.bean]||0) - teamPlanNeedKg(p, need); });   // 필요분 + 기본 여유 먼저
   const map = {};
-  ps.forEach(p=>{ const want = bufEA(p, d); if (planEA[p.id]!=null || !(want > 0)) { map[p.id] = 0; return; }
+  ps.forEach(p=>{ const reviewed=approvedExtra(p,d), want = reviewed??bufEA(p, d); if (planEA[p.id]!=null || !(want > 0)) { map[p.id] = 0; return; }
     const g = teamPlanStdG(p)/1000 * (1 + lossPctOf(p)/100), can = g > 0 ? Math.max(0, Math.floor((left[p.bean]||0) / g + 0.0001)) : 0;
     let covered=0;
-    if (teamWeightEligible(p) && hasTally(p.id,d) && !(p.id in planEA)) {
+    if ((reviewed!=null||teamWeightEligible(p)) && hasTally(p.id,d) && !(p.id in planEA)) {
       const z=planCovered(p,d,finUseCh(p.id,d),want);
       covered=Math.min(want,Math.max(0,z.made-(z.tally-z.ded)));
     }
@@ -20430,7 +20769,7 @@ function planCovered(p, d, stock, buffer){
 }
 function planNeedRaw(p, d){
   if (!hasTally(p.id, d)) return shortage(p);
-  const fin = teamWeightEligible(p) ? finUseCh(p.id, d) : {};
+  const fin = (teamWeightEligible(p)||approvedExtra(p,d)!=null) ? finUseCh(p.id, d) : {};
   const x = planCovered(p, d, fin, 0); return Math.max(0, x.tally - x.made - x.ded);
 }
 /* ★ 2026-11-18 기본 여유 (Lee "블렌드 4종은 자동으로 여유수량 25개 정도 포함 … 필요 100개인데 요청 100개면 너무 딱 맞아")
@@ -20549,7 +20888,7 @@ function finCompare(){
   document.body.appendChild(ov); ov.querySelector("#finX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; const s = ov.querySelector("#finScroll"); if (s) s.scrollTop = sc;
 }
 function planCalc(p, day){
-  const d = day || tallyDay(), want = swOn("buf") ? bufEA(p, d) : 0;      // ★ 2026-11-18 여유분 스위치가 꺼져 있으면 더하지 않는다
+  const d = day || tallyDay(), approved=reserveApproved(p,d), want = swOn("buf") ? (approved?.extra??bufEA(p, d)) : 0;      // ★ 2026-11-18 여유분 스위치가 꺼져 있으면 더하지 않는다
   const buf = want > 0 ? (bufCapMap(d)[p.id] ?? want) : 0;
   /* ★ 2026-11-01 — 집계가 없으면 안전재고 부족분을 "자동 계획"으로 잡지 않는다 (Lee "쇼콜라 95개가 계속 자동으로 잡혀 — 안 그러게")
        생산계획 › [안전재고 자동 보충] 을 켠 경우에만 전처럼 잡는다. 꺼져 있으면 안전재고 미달은 표시만. */
@@ -20562,7 +20901,7 @@ function planCalc(p, day){
      전에는 「기본 여유」 N개를 생산 수량(total)에 더했다 → 이제 생산 수량에는 넣지 않고 loss(개 분량)로 따로 돌려준다. 원두 사용 계획 · 로스팅 요청 · 원두 확인에서만 그만큼의 kg 을 더 준비한다. auto · auto0 은 0 (수량 계산에 더하던 곳들이 그대로 맞도록) */
   const need = Math.max(0, tally - ded - made);
   const total = Math.max(0, tally - ded + buf - made), extra = total - need, b2 = Math.min(buf, extra), loss = total > 0 ? autoEA(p, d) : 0;
-  return { need, buf: b2, auto: 0, loss, want, cut: teamWeightEligible(p) ? Math.max(0,want-buf) : want - b2, total, mode:"tally", ded, tally0:tally, made0:made, buf0:buf, auto0:0 };     // 이미 만든 수량이 주문을 넘으면 기본 여유 → 여유분 순으로 빠진다
+  return { need, buf: b2, auto: 0, loss, want, reviewTarget:approved?.qty, cut: (approved||teamWeightEligible(p)) ? Math.max(0,want-buf) : want - b2, total, mode:"tally", ded, tally0:tally, made0:made, buf0:buf, auto0:0 };     // 이미 만든 수량이 주문을 넘으면 기본 여유 → 여유분 순으로 빠진다
 }
 
 /* ★ 2026-12-10 생산계획에 로스팅 요청 초안 (Lee "출고지시서를 한 번 올리면 품목별 생산 필요량과 원두별 로스팅 요청량이 함께 잡히고, 담당자가 수량을 검토해 확정")
@@ -20588,10 +20927,11 @@ function reqDraftCalc(d){ if (!can("plan") && !isManager()) return null; if (!ta
   if (bad.length) return { bad, R:[], todo:[], kg:null, nb:null };
   const R = reqNeedRows().map(x=>{ let bk = 0; try { bk = Number(virtBatchKg(x.b)) || 0; } catch(e){ errQuiet(e); } const n = x.lack > 0.005 && bk > 0 ? Math.ceil(x.lack / bk - 1e-9) : 0; return { ...x, bk, n, small:x.lack > 0.005 && bk > 0 && x.lack < bk - 1e-9 }; });
   const todo = R.filter(x=>x.lack > 0.005); return { R, todo, kg:todo.reduce((t, x)=>t + x.lack, 0), nb:todo.reduce((t, x)=>t + x.n, 0) }; }
-function reqDraftBarHTML(d){ try { const C = reqDraftCalc(d); if (!C) return ""; const f2 = v => fmt(Math.round(v * 100) / 100);
-    if (C.bad) return ` <span class="tag bad" id="reqDraftBar">${xh(roastWeightMessage(C.bad))}</span>`;
-    if (!C.R.length) return ` <span class="tag ok" id="reqDraftBar" title="생산계획에 필요한 원두가 보유 재고로 충분합니다">현재 계획의 추가 로스팅 0kg · 미반영 여유분 별도 확인</span>`;
-    return ` <span id="reqDraftBar" class="reqChip" style="display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:800;white-space:nowrap;vertical-align:middle"><span style="cursor:pointer" onclick="reqDraftShow()" title="누르면 [집계] 탭의 상세표를 펼칩니다">로스팅 요청 초안 · ${C.todo.length ? `부족 ${C.todo.length}종 · <span style="color:var(--bad)">${f2(C.kg)}kg</span>` : "추가 요청 없음"}</span>${C.todo.length ? `<button class="btn primary" style="height:28px;padding:0 10px" onclick="reqFromPlan()">검토 · 요청 등록</button>` : ""}</span>`; } catch(e){ errQuiet(e); return ""; } }
+function reqDraftBarHTML(d){ try { const C = reqDraftCalc(d); if (!C) return "";
+    const alert=pendingReviewHTML(incomingNow().warnings,true); const f2 = v => fmt(Math.round(v * 100) / 100);
+    if (C.bad) return alert+` <span class="tag bad" id="reqDraftBar">${xh(roastWeightMessage(C.bad))}</span>`;
+    if (!C.R.length) return alert+` <span class="tag ok" id="reqDraftBar" title="생산계획에 필요한 원두가 보유 재고로 충분합니다">현재 계획의 추가 로스팅 0kg · 미반영 여유분 별도 확인</span>`;
+    return alert+` <span id="reqDraftBar" class="reqChip" style="display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:800;white-space:nowrap;vertical-align:middle"><span style="cursor:pointer" onclick="reqDraftShow()" title="누르면 [집계] 탭의 상세표를 펼칩니다">로스팅 요청 초안 · ${C.todo.length ? `부족 ${C.todo.length}종 · <span style="color:var(--bad)">${f2(C.kg)}kg</span>` : "추가 요청 없음"}</span>${C.todo.length ? `<button class="btn primary" style="height:28px;padding:0 10px" onclick="reqFromPlan()">검토 · 요청 등록</button>` : ""}</span>`; } catch(e){ errQuiet(e); return ""; } }
 function reqDraftShow(){ REQ_DRAFT_OPEN = true; if (planTab !== "tally") setPlanTab("tally"); const b = $("reqDraftBox"); if (b) { b.dataset.h = ""; renderReqDraftPanel(); try { b.scrollIntoView({ block:"start", behavior:"smooth" }); } catch(e){} } }
 function reqDraftPanelHTML(d){ const C = reqDraftCalc(d);
   if (C && C.bad) return `<div class="tag bad">${xh(roastWeightMessage(C.bad))}</div>`;
@@ -21004,6 +21344,7 @@ function ndNeedByDate(d){ const kg = {}, sku = {}; PRODS().forEach(p=>{ if (!p.b
     kg[p.bean] = (kg[p.bean] || 0) + prod + loss; (sku[p.bean] = sku[p.bean] || []).push({ p, c, prod, loss }); });
   return { kg, sku, has:talliesOf(d).length > 0 }; }
 function ndBuild(dT, dN){
+  const receipts=incomingNow();
   const cfg = ndCfg(), T = today(), usableLot=mmsLotCheck(T), r2 = v => Math.round(v * 100) / 100, wd = new Date(dN + "T00:00:00").getDay();
   const needT = dT === tallyDay() ? beanNeeds() : ndNeedByDate(dT).kg, N = ndNeedByDate(dN);
   let FC = { beans:{}, n:0, wdN:{} }; try { FC = rpForecast() || FC; } catch(e){ errQuiet(e); }
@@ -21026,8 +21367,8 @@ function ndBuild(dT, dN){
       /* ★ 후속(66) — 로스팅일이 없는 배치는 사용 기한을 알 수 없으므로 오늘 · 다음 가동일 어느 쪽에서도 빼지 않는다 (확인 필요로 따로 보여 준다) */
       return { id:m.id, d:rd, batch:m.batch, kg:Number(m.stock_kg) || 0, todayOk:okT, nextOk:!held && !unsure && rd <= dN && !expN && useN, unsure,
         why:held ? "보류" : unsure ? "배치 중복 또는 날짜 확인 필요 · 가용 재고에서 제외" : expN ? "상미기한 경과" : !useN ? "로스팅 요일 기준 사용 기한 경과" : "" }; });
-    const pend = DB.roasting.filter(r=>!r.done && r.bean === b).map(r=>{ const L = ensureLines(r), kg = L.length ? L.filter(l=>!l.done).reduce((a, l)=>a + (Number(l.kg) || 0), 0) : (Number(r.plan_kg) || 0), d = String(r.plan_date || "").slice(0, 10);
-      return { id:r.id, d, kg, nextOk:!d || (daysLeftOn(d, dN, b) >= 0 && rpUsable(d, dN)) }; }).filter(x=>x.kg > 0.005);
+    const pend = bookedRoast(receipts).filter(l=>l.bean===b).map(l=>({id:l.id,d:l.plan_date,kg:l.kg,
+      nextOk:daysLeftOn(l.plan_date,dN,b)>=0&&rpUsable(l.plan_date,dN)}));
     let target = 0, tgtSrc = "보유 목표 미적용"; if (cfg.target === "rp") { tgtSrc = "주간 로스팅 계획을 열면 반영됩니다"; try { const L = typeof RP_LAST !== "undefined" ? RP_LAST : null, i = L ? L.dates.indexOf(dN) : -1, P = L && i >= 0 ? L.plans.find(p=>p.bean === b) : null; if (P) { target = P.tgt[i] || 0; tgtSrc = `주간 로스팅 계획 보유 목표 (${RP.days}일치 기준)`; } } catch(e){ errQuiet(e); } }
     let bk = 0; try { bk = Number(virtBatchKg(b)) || 0; } catch(e){ errQuiet(e); }
     let items = null; if (hasB) { try { items = []; (N.sku[b] || []).forEach(x=>{ const ea = Math.max(0, Math.round(Number(x.c && x.c.total) || 0)); if (ea > 0 && !bwIs20(x.p)) bwItemsOf({ p:x.p, ea }, dN).forEach(it=>items.push(it)); }); } catch(e){ errQuiet(e); items = null; } }     // ★ IN16 다음 가동일 품목 단위 (20g 은 kg 합 경로)
@@ -21037,12 +21378,12 @@ function ndBuild(dT, dN){
   const dayRows = dT===tallyDay() ? planRows() : Object.values(ndNeedByDate(dT).sku).flat().filter(x=>x.c.total>0);
   const checkRows = dayRows.concat(rows.flatMap(r=>r.sku.filter(x=>x.c.total>0)));
   const badWeights = [...new Set(roastWeightIssues(checkRows))];
-  return { dT, dN, cfg, badWeights, has:N.has, closed, tc:TC, sheetPart:part, conflict:closed && part, part:N.has && !closed, nS, wd, rows, past:dT < T };
+  return { dT, dN, cfg, badWeights, receiptIssues:receipts.warnings, has:N.has, closed, tc:TC, sheetPart:part, conflict:closed && part, part:N.has && !closed, nS, wd, rows, past:dT < T };
 }
 /* 수정한 요청량 — 추천값과 다르면 사유가 있어야 보낼 수 있다 */
 const ndAddOf = x => { const e = ND_EDIT[x.b]; return e && e.kg != null && e.kg !== "" ? Math.max(0, Number(e.kg) || 0) : (x.R.nextAdd || 0); };
 /* 그 원두의 미입고 로스팅 요청 수량 전체 — 요청서로 보낸 뒤 달라졌는지 볼 때 쓴다 (서버 roast_request_register 의 expect_pend 와 같은 식) */
-const ndPendAll = b => Math.round(DB.roasting.filter(r=>!r.done && r.bean === b).reduce((t, r)=>{ const L = ensureLines(r); return t + (L.length ? L.filter(l=>!l.done).reduce((a, l)=>a + (Number(l.kg) || 0), 0) : (Number(r.plan_kg) || 0)); }, 0) * 100) / 100;
+const ndPendAll = b => r3(bookedRoast(incomingNow()).filter(l=>l.bean===b).reduce((s,l)=>s+l.kg,0));
 const ndCanSend = () => can("roast") || isManager();          // 서버(upsert_roast_plan)도 같은 권한을 다시 확인한다 — 화면에서 막는 것은 안내용
 function ndSel(M){ if (M.badWeights?.length) return []; return M.rows.filter(x=>x.kind !== "unknown" && x.kind !== "none" && (x.kind !== "estimate" || ND_ALL) && ndAddOf(x) > 0.005 && ND_PICK[x.b] !== false); }
 function ndPanelHTML(dT){
@@ -21073,7 +21414,8 @@ function ndPanelHTML(dT){
       <td class="l">${ed.kg != null && ed.kg !== "" ? `<input class="ndWhy" value="${xh(ed.why || "")}" placeholder="수정 사유 (필수)" style="width:100%;min-width:120px" onchange="(ND_EDIT['${xh(x.b).replace(/'/g, "\\'")}']=ND_EDIT['${xh(x.b).replace(/'/g, "\\'")}']||{}).why=this.value;renderNdPanel(true)">` : ""}</td></tr>${open ? detail(x) : ""}`; }).join("");
   const gate = M.badWeights.length ? xh(roastWeightMessage(M.badWeights)) : !ndCanSend() ? "로스팅 요청 권한이 없습니다 — 검토만 할 수 있습니다" : M.past ? "지난 날짜의 계획입니다" : !sel.length ? "보낼 추가 요청량이 없습니다" : needWhy.length ? `수정 사유를 입력하십시오 (${needWhy.map(x=>x.b).slice(0, 2).join(", ")})` : !ND_CK ? "계산 근거를 검토한 뒤 확인란을 선택하십시오" : "";
   return `<details class="panel" id="ndPanel" style="margin-bottom:14px" ${ND_OPEN ? "open" : ""} ontoggle="ND_OPEN=this.open">
-    <summary class="panel-h" style="cursor:pointer;list-style:revert">다음 가동일 준비 — ${head}</summary>
+    <summary class="panel-h" style="cursor:pointer;list-style:revert">다음 가동일 준비 — ${head}${M.receiptIssues.length?" · 입고 미확인":""}</summary>
+    ${pendingReviewHTML(M.receiptIssues)}
     <div class="panel-b" style="overflow-x:auto">
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 0 8px"><label class="hint" style="padding:0">다음 가동일 <input type="date" id="ndDate" value="${dN}" min="${addDaysStr(dT, 1)}" onchange="ND_DATE=this.value;ND_PICK={};ND_EDIT={};ND_CK=false;renderNdPanel(true)"></label>
         ${M.has ? (M.closed ? `<span class="tag ok" id="ndSt" data-st="closed">${md(dN)} 집계 완료 표시됨 · ${xh(M.tc.all.by || "")} ${xh(String(M.tc.all.at || "").slice(11, 16))}</span>${M.tc.src === "loc" ? `<span class="tag warn" data-tc="loc">이 기기에만 저장됨 (로컬 모드)</span>` : M.tc.src === "leg" ? `<span class="tag warn" data-tc="leg" title="서버의 칸 단위 저장 함수가 없어 설정 전체를 저장했습니다 — 동시 저장 보호 없음">구 방식 저장</span>` : ""}`
@@ -21248,6 +21590,21 @@ const AP = (() => {
 
   /* ── 하루 수요 ── 확정 · 추가 예상 · 목표 여유를 따로 */
   const daysBetween = (a, b) => Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 86400000);
+  // 추천 계산에만 사용한다. 일시 조정 0도 명시적인 지시이며, 안전재고와 여유를 중복 합산하지 않는다.
+  function reserveGoal(p,ch,day,s,settings={}){
+    const off=!p||p.active===false||(p.until&&p.until<day)||(p.since&&p.since>day);
+    if(off||ch!=="일반"||(p.channel||"일반")!=="일반"||+p.spec_g===20||/코스트코/.test(p.name||""))
+      return {qty:0,src:off?"종료·출시 전":"별도 관리"};
+    const n=Number(s?.wdN)||0, mean=s?.wdAvg, valid=n>=2&&Number.isFinite(mean)&&mean>=0;
+    const rate=Number.isFinite(settings.fraction)?Math.max(0,settings.fraction):0.2;
+    const suggest=valid?Math.ceil(mean*rate-1e-9):null;
+    const v=(qty,src)=>({qty,src,suggest,n,mean:valid?mean:null});
+    if(settings.override!=null)return v(Math.max(0,Math.round(+settings.override||0)),"당일 지정");
+    if(+p.safety>0)return v(Math.ceil(+p.safety),"품목 안전재고");
+    if(+settings.buffer>0)return v(Math.ceil(+settings.buffer),"요일별 설정");
+    if(suggest==null)return v(null,"동일 요일 표본 부족");
+    return v(settings.applySuggested?suggest:0,"요일 평균 제안");
+  }
   function demand(I, C, H, D, dAfter, finPool, W, carry){
     const closed = !!(I.closed || {})[D], ts = (I.tallies || []).filter(t => t.date === D), seen = new Set(), lines = {};
     const L = (pid, ch) => lines[key(pid, ch)] = lines[key(pid, ch)] || { key: key(pid, ch), pid, ch, conf: 0, confN: 0, confSp: 0, carry: 0, due: null, urgent: false, rounds: new Set() };
@@ -21261,6 +21618,9 @@ const AP = (() => {
       if (p.similar_id || p.group || (p.since && daysBetween(p.since, D) <= C.newDays)) { const x = L(p.id, chOf(I, p.id)); x.cand = true; } });
     // 주문이 없어도 승인된 목표(기존 여유분 설정 · 안전재고 자동 보충이 켜진 경우의 안전재고)가 있으면 그 품목 줄을 만든다
     (I.products || []).forEach(p => { if (!live(p)) return; const ex = Number(((I.buffers || {})[D] || {})[p.id]) || 0, sf = I.safetyAuto ? Number(p.safety) || 0 : 0; if (ex > 0 || sf > 0) L(p.id, chOf(I, p.id)).tOnly = true; });
+    if(I.reserveReview) for(const p of I.products){
+      if(live(p)&&p.channel==="일반"&&+p.spec_g!==20&&H.per[key(p.id,"일반")])L(p.id,"일반").tOnly=true;
+    }
     const out = Object.values(lines).sort((a, b) => a.key.localeCompare(b.key)).map(x => {
       const p = prodOf(I, x.pid), F = closed ? { fc: null, src: "closed", why: "집계 완료 — 추가 예상 없음" } : forecast(I, C, H, x.pid, x.ch, D);
       const exp = closed ? 0 : F.fc == null ? null : Math.max(0, F.fc - x.confN);
@@ -21268,12 +21628,24 @@ const AP = (() => {
       if (!p) W.push({ d: D, k: "nostd", t: `기준에 없는 품목 ${x.pid} — 확정 ${x.conf}개 계산 불가` });
       return { ...x, rounds: [...x.rounds].sort(), p, closed, F, exp };
     }).filter(x => x.conf > 0 || (x.exp || 0) > 0 || x.tOnly || x.exp === null && x.F.src !== "inactive" && x.F.src !== "prelaunch");
+    // 미마감분은 검토용으로만 노출한다. 소비·목표·이월에 확정 주문처럼 합산하지 않는다.
+    if(I.reserveReview)for(const x of out){x.additionalEstimate=x.exp;x.exp=0;}
     // 목표 여유 — 품목당 한 번 (기본 채널 줄에만) · 자동 / 기존 여유분 / 안전재고 가운데 큰 값 하나 (더하지 않음)
     const byP = {}; out.forEach(x => { (byP[x.pid] = byP[x.pid] || []).push(x); });
     Object.keys(byP).forEach(pid => { const p = prodOf(I, pid), xs = byP[pid], host = xs.find(x => x.ch === chOf(I, pid)) || xs[0];
       xs.forEach(x => { x.target = 0; x.tsrc = "—"; });
       if (!p || p.active === false) { host.target = 0; host.tsrc = "종료 품목 — 목표 없음"; return; }
       if (C.targetOn === false) { host.target = null; host.tsrc = "목표 미적용 (정책 꺼짐)"; return; }
+      if(I.reserveReview){
+        if(p.until&&p.until<dAfter){host.reserve={qty:0,src:"다음 가동일 종료"};host.target=0;host.tsrc=host.reserve.src;return;}
+        const summary=stat(H,C,key(pid,host.ch),dAfter);
+        const goal=reserveGoal(p,host.ch,D,summary,{fraction:C.targetFrac,applySuggested:I.applySuggested,
+          override:I.overrides?.[D]?.[pid],buffer:I.buffers?.[D]?.[pid]});
+        host.reserve=goal;
+        host.target=goal.qty;
+        host.tsrc=goal.src;
+        return;
+      }
       const fN = forecast(I, C, H, pid, host.ch, dAfter), auto = fN.fc == null ? null : Math.min(C.targetCap == null ? Infinity : C.targetCap, Math.ceil(fN.fc * C.targetFrac));
       const ex = Number(((I.buffers || {})[D] || {})[pid]) || 0, sf = I.safetyAuto ? Number(p.safety) || 0 : 0;
       const cands = [[auto, `자동 (다음 가동일 ${dAfter} 예측 ${fN.fc} × ${C.targetFrac})`], [ex || null, "기존 여유분 설정"], [sf || null, "안전재고"]].filter(c => c[0] != null);
@@ -21289,7 +21661,9 @@ const AP = (() => {
     sorted.forEach(x => { const want = x.conf + (x.exp || 0); let use = 0;
       (finPool[x.pid] || []).forEach(f => { if (use >= want || f.left <= 0 || !okFor(f, x)) return; const k = Math.min(f.left, want - use); f.left -= k; use += k; }); x.finOrd = use; });
     sorted.forEach(x => { x.finTgt = 0; if (!(x.target > 0)) return; let use = 0;
-      (finPool[x.pid] || []).forEach(f => { const free = f.left - (f.tg || 0); if (use >= x.target || free <= 0 || !okFor(f, x)) return; const k = Math.min(free, x.target - use); f.tg = (f.tg || 0) + k; use += k; }); x.finTgt = use; });
+      (finPool[x.pid] || []).forEach(f => { const free = f.left - (f.tg || 0); if (use >= x.target || free <= 0 || !okFor(f, x)) return;
+        if(I.reserveReview&&f.useUntil&&daysBetween(dAfter,f.useUntil)<(Number(I.finMin?.[x.ch])||0))return;
+        const k = Math.min(free, x.target - use); f.tg = (f.tg || 0) + k; use += k; }); x.finTgt = use; });
     Object.values(finPool).forEach(a => a.forEach(f => { f.tg = 0; }));
     sorted.forEach(x => { const want = x.conf + (x.exp || 0) + (x.target || 0);
       const mo = made.filter(m => m.product_id === x.pid && (m.channel || chOf(I, x.pid)) === x.ch), mOut = mo.filter(m => !m.inStock).reduce((t, m) => t + (Number(m.qty) || 0), 0), mIn = mo.filter(m => m.inStock).reduce((t, m) => t + (Number(m.qty) || 0), 0);
@@ -21311,6 +21685,7 @@ const AP = (() => {
       // v2 · AP-01 — 다음 가동일: 오늘 새로 만들어 남길 몫만 「예상 이월」 (실제 재고와 따로 · 오늘 실행 조건이 맞아야 생김)
       const cy = carry && carry[x.pid]; x.carryUse = 0; x.carryIf = 0;
       if (cy && cy.left > 0 && x.ch === chOf(I, x.pid)) { const k = Math.min(cy.left, Math.max(0, want - use - mOut)); cy.left -= k; x.carryUse = k; x.carryIf = k; x.carryWhy = cy.why; }
+      if(I.reserveReview)x.exp=x.additionalEstimate;
       x.auto = Math.max(0, want - use - mOut - x.carryUse); x.packCons = null; x.unsure = x.exp === null || x.target === null;
     });
     return { closed, lines: out };
@@ -21360,7 +21735,7 @@ const AP = (() => {
     Object.keys(beanOf).concat(lots.map(l => l.bean)).filter((b, i, a) => a.indexOf(b) === i && need[b]).sort().forEach(b => {
       const [nT, nN, nNc] = need[b], L = lots.filter(l => l.bean === b), why = [];
       const okOn = (l, d) => !l.hold && !!l.roast_date && (!l.useUntil || l.useUntil >= d);
-      L.forEach(l => { if (l.hold) why.push(`배치 ${l.id} ${l.left}kg 보류 — 제외`); else if (!l.roast_date) why.push(`배치 ${l.id} ${l.left}kg 로스팅일 확인 필요 · 입고일 및 중복도 확인 · 가용 재고에서 제외`); });
+      L.forEach(l => { if (l.hold) why.push(`배치 ${l.id} ${l.left}kg 보류 — 제외`); else if (!l.roast_date) why.push(`배치 ${l.id} ${l.left}kg 로스팅일 확인 필요 (로스팅일 없음 또는 입고일·중복 확인) · 가용 재고에서 제외`); });
       const R = reqs.filter(r => r.bean === b && !r.done).map(r => ({ ...r, eff: Math.max(0, (Number(r.kg) || 0) - (Number(r.rejected_kg) || 0)) }));
       let useT = 0, leftT = nT;
       L.forEach(l => { if (leftT <= 0 || !okOn(l, dT)) return; const k = Math.min(l.left, leftT); l.left -= k; leftT -= k; useT += k; });
@@ -21376,6 +21751,7 @@ const AP = (() => {
         if (r.plan_date > dN) { why.push(`요청 ${r.id} ${r.eff}kg 입고 예정 ${r.plan_date} — ${dN} 뒤라 차감 안 함 (지연)`); return; }
         if (r.want_date && r.want_date !== r.plan_date) why.push(`요청 ${r.id} 희망일 ${r.want_date} · 실제 사용 가능일 ${r.plan_date}`);
         if (r.rejected_kg) why.push(`요청 ${r.id} 일부 반려 ${r.rejected_kg}kg — ${r.eff}kg 만 셈`);
+        if(r.useUntil&&r.useUntil<dN){why.push("다음 가동일 상미기한 경과 예정 · 제외");return;}
         pendN += Math.max(0, rest); });
       // v3 · AP2-02 — 실제 요청 추천(add)은 보수적 수치(예상 이월이 안 생긴다고 봄) · 예상 이월이 생기면 줄일 수 있는 수치(addCond)는 따로
       const gap = nNc - lotN - pendN, add = Math.max(0, gap), over = Math.max(0, -gap), addCond = Math.max(0, nN - lotN - pendN);
@@ -21638,7 +22014,7 @@ const AP = (() => {
     C.carryOn !== false ? `다음 가동일 = 오늘 주문에 쓰고 남은 실제 재고(목표로 남겨 둔 재고 포함 · 그날 출고 가능 기한 · 채널별 최소 잔여일 다시 확인) + 「예상 이월」(오늘 목표 가운데 새로 만드는 몫 − 원두 · 부자재 부족 · 설비 미배정 · 수동 감소 + 오늘 이미 만든 몫) — 예상 이월은 조건부 · 원두 · 부자재 요청 추천은 이월 없이(보수적) 계산 · 검수 보류 · 실제 출고 변경은 다음 재계산에서 반영` : `다음 가동일 완제품 = 오늘 쓰고 남은 실제 재고만 (예상 이월 꺼짐)`,
     `출고 마감 검수 · 준비 시간 ${C.qcLead}분 · 과거 입고 예정이 지났는데 미입고인 요청은 재확인 전까지 차감 안 함 · 신상품 후보: 유사 품목 · 상품군 지정 또는 출시 ${C.newDays}일 이내`,
     `과거 날 완결 판정: ${C.histNeedClose ? "집계 완료 표시가 있는 날만" : "집계 줄이 있는 날 (완료 표시 일수 · 미확인 일수를 근거에 함께 표시)"}` ]; }
-  return { plan, forecast: (I, pid, ch, d) => { const C = cfgOf(I); return forecast(I, C, history(I, C), pid, ch, d); }, nextWork, addDays, hm, fmtHM };
+  return { plan, reserveGoal, forecast: (I, pid, ch, d) => { const C = cfgOf(I); return forecast(I, C, history(I, C), pid, ch, d); }, nextWork, addDays, hm, fmtHM };
 })();
 if (typeof module !== "undefined") module.exports = { AP, AP_DEFAULTS };
 
@@ -21655,14 +22031,14 @@ function apInputFromApp(dT, dN){
   const products = PRODS().map(p=>{ let mk = null; try { const R = machRule(p, null); mk = R && R.kind || null; } catch(e){ errQuiet(e); }
     let loss = null; try { loss = lossPctOf(p); } catch(e){ errQuiet(e); }
     return { id:p.id, name:p.name, bean:p.bean || "", spec_g:Number(p.spec_g) || 0, grind:p.grind || "홀빈", channel:prodChan(p), active:p.active !== false, ica:!!p.ica, line:p.line || "", safety:Number(p.safety) || 0,
-             loss_pct:loss == null ? null : Number(loss), similar_id:p.similar_id || null, group:p.group || null, since:p.since || null, until:p.until || null, mach_kind:mk,
+             loss_pct:loss == null ? null : Number(loss), similar_id:p.similar_id || null, group:p.group || null, since:p.since || null, until:[p.until,rpEndOf(p.bean),DB.beans.find(b=>b.name===p.bean)?.end_date].filter(v=>roastDateValid(v)).sort()[0]||null, mach_kind:mk,
              /* v2 · AP-06 — 사업자 전용은 품목에 명시된 경우만 (이름의 「사업자 · 업소용 · B2B」 또는 biz 표시). 일반 채널이라는 사실만으로 false 로 정하지 않는다 → 없으면 「확인 안 됨」 */
              biz_only:(p.biz === true || /사업자|업소용|b2b/i.test(String(p.name || ""))) ? true : undefined }; });
   const tallies = (DB.tallies || []).map(t=>({ id:t.id, date:t.date, product_id:t.product_id, qty:Number(t.qty) || 0, round:t.round || "", channel:tallyChOf(t), special:!!(t.special || t.bulk), due:t.due || null, urgent:!!t.urgent, carry_of:t.carry_of || null }));
   /* v2 — 지난 날도 집계 완료 표시가 남아 있으면(설정은 7일 보관) 넘긴다 → 근거에 「완료 표시 n일 · 미확인 m일」 */
-  const closed = {}; [dT, dN].concat(Array.from({ length:10 }, (_, k)=>add(dT, -(k + 1)))).forEach(d=>{ try { if (tcState(d).closed) closed[d] = true; } catch(e){ errQuiet(e); } });
+  const closed = {}; [dT, dN].concat(Array.from({ length:28 }, (_, k)=>add(dT, -(k + 1)))).forEach(d=>{ try { if (tcState(d).closed) closed[d] = true; } catch(e){ errQuiet(e); } });
   const offDays = [], workDays = []; for (let k = -40; k <= 21; k++) { const d = add(dT, k); let off = false; try { off = ndIsOff(d); } catch(e){ errQuiet(e); } const w = new Date(d + "T00:00:00").getDay(); if (off && w !== 0 && w !== 6) offDays.push(d); if (!off && (w === 0 || w === 6)) workDays.push(d); }
-  let fin = []; try { if (YARD_OK === true || finSnap(dT)) { const F = finDay(dT); Object.values(F.items).forEach(x=>x.lots.forEach(l=>fin.push({ product_id:x.p.id, qty:Number(l.left) || 0, reserved:Number(l.res) || 0, expired:l.why === "상미기한 초과", hold:l.why === "제조일자 미입력", mfg:l.mfg || "",
+  let fin = []; try { if (YARD_OK === true || finSnap(dT)) { const F = finDay(dT); Object.values(F.items).forEach(x=>x.lots.forEach(l=>fin.push({ product_id:x.p.id, lotId:l.id, qty:Number(l.left) || 0, reserved:Number(l.res) || 0, expired:l.why === "상미기한 초과", hold:l.why === "제조일자 미입력", mfg:l.mfg || "",
         /* v2 · AP-02 — 출고 가능 기한: 오늘 남은 날(dl) 로 날짜를 만든다 (다음 가동일에는 엔진이 다시 확인) · 채널 전용 재고는 앱에 없으므로 공용 */
         useUntil:l.dl == null ? null : add(dT, Number(l.dl)) }))); }
     else note.push("완제품(출고장) 재고를 아직 불러오지 못해 차감하지 않았습니다"); } catch(e){ errQuiet(e); note.push("완제품 재고 계산 오류 — 차감 안 함"); }
@@ -21684,7 +22060,27 @@ function apInputFromApp(dT, dN){
   const lots = (DB.mms || []).filter(m=>Number(m.stock_kg) > 0).map(m=>{ const rd = usableLot(m) ? m.roast_date : ""; let until = null;
     if (rd) { until = rd; for (let k = 0; k <= 40; k++) { const d = add(dT, k); let left = 0; try { left = daysLeftOn(rd, d, m.bean); } catch(e){ left = -1; } if (left >= 0) until = d; else break; } }
     return { id:m.id, bean:m.bean, roast_date:rd || null, kg:Number(m.stock_kg) || 0, hold:isHeld(m), useUntil:until }; });
-  const roastReq = (DB.roasting || []).filter(r=>!r.done).map(r=>({ id:r.id, bean:r.bean, plan_date:r.plan_date || null, kg:Number(r.plan_kg) || 0, rejected_kg:Number(r.rejected_kg) || 0, arrive_time:r.arrive_time || null, want_date:r.want_date || null }));
+  const receipts=incomingNow(),roastReq=receipts.pending.map(x=>({...x,useUntil:costcoOnlyBean(x.bean)?null:add(x.plan_date,shelfLife()-1)}));
+  for(const alert of receipts.warnings)note.push(alert.bean+" · "+alert.why+" (미차감)");
+  const overrides={};
+  for(const d of [dT,dN]){
+    overrides[d]={};for(const p of PRODS()){const q=bufOverride(p,d)??reserveApproved(p,d)?.qty;if(q!=null)overrides[d][p.id]=q;}
+  }
+  const noStock=!(YARD_OK===true||finSnap(dT));
+  // finDay는 주문이 있는 품목만 포함한다. 미집계 안전재고의 완제품도 한 번만 확인한다.
+  if(!noStock){
+    const snapshot=finSnap(dT),live=snapshot?snapshot.lots||{}:finLotsLive(dT),items=finDay(dT).items;
+    for(const p of products){
+      if(items[p.id])continue;
+      let reserved=snapshot?Number(snapshot.res?.[p.id])||0:finReservedLive(p.id,dT);
+      for(const l of live[p.id]||[]){
+        const qty=Math.max(0,Number(l.left)||0),dl=l.mfg?yardLeftOf(l.mfg,dT):null;
+        if(!(qty>0)||dl==null||!Number.isFinite(dl)||dl<0)continue;
+        const held=Math.min(qty,reserved);reserved-=held;
+        fin.push({product_id:p.id,lotId:l.id,qty,reserved:held,mfg:l.mfg,useUntil:add(dT,dl)});
+      }
+    }
+  }
   const bom = (DB.bom || []).map(b=>({ product_id:b.product_id, material_id:b.material_id, qty:Number(b.qty) || 0, unit:b.unit || null }));
   const materials = (DB.materials || []).map(m=>({ id:m.id, name:m.name, stock:Number(m.stock) || 0, unit:m.unit || null }));
   const kindOfName = n => { const k = machKind(n); return /로터리|rotary/i.test(String(n || "")) ? "로터리" : ["이카","리팩","수동"].includes(k) ? k : null; };
@@ -21704,9 +22100,9 @@ function apInputFromApp(dT, dN){
     (DB.orders || []).filter(o=>o.work_date === dT && ["대기","생산중"].includes(o.status) && !o.log_id && !tp.has(o.product_id)).forEach(o=>{ const p = prodById(o.product_id); if (!p || !p.bean) return;
       const left = Math.max(0, Math.round(ordPlan(o) - Number(o.qty_done||0))); if (!left) return; const kg = teamPlanNeedKg(p, left); const e = by[p.bean] = by[p.bean] || { bean:p.bean, kg:0, n:0 }; e.kg += kg; e.n++; });
     Object.values(by).forEach(x=>otherUse.push({ ...x, kg:Math.round(x.kg * 1000) / 1000 })); } catch(e){ errQuiet(e); }
-  return { dT, dN, products, tallies, closed, offDays, workDays, fin, finMin, made, shipped, buffers, lots, roastReq, bom, materials, machines, orders, existing, safetyAuto:sAuto, grind, otherUse, note };
+  return { dT, dN, products, tallies, closed, offDays, workDays, fin, finMin, made, shipped, buffers, lots, roastReq, overrides,noStock,receiptIssues:receipts.warnings, bom, materials, machines, orders, existing, safetyAuto:sAuto, grind, otherUse, note };
 }
-function apCalc(){ const dT = tallyDay(); let dN = null; try { dN = ndNextDay(dT); } catch(e){ errQuiet(e); }
+function apCalc(){ const dT = tallyDay(); let dN = null; try { dN = ND_DATE && ND_DATE>dT ? ND_DATE : ndNextDay(dT); } catch(e){ errQuiet(e); }
   const I = apInputFromApp(dT, dN), R = AP.plan(I, AP_EDIT); R.note = I.note; AP_LAST = R; return R; }
 function apPanelHTML(){
   if (!can("plan") && !isManager()) return ""; let R; try { R = apCalc(); } catch(e){ errQuiet(e); return `<div class="panel"><div class="panel-b hint bad">자동 추천 계획을 계산하지 못했습니다 — ${xh(String(e && e.message || e).slice(0, 140))}</div></div>`; }
@@ -21724,7 +22120,7 @@ function apPanelHTML(){
   const mach = (D.mach || []).map(m=>`<tr><td class="l"><b>${xh(m.name)}</b> <span class="aggMut" style="display:inline">${xh(m.kind || "종류 미상")}</span></td><td>${m.start}~${m.end}</td><td>${fmt(m.used)}분</td><td>${m.changes}</td><td>${m.endAt}</td><td class="l" style="white-space:normal;font-size:11.5px">${xh(m.runs.map(r=>r.kind === "change" ? `[규격변경 ${r.min}분]` : `${r.name} ${fmt(r.ea)}개 ${r.from}~${r.to}`).join(" → "))}${m.down.length ? ` · 비가동 ${xh(m.down.join(", "))}` : ""}</td></tr>`).join("");
   const mat = R.mats.filter(m=>m.short.some(v=>v == null || v > 0) || m.neg).map(m=>`<tr><td class="l">${xh(m.name)}</td><td>${m.short[0] == null ? `<span class="tag bad">단위 오류</span>` : fmt(m.short[0])}</td><td>${m.short[1] == null ? "—" : fmt(m.short[1])}</td><td>${m.neg ? `<span class="tag bad">음수 재고</span>` : ""}</td></tr>`).join("");
   return `<details class="panel" id="apPanel" style="margin-bottom:14px" ${AP_OPEN ? "open" : ""} ontoggle="AP_OPEN=this.open">
-    <summary class="panel-h" style="cursor:pointer;list-style:revert">${tpCompare(R)}${md(R.dT)} 자동 추천 (초안) <b id="apSumT">${fmt(R.days[0].sum.pack)}</b>개 · 다음 가동일 ${md(R.dN)} <b id="apSumN">${fmt(R.days[1].sum.pack)}</b>개${W.length ? ` · <span style="color:var(--bad)">확인 ${W.length}</span>` : ""} <span class="tag warn">저장 · 발행 없음 · 숫자 정책은 추천 가정</span></summary>
+    <summary class="panel-h" style="cursor:pointer;list-style:revert">${tpCompare(R)}${md(R.dT)} 자동 추천 (초안) <b id="apSumT">${fmt(R.days[0].sum.pack)}</b>개 · 다음 가동일 ${md(R.dN)} <b id="apSumN">${fmt(R.days[1].sum.pack)}</b>개${W.length ? ` · <span style="color:var(--bad)">확인 ${W.length}</span>` : ""} <span class="tag warn">기존 판매 예측 비교용 · 안전재고 승인과 별도 · 저장 및 발행 없음</span></summary>
     <div class="panel-b" style="overflow-x:auto">
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">${R.days.map((d, i)=>`<button class="btn ${i === AP_DAY ? "primary" : ""}" data-apday="${i}" onclick="AP_DAY=${i};renderApPanel(true)">${i ? "다음 가동일" : "오늘"} ${md(d.d)}${d.closed ? " · 집계 완료" : " · 집계 진행 중"}</button>`).join("")}<button class="btn" id="apRecalc" onclick="renderApPanel(true)">재계산</button></div>
       <table class="aggT" id="apT" style="width:100%"><thead><tr><th class="l">품목 · 채널</th><th>확정</th><th>추가 예상</th><th>목표 여유</th><th>완제품 차감</th><th>예상 이월</th><th>포장 필요 (개)</th><th class="l">설비 배정</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="hint">계산할 품목이 없습니다</td></tr>`}</tbody>
@@ -22300,7 +22696,7 @@ async function sendToPlan(){
       { title:"이미 등록된 로스팅 계획", choices:[ { label:"제외 후 등록", v:"skip", cls:"primary" }, { label:"추가로 등록", v:"add" }, { label:"취소", v:null } ] });
     if (!c) return; if (c === "skip") { const ids = new Set(dupR.map(r=>r.id)); sendRows = sendRows.filter(r=>!ids.has(r.id)); reqRows = reqRows.filter(r=>!ids.has(r.id)); }
     if (!sendRows.length) { renderReq(); return toast("신규 등록할 요청이 없습니다 — 모두 이미 등록되어 있습니다"); } }
-  if (!(await ask(`요청 ${sendRows.length}건을 로스팅 계획으로 등록합니다.`, {title:"로스팅 계획 등록", yes:"등록"}))) return;
+  if (!(await reviewRoastSubmission(sendRows,wantD))) return;
   let made = 0;
   for (const row of sendRows) {
     const c = reqCalc(row);
@@ -28608,7 +29004,9 @@ function ordAddAsk(list, d){ return new Promise(res=>{ let ov = $("ordAddDlg"); 
     <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" id="ordAddNo">취소</button><button class="btn primary" id="ordAddOk">${any ? `부족 수량 ${fmt(tot("add"))}개만 추가 지시` : "확인 (추가 지시 없음 · 나머지 품목 진행)"}</button></div></div>`;
   document.body.appendChild(ov); ov.querySelector("#ordAddNo").onclick = () => { ov.remove(); res(false); }; ov.querySelector("#ordAddOk").onclick = () => { ov.remove(); res(true); }; }); }
 /* ══ ★ 2026-12-08 로스팅 중복 요청 방지 — 필요일까지 입고 예정인 미입고 수량 (Lee "기존 배치 잔량과 함께 필요일까지 입고 예정인 확정 요청의 미입고 잔량을 반영") ══ */
-function roastPendKg(bean, day){ try { return Math.round(DB.roasting.filter(r=>!r.done && r.bean === bean && String(r.plan_date || "") >= today() && (!day || String(r.plan_date || "") <= day)).reduce((t, r)=>{ const L = ensureLines(r); return t + (L.length ? L.filter(l=>!l.done).reduce((a, l)=>a + (Number(l.kg) || 0), 0) : (Number(r.plan_kg) || 0)); }, 0) * 100) / 100; } catch(e){ errQuiet(e); return 0; } }
+function roastPendKg(bean, day){
+  return r3(bookedRoast(incomingNow()).filter(l=>l.bean===bean&&l.plan_date>=today()&&(!day||(l.plan_date<=day&&daysLeftOn(l.plan_date,day,bean)>=0))).reduce((s,l)=>s+l.kg,0));
+}
 function planOrderDiff(d){
   d = d || tallyDay();
   const gone = [], changed = [], many = [];
