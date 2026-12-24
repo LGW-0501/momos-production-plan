@@ -30146,36 +30146,188 @@ function nextBatchFor(o, p, fromId){
 /* ══ ★ 2026-12-03 배치 이력 (Lee "재고가 0kg이어도 기존 배치에서 처리 이력 조회 · 누가 언제 어떤 작업에서 몇 kg 을 이월 · 로스 · 이월은 어디로 · 잘못한 로스는 이력에서 취소")
    한 배치에 일어난 일을 시간 순서로: 입고 · 생산 사용(어느 지시 · 누가) · 잔량 이월(어디로 / 어디서) · 로스 · 생산 외 사용 · 이동 · 실측 맞춤
    재고가 0 인 배치도 검색된다 · 로스 · 생산 외 사용 줄의 [취소]는 사유를 꼭 적게 하고, 처음 기록 + 취소한 사람 · 일시 · 사유 · 복구 kg 을 같은 줄에 남긴다 (서버는 전부터 있던 undo_use — 재고 권한) */
+/* 관리자 배치 합치기 검토. 원이월과 보상 행은 모두 보존한다. */
+function cuAdmin(){
+  return !!sb && !VIEW_AS && ROLE==="admin" && LOGIN_USER?.role==="admin" && LOGIN_USER.active!==false;
+}
+const cuKg = v=>(Number(v)||0).toLocaleString("ko-KR",{maximumFractionDigits:3});
+const cuID = id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(id||""));
+function cuCorrection(a){
+  return DB.adjust.find(z=>z.ref_id===a.ref_id && (
+    (z.kind==="합치기 취소" && z.undo_of_carry===a.id) ||
+    (z.kind==="합치기 실측 정정" && String(z.note||"").endsWith(" · 원이월 "+a.id))));
+}
+function cuLinks(E){
+  if(!cuAdmin())return "";
+  const buttons=E.filter(e=>cuID(e.carry)&&!e.off).map(e=>
+    `<button type="button" class="btn" data-carry-review="${e.carry}" onclick="cuOpen(this.dataset.carryReview)" style="white-space:normal;height:auto;min-height:38px;padding:7px 10px;font-size:13px">합치기 취소 검토 · ${xh(dtFull(e.at))} · ${e.kg<0?"나감":"들어옴"} ${cuKg(Math.abs(e.kg))}kg</button>`);
+  return buttons.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${buttons.join("")}</div><div id="cuSlot"></div>` : "";
+}
+function cuPair(id){
+  const me=DB.adjust.find(z=>z.id===id);
+  if(!me || !cuID(id) || !me.at || !Number.isFinite(Date.parse(me.at)))return null;
+  const same=DB.adjust.filter(x=>x.bean===me.bean && x.at===me.at && ["잔량 이월(출)","잔량 이월(입)"].includes(x.kind));
+  const out=same.find(x=>x.kind==="잔량 이월(출)"), inc=same.find(x=>x.kind==="잔량 이월(입)");
+  if(same.length!==2 || !out || !inc || !cuID(out.id)||!cuID(inc.id)||cuCorrection(out)||cuCorrection(inc))return null;
+  const a=DB.mms.find(m=>m.id===out.ref_id), b=DB.mms.find(m=>m.id===inc.ref_id);
+  if(!a||!b||a.id===b.id||![a,b].every(m=>m.bean===me.bean&&cuID(m.id))||
+     batchFull(a)!==out.batch_full||batchFull(b)!==inc.batch_full||
+     !String(out.note).startsWith("→ "+inc.batch_full+" 배치로 이월")||
+     !String(inc.note).startsWith("← "+out.batch_full+" 배치에서 이월")||
+     !(+inc.delta>0)||+out.delta!== -Number(inc.delta))return null;
+  const issue=[];
+  if(a.hold||b.hold)issue.push("보류 중인 배치가 있습니다.");
+  const missing=Math.round((+inc.delta - Number(b.stock_kg))*1000);
+  if(missing>0)issue.push(`받은 배치의 장부 잔량이 합친 양보다 ${missing.toLocaleString("ko-KR")}g 적습니다.`);
+  if([out,inc].some((x,j)=>[x.before,x.after,[a,b][j].stock_kg].some(k=>k==null||!Number.isFinite(+k)||+k<0) ||
+      Math.round((+x.before + +x.delta)*1000)!==Math.round(+x.after*1000)||+x.after!==Number([a,b][j].stock_kg))||
+     DB.stock_moves.some(z=>[a.id,b.id].includes(z.mms_id)&&z.ref_id!==out.id&&z.ref_id!==inc.id&&Date.parse(z.at)>=Date.parse(me.at))||
+     DB.adjust.some(z=>[a.id,b.id].includes(z.ref_id)&&![out.id,inc.id].includes(z.id)&&Date.parse(z.at)>=Date.parse(me.at)))
+    issue.push("합친 뒤 사용 또는 재고 변동이 있습니다.");
+  const full=[out.batch_full,inc.batch_full], digits=full.map(f=>f.replace(/-/g,""));
+  const allCodes=new Set([...full,...digits,...digits.map(f=>f.slice(2))]);
+  if(DB.orders.some(w=>{
+    if(!["대기","생산중","진행중","일시정지","작업중","보류","중지"].includes(String(w.status||"").trim()||"대기"))return false;
+    if(w.order_no&&String(out.note).includes(w.order_no))return true;
+    const prod=DB.products.find(p=>p.id===w.product_id);
+    if(prod?.bean&&prod.bean!==a.bean)return false;
+    const serial=[w.serial_full,w.serial].join(" ");
+    const dated=Array.from((serial+" "+(w.batch_plan||"")).matchAll(/(?:^|[^0-9])([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}|[0-9]{8}|[0-9]{10})(?![0-9])/g),m=>m[1]);
+    if(dated.length)return dated.some(code=>allCodes.has(code));
+    return serial.split(/[^0-9]+/).some(code=>digits.some(f=>f.slice(-4)===code));
+  }))issue.push("대기 또는 진행 중인 지시가 연결되어 있습니다.");
+  return {out,inc,a,b,issue};
+}
+let cuBusy=false;
+function cuOpen(id){
+  const slot=$("cuSlot");
+  if(!cuAdmin()||!slot||cuBusy)return;
+  const pair=cuPair(id), active=$("bhOne")?.dataset.id;
+  slot.innerHTML=`<section id="cuPanel" style="border:1px solid var(--line-2);border-radius:12px;margin:4px 0 14px;padding:14px;overflow-wrap:anywhere;font-size:14px;line-height:1.55">
+    <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:16px">배치 합치기 취소</b><button class="btn" id="cuClose" type="button">접기</button></div>
+    <div id="cuDetail"></div><div id="cuStatus" role="status"></div></section>`;
+  const panel=$("cuPanel"),detail=$("cuDetail"),state=$("cuStatus");
+  $("cuClose").onclick=()=>{if(!cuBusy)slot.replaceChildren()};
+  function show(){panel.scrollIntoView({block:"nearest"});}
+  if(!pair){
+    state.textContent="자동 취소 불가 · 원본 두 기록을 확인할 수 없습니다. 양쪽 배치 이력을 새로 조회하세요.";
+    return show();
+  }
+  const {out,inc,a,b,issue}=pair, kg=cuKg(inc.delta);
+  const row=(m,r,title)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line-2)"><b>${title} · ${xh(batchFull(m))}</b><br>현재 ${cuKg(m.stock_kg)}kg · 합치기 전 ${cuKg(r.before)}kg</div>`;
+  detail.innerHTML=`<div>${xh(a.bean)} · ${kg}kg</div>${row(a,out,"보낸 배치")}${row(b,inc,"받은 배치")}`;
+  if(issue.length){
+    state.innerHTML=`<p style="color:var(--bad);margin:10px 0 4px"><b>자동 취소 불가</b></p>${issue.map(t=>xh(t)).join("<br>")}<br>두 배치를 따로 계량한 후 관리자와 수불을 대조하세요. 일반 사용 취소나 로스로 처리하지 마세요.`;
+    return show();
+  }
+  const field=(key,label)=>`<label style="min-width:0;display:grid;gap:4px">${label}<input style="width:100%;box-sizing:border-box;min-width:0;height:40px;font-size:16px;padding:6px 10px;color:var(--ink);background:var(--card);border:1px solid var(--line-2);border-radius:8px" id="${key}" inputmode="decimal" autocomplete="off" placeholder="kg" maxlength="10"></label>`;
+  detail.insertAdjacentHTML("beforeend",`<div style="margin:10px 0">용기를 뺀 현재 실물 무게를 입력하세요. 합치기 전 재고와 두 값이 모두 일치해야 합니다.</div>
+    <div style="display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))">${field("cuFrom","보낸 쪽 실측 (kg)")}${field("cuTo","받은 쪽 실측 (kg)")}</div>
+    <label style="display:block;margin:10px 0">취소 사유<input id="cuReason" maxlength="180" style="width:100%;min-width:0;box-sizing:border-box;height:40px;font-size:16px;padding:6px 10px;color:var(--ink);background:var(--card);border:1px solid var(--line-2);border-radius:8px" placeholder="잘못 합친 경위를 적어 주세요"></label>
+    <label style="display:flex;align-items:center;gap:8px"><input id="cuSeparate" style="width:18px;height:18px;flex-shrink:0" type="checkbox">실제로는 섞지 않았고 두 배치를 따로 확인했습니다.</label>
+    <div id="cuCheck" role="status"></div><button class="btn primary" style="width:100%;margin-top:10px" type="button" disabled id="cuSubmit">정정 내용 확인</button>`);
+  const f=$("cuFrom"),t=$("cuTo"),r=$("cuReason"),c=$("cuSeparate"),go=$("cuSubmit"),check=$("cuCheck");
+  const read=v=>/^\d{1,6}(?:\.\d{1,3})?$/.test(v.trim())?Number(v):null;
+  const valid=()=>cuAdmin() && !cuBusy && panel.isConnected && c.checked && r.value.trim().length>0 &&
+    read(f.value)===Number(out.before) && read(t.value)===Number(inc.before);
+  function sync(){
+    state.replaceChildren();
+    go.disabled=!valid();
+    check.textContent=(f.value&&read(f.value)!==Number(out.before)||t.value&&read(t.value)!==Number(inc.before))?
+      "실측값이 일치하지 않습니다. 수불을 별도로 대조하세요.":"";
+  }
+  for(const el of [f,t,r,c])el.oninput=el.onchange=sync;
+  go.onclick=()=>{
+    if(!valid())return;
+    const args={p_out:out.id,p_in:inc.id,p_measured_from:read(f.value),p_measured_to:read(t.value),p_reason:r.value.trim(),p_confirm_unmixed:true};
+    state.innerHTML=`<p>${kg}kg을 ${xh(out.batch_full)}로 돌립니다. 작업지시와 생산실적은 유지됩니다.</p>
+      <button type="button" class="btn primary" style="width:100%" id="cuConfirm">합치기 취소 확정</button>`;
+    const confirm=$("cuConfirm");
+    confirm.onclick=async()=>{
+      if(!valid()||!confirm.isConnected||confirm.disabled||r.value.trim()!==args.p_reason)return;
+      const latest=cuPair(id);
+      if(!latest||latest.issue.length||latest.out.id!==args.p_out||latest.inc.id!==args.p_in)return cuOpen(id);
+      const client=sb, actor=LOGIN_USER.id;
+      cuBusy=true;
+      [go,f,t,r,c,confirm].forEach(el=>el.disabled=true);
+      state.textContent="재고와 수불을 대조하고 있습니다.";
+      try{
+        const res=await client.rpc("admin_undo_carry",args);
+        if(res?.error)throw Error("rpc");
+        const z=res?.data;
+        if(z?.ok===false){state.textContent=z.message||"취소 조건이 맞지 않습니다. 이력을 다시 확인하세요.";return;}
+        if(z?.ok!==true||z.out_id!==out.id||z.in_id!==inc.id||!cuID(z.undo_out)||!cuID(z.undo_in)||z.undo_out===z.undo_in)throw Error("invalid");
+        const ids=[z.undo_out,z.undo_in];
+        const readRows=async (table,col,values)=>{
+          const {data,error}=await client.from(tb(table)).select("*").in(col,values);
+          if(error||!Array.isArray(data)||data.length!==values.length)throw Error("reload");
+          return data;
+        };
+        const [ms,adj,mv]=await Promise.all([readRows("mms","id",[a.id,b.id]),readRows("adjust","id",ids),readRows("stock_moves","ref_id",[out.id,inc.id,...ids])]);
+        if(sb!==client || !cuAdmin() || LOGIN_USER.id!==actor)throw Error("session");
+        if(new Set(mv.map(y=>y.id)).size!==4 || new Set(mv.map(y=>y.ref_id)).size!==4)throw Error("movement count");
+        for(const [j,old] of [out,inc].entries()){
+          const origin=mv.find(y=>y.ref_id===old.id);
+          const cached=DB.mms.find(y=>y.id===old.ref_id);
+          if(!cached||cached.hold||cached.stock_kg==null||![Number(old.after),Number(old.before)].includes(+cached.stock_kg))throw Error("new stock activity");
+          const row=adj.find(y=>y.id===ids[j]), mov=mv.find(y=>y.ref_id===ids[j]), m=ms.find(y=>y.id===old.ref_id);
+          if(!m||m.stock_kg==null||!Number.isFinite(+m.stock_kg)||batchFull(m)!==old.batch_full||m.bean!==old.bean||
+             +m.stock_kg!==+old.before||row?.before==null||row.after==null||+row.before!==+old.after||+row.after!==+old.before||
+             !origin||!cuID(origin.id)||origin.ref_type!=="carry"||origin.mms_id!==m.id||origin.kind!=="원두"||
+             origin.unit!=="kg"||origin.bean!==m.bean||origin.reverses!=null||+origin.qty!==+old.delta||
+             row?.kind!=="합치기 취소"||row.ref_id!==m.id||row.undo_of_carry!==old.id||row.undo_peer!==[inc.id,out.id][j]||+row.delta!== -Number(old.delta)||
+             mov?.ref_type!=="carry_undo"||!cuID(mov.id)||mov.mms_id!==m.id||mov.kind!=="원두"||mov.unit!=="kg"||
+             mov.bean!==m.bean||+mov.qty!==+row.delta||mov.reverses!==origin.id)throw Error("mismatch");
+        }
+        for(const [table,list] of [["adjust",adj],["stock_moves",mv],["mms",ms]])for(const item of list)rtApply(table,"UPDATE",item,null);
+        SAO_IX.at=0; HAND_MEMO.at=0; HAND_MEMO.H=null;
+        if(panel.isConnected&&$("bhOne")?.dataset.id===active)openBatchHist(active);
+        renderAll();
+        toast(z.replay?"이미 취소된 기록을 다시 확인했습니다.":"합치기 취소와 양쪽 수불을 확인했습니다.");
+      }catch(_){
+        const msg="처리 결과 미확인 · 다시 누르기 전에 새로고침 후 두 배치의 취소 이력을 확인하세요.";
+        state.textContent=msg;toast(msg);
+      }finally{cuBusy=false;}
+    };
+    show();
+  };
+  show();
+}
+
 function batchHistRows(m){
   const E = [], T = v => { const t = Date.parse(v || ""); return isNaN(t) ? 0 : t; }, r3_ = v => Math.round(Number(v || 0) * 1000) / 1000;
   if (Number(m.in_kg) > 0) E.push({ t:T(m.created_at) || T(m.roast_date), at:m.created_at || m.roast_date, kind:"입고", cls:"ok", text:`로스팅 입고 (로스팅 ${m.roast_date} · ${Number(m.batch)}번)`, kg:r3_(m.in_kg), who:m.user || m.entered_by || "" });
   (DB.consumptions||[]).filter(c=>c.mms_id === m.id).forEach(c=>{ const l = DB.logs.find(x=>x.id === c.log_id), live = !!l && logLive(l), o = l && l.order_id ? ordById(l.order_id) : null;
-    const lo = l && l.leftover_to ? ` · 남은 원두 ${fmt(l.leftover_kg)}kg → ${({ next:"다음 생산에 합산", loss:"이 건의 로스", keep:"배치에 남김" })[l.leftover_to] || ""}` : "";
-    E.push({ t:T(l && l.created_at) || T(c.work_date), at:(l && l.created_at) || c.work_date, kind:"생산 사용", cls:"", text:`${(l && l.product_name) || c.product_name || ""}${l ? ` ${fmt(l.qty_ea)}개` : ""}${(l && l.machine) || (o && o.machine) ? ` · ${(l && l.machine) || o.machine}` : ""}${l && l.serial ? ` · 일련번호 ${l.serial}` : ""}${lo}`,
+    const lo = l && l.leftover_to ? ` · 남은 원두 ${cuKg(l.leftover_kg)}kg → ${({ next:"다음 생산에 합산", loss:"이 건의 로스", keep:"배치에 남김" })[l.leftover_to] || ""}` : "";
+    E.push({ t:T(l && l.created_at) || T(c.work_date), at:(l && l.created_at) || c.work_date, kind:"생산 사용", cls:"", text:`${(l && l.product_name) || c.product_name || ""}${l ? ` ${cuKg(l.qty_ea)}개` : ""}${(l && l.machine) || (o && o.machine) ? ` · ${(l && l.machine) || o.machine}` : ""}${l && l.serial ? ` · 일련번호 ${l.serial}` : ""}${lo}`,
       kg:-r3_(c.used_kg), who:(l && (l.worker || l.entered_by)) || "", off: !live ? "생산실적이 취소되어 재고로 돌아감" : "" }); });
   (DB.adjust||[]).filter(a=>a.ref_id === m.id).forEach(a=>{ const out = a.kind === "잔량 이월(출)", inn = a.kind === "잔량 이월(입)";
+    const fixed = (out || inn) && cuCorrection(a);
     const hk = a.kind === "잔량 인수" || a.kind === "잔량 보관";
     E.push({ t:T(a.at) || T(a.adj_date), at:a.at || a.adj_date, kind: out ? "합치기 (나감)" : inn ? "합치기 (들어옴)" : (a.kind || "조정"), cls: out ? "warn" : inn ? "ok" : a.kind === "잔량 인수" ? "ok" : "",
-      text: (out || inn) ? String(a.note || "").replace(/배치로 이월/, "배치로 합침").replace(/배치에서 이월/, "배치에서 합침") : hk ? `${a.kind === "잔량 인수" ? "다음 작업에서 인수 (별도 사용)" : "다음 작업 시작 시 보관"} — ${a.note || ""}` : `${a.kind || "조정"} — ${fmt(a.before)} → ${fmt(a.after)}kg${a.note ? ` · ${a.note}` : ""}`, kg:r3_(a.delta), who:a.user || "" }); });
+      text: (out || inn) ? String(a.note || "").replace(/배치로 이월/, "배치로 합침").replace(/배치에서 이월/, "배치에서 합침") : hk ? `${a.kind === "잔량 인수" ? "다음 작업에서 인수 (별도 사용)" : "다음 작업 시작 시 보관"} — ${a.note || ""}` : `${a.kind || "조정"} — ${cuKg(a.before)} → ${cuKg(a.after)}kg${a.note ? ` · ${String(a.note).replace(/ · 원이월 [a-f0-9-]{36}$/i,"")}` : ""}`, carry: (out || inn) ? a.id : null, off: fixed ? `${fixed.kind} 완료 · ${dtFull(fixed.at)}` : "", kg:r3_(a.delta), who:a.user || "" }); });
   (DB.usages||[]).filter(u=>u.mms_id === m.id).forEach(u=>{ const loss = /로스/.test(u.reason || "");
     E.push({ t:T(u.at) || T(u.use_date), at:u.at || u.use_date, kind: loss ? "로스" : (u.reason || "생산 외 사용"), cls: u.reason === "재고 확인 필요" ? "warn" : "bad", check: u.reason === "재고 확인 필요", text:`${u.reason || ""}${u.note ? ` — ${u.note}` : ""}`, kg:-r3_(u.kg), who:u.user || "",
-      usage:u.id, off: u.cancelled_at ? `취소됨 — ${u.cancelled_by_name || ""} ${dtFull(u.cancelled_at)} · 사유: ${u.cancel_reason || "(안 적음)"} · ${fmt(u.kg)}kg 복구` : "" }); });
+      usage:u.id, off: u.cancelled_at ? `취소됨 — ${u.cancelled_by_name || ""} ${dtFull(u.cancelled_at)} · 사유: ${u.cancel_reason || "(안 적음)"} · ${cuKg(u.kg)}kg 복구` : "" }); });
   return E.sort((a, b)=>a.t - b.t);
 }
 function batchHistHTML(m){
   const E = batchHistRows(m), sum = f => Math.round(E.filter(f).reduce((t, e)=>t + e.kg, 0) * 1000) / 1000, live = e => !e.off;
-  const used = -sum(e=>e.kind === "생산 사용" && live(e)), cOut = -sum(e=>e.kind === "합치기 (나감)"), cIn = sum(e=>e.kind === "합치기 (들어옴)"), lost = -sum(e=>e.usage && live(e));
+  const used = -sum(e=>e.kind === "생산 사용" && live(e)), cOut = -sum(e=>live(e) && e.kind === "합치기 (나감)"), cIn = sum(e=>live(e) && e.kind === "합치기 (들어옴)"), lost = -sum(e=>e.usage && live(e));
   const canUndo = can("stock") || isManager(), st = Number(m.stock_kg) || 0;
   const box = (l, v, c) => `<div style="flex:1 1 100px;border:1px solid var(--line-2);border-radius:10px;padding:6px 10px"><div class="hint" style="padding:0;font-size:11.5px">${l}</div><b style="font-size:16px;${c ? `color:var(--${c})` : ""}">${v}</b></div>`;
   return `<div id="bhOne" data-id="${m.id}"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn" id="bhBack" style="height:34px">← 목록</button>
       <b style="font-size:17px">${xh(m.bean)} · ${batchShort(m)}</b> <span class="hint" style="padding:0">${batchFull(m)} · 로스팅 ${m.roast_date}</span>
-      <span class="tag ${st > 0.0005 ? "ok" : "bad"}">${st > 0.0005 ? `지금 ${fmt(st)}kg` : "재고 0kg"}</span>${isHeld(m) ? ` <span class="tag bad">보류</span>` : ""}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${box("입고", `${fmt(m.in_kg || 0)}kg`)}${box("생산 사용", `${fmt(used)}kg`)}${box("합치기 (나감)", `${fmt(cOut)}kg`, cOut ? "warn" : "")}${box("합치기 (들어옴)", `${fmt(cIn)}kg`, cIn ? "ok" : "")}${box("로스 · 생산 외", `${fmt(lost)}kg`, lost ? "bad" : "")}${box("지금 남은 것", `${fmt(st)}kg`, st > 0.0005 ? "ok" : "bad")}</div>
+      <span class="tag ${st > 0.0005 ? "ok" : "bad"}">${st > 0.0005 ? `지금 ${cuKg(st)}kg` : "재고 0kg"}</span>${isHeld(m) ? ` <span class="tag bad">보류</span>` : ""}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${box("입고", `${cuKg(m.in_kg || 0)}kg`)}${box("생산 사용", `${cuKg(used)}kg`)}${box("합치기 (나감)", `${cuKg(cOut)}kg`, cOut ? "warn" : "")}${box("합치기 (들어옴)", `${cuKg(cIn)}kg`, cIn ? "ok" : "")}${box("로스 · 생산 외", `${cuKg(lost)}kg`, lost ? "bad" : "")}${box("지금 남은 것", `${cuKg(st)}kg`, st > 0.0005 ? "ok" : "bad")}</div>
+    ${cuLinks(E)}
+    <style>#bhOne .wkgT td,#bhOne .wkgT th{white-space:normal;overflow-wrap:anywhere;height:auto;line-height:1.45}
+    #bhOne .wkgT td:first-child{white-space:normal!important}#bhOne .wkgT td:nth-child(4){white-space:nowrap}</style>
     <div style="overflow-x:auto"><table class="wkgT" style="width:100%;min-width:640px"><thead><tr><th style="width:118px">일시</th><th style="width:92px">구분</th><th class="l">내용</th><th style="width:84px">kg</th><th style="width:84px">처리자</th><th style="width:132px"></th></tr></thead><tbody>
     ${E.length ? E.map(e=>`<tr class="${e.off ? "bhOff" : ""}" ${e.usage ? `data-usage="${e.usage}"` : ""}><td class="c" style="white-space:nowrap;font-size:12px">${dtFull(e.at)}</td><td class="c"><span class="tag ${e.cls}">${xh(e.kind)}</span></td>
       <td class="l"><span style="${e.off ? "text-decoration:line-through;opacity:.6" : ""}">${xh(e.text)}</span>${e.off ? `<br><b style="color:var(--bad);font-size:12px">${xh(e.off)}</b>` : ""}</td>
-      <td class="c"><b style="${e.off ? "text-decoration:line-through;opacity:.6" : `color:var(--${e.kg < 0 ? "bad" : "ok"})`}">${e.kg > 0 ? "+" : ""}${fmt(e.kg)}</b></td><td class="c" style="font-size:12.5px">${xh(e.who || "—")}</td>
-      <td class="c">${e.usage && !e.off ? (canUndo ? `<button class="btn" style="height:32px;font-size:12px" onclick="batchHistUndo('${e.usage}')" title="이 기록을 취소하고 ${fmt(-e.kg)}kg 을 이 배치의 재고로 복원합니다">${e.check ? "실물 확인 · 복구" : "취소 · 복구"}</button>${e.check ? ` <button class="btn" style="height:32px;font-size:12px;color:var(--bad);margin-top:4px" onclick="stockCheckAct('${e.usage}','loss')">로스 확정</button>` : ""}` : `<span class="hint" style="padding:0;font-size:11px">취소는 재고 권한</span>`) : ""}</td></tr>`).join("")
+      <td class="c"><b style="${e.off ? "text-decoration:line-through;opacity:.6" : `color:var(--${e.kg < 0 ? "bad" : "ok"})`}">${e.kg > 0 ? "+" : ""}${cuKg(e.kg)}</b></td><td class="c" style="font-size:12.5px">${xh(e.who || "—")}</td>
+      <td class="c">${e.usage && !e.off ? (canUndo ? `<button class="btn" style="height:32px;font-size:12px" onclick="batchHistUndo('${e.usage}')" title="이 기록을 취소하고 ${cuKg(-e.kg)}kg 을 이 배치의 재고로 복원합니다">${e.check ? "실물 확인 · 복구" : "취소 · 복구"}</button>${e.check ? ` <button class="btn" style="height:32px;font-size:12px;color:var(--bad);margin-top:4px" onclick="stockCheckAct('${e.usage}','loss')">로스 확정</button>` : ""}` : `<span class="hint" style="padding:0;font-size:11px">취소는 재고 권한</span>`) : ""}</td></tr>`).join("")
       : `<tr><td colspan="6" class="c hint" style="padding:18px">이 배치에 남아 있는 기록이 없습니다</td></tr>`}</tbody></table></div>
     <div class="hint" style="padding:8px 0 0">합치기는 「어느 배치로 / 어느 배치에서」가 내용에 표시됩니다 · 「재고 확인 필요」는 복구 또는 로스 확정 전까지 재고에서 제외됩니다 · 취소한 기록은 지우지 않고 행을 그어 남깁니다 (취소한 사람 · 일시 · 사유 · 복구 kg)</div></div>`;
 }
@@ -30217,12 +30369,59 @@ async function batchHistUndo(uidv){
   if (dlg && m) { dlg.querySelector("#bhBody").innerHTML = batchHistHTML(m); const bk = dlg.querySelector("#bhBack"); if (bk) bk.onclick = () => openBatchHist(); }
   toast(`${fmt(u.kg)}kg 을 ${m ? batchShort(m) : ""} 배치 재고로 복구했습니다`);
 }
-const carryIn  = m => DB.adjust.filter(a=>a.ref_id===m.id && a.kind==="잔량 이월(입)");
-const carryOut = m => DB.adjust.filter(a=>a.ref_id===m.id && a.kind==="잔량 이월(출)");
+const carryIn  = m => DB.adjust.filter(a=>a.ref_id===m.id && a.kind==="잔량 이월(입)" && !cuCorrection(a));
+const carryOut = m => DB.adjust.filter(a=>a.ref_id===m.id && a.kind==="잔량 이월(출)" && !cuCorrection(a));
+// 같은 합치기를 다른 기기에서 취소했으면 저장 전에 중지한다. 원본 조정 ID를 기준으로 비교한다.
+function carryGeneration(rows,fromId){
+  return rows.filter(x=>x.ref_id===fromId && (x.kind==="합치기 취소"||x.kind==="합치기 실측 정정") && +x.delta>0)
+    .sort((x,y)=>Date.parse(y.at)-Date.parse(x.at)||String(y.id).localeCompare(String(x.id)))[0]?.id || "";
+}
+async function readCarryRows(client,table,col,ids){
+  const {data,error}=await client.from(tb(table)).select("*").in(col,ids);
+  if(client!==sb || error || !Array.isArray(data) || data.length>=1000) throw Error("carry read incomplete");
+  return data;
+}
+async function checkCarryResult(client,A,B,ref,requested,generation,r){
+  const fail={ok:false,code:"carry_unverified",message:"합치기 결과 미확인 · 새로고침 후 두 배치 이력을 확인하세요."};
+  if(r?.ok===false && r.code!=="network")return r;
+  if(r?.ok!==true||!(+r.kg>0)||r.from_after==null||r.to_after==null)return fail;
+  try{
+    const pair=[A.id,B.id];
+    const [ms,adj]=await Promise.all([readCarryRows(client,"mms","id",pair),readCarryRows(client,"adjust","ref_id",pair)]);
+    if(ms.length!==2||carryGeneration(adj,A.id)!==generation)return fail;
+    const stamp=ref?" · "+ref:"";
+    const canceled=x=>adj.some(y=>y.undo_of_carry===x.id ||
+      (y.kind==="합치기 실측 정정"&&String(y.note||"").endsWith(" · 원이월 "+x.id)));
+    const find=(m,amount,after,kind,note)=>{
+      const dest=ms.find(w=>w.id===m.id);
+      if(!dest||dest.bean!==m.bean||batchFull(dest)!==batchFull(m)||dest.stock_kg==null||+dest.stock_kg!==+after)return null;
+      const list=adj.filter(x=>x.ref_id===m.id&&x.kind===kind&&x.note===note+stamp&&x.batch_full===batchFull(m)&&
+        x.bean===m.bean&&x.after!=null&&+x.after===+after&&+x.delta===amount&&x.before!=null&&
+        Math.round((+x.before+amount)*1000)===Math.round(+after*1000)&&!canceled(x));
+      return list.length===1?list[0]:null;
+    };
+    const o=find(A,-Number(r.kg),r.from_after,"잔량 이월(출)","→ "+batchFull(B)+" 배치로 이월");
+    const i=find(B,+r.kg,r.to_after,"잔량 이월(입)","← "+batchFull(A)+" 배치에서 이월");
+    if(!o||!i||!o.at||o.at!==i.at||!cuID(o.id)||!cuID(i.id)||o.id===i.id)return fail;
+    for(const x of adj)rtApply("adjust","UPDATE",x,null);
+    for(const x of ms)rtApply("mms","UPDATE",x,null);
+    SAO_IX.at=0;HAND_MEMO.H=null;HAND_MEMO.at=0;
+    if(+r.kg!==requested)return {ok:false,code:"partial",message:`실제 합친 양 ${cuKg(r.kg)}kg · 두 배치 잔량과 작업 목표를 다시 확인하세요.`};
+    return r;
+  }catch(_){return fail;}
+}
+
 async function carryBatchKg(fromId, toId, kg, ref){
   const A = DB.mms.find(m=>m.id===fromId), B = DB.mms.find(m=>m.id===toId);
-  if (!A || !B || !(kg > 0.0005)) return { ok:true, kg:0 };
-  const idem = `carry-${fromId}-${toId}-${ref||""}-${Math.round(kg*1000)}`;
+  if(!A||!B||fromId===toId||!(kg>0.0005)||!Number.isFinite(+kg))return {ok:false,message:"배치번호와 합칠 무게를 확인하세요."};
+  const client=sb, revision=carryGeneration(DB.adjust,fromId), requested=Math.round(kg*1000)/1000;
+  if(client){
+    try{
+      const rows=await readCarryRows(client,"adjust","ref_id",[fromId]);
+      if(carryGeneration(rows,fromId)!==revision)return {ok:false,code:"changed",message:"다른 화면에서 합치기를 정정했습니다. 새로고침 후 확인하세요."};
+    }catch(_){return {ok:false,code:"unavailable",message:"최신 합치기 이력을 확인하지 못해 저장을 중단했습니다."};}
+  }
+  const idem=`carry-${fromId}-${toId}-${ref||""}-${Math.round(kg*1000)}`+(revision?"-after-"+revision:"");
   const r = await rpc("carry_batch_kg", { p_from:fromId, p_to:toId, p_kg:Math.round(kg*1000)/1000, p_ref:ref||null, p_user_name:CURRENT_USER, p_idempotency:idem }, () => {
     const v = Math.round(Math.min(kg, Number(A.stock_kg||0))*1000)/1000; if (!(v > 0)) return { ok:true, kg:0 };
     const row = (m, kind, before, after, note) => { const x = { id:uid(), kind, ref_id:m.id, bean:m.bean, batch_full:batchFull(m), roast_date:m.roast_date, batch:m.batch, adj_date:today(), before, after, delta:Math.round((after-before)*1000)/1000, note, user:CURRENT_USER, at:nowISO() }; DB.adjust.push(x); save("adjust", x); };
@@ -30233,8 +30432,7 @@ async function carryBatchKg(fromId, toId, kg, ref){
     [[A, -v, "잔량 이월(출)"], [B, v, "잔량 이월(입)"]].forEach(([m, q, reason]) => { const x = { id:uid(), kind:"원두", ref_type:"carry", ref_id:m.id, mms_id:m.id, bean:m.bean, qty:q, unit:"kg", reason, move_date:today(), at:nowISO(), user_name:CURRENT_USER }; DB.stock_moves.push(x); save("stock_moves", x); });
     return { ok:true, kg:v, from_after:A.stock_kg, to_after:B.stock_kg };
   }, { quiet:true });
-  if (r && r.ok && sb) { try { await Promise.all([pullWhere("mms","id",fromId), pullWhere("mms","id",toId), pullWhere("adjust","ref_id",toId), pullWhere("adjust","ref_id",fromId)]); } catch(_){ errQuiet(_); } }
-  return r;
+  return client ? checkCarryResult(client,A,B,ref,requested,revision,r) : r;
 }
 /* ══ ★ 2026-12-07 잔량 인수 (Lee "3001 배치가 남아 있을 때 3002 작업에서 [생산 시작]을 누르면 ‘3001 배치 잔량 4.2kg을 어떻게 처리하시겠습니까?’ 창이 자동으로")
    · 완료 창의 기본값은 [이 배치에 유지] — 잔량은 원래 배치에 그대로 두고, 같은 원두의 다음 작업 카드에 「인수 대기」로 표시한다
@@ -31032,7 +31230,10 @@ async function finishWork(id, preset){
   /* ★ 잔량 원두 → 다음 배치로 이월 (배치 kg 를 실제로 옮기고 이력 두 줄) */
   if (!r.replayed && F.carry && F.carry.to) {
     const cr = await carryBatchKg(F.carry.from, F.carry.to, F.carry.kg, r.serial || o.serial || "");
-    if (!cr || cr.ok === false) toast(`잔량을 이월하지 못했습니다 — ${cr?.message || ""} (070 SQL 실행 여부 확인) · 원두는 원 배치에 유지됩니다`);
+    if (cr?.ok !== true) {
+      F._carryWarning = floorSafe(cr?.message || "두 배치의 이력을 확인하세요.");
+      F._carryMsg = "잔량 이월 확인 필요";
+    }
     else if (cr.kg > 0) {
       let addMsg = "";
       if (F.carry.add) { const x = ordById(F.carry.add.id), n = x ? Math.min(F.carry.add.n, extraEa(x).n) : 0;   // 이월이 완료된 뒤 다시 계산 — 창에서 본 수보다 늘리지 않는다
@@ -31057,6 +31258,7 @@ async function finishWork(id, preset){
   if (!r.replayed && BW.length) { F._bagWarn = ` · ⚠ 봉투 장부 음수 (${bagNegText(BW)}) — 관리자 확인 대상 · 입고 또는 재고 정정`;
     try { logAudit("봉투 부족 · 생산중 완료", o.order_no || o.id, `완료 허용(생산중 · 2026-11-16) · 봉투 장부 음수 — ${bagNegText(BW)} · 관리자 확인 대상`); } catch(_){ errQuiet(_); } }
   quickRender();
+  if (F._carryWarning) await ask("생산 완료는 저장됐습니다. 생산을 다시 완료하거나 원두를 다시 합치지 마세요.\n\n"+F._carryWarning+"\n\n새로고침 후 두 배치 이력을 확인하세요.",{ title:"잔량 이월 확인 필요", yes:"확인", only:true });
   if (quietFin) return true;
   if (F._bagWarn) F._unsMsg = (F._unsMsg || "") + F._bagWarn;
   toast(r.replayed
