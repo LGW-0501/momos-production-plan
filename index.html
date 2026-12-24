@@ -14461,9 +14461,14 @@ function renderLabelNeed(rows){
   const noLabel = rows.filter(r=>r.ea>0 && noBom(r) && packState(r.p)==="미지정");
   if (labOnlyShort) list = list.filter(x=>x.short>0);
 
+  // 미지정 품목은 by 합계에 없으므로 전부 충분하다고 표시하지 않는다.
+  const assigned = Object.values(by);
   if ($("labNeedSum")) $("labNeedSum").innerHTML =
-    `<span class="tag ${shortN?"bad":"ok"}">${shortN?`부족 ${shortN}종`:"라벨 충분"}</span>` +
-    ` <span class="tag">오늘 필요 ${fmt(Object.values(by).reduce((t,x)=>t+x.ea,0))}장</span>` +
+    (shortN ? `<span class="tag bad">부족 ${shortN}종</span>`
+      : noLabel.length ? "" : assigned.length ? '<span class="tag ok">라벨 충분</span>'
+      : `<span class="tag">${fullN.length ? "라벨 미사용" : "계획 수량 없음"}</span>`) +
+    (noLabel.length ? ` <span class="tag warn">라벨 미지정 ${noLabel.length}품목</span>` : "") +
+    (assigned.length ? ` <span class="tag">${noLabel.length ? "지정분 필요" : "오늘 필요"} ${fmt(assigned.reduce((t,x)=>t+x.ea,0))}장</span>` : "") +
     (fullN.length?` <span class="tag">${PACK_FULL} ${fullN.length}품목</span>`:"") +
     ` <button class="btn" style="padding:4px 11px;font-size:12px"
        onclick="fixPlanLabels()">라벨 변경</button>`;
