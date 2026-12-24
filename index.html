@@ -3232,10 +3232,10 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <div class="subpane on" id="rp-in">
     <div class="panel" id="inWrap">
       <div class="panel-h">입고 확인 — 로스팅팀 입고 예정 배치
-        <span class="r"><span id="inWait"></span>
+        <span class="r"><span id="inWait"></span><span id="inAccess" hidden></span>
           <button class="btn" id="inPasteBtn" onclick="inPaste()" title="생산계획 엑셀(날짜 · 품목명 · 배치 · MK · kg · 1kg · 500g · 200g · 100g)을 붙여넣으면 입고 예정 배치와 채널별 작업지시가 한 번에 만들어집니다 — 실제 입고는 확인 후 [입고]">생산계획 엑셀 붙여넣기</button>
           <button class="btn primary" onclick="takeAll()">전체 입고</button>
-          <button class="btn" style="color:var(--bad)" onclick="dropAllLines()" title="입고 전 행을 모두 삭제합니다 — 계획을 재수립할 때 사용">전체 취소</button></span></div>
+          <button class="btn" style="color:var(--bad)" onclick="dropAllLines()" title="일부 입고한 계획에서 아직 받지 않은 행만 취소합니다">부분 입고 잔여 취소</button></span></div>
       <div class="guide">
         <b>확인 항목은 세 가지입니다 — 배치번호 · 로스팅일 · 입고 kg</b>
         <ol><li>봉지의 <b>네 자리 번호</b>가 표의 번호와 일치하는지 확인합니다</li>
@@ -3243,7 +3243,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
           <li>계량값이 다르면 <b>입고 kg</b>만 수정한 후 <b>[입고]</b></li></ol>
         원두·로스터기·MMS코드는 로스팅 계획의 값이 그대로 적용됩니다 ·
         입고 즉시 재고에 반영되어 <b>생산계획에서 해당 배치를 즉시 사용합니다</b> ·
-        실제 배치 수가 계획보다 적으면 남는 행만 <b>[취소]</b>하십시오.
+        받지 않은 행만 <b>[취소]</b>하세요. 아직 입고한 배치가 없고 계획까지 취소하려면 해당 계획의 <b>[삭제]</b>를 사용하세요.
       </div>
       <div id="inSelBar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)">
         <b style="white-space:nowrap">로스팅일</b>
@@ -7503,7 +7503,79 @@ async function mesEditRoastLine(a){
       });
     });
 }
+// 미입고 계획 자체를 지울 때는 기존 계획 삭제 확인 절차만 사용한다.
+const roastCancelling=new Set();
+let roastBulkCancelling=false;
+const roastCancelStamp=(p,l)=>JSON.stringify([p?.id,p?.bean,p?.plan_date,!!p?.done,+p?.received_kg,l?.id,l?.plan_id,l?.bean,l?.roast_date,+l?.batch_no,+l?.kg,!!l?.done,l?.mms_id]);
+function roastCancelLabel(l){
+  return [l.roast_date||"날짜 미지정",l.bean||"원두 미지정",+l.batch_no>0?String(l.batch_no)+"번":"번호 미지정",fmt(+l.kg||0)+"kg"].join(" · ");
+}
+function roastCancelIssue(p,rows,id,bulk=false){
+  const row=rows.find(l=>l.id===id);
+  if(!p||p.done||!row||row.done||row.mms_id||rows.some(l=>l.plan_id!==p.id||!!l.done!==!!l.mms_id)
+    ||(+p.batches>0&&+p.batches!==rows.length)||(+p.received_kg>0&&!rows.some(l=>l.done)))
+    return "입고 내역이 변경되었거나 맞지 않습니다. 새로고침 후 배치를 확인하세요.";
+  if((rows.length===1||bulk)&&!rows.some(l=>l.done&&l.mms_id))
+    return "마지막 배치는 따로 취소할 수 없습니다. 계획까지 취소할 때만 로스팅 계획에서 해당 행의 [삭제]를 선택하세요.";
+  return "";
+}
 async function mesDelRoastLine(a){
+  if(!can("roast"))return MES_ERR("forbidden","로스팅 담당자만 배치를 취소할 수 있습니다.");
+  if(!sb){const hit=idemHit(a.idem);if(hit)return hit;}
+  const row=DB.roast_lines.find(l=>l.id===a.line_id);
+  if(!row)return MES_ERR("no_line","배치 행을 찾을 수 없습니다");
+  const pid=row.plan_id, p=DB.roasting.find(x=>x.id===pid);
+  const changed=()=>MES_ERR("changed","배치가 변경되었습니다. 새로고침 후 다시 확인하세요.");
+  const client=sb;
+  const snapshot=a.expected||roastCancelStamp(p,row);
+  if(snapshot!==roastCancelStamp(p,row))return changed();
+  if((roastBulkCancelling&&!a.bulk)||roastCancelling.has(pid))return MES_ERR("busy","같은 계획의 배치 취소가 진행 중입니다.");
+  const issue=roastCancelIssue(p,ensureLines({id:pid}),row.id,a.bulk);
+  if(issue)return MES_ERR("cancel_review",issue);
+  roastCancelling.add(pid);
+  try{
+    if(sb){
+      let current,lines;
+      try{
+        [current,lines]=await Promise.all([
+          sb.from(tb("roasting")).select("id,bean,plan_date,batches,done,received_kg").eq("id",pid),
+          sb.from(tb("roast_lines")).select("id,plan_id,bean,roast_date,batch_no,kg,done,mms_id").eq("plan_id",pid)
+        ]);
+      }catch(_){return MES_ERR("read_failed","입고 상태를 조회하지 못해 취소를 중단했습니다.");}
+      if(current?.error||lines?.error||current?.data?.length!==1||!Array.isArray(lines?.data))
+        return MES_ERR("read_failed","입고 상태를 확인할 수 없어 취소를 중단했습니다.");
+      const now=current.data[0], list=lines.data;
+      const reason=roastCancelIssue(now,list,row.id,a.bulk);
+      if(reason)return MES_ERR("cancel_review",reason);
+      const fields=l=>JSON.stringify([l.id,l.plan_id,l.bean,l.roast_date,+l.batch_no,+l.kg,!!l.done,l.mms_id]);
+      const signature=ls=>JSON.stringify(ls.map(fields).sort());
+      if(roastCancelStamp(now,list.find(x=>x.id===row.id))!==snapshot||
+         signature(list)!==signature(ensureLines(p))||
+         roastCancelStamp(DB.roasting.find(h=>h.id===pid),DB.roast_lines.find(l=>l.id===a.line_id))!==snapshot)
+        return changed();
+    }
+    const expectedLeft=ensureLines(p).length-1;
+    if(client!==sb||!can("roast"))return changed();
+    if(client&&(typeof a.idem!=="string"||!a.idem.trim()))return MES_ERR("missing_key","취소 확인 정보가 없습니다. 새로고침하세요.");
+    const result=await applyRoastLineCancel(a);
+    if(client!==sb)return MES_ERR("verify","연결이 변경되었습니다. 재시도 전 새로고침하세요.");
+    if(client&&result?.ok===false){
+      if(result.code==="server"||result.code==="network")
+        return MES_ERR("verify","서버에서 안전한 취소 결과를 확인하지 못했습니다. 새로고침 후 배치를 확인하세요.");
+      return MES_ERR(result.code||"cancel_review",(result.message||"취소가 보류되었습니다.")+" 새로고침 후 배치를 확인하세요.");
+    }
+    if(sb&&result?.ok===true&&Number.isInteger(result.left)){
+      if(result.left<1||result.left!==expectedLeft)return MES_ERR("verify","취소 결과와 남은 배치 수를 대조해야 합니다. 재시도 전에 새로고침하세요.");
+      rtApply("roast_lines","DELETE",null,{id:a.line_id});
+      await pullWhere("roasting","id",pid);
+    }else if(!result||typeof result.ok!=="boolean"||(result.ok===true&&!Number.isInteger(result.left))){
+      return MES_ERR("verify","취소 결과를 확인하지 못했습니다. 재시도 전에 새로고침하세요.");
+    }
+    return result;
+  }finally{roastCancelling.delete(pid);}
+}
+async function applyRoastLineCancel(a){
+  // 기존 서버와 같은 인자와 재시도 키를 사용한다. 취소 응답을 확인하기 전에는 화면에서 삭제하지 않는다.
   return rpc("delete_roast_line",
     { p_line_id:a.line_id, p_idempotency:a.idem },
     () => {
@@ -7523,7 +7595,7 @@ async function mesDelRoastLine(a){
         const res = { ok:true, left:left.length };
         idemPut(T, a.idem, "delete_roast_line", l.id, res); return res;
       });
-    });
+    },{quiet:true});
 }
 async function mesRefreshRoast(a){
   return rpc("refresh_roast_plan", { p_plan_id:a.plan_id, p_idempotency:null },
@@ -16197,11 +16269,13 @@ function renderRoastInner(){
     if (!rows.length) $("shelfTbl").innerHTML = `<tbody><tr><td class="c hint" style="padding:18px">${SHELF_VIEW?`${LBL[SHELF_VIEW]} 배치가 없습니다`:"잔여 배치가 없습니다"}</td></tr></tbody>`; }
 
   const need = beanNeeds(), quoteByBean=new Map(reqNeedRows().map(x=>[x.b,x]));
+  const receiptReview=incomingNow(), emptyIds=missingRoastPlans();
   const beans = [...new Set([...Object.keys(need), ...DB.roasting.filter(r=>!r.done).map(r=>r.bean)])].filter(b=>!beanIsOff(b) || need[b]).sort(beanCmp);
   tbl("needTbl", ["No","MMS코드","원두","필요(kg)","사용 가능 재고(kg)","보류(kg)","부족(kg)","로스팅예정(kg)","배치용량(평균)","필요 배치수","상태"],
     beans.map((b,i)=>{
       const n = need[b]||0, avail = mmsUsableByBean(b, tallyDay()), hold = heldByBean(b);
       const quote=quoteByBean.get(b),inc=quote?.pend??roastPendKg(b,tallyDay());
+      const issue=roastIssue(b,tallyDay(),receiptReview);
       const lack=quote?.lack0||0,after=quote?.lack||0;
       const bkg = avgBatchKg(b), nb = after>0 ? (bkg>0?Math.ceil(after/bkg):"?") : "";
       return `<tr><td class="rowno">${i+1}</td><td class="l">${mmsCodeOf(b)||'<span class="bad">미등록</span>'}</td>
@@ -16209,7 +16283,7 @@ function renderRoastInner(){
         <td class="${hold>0?'bad':''}">${hold>0?fmt(hold):"—"}</td>
         <td class="${lack>0?'bad':''}">${lack>0?fmt(lack):""}</td><td>${inc?fmt(inc):""}</td>
         <td>${bkg>0?fmt(bkg):"—"}</td><td class="${nb!==""?'bad':''}">${nb}</td>
-        <td class="c">${lack<=0?'<span class="tag ok">충분</span>':after<=0?'<span class="tag warn">예정으로 충당</span>':`<span class="tag bad">로스팅요청 ${fmt(after)}kg${nb!==""?` (${nb}배치)`:""}</span>`}${
+        <td class="c">${issue?`<span class="tag warn">입고 확인 전 · 추가 요청 보류</span>`:lack<=0?'<span class="tag ok">충분</span>':after<=0?'<span class="tag warn">예정으로 충당</span>':`<span class="tag bad">로스팅요청 ${fmt(after)}kg${nb!==""?` (${nb}배치)`:""}</span>`}${
           hold>0 && lack>0 ? `<br><span class="hint" style="padding:0;font-size:11px">보류 ${fmt(hold)}kg 를 제외하고 계산한 값입니다</span>` : ""}</td></tr>`;
     }));
 
@@ -16218,56 +16292,79 @@ function renderRoastInner(){
   if ($("roastDay") && document.activeElement !== $("roastDay")) $("roastDay").value = RD === "all" ? "" : RD;
   const rsAll = [...DB.roasting].sort((a,b)=>(a.done?1:0)-(b.done?1:0) || String(a.plan_date).localeCompare(String(b.plan_date)) || roastRank(a)-roastRank(b) || beanCmp(a.bean, b.bean));
   const rs = RD === "all" ? rsAll : rsAll.filter(r=>(r.plan_date||today()) === RD || (!r.done && RD === today() && (r.plan_date||today()) < RD));
-  if ($("roastDayInfo")) { const dn = rs.filter(r=>r.done).length, old = rs.filter(r=>!r.done && (r.plan_date||today()) < RD).length;
-    $("roastDayInfo").innerHTML = RD === "all" ? `전체 ${rsAll.length}행` : `${RD.slice(5).replace("-","/")} — ${rs.length}행 (입고완료 ${dn} · 입고 전 ${rs.length-dn}${old?` · 이전 일자 미입고 ${old}`:""}) · 입고 ${fmt(Math.round(rs.reduce((t,r)=>t+Number(r.received_kg||0),0)*100)/100)}kg`; }
+  // 입고 실적은 입고 완료와 MMS 연결이 모두 있는 배치로 확인한다. 대기 건수는 계획 단위다.
+  const gotIds=new Set(), openIds=new Set(), mismatchIds=new Set(), checkIds=new Set(emptyIds), partialIds=new Set();
+  const lineCounts=new Map();
+  for(const l of DB.roast_lines){
+    lineCounts.set(l.plan_id,(lineCounts.get(l.plan_id)||0)+1);
+    if(!!l.done!==!!l.mms_id) mismatchIds.add(l.plan_id);
+    else (l.done ? gotIds : openIds).add(l.plan_id);
+  }
+  for(const r of rsAll){
+    if(r.done)continue;
+    if(!openIds.has(r.id)||mismatchIds.has(r.id)||(+r.received_kg>0&&!gotIds.has(r.id))||
+       (+r.batches>0&&+r.batches!==lineCounts.get(r.id)))checkIds.add(r.id);
+    else if(gotIds.has(r.id))partialIds.add(r.id);
+  }
+  if ($("roastDayInfo")) {
+    const dn=rs.filter(r=>r.done).length, part=rs.filter(r=>partialIds.has(r.id)).length, review=rs.filter(r=>checkIds.has(r.id)).length;
+    const old=RD==="all"?0:rs.filter(r=>!r.done&&!checkIds.has(r.id)&&(r.plan_date||today())<RD).length;
+    $("roastDayInfo").textContent = `${RD==="all"?"전체":RD.slice(5).replace("-","/")+" —"} ${rs.length}행 (입고완료 ${dn} · 부분 입고 ${part} · 입고 전 ${rs.length-dn-part-review}${review?` · 확인 필요 ${review}`:""}${old?` · 이 중 이전 일자 미입고 ${old}`:""}) · 입고 ${fmt(Math.round(rs.reduce((t,r)=>t+Number(r.received_kg||0),0)*100)/100)}kg`;
+  }
   /* ★ 2026-11-04 입고완료된 계획은 기본으로 접는다 (Lee "두 개 차이가 뭐야 · 합쳐지지도 않고 복잡") — 받은 배치는 아래 "받은 배치" 칸이 보여 주므로 이 표는 받기 전 계획만 */
   const doneN = rs.filter(r=>r.done).length;
   if ($("roastDoneBtn")) $("roastDoneBtn").innerHTML = doneN ? `<button class="btn ${ROAST_SHOW_DONE?"primary":""}" style="height:34px" onclick="ROAST_SHOW_DONE=!ROAST_SHOW_DONE;renderRoast()" title="입고 완료된 계획 행 — 입고 배치는 아래 '입고 배치' 영역에 있습니다">${ROAST_SHOW_DONE?"입고완료 행 접기":`입고완료 ${doneN}행 보기`}</button>` : "";
   if (!ROAST_SHOW_DONE) rs.splice(0, rs.length, ...rs.filter(r=>!r.done));
-  const waitN = rsAll.filter(r=>!r.done).length;
+  const waitN = rsAll.filter(r=>!r.done&&!checkIds.has(r.id)).length;
   if ($("roastFix")) { const nb = roastBadPer().length, S = roastFixSnapLoad();
     $("roastFix").innerHTML = (nb ? `<button class="btn" style="color:var(--bad);font-weight:800;margin-right:6px" onclick="fixRoastPerBatch()" title="계획(kg)에 1배치 kg 를 입력하여 배치당 중량이 과소 설정된 계획">1배치 kg 정정 ${nb}건</button>` : "")
       + (S ? `<button class="btn" style="font-weight:800;margin-right:6px" onclick="undoRoastFix()" title="최근 정정(${String(S.at).slice(5,16).replace("T"," ")})를 모두 취소합니다">정정 취소 (${String(S.at).slice(5,10).replace("-","/")})</button>` : ""); }
   if ($("roastWait")) $("roastWait").innerHTML = waitN
-    ? `<span class="tag warn">입고 대기 ${waitN}건</span>`
-    : `<span class="tag ok">입고 대기 없음</span>`;
+    ? `<span class="tag warn">전체 입고 대기 ${waitN}건${partialIds.size?` (부분 입고 ${partialIds.size}건 포함)`:""}</span>`
+    : checkIds.size ? "" : `<span class="tag ok">입고 대기 없음</span>`;
+  if($("roastWait")&&checkIds.size)$("roastWait").innerHTML+=` <span class="tag bad">확인 필요 ${checkIds.size}건</span>`;
 
   if (sortState("roastTbl")) rs.splice(0, rs.length, ...sorted("roastTbl", rs));
   SHOWN.roasting = rs.map(r=>r.id);
   const roastEmptyMsg = !rs.length && doneN && !ROAST_SHOW_DONE ? `${RD==="all"?"":RD.slice(5).replace("-","/")+" "}계획 ${doneN}행은 모두 입고 완료 — 입고 배치는 아래 [입고 배치] 영역에 있습니다 · 계획 행을 보려면 [입고완료 ${doneN}행 보기]` : "";
+  const previewNumbers=pendingNos(openLines().map(x=>x.l));
   tbl("roastTbl", [selAllBox("roasting"),"로스팅일","원두","1배치(kg)","입고(kg)","배치수","생성 예정 배치번호","상태","",""],
     rs.map((r,i)=>{
       const kg = Number(r.received_kg) || Number(r.plan_kg) || 0;
       const n  = Math.max(1, Math.round(Number(r.batches)||1));
       const d  = r.plan_date || today();
-      const start = DB.mms.filter(m=>m.bean===r.bean && m.roast_date===d)
-        .reduce((mx,m)=>Math.max(mx,Number(m.batch)||0), r.done ? 0 : 0);
-      // 이미 받은 건은 실제 배치를, 아직이면 생길 번호를 보여준다
       /* 이 계획 줄로 받은 배치만 (전에는 그날 그 원두 배치가 전부 나와 줄마다 19개씩 보였다) */
       const mineIds = new Set(DB.roast_lines.filter(l=>l.plan_id===r.id && l.done && l.mms_id).map(l=>l.mms_id));
       const mine = r.done ? (mineIds.size ? DB.mms.filter(m=>mineIds.has(m.id)) : DB.mms.filter(m=>m.bean===r.bean && m.roast_date===d)) : [];
-      const nos = r.done
+      const empty=emptyIds.has(r.id);
+      const openBatch=!r.done&&!empty ? ensureLines(r).filter(l=>!l.done&&!l.mms_id) : [];
+      const pendingKg=Math.round(openBatch.reduce((a,l)=>a+(Number(l.kg)||0),0)*1000)/1000;
+      const changedTotal=openBatch.length>0 && Math.abs(pendingKg-Number(r.plan_kg||0))>0.005;
+      const nos = empty ? [] : r.done
         ? mine.map(m=>batchNo(m))
-        : Array.from({length:Math.min(n,6)}, (_,k)=>batchNo({roast_date:d, batch:start+k+1}));
+        : openBatch.slice(0,6).map(l=>batchNo({roast_date:l.roast_date||d,batch:previewNumbers[l.id]}));
       return `<tr class="${r.done?"":"wait"}${SEL.roasting.has(r.id)?" selrow":""}"><td class="rowno" style="white-space:nowrap">${selBox("roasting",r.id,i)}${i+1}</td>
-      <td class="c">${inp("roasting",r.id,"plan_date",r.plan_date,"date")}</td>
-      <td>${inp("roasting",r.id,"bean",r.bean,"text",'list="beanDL" data-bean="1" placeholder="쇼콜라 처럼 일부만"')}
+      <td class="c">${empty?xh(r.plan_date||"—"):inp("roasting",r.id,"plan_date",r.plan_date,"date")}</td>
+      <td>${empty?xh(r.bean||"—"):inp("roasting",r.id,"bean",r.bean,"text",'list="beanDL" data-bean="1" placeholder="쇼콜라 처럼 일부만"')}
           <div style="font-size:11px;margin-top:2px">${beanHelp(r.bean)}</div></td>
-      <td>${(()=>{ const per = Math.round(Number(r.plan_kg||0)/n*100)/100;
+      <td>${(()=>{ if(empty)return `<span class="hint">계획 총 ${fmt(Number(r.plan_kg)||0)}kg</span>`;
+        const per = Math.round(Number(r.plan_kg||0)/n*100)/100;
         return `<input type="text" inputmode="decimal" value="${Number(r.plan_kg)>0?per:""}" placeholder="1배치 kg" style="width:84px;text-align:right" ${r.done?"disabled":""} onchange="setRoastPer('${r.id}',this.value)">` +
           (n > 1 && Number(r.plan_kg) > 0 ? `<br><span class="hint" style="padding:0;font-size:10.5px">× ${n}배치 = ${fmt(Math.round(Number(r.plan_kg)*100)/100)}kg</span>` : "") +
           (per > 0 && isSmallBatch(r.bean, per, 0) ? `<br><span class="tag bad" style="font-size:10.5px">1배치 ${fmt(per)}kg — 통상 ${fmt(beanTypKg(r.bean))}kg 확인</span>` : "") +
           (per > 0 && isBigBatch(r.bean, per) ? `<br><span class="tag bad" style="font-size:10.5px">1배치 ${fmt(per)}kg? — 통상 ${fmt(beanTypKg(r.bean))}kg · 전체 kg 가 입력된 것으로 추정</span>` : ""); })()}</td>
-      <td>${inp("roasting",r.id,"received_kg",r.received_kg,"number",'step="0.5"')}</td>
-      <td><input type="number" min="1" value="${n}" style="width:64px;text-align:right" ${r.done?"disabled":""} onchange="setRoastBatches('${r.id}',this.value)"></td>
+      <td>${empty?(+r.received_kg?fmt(+r.received_kg):"—"):inp("roasting",r.id,"received_kg",r.received_kg,"number",'step="0.5"')}</td>
+      <td>${empty?"—":`<input type="number" min="1" value="${n}" style="width:64px;text-align:right" ${r.done?"disabled":""} onchange="setRoastBatches('${r.id}',this.value)">`}</td>
       <td class="l" style="white-space:normal;line-height:1.7">${
         nos.length ? nos.map(x=>`<span class="tag ${r.done?"ok":""}">${x}</span>`).join(" ")
-          + (!r.done && n>6 ? ` <span class="hint" style="padding:0">외 ${n-6}개</span>` : "")
+          + (!r.done && openBatch.length>6 ? ` <span class="hint" style="padding:0">외 ${openBatch.length-6}개</span>` : "")
           : "—"}</td>
       <td class="c">${r.done
         ? `<span class="tag ok">입고완료</span><br><span class="hint" style="padding:0;font-size:11px">${r.received_by||""}</span>`
-        : `<span class="tag warn">예정</span>${r.created_by_name ? `<br><span class="hint" style="padding:0;font-size:11px">작성 ${xh(r.created_by_name)}</span>` : ""}`}</td>
-      <td class="c">${r.done?"":`<button class="btn" onclick="gotoIn()">위에서 입고</button>`}</td>
+        : empty ? '<span class="tag bad">배치 내역 없음</span><br>입고 예정 0kg'
+        : checkIds.has(r.id) ? '<span class="tag bad">입고 내역 확인</span>'
+        : `<span class="tag warn">${partialIds.has(r.id)?"부분 입고":"입고 전"}</span>${changedTotal||partialIds.has(r.id)?`<br>미입고 배치 합계 ${fmt(pendingKg)}kg`:""}${r.created_by_name ? `<br><span class="hint" style="padding:0;font-size:11px">작성 ${xh(r.created_by_name)}</span>` : ""}`}</td>
+      <td class="c">${r.done?"":checkIds.has(r.id)?"계획 확인":`<button class="btn" onclick="gotoIn()">위에서 입고</button>`}</td>
       <td class="c"><button class="btn danger" onclick="delRow('roasting','${r.id}')">삭제</button></td></tr>`;
     }));
   if (roastEmptyMsg) { const tb = $("roastTbl").querySelector("tbody"); if (tb) tb.innerHTML = `<tr><td colspan="10" class="c hint" style="padding:18px">${roastEmptyMsg}</td></tr>`; }
@@ -19581,13 +19678,19 @@ function setInBean(b){ IN_BEAN = b; if (b) IN_OPEN.add(b); renderIn(); }
 function inFold(b){ IN_OPEN.has(b) ? IN_OPEN.delete(b) : IN_OPEN.add(b); renderIn(); }
 function inSelBean(b, on){ openLines().filter(x=>x.l.bean===b).forEach(x=>on ? IN_SEL.add(x.l.id) : IN_SEL.delete(x.l.id)); renderIn(); }
 async function takeBean(b){ IN_SEL = new Set(openLines().filter(x=>x.l.bean===b).map(x=>x.l.id)); renderIn(); return takeSel(); }
+function missingRoastPlans(){
+  const ids=new Set(DB.roast_lines.map(l=>l.plan_id));
+  return new Set(DB.roasting.filter(p=>!p.done&&!ids.has(p.id)).map(p=>p.id));
+}
 function renderIn(){
   if (!$("inTbl")) return;
+  const emptyN=missingRoastPlans().size;
   const all = openLines();
   const nos = pendingNos(all.map(x=>x.l));
   if ($("inWait")) $("inWait").innerHTML = all.length
     ? `<span class="tag warn">입고 예정 배치 ${all.length}개 · ${fmt(Math.round(all.reduce((t,x)=>t+Number(x.l.kg||0),0)*100)/100)}kg</span>`
-    : `<span class="tag ok">입고 예정 배치 없음</span>`;
+    : emptyN ? "" : `<span class="tag ok">입고 예정 배치 없음</span>`;
+  if($("inWait")&&emptyN)$("inWait").innerHTML+=` <span class="tag bad">배치 없는 계획 ${emptyN}건 · 계획 확인</span>`;
   IN_SEL.forEach(id=>{ if (!all.some(x=>x.l.id===id)) IN_SEL.delete(id); });
   if ($("inSelInfo")) $("inSelInfo").innerHTML = IN_SEL.size ? `<b>${IN_SEL.size}개 배치 선택</b> · ${fmt(Math.round(all.filter(x=>IN_SEL.has(x.l.id)).reduce((t,x)=>t+Number(x.l.kg||0),0)*100)/100)}kg` : "원두를 누르면 펼쳐집니다 · 체크박스로 선택하거나 원두별로 [이 원두 전체 입고]";
   if ($("inDayAll") && !$("inDayAll").value) $("inDayAll").value = today();
@@ -19641,6 +19744,30 @@ function renderIn(){
     body,
     vis.length ? `<td colspan="7" class="c">합 계 · ${shown.length>1?`${shown.length}개 원두 · `:""}${vis.length}배치 ${!one?`<button class="btn" style="height:26px;padding:0 8px;font-size:11.5px;margin-left:6px" onclick="IN_OPEN=new Set(${JSON.stringify(shown).replace(/"/g,"&quot;")});renderIn()">모두 펼치기</button> <button class="btn" style="height:26px;padding:0 8px;font-size:11.5px" onclick="IN_OPEN=new Set();renderIn()">모두 접기</button>`:""}</td>
       <td><b>${fmt(kgOfRows(vis))}</b></td><td colspan="2"></td>` : null);
+  // 원두별 펼치기·필터 변경으로 다시 만든 버튼에도 즉시 권한 반영
+  if ($("inWrap")) lockActionControls($("inWrap"));
+  syncInboundAccess();
+}
+function syncInboundAccess(){
+  const edit = can("roast"), receive = can("roast_in"), note = $("inAccess");
+  if (note) {
+    note.hidden = edit; note.classList.toggle("tag", !edit);
+    note.textContent = edit ? "" : receive ? "입고만 가능 · 확정 번호가 없는 배치는 담당자 확인" : "조회 전용 · 입고 및 취소 불가";
+  }
+  for (const id of ["inRoastAll","inDayAll"]) if ($(id)) $(id).disabled = !edit;
+  // 계획 패널의 조회·정렬은 유지한다. 입고 완료 등에 의한 비활성 상태는 보존한다.
+  const panel=$("roastTbl")?.closest(".panel");
+  if (panel) {
+    panel.querySelectorAll('#roastTbl input, #roastTbl button.danger, #roastFix button, button[onclick="deleteAllRoastPlans()"],button[onclick="addRoast()"]').forEach(el=>{
+      if(!edit){
+        if(!("planLock" in el.dataset)) el.dataset.planLock=el.disabled?"1":"0";
+        el.disabled=true;
+      }else if("planLock" in el.dataset){
+        el.disabled=el.dataset.planLock==="1" && el.getAttribute("onclick")!=="addRoast()" && el.dataset.t!=="roasting";
+        delete el.dataset.planLock;
+      }
+    });
+  }
 }
 /* ══ ★ 2026-12-17 입고 확인 — 엑셀 붙여넣기 (Lee "여기에 엑셀 붙여넣기 기능 만들어 줄래?") ══
    로스팅팀 표(엑셀)를 복사해 붙여넣으면 입고 예정 배치가 한 번에 만들어진다. 한 줄 = 한 배치(또는 [배치 수] 열이 있으면 그 수만큼).
@@ -19742,6 +19869,20 @@ async function takeLineCheck(l){
 async function takeLineSend(l, no){
   const id = l.id, kg = Number(l.kg)||0, inD = l.in_date || today();
   const send = () => mesReceiveLine({ line_id:id, kg, batch_no:(no ?? l.batch_no ?? null), roast_date:l.roast_date || null, in_date:inD, idem:`rl-${id}-${uid()}` });
+  // 입고만 가능한 계정은 저장된 번호와 중량이 일치하는 배치만 받는다. 수정이나 자동 재번호를 시도하지 않는다.
+  if (!can("roast_in")) return MES_ERR("forbidden","입고 권한이 없습니다.");
+  if (sb && !can("roast")) {
+    const changed=()=>MES_ERR("review","배치번호와 중량을 새로고침 후 확인하세요. 변경이 필요하면 로스팅 담당자에게 요청하세요.");
+    if (!(+l.batch_no>0) || Number(no ?? l.batch_no)!==+l.batch_no || !(kg>0)) return changed();
+    const sig=x=>JSON.stringify([x.id,x.plan_id,x.bean,x.roast_date,+x.batch_no,+x.kg,!!x.done,x.mms_id]);
+    const expected=sig(l), client=sb;
+    try {
+      const {data,error}=await client.from(tb("roast_lines")).select("id,plan_id,bean,roast_date,batch_no,kg,done,mms_id").eq("id",id);
+      if (error || data?.length!==1 || data[0].done || data[0].mms_id || expected!==sig(data[0]) ||
+          expected!==sig(l) || sb!==client || !can("roast_in") || (l.in_date||today())!==inD) return changed();
+    } catch(_) { return changed(); }
+    return rpc("receive_roast_line",{p_line_id:id,p_kg:null,p_idempotency:`rl-${id}-${uid()}`,p_in_date:inD},null,{quiet:true});
+  }
   if (sb) { const er = await mesEditRoastLine({ line_id:id, patch:{ kg, roast_date:l.roast_date, batch_no:(no ?? l.batch_no ?? null) }, idem:`rl-pre-${id}-${uid()}` });
     if (er && er.ok === false && er.code === "already_received") return { ok:false, code:"already_received", message:er.message };
     if (er && er.ok === false && !/edit_roast_line|schema cache/i.test(er.message||"")) return er; }
@@ -20161,11 +20302,31 @@ async function roastPlanUnblock(planId){
 }
 async function dropAllLines(){
   if (!(await requireUser())) return;
-  const rows = openLines(); if (!rows.length) return toast("입고 예정 배치가 없습니다");
-  if (!(await ask(`입고 예정 배치 ${rows.length}개를 모두 삭제합니다 (입고 전 행만 · 이미 입고한 배치는 유지).\n\n로스팅 계획을 처음부터 재수립할 때 사용하십시오.`, { title:"입고 예정 배치 전체 취소", yes:`${rows.length}개 삭제`, danger:true }))) return;
-  let ok = 0; for (const { l } of rows) { const r = await mesDelRoastLine({ line_id:l.id, idem:`rl-d-${l.id}-${uid()}` }); if (r && r.ok) ok++; }
-  logAudit("입고 예정 배치 전체 취소", `${ok}개`, "");
-  renderAll(); toast(`입고 예정 배치 ${ok}개를 삭제했습니다`);
+  if (!can("roast")) return deny("roast");
+  if(roastBulkCancelling||roastCancelling.size)return toast("배치 취소가 진행 중입니다.");
+  const rows=openLines(); if(!rows.length)return toast("입고 예정 배치가 없습니다");
+  const eligible=rows.filter(({l,r})=>!roastCancelIssue(r,ensureLines(r),l.id,true));
+  const excluded=rows.length-eligible.length;
+  if(!eligible.length)return ask("취소 가능한 배치가 없습니다. 미입고 계획은 그대로 유지됩니다. 계획까지 취소할 때만 해당 계획의 [삭제]를 선택하세요.",{title:"배치 취소 안내",yes:"확인",only:true});
+  const targets=eligible.map(({l,r})=>({id:l.id,expected:roastCancelStamp(r,l),label:roastCancelLabel(l)}));
+  const list=targets.slice(0,10).map(t=>"· "+t.label).join("\n")+(targets.length>10?"\n외 "+(targets.length-10)+"개":"");
+  roastBulkCancelling=true;
+  try{
+  if(!(await ask(`모든 날짜의 일부 입고 계획에서 남은 배치 ${eligible.length}개만 취소합니다. 이미 입고한 배치는 유지됩니다.\n${list}`+
+    (excluded?`\n미입고 또는 확인이 필요한 계획의 배치 ${excluded}개는 취소하지 않습니다.`:""),
+    {title:"입고 전 배치 취소",yes:`${eligible.length}개 취소`,no:"그대로 유지",danger:true})))return;
+  let ok=0,stop="";
+  for(const {id,expected} of targets){
+    const res=await mesDelRoastLine({line_id:id,expected,idem:`rl-d-${id}-${uid()}`,bulk:true});
+    if(res?.ok!==true){stop=res?.message||"처리 결과를 확인하세요.";break;}
+    ok++;
+  }
+  if(ok)logAudit("입고 예정 배치 전체 취소",`${ok}개`,`제외 ${excluded}개`);
+  renderAll();
+  const result=`취소 확인 ${ok}개 · 제외 ${excluded}개`;
+  if(stop)return ask(result+"\n"+stop,{title:"취소 중단",yes:"확인",only:true});
+  toast(result);
+  }finally{roastBulkCancelling=false;}
 }
 async function deleteAllRoastPlans(){
   if (!(await requireUser())) return;
@@ -20192,10 +20353,16 @@ async function takeAll(){
 }
 async function dropLine(id){
   if (!(await requireUser())) return;
+  if (!can("roast")) return deny("roast");
   const l = DB.roast_lines.find(x=>x.id===id); if(!l) return;
-  if (!(await ask(`${l.bean} 배치 1행을 삭제합니다.\n(로스팅 배치 수가 계획보다 적을 때 사용하십시오 — 계획 배치 수도 함께 감소합니다)`,
-    {title:"배치 행 취소", yes:"삭제", danger:true}))) return;
-  const r = await mesDelRoastLine({ line_id:id, idem:`rl-d-${id}-${uid()}` });
+  const p=DB.roasting.find(r=>r.id===l.plan_id);
+  const reason=roastCancelIssue(p,ensureLines({id:l.plan_id}),id);
+  if(reason)return ask(reason,{title:"배치 취소 안내",yes:"확인",only:true});
+  if(roastBulkCancelling||roastCancelling.has(p.id))return toast("배치 취소가 진행 중입니다.");
+  const expected=roastCancelStamp(p,l);
+  if (!(await ask(`${roastCancelLabel(l)} 배치 1행을 삭제합니다.\n(로스팅 배치 수가 계획보다 적을 때 사용하십시오 — 계획 배치 수도 함께 감소합니다)`,
+    {title:"배치 행 취소", yes:"이 배치 취소", no:"그대로 유지", danger:true}))) return;
+  const r = await mesDelRoastLine({ line_id:id, expected, idem:`rl-d-${id}-${uid()}` });
   if (!r || !r.ok) return toast(r?.message || "삭제하지 못했습니다");
   renderAll(); toast("배치 행을 삭제했습니다");
 }
@@ -25323,6 +25490,7 @@ async function mmsDelGuard(rows){
   return "confirmed";
 }
 async function delRow(t,id){
+  if (t === "roasting" && !can("roast")) return deny("roast");
   if (t === "workers" && !isSystemAdmin()) return toast("작업자 삭제는 시스템 관리자 계정만 가능합니다");
   if (["products","beans","materials","machines","roasters"].includes(t) && !can("base_del")) return deny("base_del");      // ★ 2026-12-18 기준정보 삭제는 따로 (서버 119)
   if (t === "materials" && !DB.materials.some(r=>r.id===id) && MAT_OFF.some(r=>r.id===id)) {   // 종료 자재 삭제
@@ -37834,8 +38002,8 @@ function guard(names, k){
 }
 /* 내 역할이 못 고치는 버튼·입력칸을 잠근다 */
 const ROLE_LOCK_MEMO = new Map();
-function applyRoleLock(){
-  document.querySelectorAll("[onclick],[oninput],[onchange]").forEach(el=>{
+function lockActionControls(root){
+  root.querySelectorAll("[onclick],[oninput],[onchange]").forEach(el=>{
     const h = (el.getAttribute("onclick")||"") + (el.getAttribute("oninput")||"") + (el.getAttribute("onchange")||"");
     /* ★ 2026-11-19 같은 버튼 · 입력칸은 한 번만 판정한다 — 전에는 그릴 때마다 화면 전체의 버튼 수천 개를 권한 목록 전체와 하나씩 대조했다 (모든 화면에서 그리기 시간의 절반) */
     let k = SPEED.lock ? ROLE_LOCK_MEMO.get(h) : undefined;
@@ -37850,11 +38018,17 @@ function applyRoleLock(){
     if (k === null) return;
     const ro = !can(k), dis = ro || el.dataset.dis === "1";
     if (el.disabled !== dis) el.disabled = dis; if (el.classList.contains("lock") !== ro) el.classList.toggle("lock", ro);
+    if (ro && el.closest("#inWrap") && !("inTitle" in el.dataset)) el.dataset.inTitle = el.title;
+    if (!ro && "inTitle" in el.dataset) { el.title=el.dataset.inTitle; delete el.dataset.inTitle; }
     if (ro) el.title = `조회 전용 — ${CAP_NAME[k]} 담당만 수정할 수 있습니다`;
     else if (el.title && el.title.includes("수정할 수 없습니다")) el.removeAttribute("title");
   });
+}
+function applyRoleLock(){
+  lockActionControls(document);
+  syncInboundAccess();
   // 기준정보 표의 입력칸
-  document.querySelectorAll("[data-t][data-id][data-k]").forEach(el=>{ el.disabled = !can("base"); });
+  document.querySelectorAll("[data-t][data-id][data-k]").forEach(el=>{ el.disabled = !can(el.dataset.t==="roasting"?"roast":"base"); });
   // 메뉴 — 전부 보이되, 내가 사용할 수 있는 화면만 또렷하게
   /* 현장 작업자 계정은 자기 화면만 보인다 (메뉴 22개 → 6개) — 나머지 역할은 전부 보이되 쓸 수 있는 것만 또렷하게 */
   /* ★ 2026-12-01 자기 화면만 보이는 역할(현장 작업자 · 출고팀)도 다른 화면을 볼 수는 있게 (Lee "다른 사람들은 아예 화면을 안 보이게 해놨네? 보이게는 해주면 좋을 거 같은데 숨겨 두더라도")
@@ -37889,6 +38063,10 @@ function roleBanner(){
       bar = document.createElement("div"); bar.className = "rolebar";
       const h2 = body.querySelector("h2.page");
       if (h2) h2.insertAdjacentElement("afterend", bar); else body.prepend(bar);
+    }
+    if (sc === "roast" && can("roast_in")) {
+      bar.textContent = "입고만 가능합니다. 수정·보류·취소는 로스팅 담당자에게 요청하세요.";
+      return;
     }
     bar.innerHTML = `<b>조회 전용</b> — 조회만 가능하며, 수정은 <b>${CAP_NAME[k]}</b> 담당(관리자)이 합니다.
       <span>수정이 필요한 경우 관리자에게 요청하십시오.</span>`;
@@ -38050,8 +38228,8 @@ guard(["addProduct","addBean","addBom","addMms","addMachine","addWorker","addRoa
 guard(["holdBatch","freeBatch","scrapBatch","takeHold"], "roast");
 guard(["applyStock","applyAllStock","setCount","assignUse","delUse","shiftAsOf","setMachState",
        "openCount","setCnt","cntFillBook","cntClear","cntFix","cntFixAll"], "stock");
-guard(["receive","quickReceive","takeLine","takeAll"], "roast_in");                       // ★ 2026-12-18 원두 입고
-guard(["addRoast","setLine","dropLine",
+guard(["receive","quickReceive","takeLine","takeAll","takeBean","takeSel"], "roast_in");                       // ★ 2026-12-18 원두 입고
+guard(["addRoast","setLine","setLineNo","inDaySel","inDayQuick","inPaste","dropLine","dropAllLines",
        "loadNeed","fillAssign","clearAssign","addReq","setReq","delReq",
        "clearManual","sendToPlan"], "roast");
 guard(["addLog","delLog","openEdit","saveEdit","sign","unsign","receiveCheck","fixLog","printLabel",
