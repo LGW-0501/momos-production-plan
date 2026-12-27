@@ -12637,16 +12637,17 @@ function reserveInput(day,next){
     &&+prodById(o.product_id)?.spec_g!==20&&hasTally(o.product_id,o.work_date)).map(o=>o.id));
   const H=batchHolds(own),locks=bwLockOf(day),locksN=bwLockOf(next);
   I.lots=I.lots.map(m=>({...m,lock:locks[m.id]&&locksN[m.id]&&(locks[m.id].spec!==locksN[m.id].spec||locks[m.id].ch!==locksN[m.id].ch)?{mixed:true}:locks[m.id]||locksN[m.id]||null,kg:Math.max(0,r3(m.kg-(H[m.id]||[]).reduce((t,x)=>t+x.kg,0)))}));
-  const channelUse=new Map(),general=[];
-  for(const t of I.tallies)if(t.date===day&&(t.channel||"일반")!=="일반")channelUse.set(t.product_id,true);
-  for(const m of I.fin){
-    if(!channelUse.has(m.product_id)){general.push(m);continue;}
-    const data=finDay(day).items[m.product_id],l=data?.lots.find(x=>x.id===m.lotId);
-    if(!l)continue;
-    const other=l.uses.filter(x=>x.ch!=="일반").reduce((t,x)=>t+x.qty,0);
-    general.push({...m,reserved:m.reserved+other});
-  }
-  I.fin=general;
+  // 일반 검토에서 숨기는 타 채널의 실제 LOT 배정을 날짜별로 보존한다.
+  const otherUse=date=>{
+    const used=new Map();
+    if(I.tallies.some(t=>t.date===date&&(t.channel||"일반")!=="일반")){
+      for(const x of Object.values(finDay(date).items)) for(const l of x.lots)
+        used.set(l.id,l.uses.reduce((n,u)=>n+(u.ch==="일반"?0:u.qty),0));
+    }
+    return used;
+  };
+  const first=otherUse(day),second=otherUse(next);
+  I.fin=I.fin.map(m=>({...m,reserved:m.reserved+(first.get(m.lotId)||0),nextReserved:second.get(m.lotId)||0}));
   return I;
 }
 // 관리자 화면의 조회 전용 비교. 검토 중 값은 탭 메모리에만 있고 요청·지시·기준정보는 저장하지 않는다.
@@ -21345,7 +21346,7 @@ const finSnap = d => finSnapAll()[d] || null;
 const finLotIn = l => String(l.in_date || l.at || "").slice(0, 10);
 /* 지금 출고장 재고에서 계획일 전날까지 입고된 묶음 — 품목별 */
 function finLotsLive(d){ const M = {}; if (YARD_OK !== true) return M;
-  YARD_LOTS.forEach(l=>{ const q = Number(l.left_qty) || 0, i = finLotIn(l); if (!(q > 0) || !l.product_id || !i || i >= d) return; (M[l.product_id] = M[l.product_id] || []).push({ id:l.id, mfg:l.mfg_date || "", in:i, left:q }); });
+  YARD_LOTS.forEach(l=>{ const q = Number(l.left_qty) || 0, i = finLotIn(l); if (!(q > 0) || !l.product_id || !i || i >= d) return; (M[l.product_id] = M[l.product_id] || []).push({ id:l.id, mfg:l.mfg_date || "", in:i, left:q, order_id:l.order_id||null, src:l.src||"", shipment_id:l.shipment_id||null }); });
   Object.values(M).forEach(a=>a.sort((x, y)=>String(x.mfg || "9").localeCompare(String(y.mfg || "9")) || String(x.in).localeCompare(String(y.in)))); return M; }
 /* 다른 출고 건에 배정된 수량 — 오늘 ~ 계획일 전날의 집계 중 아직 출고 확정되지 않은 수량 */
 // 네이버·컬리 별도 주문에는 공용 완제품을 배정하지 않는다. 원두 배치의 잔량 규칙은 유지한다.
@@ -21374,11 +21375,35 @@ function finDay(d){
   const prepared = new Map();
   for (const o of DB.orders) {
     if (o.id && o.work_date >= d && o.status==="출고완료" && Number(o.qty_done)>0 && planMadeValid(o))
-      prepared.set(o.id,o.product_id);
+      prepared.set(o.id,{pid:o.product_id,remaining:Number(o.qty_done)});
   }
   const earlyLots = new Set();
-  if (prepared.size) for (const l of YARD_LOTS) {
-    if (l.id && l.order_id && l.src==="ship" && prepared.get(l.order_id)===l.product_id) earlyLots.add(l.id);
+  if (prepared.size) {
+    // 고정 이후 실시간 목록에서 빠져도 원래 연결을 보존한다. 연결 정정은 최신 자료를 따른다.
+    const lots = new Map(YARD_LOTS.map(l=>[l.id,l]));
+    for (const [pid,rows] of Object.entries(snap?.lots||{})) for (const l of rows)
+      if (!lots.has(l.id)) lots.set(l.id,{...l,product_id:pid});
+    // 지시 번호가 없더라도 미취소 이동 번호로 직출고와 선생산을 구분한다.
+    const shipments = new Map((DB.shipments||[]).filter(s=>s.id && !s.cancelled_at).map(s=>[s.id,s]));
+    const unknown = [], linked = new Map();
+    for (const l of lots.values()) {
+      const sh = shipments.get(l.shipment_id);
+      const match = sh && sh.product_id===l.product_id;
+      const work = prepared.get(l.order_id) || (match && prepared.get(sh.order_id));
+      if (work && work.pid===l.product_id) {
+        earlyLots.add(l.id);
+        // 여유분 분할은 최초 qty를 유지한다. 실제 잔량과 취소되지 않은 차감만 센다.
+        work.remaining -= Math.max(0,Number(l.left_qty ?? l.left)||0);
+        if (l.left_qty!=null) linked.set(l.id,work);
+      } else if (!l.order_id && !match && (!l.src || l.src==="ship")) unknown.push(l);
+    }
+    if (unknown.length) for (const x of YARD_OUTS) {
+      const work = linked.get(x.lot_id);
+      if (work && !x.cancelled_at && x.product_id===work.pid) work.remaining -= Math.max(0,Number(x.qty)||0);
+    }
+    // 같은 품목의 미대조 선생산이 있으면 지시 번호가 없는 이동분의 공용 차감만 보류한다.
+    const pending = new Set([...prepared.values()].filter(w=>w.remaining>0).map(w=>w.pid));
+    for (const l of unknown) if (pending.has(l.product_id)) earlyLots.add(l.id);
   }
   const sig = JSON.stringify([d, start, YARD_OK, shelfLife(), finCfg(), swState(), beanCfg().ch_order, [...earlyLots],
     ts.map(t=>[t.product_id, t.qty, tallyChOf(t)]),
@@ -22306,7 +22331,7 @@ const AP = (() => {
   function finPoolOf(I, W, D){ const pool = {};
     (I.fin || []).forEach(f => { const why = f.hold ? "보류" : f.expired ? "상미기한 초과" : (f.useUntil && f.useUntil < D) ? "출고 가능 기한 지남" : ""; const left = Math.max(0, (Number(f.qty) || 0) - (Number(f.reserved) || 0));
       if (why) { W.push({ d: D, k: "fin", t: `완제품 ${(prodOf(I, f.product_id) || {}).name || f.product_id} ${f.qty}개 — ${why} · 차감 안 함` }); return; }
-      (pool[f.product_id] = pool[f.product_id] || []).push({ ch: f.channel || null, left, nextMax:f.nextMax, mfg: f.mfg || "", useUntil: f.useUntil || null }); });
+      (pool[f.product_id] = pool[f.product_id] || []).push({ ch: f.channel || null, left, nextMax:f.nextMax, nextReserved:f.nextReserved, mfg: f.mfg || "", useUntil: f.useUntil || null }); });
     Object.values(pool).forEach(a => a.sort((x, y) => String(x.useUntil || "9").localeCompare(String(y.useUntil || "9")) || String(x.mfg).localeCompare(String(y.mfg)))); return pool; }
 
   /* v3 · AP2-02 — 오늘 실행 가능성: 원두 · 부자재가 모자라면 그 부족을 「목표(새로 만드는 몫)」 에 먼저 물린다 (주문이 목표보다 먼저) → 줄별 부족 EA */
@@ -22362,23 +22387,55 @@ const AP = (() => {
       if (!bs.length) { cuts.set(x,tg); addW(x.key, "BOM 없음 — 부자재 확인 불가 · 이월 안 셈"); }
       else if (bs.some(b => !(Number(b.qty)>0) || !Number.isFinite(Number(b.qty)))) { cuts.set(x,tg); addW(x.key, "BOM 소요량 확인 전 이월 제외"); }
       else if (bs.some(b => !M[b.material_id])) { cuts.set(x,tg); addW(x.key, "BOM 의 부자재가 기준에 없음 — 확인 불가 · 이월 안 셈"); } });
-    const use = {}; parts.forEach(({x,bs,whole}) => bs.forEach(b => {
+    const use = {}, mixedShort=[];
+    const validRate=b=>Number(b.qty)>0 && Number.isFinite(Number(b.qty));
+    parts.forEach(({x,bs,whole}) => bs.forEach(b => {
       const m=M[b.material_id]; if (!m) return;
       const rows=use[m.id] ||= [], bad=!!(b.unit && m.unit && b.unit!==m.unit);
-      // 두 구성의 단위당 사용량이 같은 공통 자재는 합계에서 한 번만 부족분을 올림한다.
-      const twin=whole && !bad && rows.find(r=>r.whole===whole && !r.bad && r.x!==x && Number(r.b.qty)===Number(b.qty));
-      if (twin) { twin.x=whole; twin.whole=null; twin.shared=true; }
-      else rows.push({x,b,bad,whole});
+      // 기본과 대체가 같은 자재를 쓰면 한 번만 배분한다. 실제 소요량은 각각 보존한다.
+      const twin=whole && !bad && validRate(b) && rows.find(r=>r.whole===whole && !r.bad && r.x!==x && validRate(r.b));
+      if (twin) {
+        if (Number(twin.b.qty)!==Number(b.qty))
+          twin.mix={base:twin.x,baseRate:Number(twin.b.qty),alt:x,altRate:Number(b.qty)};
+        twin.x=whole; twin.whole=null; twin.shared=true;
+      } else rows.push({x,b,bad,whole});
     }));
+    // 기본부터 생산하므로 목표(주문 후 여유분)는 대체 수량부터 줄어든다.
+    const usage=(u,n)=>{
+      if (!u.mix) return n*Number(u.b.qty);
+      const {baseRate,alt,altRate}=u.mix, a=Math.min(n,alt.pack);
+      return (n-a)*baseRate+a*altRate;
+    };
+    const target=u=>Math.min(u.x.newTgt||0,u.x.pack);
     Object.keys(use).forEach(id => { const m = M[id], U = use[id];
       U.filter(u => u.bad).forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack); if (tg) { cuts.set(u.x,tg); addW(u.x.key, `${m.name} 단위 오류 — 확인 전 목표 ${tg}개 이월 안 셈`); } });
-      const ok = U.filter(u => !u.bad && Number(u.b.qty)>0 && Number.isFinite(Number(u.b.qty))), need = ok.reduce((t, u) => t + u.x.pack * (Number(u.b.qty) || 0), 0), short = Math.max(0, need - m.left); if (short <= 0.0005) return;
-      const tq = ok.reduce((t, u) => t + Math.min(u.x.newTgt || 0, u.x.pack) * (Number(u.b.qty) || 0), 0);
-      ok.forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack), q = Number(u.b.qty) || 0; if (!tg || !q) return; const ea = Math.min(tg, Math.ceil((tq > short ? short * (tg * q) / tq : tg * q) / q - 1e-9));
+      const ok=U.filter(u=>!u.bad && validRate(u.b)), need=ok.reduce((t,u)=>t+usage(u,u.x.pack),0);
+      const short=Math.max(0,need-m.left); if (short<=0.0005) return;
+      const tq=ok.reduce((t,u)=>t+usage(u,target(u)),0);
+      ok.forEach(u => {
+        const tg=target(u); if (!tg) return;
+        const share=usage(u,tg)*Math.min(1,short/tq);
+        if (u.mix && (ok.length===1 || short<tq)) {
+          mixedShort.push({u,m,short,have:usage(u,u.x.pack)-(ok.length===1?short:share)}); return;
+        }
+        const ea=u.mix ? tg : Math.min(tg,Math.ceil(share/Number(u.b.qty)-1e-9));
         if (ea > 0) {
           if (u.shared) out[u.x.key]=Math.max(out[u.x.key]||0,ea);
           else cuts.set(u.x, Math.max(cuts.get(u.x)||0,ea));
           addW(u.x.key, `${m.name} 오늘 ${r3(short)} 부족 → 목표 ${ea}개 못 만듦`); } }); });
+    // 모든 자재에서 기본으로 가능한 수량을 먼저 정하고, 남은 자재만 대체에 쓴다.
+    for (const {u,have} of mixedShort) {
+      const {base,baseRate}=u.mix;
+      cuts.set(base,Math.max(cuts.get(base)||0,base.pack-Math.floor(have/baseRate+1e-9)));
+    }
+    for (const {u,m,short,have} of mixedShort) {
+      const {base,baseRate,alt,altRate}=u.mix, baseCut=cuts.get(base);
+      const left=Math.max(0,have-(base.pack-baseCut)*baseRate);
+      const altCut=Math.max(0,alt.pack-Math.floor(left/altRate+1e-9));
+      cuts.set(alt,Math.max(cuts.get(alt)||0,altCut));
+      const ea=Math.min(target(u),baseCut+altCut);
+      addW(u.x.key,`${m.name} 오늘 ${r3(short)} 부족 → 목표 ${ea}개 못 만듦`);
+    }
     const byKey = new Map();
     for (const [x,n] of cuts) byKey.set(x.key, (byKey.get(x.key)||0)+n);
     for (const [key,n] of byKey) out[key]=Math.max(out[key]||0,n);
@@ -22688,6 +22745,8 @@ const AP = (() => {
           excluded += f.left - f.nextMax;
           f.left = f.nextMax;
         }
+        // 익일 타 채널 예약은 당일 사용과 실제 잔량 확인을 마친 뒤 한 번만 뺀다.
+        if (I.reserveReview) for (const f of lots) if (f.nextReserved>0) f.left=Math.max(0,f.left-f.nextReserved);
         if (excluded > 0) W.push({ d:D, k:"fin", t:`${prodOf(I,pid)?.name || pid} · 출고장 LOT 잔량 감소 또는 미확인 ${excluded}개 익일 차감 제외` });
       }
       const Dm = demand(I, C, H, D, after, pool, W, carry);
