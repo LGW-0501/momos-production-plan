@@ -10,7 +10,7 @@ function take(from,to){
 const context=vm.createContext({}, {codeGeneration:{strings:false,wasm:false}});
 const code=[
   'const DB={beans:[],roasters:[],bean_roasters:[]}, SETTINGS={}, window={}; let events=[], fake=[], mode="auto";',
-  'const fmt=String, toast=x=>events.push(x), roastWeightIssues=()=>[], reqNeedRows=()=>fake, planNoSpec=()=>[], rpPendLate=()=>0, uid=()=>String(events.length), reqMode=()=>mode;',
+  'const fmt=String, toast=x=>events.push(x), planSettingPending=()=>false, roastWeightIssues=()=>[], reqNeedRows=()=>fake, planNoSpec=()=>[], rpPendLate=()=>0, uid=()=>String(events.length), reqMode=()=>mode;',
   "const controls={}, $=id=>controls[id]??={dataset:{}}, workersABC=()=>[], today=()=>'2026-12-27', renderBeanUse=()=>{}, incomingNow=()=>({}), roastIssue=()=>false, tbl=()=>{}, WD=[], dowOf=()=>0, rstKey=()=>'', inp=()=>'', chk=()=>'';",
   take('function renderReq(){','/* 카드 안의 원두 한 건 */'),
   take('const beanInfo = n =>','\n'),
