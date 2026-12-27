@@ -4531,10 +4531,10 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
       <label>품목</label><select id="edProd" onchange="editPreview()"></select>
       <label>설비</label><select id="edMach"></select>
       <label>작업자</label><select id="edWorker"></select>
-      <label>생산수량</label><div><input type="number" id="edQty" min="0" style="width:120px" oninput="editPreview()"> EA</div>
-      <label>투입원두</label><div><input type="number" id="edInput" min="0" step="0.01" style="width:120px"> kg
+      <label>생산수량</label><div><input type="number" id="edQty" min="1" step="1" style="width:120px" oninput="editPreview()"> EA</div>
+      <label>투입원두</label><div><input type="number" id="edInput" step="0.001" readonly title="기록된 값입니다. 수량을 정정하면 표준 투입량과 잔량 0kg이 적용됩니다." style="width:120px"> kg
         <span class="hint" id="edStd" style="padding:0"></span></div>
-      <label>잔량</label><div><input type="number" id="edLeft" min="0" step="0.01" style="width:120px"> kg</div>
+      <label>잔량</label><div><input type="number" id="edLeft" step="0.001" readonly title="기록된 값입니다. 수량을 정정하면 표준 투입량과 잔량 0kg이 적용됩니다." style="width:120px"> kg</div>
       <label>LOT</label><input type="text" id="edLot" placeholder="봉투 LOT 번호">
       <label>수정 사유</label><input type="text" id="edNote" placeholder="예: 전날 수량 잘못 입력">
       <div></div><div class="hint" style="padding:0" id="edWarn"></div>
@@ -9039,8 +9039,9 @@ async function mesTell(r, okMsg){
   if (r && r.ok) { quickRender();
     return toast(r.replayed ? "이미 처리된 건입니다 — 중복 처리하지 않았습니다" : okMsg); }
   quickRender();
+  const uncertain = !r || r.code === "network" || r.code === "verify";
   await ask(`${(r && r.message) || "처리하지 못했습니다"}\n\n` +
-            `재고와 기록은 변경되지 않았습니다.`,
+            (uncertain ? "저장 여부를 확인할 수 없습니다. 다시 처리하기 전에 새로고침 후 이력을 확인하세요." : "재고와 기록은 변경되지 않았습니다."),
             { title:"처리하지 못했습니다", yes:"확인" });
   return null;
 }
@@ -23648,34 +23649,64 @@ let editId = null;
 async function openEdit(id){
   if (!(await requireUser())) return;
   const l = DB.logs.find(x=>x.id===id); if(!l) return;
+  if (!editLogLive(l)) return;
   editId = id;
   $("edTitle").textContent = `일련번호 ${l.serial||""} · 입력 ${l.entered_by||""} ${fmtDT(l.created_at)}`;
   $("edProd").innerHTML = PRODS().map(p=>`<option value="${p.id}" ${p.id===l.product_id?"selected":""}>${p.code?`[${p.code}] `:""}${p.name}</option>`).join("");
   $("edMach").innerHTML = DB.machines.map(m=>`<option ${m.name===l.machine?"selected":""}>${m.name}</option>`).join("");
   $("edWorker").innerHTML = workersABC().map(w=>`<option ${w.name===l.worker?"selected":""}>${w.name}</option>`).join("");
+  // 퇴사자, 미지정 설비 등 기존 값이 선택 목록에 없어도 첫 항목으로 바꾸지 않는다.
+  for (const [key,value] of [["edMach",l.machine],["edWorker",l.worker]]) {
+    const el=$(key), original=value||"";
+    if (!Array.from(el.options).some(o=>o.value===original)) el.add(new Option(original || "미지정", original));
+    el.value=original;
+  }
   $("edDate").value = l.work_date; $("edQty").value = l.qty_ea;
   $("edInput").value = l.input_kg; $("edLeft").value = l.leftover_kg ?? 0;
   $("edLot").value = l.lot || ""; $("edNote").value = "";
   const st = statusOf(l);
   $("edWarn").innerHTML = st==="approved"
     ? '<span class="bad">이미 수령 승인된 건입니다. 수정하면 승인이 취소되며 재확인이 필요합니다.</span>'
-    : "수정하면 기존 사용 배치가 복원되고, 변경된 값으로 선입선출 차감이 다시 처리됩니다.";
+    : "수량 정정 시 기존 배치를 복원한 뒤 표준량을 선입선출로 다시 차감합니다. 투입량과 잔량은 여기서 따로 수정할 수 없습니다.";
   editPreview();
   $("editDlg").style.display = "block";
 }
 function closeEdit(){ $("editDlg").style.display="none"; editId=null; }
+// correct_log는 수량을 받아 표준 투입량(kg, 소수 3자리)과 잔량 0을 기록한다.
+function editLogKg(p, qty){
+  if (Number(p?.spec_g)>0 && Number(p.std_g)<Number(p.spec_g)) return 0;
+  const kg = p && Number.isSafeInteger(qty) && qty > 0 ? round3(stdKg(p, qty)) : 0;
+  return Number.isFinite(kg) && kg>0 ? kg : 0;
+}
+function editLogLive(l){
+  const cur = l && DB.logs.find(x=>x.id===l.id);
+  if (cur && !cur.voided_at && logLive(cur) && cur.product_id===l.product_id && Number(cur.qty_ea)===Number(l.qty_ea)) return true;
+  toast("취소되었거나 변경된 실적입니다. 새로고침 후 현재 실적을 확인하세요.");
+  return false;
+}
+function editLogWeightNotice(l, kg){
+  return `투입 ${Number(l.input_kg||0)}kg → 표준 ${kg}kg · 잔량 ${Number(l.leftover_kg||0)}kg → 0kg\n기존 배치를 복원한 뒤 선입선출로 재차감합니다.`;
+}
 function editPreview(){
-  const p = prodById($("edProd").value), q = Number($("edQty").value)||0;
-  $("edStd").textContent = p && q>0 ? `표준 ${fmt(stdKg(p,q))} kg` : "";
+  const p = prodById($("edProd").value), q = Number($("edQty").value);
+  const l = DB.logs.find(x=>x.id===editId); if (!l) return;
+  const change = q!==Number(l.qty_ea) || $("edProd").value!==l.product_id;
+  const kg = editLogKg(p,q);
+  $("edInput").value = change ? (kg || "") : (l.input_kg ?? 0);
+  $("edLeft").value = change ? 0 : (l.leftover_kg ?? 0);
+  $("edStd").textContent = change ? (kg ? "수량 정정 시 표준 투입 · 잔량 0kg" : "생산수량과 표준 투입량을 확인하세요") : "현재 기록";
 }
 async function saveEdit(){
-  const l = DB.logs.find(x=>x.id===editId); if(!l) return;
+  const found = DB.logs.find(x=>x.id===editId); const l = found && { ...found }; if(!editLogLive(l)) return;
   const pid = $("edProd").value, p = prodById(pid);
-  const qty = Number($("edQty").value)||0;
-  if (!p || qty<=0) return toast("품목과 생산수량을 확인하십시오");
+  const qty = Number($("edQty").value);
+  if (!p || !Number.isSafeInteger(qty) || qty<=0) return toast("품목과 생산수량을 확인하세요. 생산수량은 1개 이상 정수로 입력하세요.");
   const date = $("edDate").value || l.work_date;
-  const input = Number($("edInput").value) || stdKg(p, qty);
-  const left = $("edLeft").value==="" ? Math.max(0, Math.round((input-stdKg(p,qty))*100)/100) : Number($("edLeft").value)||0;
+  const quantityChanged=qty!==Number(l.qty_ea);
+  const input = quantityChanged ? editLogKg(p,qty) : Number(l.input_kg||0);
+  if (quantityChanged && !input) return toast("표준 투입량이 비어 있거나 규격보다 작습니다. 품목 기준을 먼저 확인하세요.");
+  if (pid===l.product_id && (Number($("edInput").value)!==input || Number($("edLeft").value)!==(quantityChanged?0:Number(l.leftover_kg||0))))
+    return toast("정정할 투입량과 잔량이 일치하지 않습니다. 실적을 다시 열어 확인하세요.");
   const note = $("edNote").value.trim();
 
   /* ★ 2026-10-18 — 바뀐 칸에 따라 처리를 나눕니다.
@@ -23687,7 +23718,7 @@ async function saveEdit(){
   if (pid !== l.product_id)              heavy.push("제품");
   if (Number(qty) !== Number(l.qty_ea))  heavy.push("생산수량");
   if (date !== l.work_date)              heavy.push("생산일자");
-  if (round3(input) !== round3(l.input_kg)) heavy.push("투입량");
+
 
   const light = {};
   if ($("edMach").value !== (l.machine||""))   light.machine = $("edMach").value;
@@ -23708,6 +23739,7 @@ async function saveEdit(){
       { title:"생산실적 정보정정", yes:"수정" }))) return;
     const why = await askText("정정 사유 (선택 입력)", "", "정보정정");
     if (why === null) return;
+    if (editId!==l.id || !editLogLive(l)) return;
     const r = await mesAmendLog({ log_id:l.id, changes:light, reason:why || null,
       idem:`am-${l.id}-${uid()}` });
     if (!r || !r.ok) { renderAll(); return toast(r?.message || "수정하지 못했습니다"); }
@@ -23716,8 +23748,8 @@ async function saveEdit(){
   }
 
   // ── 재고·추적에 영향을 주는 항목이 바뀌었을 때 ──
-  const before = `${l.work_date} ${prodById(l.product_id)?.name||""} ${fmt(l.qty_ea)}EA 투입 ${fmt(l.input_kg)}kg`;
-  const after  = `${date} ${p.name} ${fmt(qty)}EA 투입 ${fmt(input)}kg`;
+  const before = `${l.work_date} ${prodById(l.product_id)?.name||""} ${fmt(l.qty_ea)}EA 투입 ${Number(l.input_kg||0)}kg`;
+  const after  = `${date} ${p.name} ${fmt(qty)}EA 투입 ${input}kg`;
   if (pid !== l.product_id || date !== l.work_date) {
     await ask(
       `${heavy.join(" · ")} 이(가) 변경되었습니다.\n\n` +
@@ -23729,20 +23761,28 @@ async function saveEdit(){
     return;
   }
 
-  // 수량·투입량만 변경된 경우 — 정정분개 (원본 · 취소 · 정정 세 줄)
+  // 수량 변경 — 정정분개 (원본 · 취소 · 정정 세 줄)
   if (!(await ask(`변경 전\n${before}\n\n변경 후\n${after}\n\n` +
-      `원본을 삭제하지 않고 취소분개와 정정분개를 기록합니다.`,
+      editLogWeightNotice(l,input) + "\n원본을 삭제하지 않고 취소분개와 정정분개를 기록합니다.",
       {title:"생산실적 정정", yes:"정정"}))) return;
   const why2 = await askText("정정 사유를 입력하십시오", note || "", "수량 정정");
   if (why2 === null) return;
   if (!String(why2).trim()) return toast("정정 사유를 입력하십시오");
+  if (editId!==l.id || !editLogLive(l)) return;
+  if (editLogKg(prodById(pid),qty)!==input) return toast("표준 투입량이 바뀌었습니다. 다시 확인하세요.");
   const r2 = await mesCorrectLog({ log_id:l.id, new_qty:qty, reason:String(why2).trim(),
     idem:`cl-${l.id}-${uid()}` });
   if (!r2 || !r2.ok) { renderAll(); return toast(r2?.message || "정정하지 못했습니다"); }
   // 설비·작업자·LOT 도 같이 바뀌었으면 새 실적에 정정으로 반영
-  if (Object.keys(light).length)
-    await mesAmendLog({ log_id:r2.new_log_id, changes:light,
+  if (Object.keys(light).length) {
+    const amended = await mesAmendLog({ log_id:r2.new_log_id, changes:light,
       reason:"수량 정정과 함께", idem:`am-${r2.new_log_id}-${uid()}` });
+    if (!amended?.ok) {
+      closeEdit(); renderAll();
+      return ask(`생산수량 ${fmt(qty)}개와 재고는 정정됐습니다.\n${Object.keys(light).map(k=>AMEND_LABEL[k]||k).join(" · ")} 저장 여부를 확인하세요.\n${amended?.message||""}\n새 실적에서 누락된 정보만 수정하고 수령 확인을 받으세요.`,
+        {title:"수량 정정됨 · 추가 정보 확인 필요", only:true, yes:"확인"});
+    }
+  }
   closeEdit(); renderAll(); toast("정정 완료 · 수령 확인을 다시 받으십시오");
 }
 
@@ -24147,8 +24187,9 @@ async function requireUser(opt){
 /* 수령 확인 — 받은 수량을 입력받아 생산 수량과 대조 */
 async function receiveCheck(id){
   if (!(await requireUser({ ask:"수령 확인", station:"qc" }))) return;
-  const l = DB.logs.find(x=>x.id===id); if(!l) return;
+  const found = DB.logs.find(x=>x.id===id); const l = found && { ...found }; if(!l) return;
   const p = prodById(l.product_id);
+  if (!editLogLive(l)) return;
   const made = Number(l.qty_ea||0);
 
   const ans = await askText(
@@ -24156,8 +24197,8 @@ async function receiveCheck(id){
     String(made), "수령 확인");
   if (ans === null) return;
   const got = Number(ans);
-  if (!(got >= 0)) return toast("숫자를 입력하십시오");
-
+  if (!String(ans).trim() || !Number.isSafeInteger(got) || got<0) return toast("수령 수량은 0개 이상 정수로 입력하세요.");
+  if (!editLogLive(l)) return;
   const diff = got - made;
   if (diff === 0) {
     const r0 = await mesConfirmReceive({ log_id:l.id, received:got, idem:`cr-${l.id}-${uid()}` });
@@ -24169,7 +24210,7 @@ async function receiveCheck(id){
     `생산 ${fmt(made)} EA · 수령 ${fmt(got)} EA\n차이 ${diff>0?"+":""}${fmt(diff)} EA\n\n처리 방법을 선택하십시오.`,
     { title:"수량 불일치", choices:[
       { v:"revision", label:"수정요청", cls:"primary" },
-      { v:"accept",   label:"수령 수량으로 승인" },
+      ...(editLogKg(p,got) ? [{ v:"accept", label:"수령 수량으로 승인" }] : []),
       { v:null,       label:"취소" },
     ]});
   if (!pick) return;
@@ -24179,6 +24220,7 @@ async function receiveCheck(id){
       `작업자에게 전달할 내용을 입력하십시오.\n(예: 박스 1개 부족, 재확인 요청)`,
       `생산 ${fmt(made)} / 수령 ${fmt(got)} — 수량 확인 요청`, "수정요청");
     if (note === null) return;
+    if (!editLogLive(l)) return;
     const r1 = await mesConfirmReceive({ log_id:l.id, received:got,
       note:String(note||"").trim(), idem:`cr-${l.id}-${uid()}` });
     return mesTell(r1, "수정을 요청했습니다");
@@ -24187,26 +24229,41 @@ async function receiveCheck(id){
   /* 수령 수량으로 승인 — ★ 실적을 덮어쓰지 않고 정정분개를 만듭니다.
        전: l.qty_ea 를 바꾸고 p.cfe 를 직접 더해, 원래 얼마를 만들었는지가 사라졌습니다.
        후: 원본 · 취소 · 정정 세 줄이 남고 완제품도 수불로 움직입니다. */
+  const kg = editLogKg(p,got);
+  if (!kg) return toast("생산수량과 표준 투입량을 확인하세요. 수령 0개는 수정요청으로 처리하세요.");
+  if (!await ask(editLogWeightNotice(l,kg),{title:"수령 수량으로 정정",yes:`${fmt(got)}개 정정`})) return;
+  if (!editLogLive(l)) return;
+  if (editLogKg(prodById(l.product_id),got)!==kg) return toast("표준 투입량이 바뀌었습니다. 다시 확인하세요.");
   const r2 = await mesCorrectLog({ log_id:l.id, new_qty:got,
     reason:`수령 수량으로 조정 (생산 ${fmt(made)} → ${fmt(got)})`,
     idem:`cl-${l.id}-${uid()}` });
   if (!r2 || !r2.ok) { renderAll(); return toast(r2?.message || "조정하지 못했습니다"); }
   const r3 = await mesConfirmReceive({ log_id:r2.new_log_id, received:got,
     idem:`cr2-${r2.new_log_id}-${uid()}` });
+  if (!r3?.ok) {
+    renderAll();
+    return ask(`생산수량 ${fmt(got)}개와 재고는 정정됐습니다. 수령 승인 여부는 확인하지 못했습니다.\n${r3?.message||""}\n새로고침 후 정정된 실적에서 수령 상태만 확인하세요.`,
+      {title:"정정 반영 · 수령 확인 필요", only:true, yes:"확인"});
+  }
   await mesTell(r3, `수령 수량 ${fmt(got)} EA로 조정 후 승인`);
 }
 
 /* 수정요청 처리 — 생산 수량을 고치고 재확인 요청 */
 async function fixLog(id){
   if (!(await requireUser())) return;
-  const l = DB.logs.find(x=>x.id===id); if(!l) return;
+  const found = DB.logs.find(x=>x.id===id); const l = found && { ...found }; if(!l) return;
   const p = prodById(l.product_id);
   const ans = await askText(
     `${p?.name||""}\n수정요청: ${l.revision_note||"-"}\n현재 생산 수량 ${fmt(l.qty_ea)} EA · 수령 ${fmt(l.received_qty)} EA\n\n올바른 생산 수량을 입력하십시오.`,
     String(l.received_qty ?? l.qty_ea), "생산 수량 수정");
   if (ans === null) return;
   const v = Number(ans);
-  if (!(v > 0)) return toast("1 이상의 숫자를 입력하십시오");
+  if (!Number.isSafeInteger(v) || v<=0) return toast("생산수량은 1개 이상 정수로 입력하세요.");
+  const kg = editLogKg(p,v);
+  if (!kg) return toast("품목의 표준 투입량을 먼저 확인하세요.");
+  if (!await ask(editLogWeightNotice(l,kg),{title:"생산 수량 정정",yes:`${fmt(v)}개 정정`})) return;
+  if (!editLogLive(l)) return;
+  if (editLogKg(prodById(l.product_id),v)!==kg) return toast("표준 투입량이 바뀌었습니다. 다시 확인하세요.");
 
   /* ★ 2026-10-18 — 실적을 덮어쓰고 cfe 를 직접 더하던 것을 정정분개로 바꿨습니다.
        원본 · 취소 · 정정 세 줄이 남고, 완제품도 수불로 움직입니다. */
@@ -33643,7 +33700,16 @@ function ordReady(o){
     if (todo > 0 && R.bagNeed > 0 && R.bagStock <= 0) { R.bagNone = true; R.msgs.push(`봉투 미입고 — ${M.name || "봉투"} 장부 ${fmt(R.bagStock)}장`); }
     else if (!R.bagUntracked && R.bagStock < R.bagNeed) { R.bagShort = R.bagNeed - R.bagStock; R.msgs.push(`봉투 부족 ${fmt(R.bagShort)}장`); } }
   if (todo > 0) {
-    const issues = needOf(p,todo).map(matPlanIssue).filter(Boolean);
+    const materials = needOf(p,todo), issues = materials.map(matPlanIssue).filter(Boolean);
+    // ICA는 일반 봉투·라벨을 쓰지 않는다. 롤패키지와 밸브 등은 BOM을 기준으로 알림만 표시한다.
+    if (ordIca(o)) {
+      if (!materials.length) issues.push("ICA 자재 기준 없음");
+      for (const x of materials) {
+        if (matPlanIssue(x) || !(x.need>0)) continue;
+        const stock = Number(x.M.stock), shortage = Math.round((x.need-Math.max(0,stock))*100)/100;
+        if (shortage>0) issues.push(xh(x.name)+" 장부 "+fmt(stock)+xh(x.unit)+" · 부족 "+fmt(shortage)+xh(x.unit));
+      }
+    }
     if (!M && !ordIca(o)) issues.push("봉투 미지정");
     if (!ln.L && !ordIca(o) && packState(p,ordLabel(o))==="미지정") issues.push("라벨 미지정");
     if (issues.length) { R.matCheck=true; R.msgs.push("부자재 확인 — "+[...new Set(issues)].join(" · ")); }

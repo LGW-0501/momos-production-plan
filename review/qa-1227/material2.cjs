@@ -72,4 +72,15 @@ test('기존 현장 봉투 미입고 차단은 유지, 실제 음수 표시',()=
 });
 test('봉투 누락 시 경고만 추가',()=>{const r=fixture(null).ready();assert.equal(r.noStart,false);assert.equal(r.tier,1);assert.match(r.msgs.join(' '),/봉투 미지정/);});
 test('부자재 정상 작업 준비',()=>{const r=fixture().ready();assert.equal(r.noStart,false);assert.equal(r.tier,0);});
+for (const [description,m,pattern] of [
+  ['음수',mat(-15),/-15장 · 부족 10장/], ['일부 부족',mat(3),/부족 7장/],
+  ['BOM 없음',null,/ICA 자재 기준 없음/], ['충분',mat(10),null]
+]){
+  test('ICA '+description+' · 기존 생산 시작 조건 유지',()=>{
+    const c=fixture(m && {...m,name:'롤패키지',kind:'롤패키지'},m?[row()]:[]);
+    c.ordIca=()=>true;
+    const r=c.ready();assert.equal(r.noStart,false);assert.equal(r.tier,pattern?1:0);
+    if(pattern)assert.match(r.msgs.join(' '),pattern);
+  });
+}
 console.log({ok,bad});
