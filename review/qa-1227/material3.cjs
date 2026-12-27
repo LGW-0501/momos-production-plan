@@ -9,7 +9,7 @@ function part(a,b='\n'){
 const app=new vm.Script([
   part('const AP_DEFAULTS = Object.freeze({','if (typeof module !== "undefined") module.exports = { AP, AP_DEFAULTS };'),
   part('let matNeedKind =','function renderMatNeed('),part('const matById ='),part('const matActive ='),part('const isLabelMat ='),
-  part('const BOM_BASE ='),part('const bomOf =','function setPlanSet('),part('function bomNeed(', 'function altSuggest('),
+  part('const BOM_BASE ='),part('const bomSets =','function setPlanSet('),part('function bomNeed(', 'async function applyAlt('),
   part('function needOf(', 'const mixText ='),'globalThis.api={AP,planSet,planMix};'
 ].join('\n'));
 const dT='2026-12-28',dN='2026-12-29',bean='가상 싱글 원두';
@@ -19,8 +19,8 @@ const bom=(id,set_name)=>({product_id:'p',material_id:id,set_name,qty:1,unit:'�
 const mix={baseQty:60,altQty:20,altSet:'대체'};
 function run({base=80,alt=0,choice='기본',split=null,missing=false,shared=false,multi=false}={}){
   const DB={materials:[mat('a',base),mat('b',alt)],bom:[bom('a','기본'),...(missing?[]:[bom('b','대체')])]};
-  if(shared){DB.materials.push(mat('c',80));DB.bom.push(bom('c','기본'),bom('c','대체'));}
-  const c={DB,fmt:String,unitOf:m=>m.unit};app.runInNewContext(c,{timeout:2000,contextCodeGeneration:{strings:false,wasm:false}});
+  if(shared!==false){DB.materials.push(mat('c',shared===true?80:shared));DB.bom.push(bom('c','기본'),bom('c','대체'));}
+  const c={DB,setInfo:(_,name)=>({priority:name==='기본'?1:2,auto:true}),fmt:String,unitOf:m=>m.unit};app.runInNewContext(c,{timeout:2000,contextCodeGeneration:{strings:false,wasm:false}});
   c.api.planSet.p=choice;if(split)c.api.planMix.p=split;
   const t=(date,qty,channel='일반')=>({date,product_id:p.id,qty,channel});
   const I={dT,dN,products:[p],safetyAuto:true,closed:{[dT]:true,[dN]:true},
@@ -30,7 +30,7 @@ function run({base=80,alt=0,choice='기본',split=null,missing=false,shared=fals
   const before=JSON.stringify(I),r=c.api.AP.plan(I,{}),notes=c.orderMaterialWarnings([{p,qty:50},{p,qty:30}]);
   assert.equal(JSON.stringify(I),before);assert.equal(c.api.AP.plan(I,{}).sig,r.sig);
   const need=(id,i=0)=>r.mats.find(x=>x.id===id)?.need[i]||0;
-  return {carry:r.days[0].lines.reduce((n,x)=>n+(x.carryOut||0),0),today:[need('a'),need('b'),need('c')],next:[need('a',1),need('b',1)],notes:notes.join(' ')};
+  return {suggest:c.altSuggest(p,80),carry:r.days[0].lines.reduce((n,x)=>n+(x.carryOut||0),0),today:[need('a'),need('b'),need('c')],next:[need('a',1),need('b',1)],notes:notes.join(' ')};
 }
 let ok=0,bad=0;
 function test(name,opts,ea,nums,more){
@@ -49,4 +49,8 @@ test('복수 채널에 분할량 중복 금지',{base:60,alt:20,split:mix,multi:
 test('대체 세트 삭제',{split:mix,missing:true},0,[60,0,0],r=>assert.match(r.notes,/대체 BOM 없음/));
 test('분할 적용량 초과분 확인',{alt:100,split:{...mix,altQty:10}},10,[60,10,0],r=>assert.match(r.notes,/분할 수량 초과 10개/));
 test('혼합 중 대체 사용량 0',{split:{...mix,baseQty:80},missing:true},20,[80,0,0],r=>assert.equal(r.notes,''));
+test('공통 자재 잔여 수량 내에서만 대체 추천',{base:60,alt:20,split:mix,shared:70},10,[60,20,80],r=>{assert.equal(r.suggest.altQty,10);assert.equal(r.suggest.stillShort,10);});
+test('공통 자재 잔여 0은 대체 추천 불가',{base:60,alt:20,split:mix,shared:60},0,[60,20,80],r=>assert.equal(r.suggest,null));
+test('공통 자재 1장 부족은 목표 1개만 차감',{base:60,alt:20,split:mix,shared:79},19,[60,20,80],r=>assert.equal(r.suggest.altQty,19));
+test('혼합 부족분에 포함된 공통 자재 중복 차감 방지',{base:60,alt:15,split:mix,shared:76},15,[60,20,80]);
 console.log({ok,bad});
