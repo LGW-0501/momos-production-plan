@@ -48,7 +48,7 @@ function fixture(){
     mesEditOrder:async a=>{writes.push(['edit',a.patch.qty_plan]);return {ok:true};},
     ordAddRows:()=>[],planAlloc:{},orderChannelReview:()=>new Map(),planRows:()=>[{p,ea:c.amount()}],
     allocate:rows=>{for(const r of rows){r.alloc={};r.unalloc=r.ea;}},planBatches:noop,chQueue:()=>({q:[],def:'일반',buf:0}),splitByBatch:()=>[],planSplit:false,
-    matActive:m=>m.active!==false,isLabelMat:()=>false,unitOf:()=> '장',
+    mixOf:()=>null,matActive:m=>m.active!==false,isLabelMat:()=>false,unitOf:()=> '장',
     needOf:(prod,ea)=>[{b:{qty:1},M:{id:'b',stock:c.short?-1:100,name:'봉투'},need:ea}],
     shareBatches:()=>'',labelNeed:()=>({bundles:1}),labelPick:()=>'',serialOfBatches:()=>({short:'S'}),labelOf:()=>null,
     $:()=>null,ensureLabels:()=>[],ordsOf:()=>[],costcoCarry:()=>[],isFullPack:()=>true,PACK_FULL:'F',PACK_LABEL:'L',

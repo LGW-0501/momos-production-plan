@@ -15632,7 +15632,13 @@ function matNeedRows(rows, check=[]){
   const by = {};
   rows.forEach(r=>{
     if (!(r.ea>0)) return;
-    const lines = needOf(r.p, r.ea);
+    const lines = needOf(r.p, r.ea), mix = mixOf(r.p);
+    if (mix) {
+      const excess = r.ea-Number(mix.baseQty)-Number(mix.altQty);
+      if (excess>0) check.push(r.p.name+" · 분할 수량 초과 "+fmt(excess)+"개 · 대체 구성 확인");
+      if (r.ea>mix.baseQty && !bomOf(r.p.id,mix.altSet).length) check.push(r.p.name+" · 대체 BOM 없음");
+      if (mix.baseQty>0 && !bomOf(r.p.id,setOfProd(r.p)).length) check.push(r.p.name+" · 선택 BOM 없음");
+    }
     if (!lines.length) check.push(r.p.name+" · BOM 없음");
     lines.forEach(x=>{
       const why = matPlanIssue(x);
@@ -19383,8 +19389,9 @@ function clearAlt(pid){
 function needOf(p, ea){
   const mix = mixOf(p);
   if (!mix) return bomNeed(p, ea, setOfProd(p));
-  const a = bomNeed(p, Math.min(ea, mix.baseQty), setOfProd(p));
-  const b = bomNeed(p, Math.max(0, ea - mix.baseQty), mix.altSet);
+  const altEA = Math.max(0,ea-mix.baseQty);
+  const a = mix.baseQty>0 ? bomNeed(p, Math.min(ea, mix.baseQty), setOfProd(p)) : [];
+  const b = altEA>0 ? bomNeed(p, altEA, mix.altSet) : [];
   const out = [];
   [...a, ...b].forEach(x=>{
     const same = out.find(y=>y.M && x.M && y.M.id===x.M.id);
@@ -21340,7 +21347,18 @@ function finDay(d){
   d = d || tallyDay(); const ts = talliesOf(d), snap = finSnap(d);
   // 합계가 같아도 품목, 제조일, 채널, 예약 또는 취소에 따라 가용량이 바뀐다.
   const start = today(), ids = new Set(ts.map(t=>t.product_id));
-  const sig = JSON.stringify([d, start, YARD_OK, shelfLife(), finCfg(), swState(), beanCfg().ch_order,
+  // 작업일보다 먼저 출고장에 옮긴 제품은 해당 날짜의 기생산으로 이미 차감한다.
+  // 같은 지시의 LOT를 공용 재고로 다시 쓰지 않는다. 별도 채널과 이후 날짜의 선생산도 보호한다.
+  const prepared = new Map();
+  for (const o of DB.orders) {
+    if (o.id && o.work_date >= d && o.status==="출고완료" && Number(o.qty_done)>0 && planMadeValid(o))
+      prepared.set(o.id,o.product_id);
+  }
+  const earlyLots = new Set();
+  if (prepared.size) for (const l of YARD_LOTS) {
+    if (l.id && l.order_id && l.src==="ship" && prepared.get(l.order_id)===l.product_id) earlyLots.add(l.id);
+  }
+  const sig = JSON.stringify([d, start, YARD_OK, shelfLife(), finCfg(), swState(), beanCfg().ch_order, [...earlyLots],
     ts.map(t=>[t.product_id, t.qty, tallyChOf(t)]),
     DB.products.filter(p=>ids.has(p.id)).map(p=>[p.id,p.channel,p.name,p.code,p.spec_g,p.off,p.grind]),
     snap ? [snap.at,snap.on,snap.lots,snap.res] : [
@@ -21354,7 +21372,7 @@ function finDay(d){
   if (FIN_MEMO.sig === sig) return FIN_MEMO.v;
   const live = snap ? null : finLotsLive(d), ord = finOrder(), rank = c => { const i = ord.indexOf(chBucket(c)); return i < 0 ? 9 : i; }, items = {};
   tallyProds(d).forEach(p=>{ const T0 = tallyByCh(p.id, d), T = {}; Object.keys(T0).forEach(c=>{ if (!swChOff(c) && T0[c] > 0) T[c] = T0[c]; });
-    const free0 = isCostcoProd(p), src = (snap ? (snap.lots || {})[p.id] : live[p.id]) || [], res = snap ? Number((snap.res || {})[p.id]) || 0 : finReservedLive(p.id, d);
+    const free0 = isCostcoProd(p), src = ((snap ? (snap.lots || {})[p.id] : live[p.id]) || []).filter(l=>!earlyLots.has(l.id)), res = snap ? Number((snap.res || {})[p.id]) || 0 : finReservedLive(p.id, d);
     let r = res; const lots = src.map(l=>{ const left = Number(l.left) || 0, dl = l.mfg ? yardLeftOf(l.mfg, d) : null, o = { id:l.id, mfg:l.mfg, in:l.in, left, res:0, free:left, dl, uses:[], why:"" };
       if (!free0 && !l.mfg) { o.why = "제조일자 미입력"; o.free = 0; return o; } if (!free0 && dl < 0) { o.why = "상미기한 초과"; o.free = 0; return o; }
       const k = Math.min(o.free, r); o.res = k; o.free -= k; r -= k; return o; });
@@ -21364,7 +21382,7 @@ function finDay(d){
       lots.forEach(l=>{ if (need <= 0 || l.free <= 0) return; if (!free0 && l.dl < min) { l.low = l.low || []; if (!l.low.includes(c)) l.low.push(c); return; } const k = Math.min(l.free, need); l.free -= k; need -= k; x.use += k; l.uses.push({ ch:c, qty:k }); });
       x.short = need; use += x.use; });
     items[p.id] = { p, tally:Object.values(T).reduce((a, b)=>a + b, 0), use, byCh, lots, res, stock:lots.reduce((t, l)=>t + l.left, 0) }; });
-  const v = { d, snap, items, ok:!!snap || YARD_OK === true }; FIN_MEMO = { sig, v }; return v;
+  const v = { d, snap, items, earlyLots, ok:!!snap || YARD_OK === true }; FIN_MEMO = { sig, v }; return v;
 }
 /* 켜져 있을 때 계획에서 빼는 수량 — 품목 전체 · 채널별 */
 const finUse = (pid, d) => { if (!finOn()) return 0; try { const x = finDay(d).items[pid]; return x ? x.use : 0; } catch(e){ errQuiet(e); return 0; } };
@@ -22270,6 +22288,26 @@ const AP = (() => {
     Object.values(pool).forEach(a => a.sort((x, y) => String(x.useUntil || "9").localeCompare(String(y.useUntil || "9")) || String(x.mfg).localeCompare(String(y.mfg)))); return pool; }
 
   /* v3 · AP2-02 — 오늘 실행 가능성: 원두 · 부자재가 모자라면 그 부족을 「목표(새로 만드는 몫)」 에 먼저 물린다 (주문이 목표보다 먼저) → 줄별 부족 EA */
+  // 당일 대체 수량은 채널별로 복제하지 않는다. 다음 가동일은 선택 세트만 쓴다.
+  function materialParts(I,Dd){
+    const parts=[], mixed=new Map();
+    for (const x of Dd.lines) {
+      const mix = Dd.d===I.dT && I.planMix?.[x.pid];
+      if (!mix) { parts.push({x,bs:I.bom.filter(b=>b.product_id===x.pid)}); continue; }
+      if (!mixed.has(x.pid)) mixed.set(x.pid,[]);
+      mixed.get(x.pid).push(x);
+    }
+    for (const [pid,lines] of mixed) {
+      const x=lines.find(l=>l.newTgt>0)||lines[0], mix=I.planMix[pid];
+      const total=lines.reduce((q,l)=>q+l.pack,0), base=Math.min(total,Math.max(0,Number(mix.baseQty)||0));
+      const alt=Math.min(total-base,Math.max(0,Number(mix.altQty)||0));
+      const add=(pack,bs)=>{ if (pack>0) parts.push({x:{...x,pack},bs}); };
+      add(base,I.bom.filter(b=>b.product_id===pid));
+      add(alt,I.allBom.filter(b=>b.product_id===pid && (b.set_name||"기본")===mix.altSet));
+      add(total-base-alt,[]); // 적용 수량 초과분은 추가 구성 확인 전까지 이월 불가
+    }
+    return parts;
+  }
   function todayShortEA(I, C, Dd, W){
     const out = {}, why = {}, addW = (k, t) => { (why[k] = why[k] || []).push(t); };
     const dT = Dd.d, cut = hm(C.cutoff), byBean = {}, supply = new Map();
@@ -22296,17 +22334,21 @@ const AP = (() => {
     // 부자재
     const M = {}; (I.materials || []).forEach(m => { M[m.id] = { ...m, left: Math.max(0, Number(m.stock) || 0) }; });
     // v4 — BOM 이 없거나 BOM 의 부자재가 기준에 없으면 오늘 만들 수 있는지 확인할 수 없음 → 새로 만드는 목표는 이월로 세지 않음
-    Dd.lines.forEach(x => { const bs = (I.bom || []).filter(b => b.product_id === x.pid), tg = Math.min(x.newTgt || 0, x.pack); if (!tg) return;
-      if (!bs.length) { out[x.key] = Math.max(out[x.key] || 0, tg); addW(x.key, "BOM 없음 — 부자재 확인 불가 · 이월 안 셈"); }
-      else if (bs.some(b => !(Number(b.qty)>0) || !Number.isFinite(Number(b.qty)))) { out[x.key] = Math.max(out[x.key] || 0, tg); addW(x.key, "BOM 소요량 확인 전 이월 제외"); }
-      else if (bs.some(b => !M[b.material_id])) { out[x.key] = Math.max(out[x.key] || 0, tg); addW(x.key, "BOM 의 부자재가 기준에 없음 — 확인 불가 · 이월 안 셈"); } });
-    const use = {}; Dd.lines.forEach(x => (I.bom || []).filter(b => b.product_id === x.pid).forEach(b => { const m = M[b.material_id]; if (!m) return; (use[m.id] = use[m.id] || []).push({ x, b, bad: !!(b.unit && m.unit && b.unit !== m.unit) }); }));
+    const parts=materialParts(I,Dd), cuts=new Map();
+    parts.forEach(({x,bs}) => { const tg = Math.min(x.newTgt || 0, x.pack); if (!tg) return;
+      if (!bs.length) { cuts.set(x,tg); addW(x.key, "BOM 없음 — 부자재 확인 불가 · 이월 안 셈"); }
+      else if (bs.some(b => !(Number(b.qty)>0) || !Number.isFinite(Number(b.qty)))) { cuts.set(x,tg); addW(x.key, "BOM 소요량 확인 전 이월 제외"); }
+      else if (bs.some(b => !M[b.material_id])) { cuts.set(x,tg); addW(x.key, "BOM 의 부자재가 기준에 없음 — 확인 불가 · 이월 안 셈"); } });
+    const use = {}; parts.forEach(({x,bs}) => bs.forEach(b => { const m = M[b.material_id]; if (!m) return; (use[m.id] = use[m.id] || []).push({ x, b, bad: !!(b.unit && m.unit && b.unit !== m.unit) }); }));
     Object.keys(use).forEach(id => { const m = M[id], U = use[id];
-      U.filter(u => u.bad).forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack); if (tg) { out[u.x.key] = Math.max(out[u.x.key] || 0, tg); addW(u.x.key, `${m.name} 단위 오류 — 확인 전 목표 ${tg}개 이월 안 셈`); } });
+      U.filter(u => u.bad).forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack); if (tg) { cuts.set(u.x,tg); addW(u.x.key, `${m.name} 단위 오류 — 확인 전 목표 ${tg}개 이월 안 셈`); } });
       const ok = U.filter(u => !u.bad && Number(u.b.qty)>0 && Number.isFinite(Number(u.b.qty))), need = ok.reduce((t, u) => t + u.x.pack * (Number(u.b.qty) || 0), 0), short = Math.max(0, need - m.left); if (short <= 0.0005) return;
       const tq = ok.reduce((t, u) => t + Math.min(u.x.newTgt || 0, u.x.pack) * (Number(u.b.qty) || 0), 0);
       ok.forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack), q = Number(u.b.qty) || 0; if (!tg || !q) return; const ea = Math.min(tg, Math.ceil((tq > short ? short * (tg * q) / tq : tg * q) / q - 1e-9));
-        if (ea > 0) { out[u.x.key] = Math.max(out[u.x.key] || 0, ea); addW(u.x.key, `${m.name} 오늘 ${r3(short)} 부족 → 목표 ${ea}개 못 만듦`); } }); });
+        if (ea > 0) { cuts.set(u.x, Math.max(cuts.get(u.x)||0,ea)); addW(u.x.key, `${m.name} 오늘 ${r3(short)} 부족 → 목표 ${ea}개 못 만듦`); } }); });
+    const byKey = new Map();
+    for (const [x,n] of cuts) byKey.set(x.key, (byKey.get(x.key)||0)+n);
+    for (const [key,n] of byKey) out[key]=Math.max(out[key]||0,n);
     // 완제품 제조일은 원두 로스팅일이다. 당일 주문부터 배정하고,
     // 다음 가동일의 출고 기준에 맞는 배치에서 실제로 만들 수 있는 여유분만 이월한다.
     const fresh = new Map();
@@ -22379,7 +22421,7 @@ const AP = (() => {
   /* ── 부자재 ── BOM × 포장 수량 · 오늘 먼저 · 음수 재고 · 단위 오류는 계산하지 않고 알림 */
   function mats(I, days, W){
     const M = {}; (I.materials || []).forEach(m => { M[m.id] = { ...m, left: Number(m.stock) || 0, neg: (Number(m.stock) || 0) < 0 }; if (M[m.id].neg) M[m.id].left = 0; });
-    const out = {}, noBom = {}, noMat = {}; days.forEach((Dd, i) => Dd.lines.forEach(x => { const bs = (I.bom || []).filter(b => b.product_id === x.pid);
+    const out = {}, noBom = {}, noMat = {}; days.forEach((Dd, i) => materialParts(I,Dd).forEach(({x,bs}) => {
       if (x.pack > 0 && !bs.length) noBom[x.pid] = (x.p || {}).name || x.pid;
       bs.forEach(b => { const m = M[b.material_id]; if (!m) { noMat[b.material_id] = 1; return; }
       const o = out[m.id] = out[m.id] || { id: m.id, name: m.name, unit: m.unit, need: [0, 0], short: [0, 0], neg: m.neg, unitErr: false };
@@ -22599,7 +22641,9 @@ const AP = (() => {
   /* 진입점 — 같은 입력이면 같은 결과 */
   function plan(I, edits){
     // 사용 중지·재고 미확인 자재는 오늘 이월, 부족량, 선행 준비 모두 기준 미확인으로 처리한다.
-    I = { ...I, materials:(I.materials||[]).filter(m=>m.active!==false && String(m.stock??"").trim() && Number.isFinite(Number(m.stock))) };
+    const allBom=I.bom||[];
+    I = { ...I, allBom, bom:allBom.filter(b=>(b.set_name||"기본")===(I.planSet?.[b.product_id]||"기본")),
+      materials:(I.materials||[]).filter(m=>m.active!==false && String(m.stock??"").trim() && Number.isFinite(Number(m.stock))) };
     edits = edits || {}; const C = cfgOf(I), W = [], dT = I.dT, dN = I.dN || nextWork(I, dT), dN2 = nextWork(I, dN), H = history(I, C);
     const pool = finPoolOf(I, W, dT), days = []; let carry = null, MR0 = null;
     [[dT, dN], [dN, dN2]].forEach(([D, after], di) => {
@@ -22740,11 +22784,12 @@ function apInputFromAppInner(dT, dN){
   const noStock=!(YARD_OK===true||finSnap(dT));
   // finDay는 주문이 있는 품목만 포함한다. 미집계 안전재고의 완제품도 한 번만 확인한다.
   if(!noStock){
-    const snapshot=finSnap(dT),live=snapshot?snapshot.lots||{}:finLotsLive(dT),items=finDay(dT).items;
+    const snapshot=finSnap(dT),live=snapshot?snapshot.lots||{}:finLotsLive(dT),{items,earlyLots}=finDay(dT);
     for(const p of products){
       if(items[p.id])continue;
       let reserved=snapshot?Number(snapshot.res?.[p.id])||0:finReservedLive(p.id,dT);
       for(const l of live[p.id]||[]){
+        if(earlyLots?.has(l.id))continue;
         const qty=Math.max(0,Number(l.left)||0),dl=l.mfg?yardLeftOf(l.mfg,dT):null;
         if(!(qty>0)||dl==null||!Number.isFinite(dl)||dl<0)continue;
         const held=Math.min(qty,reserved);reserved-=held;
@@ -22832,7 +22877,9 @@ function apInputFromAppInner(dT, dN){
     yardCarry[id] = { eligible, sent:total(sent) };
     shipped.push({date:dT, product_id:id, channel:"일반", qty:total(sent)});
   }
-  const bom = (DB.bom || []).map(b=>({ product_id:b.product_id, material_id:b.material_id, qty:Number(b.qty) || 0, unit:b.unit || null }));
+  const bom = (DB.bom || []).map(b=>({ product_id:b.product_id, set_name:b.set_name || "기본", material_id:b.material_id, qty:Number(b.qty) || 0, unit:b.unit || null }));
+  const bomChoice = {planSet:typeof planSet==="object"?{...planSet}:{},planMix:typeof planMix==="object"?{...planMix}:{}};
+  if (Object.keys(bomChoice.planMix).length) note.push("대체 BOM 분할은 오늘 지정한 수량에만 반영됩니다. 다음 가동일은 선택 세트 기준으로 계산하므로 분할 필요 여부를 확인하세요.");
   const materials = (DB.materials || []).map(m=>({ id:m.id, name:m.name, stock:m.stock, active:m.active, unit:m.unit || null }));
   const kindOfName = n => { const k = machKind(n); return /로터리|rotary/i.test(String(n || "")) ? "로터리" : ["이카","리팩","수동"].includes(k) ? k : null; };
   const machines = (DB.machines || []).filter(m=>m.active !== false).map(m=>{ const sp = {}; [100, 200, 250, 500, 1000].forEach(g=>{ const v = effSpeed(m, { spec_g:g }); if (v > 0) sp[g] = Math.round(v / 60 * 1000) / 1000; });
@@ -22851,7 +22898,7 @@ function apInputFromAppInner(dT, dN){
     (DB.orders || []).filter(o=>o.work_date === dT && ["대기","생산중"].includes(o.status) && !o.log_id && !tp.has(o.product_id)).forEach(o=>{ const p = prodById(o.product_id); if (!p || !p.bean) return;
       const left = Math.max(0, Math.round(ordPlan(o) - Number(o.qty_done||0))); if (!left) return; const kg = teamPlanNeedKg(p, left); const e = by[p.bean] = by[p.bean] || { bean:p.bean, kg:0, n:0 }; e.kg += kg; e.n++; });
     Object.values(by).forEach(x=>otherUse.push({ ...x, kg:Math.round(x.kg * 1000) / 1000 })); } catch(e){ errQuiet(e); }
-  return { dT, dN, products, tallies, closed, offDays, workDays, fin, finMin, made, shipped, yardCarry, buffers, lots, roastReq, overrides,noStock,receiptIssues:receipts.warnings, bom, materials, machines, orders, existing, safetyAuto:sAuto, grind, otherUse, note };
+  return { dT, dN, products, tallies, closed, offDays, workDays, fin, finMin, made, shipped, yardCarry, buffers, lots, roastReq, overrides,noStock,receiptIssues:receipts.warnings, ...bomChoice, bom, materials, machines, orders, existing, safetyAuto:sAuto, grind, otherUse, note };
 }
 function apCalc(){ const dT = tallyDay(); let dN = null; try { dN = ND_DATE && ND_DATE>dT ? ND_DATE : ndNextDay(dT); } catch(e){ errQuiet(e); }
   const I = apInputFromApp(dT, dN), R = AP.plan(I, AP_EDIT); R.note = I.note; AP_LAST = R; return R; }
@@ -33375,38 +33422,75 @@ const shipByQc = ch => SHIP_QC_CH.includes(chBucket(ch)) || SHIP_QC_CH.includes(
 const shipStation = ch => shipByQc(ch) ? "qc" : "ship";
 const shipBlocked = ch => shipByQc(ch) && ROLE === "ship";
 const shipBlockMsg = ch => `${chName(ch)} 출고분은 검수에서 확인합니다 — 출고팀 계정으로는 확인 완료할 수 없습니다`;
-async function shipDone(id){
-  const o = ordById(id); if(!o) return;
-  if (shipBlocked(ordShipCh(o))) return toast(shipBlockMsg(ordShipCh(o)));
-  if (!(await requireUser({ ask:"확인 완료", station:shipStation(ordShipCh(o)) }))) return;
-  const p = prodById(o.product_id); if(!p) return;
-  if (!(await ask(`${chName(ordShipCh(o))} · ${p.name} ${fmt(o.qty_done)}EA 를 확인 완료 처리합니다.\n출고장 재고(CFE)에 반영됩니다 — 제조일자 ${mfgDateOf(o)||"—"}.`,
-    {title:"확인 완료", yes:"확인 완료"}))) return;
-  const r = await mesShipOrder({ order_id:id, idem:`ship-${id}-${uid()}` });
-  if (r && r.ok) { yardLocalIn(o); await loadYard(); await yardAutoBuf(o); await loadYard(); }
-  await mesTell(r, `${chName(ordShipCh(o))} 확인 완료 — 출고장 재고로`);
-}
-/* 나눈 출고의 한 부분 — 표시만 해 두고, 마지막 부분이 나갈 때 지시 전체를 출고(재고 차감)한다 */
-async function shipPart(id, ch, quiet){
-  if (shipBlocked(ch)) { if (!quiet) toast(shipBlockMsg(ch)); return { ok:false, message:"검수에서 확인하는 출고처" }; }
-  const o = ordById(id); if (!o) return { ok:false };
+// 선택한 출고처와 확인한 지시가 일치하는 동안에만 저장한다. 한 화면에서 같은 지시를 동시에 처리하지 않는다.
+const shipConfirmBusy = new Set();
+function shipReview(o){
+  if (!o || o.status !== "검수완료" || !prodById(o.product_id) || qcHoldQty(o)>0 ||
+      !Number.isSafeInteger(Number(o.qty_done)) || !(Number(o.qty_done)>0)) return null;
+  const raw = o.ship_split || [];
+  if (!Array.isArray(raw) || raw.some(x=>!x?.ch || !Number.isSafeInteger(Number(x.qty)) || Number(x.qty)<0) ||
+      new Set(raw.map(x=>x.ch)).size !== raw.length) return null;
   const ps = shipParts(o);
-  if (ps.length > 1 && !quiet && !(await requireUser({ ask:"확인 완료", station:shipStation(ch) }))) return { ok:false };      // 한 곳으로만 나가는 지시는 shipDone 이 묻는다
-  if (ps.length <= 1) { if (quiet) { const r0 = await mesShipOrder({ order_id:id, idem:`ship-${id}-${uid()}` }); if (r0 && r0.ok) { yardLocalIn(o); await loadYard(); await yardAutoBuf(o); } return r0; } return shipDone(id); }
-  const pt = ps.find(x=>x.ch===ch); if (!pt) return { ok:false };
-  const left = ps.filter(x=>!x.shipped_at && x !== pt);
-  if (!quiet && !(await ask(`${chName(ch)} · ${o.product_name||prodById(o.product_id)?.name||""} ${fmt(pt.qty)}개 확인 완료로 처리합니다.` +
-      (left.length ? `\n\n잔여 출고: ${left.map(x=>`${chName(x.ch)} ${fmt(x.qty)}개`).join(" · ")}\n(출고장 재고에는 잔여 출고까지 완료되면 ${fmt(shipQtyOf(o))}개가 일괄 반영됩니다)` : `\n\n마지막 출고처 — 출고장 재고로 ${fmt(shipQtyOf(o))}개가 반영됩니다.`),
-      { title:"확인 완료", yes:"확인 완료" }))) return { ok:false };
+  if (ps.reduce((sum,x)=>sum+x.qty,0) !== Number(o.qty_done)) return null;
+  const stamp = JSON.stringify([o.id,o.product_id,o.work_date,o.log_id,o.serial,o.serial_full,o.batch_plan,o.qc_at,
+    o.channel,o.ship_note,o.qty_done,ps.map(x=>[x.ch,x.qty,x.note,x.shipped_at,x.shipped_by])]);
+  return {o,ps,stamp};
+}
+function shipStop(quiet,message="검수 상태, 수량 또는 출고처가 변경됐습니다. 새로고침 후 다시 확인하세요."){
+  if (!quiet) toast(message);
+  return {ok:false,message};
+}
+async function shipDone(id){
+  const view=shipReview(ordById(id));
+  if (!view || view.ps.length!==1) return shipStop(false);
+  return shipPart(id,view.ps[0].ch,false);
+}
+async function shipPart(id,ch,quiet){
+  if (shipConfirmBusy.has(id)) return shipStop(quiet,"이미 확인 중인 지시입니다.");
+  shipConfirmBusy.add(id);
+  try { return await confirmShipSelection(id,[ch],shipReview(ordById(id))?.stamp,quiet); }
+  finally { shipConfirmBusy.delete(id); }
+}
+// 같은 지시의 여러 출고처를 일괄 선택해도 한 번만 저장한다. 일부만 선택했다면 확인 표시만 남긴다.
+async function confirmShipSelection(id,channels,stamp,quiet){
+  const view=shipReview(ordById(id));
+  if (!view || view.stamp!==stamp || !channels.length || !can("ship")) return shipStop(quiet);
+  const {o,ps}=view, selected=ps.filter(x=>channels.includes(x.ch) && !x.shipped_at);
+  const blocked=channels.find(shipBlocked);
+  if (blocked) return shipStop(quiet,shipBlockMsg(blocked));
+  if (selected.length!==channels.length) return shipStop(quiet);
+  const ch=channels[0], left=ps.filter(x=>!x.shipped_at && !channels.includes(x.ch));
+  const unchanged=()=>can("ship") && !channels.some(shipBlocked) && shipReview(ordById(id))?.stamp===stamp;
+  if (!quiet) {
+    if (!(await requireUser({ask:"확인 완료",station:shipStation(ch)}))) return {ok:false};
+    if (!unchanged()) return shipStop(false);
+    const msg=chName(ch)+" · "+(o.product_name||prodById(o.product_id).name)+" "+fmt(selected[0].qty)+"개 확인 완료로 처리합니다."+
+      (left.length ? "\n잔여 출고처 "+left.map(x=>chName(x.ch)+" "+fmt(x.qty)+"개").join(" · ")+" 확인 후 출고장에 일괄 반영됩니다."
+        : "\n출고장 재고(CFE)에 "+fmt(shipQtyOf(o))+"개가 반영됩니다 — 제조일자 "+(mfgDateOf(o)||"—")+".");
+    if (!(await ask(msg,{title:"확인 완료",yes:"확인 완료"}))) return {ok:false};
+  }
+  if (!unchanged()) return shipStop(quiet);
+  if (sb) {
+    try {
+      const {data,error}=await sb.from(tb("orders")).select("*").eq("id",id);
+      if (error || data?.length!==1 || shipReview(data[0])?.stamp!==stamp) return shipStop(quiet);
+    } catch(e){ return shipStop(quiet,"지시를 다시 조회하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요."); }
+  }
+  if (!unchanged()) return shipStop(quiet);
+  const current=ordById(id);
   if (!left.length) {
-    const r = await mesShipOrder({ order_id:id, idem:`ship-${id}-${uid()}` });
-    if (r && r.ok) { yardLocalIn(o); await loadYard(); await yardAutoBuf(o); }
-    if (!quiet) await mesTell(r, `${chName(ch)} 확인 완료 — 전량`);
+    const r=await mesShipOrder({order_id:id,idem:`ship-${id}-${uid()}`});
+    if (r?.ok && !r.replayed) { yardLocalIn(current); await loadYard(); await yardAutoBuf(current); if (!quiet) await loadYard(); }
+    if (!quiet) await mesTell(r,chName(ch)+" 확인 완료 — 출고장 재고로");
     return r;
   }
-  const list = ps.map(x=>x === pt ? { ...x, shipped_at:nowISO(), shipped_by:CURRENT_USER||"" } : x);
-  const r = await saveShipSplit(o, list);
-  if (r && r.ok) { logAudit("부분 출고", o.serial||o.order_no||"", `${o.product_name||""} ${chName(ch)} ${fmt(pt.qty)}개`); if (!quiet) toast(`${chName(ch)} ${fmt(pt.qty)}개 확인 완료 — 잔여 ${left.map(x=>`${chName(x.ch)} ${fmt(x.qty)}`).join(" · ")}`); }
+  const list=ps.map(x=>selected.includes(x) ? {...x,shipped_at:nowISO(),shipped_by:CURRENT_USER||""} : x);
+  const r=await saveShipSplit(current,list);
+  if (r?.ok) {
+    const detail=selected.map(x=>chName(x.ch)+" "+fmt(x.qty)+"개").join(" · ");
+    logAudit("부분 출고",current.serial||current.order_no||"",detail);
+    if (!quiet) toast(detail+" 확인 완료 — 잔여 "+left.map(x=>chName(x.ch)+" "+fmt(x.qty)+"개").join(" · "));
+  }
   return r;
 }
 /* ★ 2026-12-09 「완제품이 부족합니다」 — 어떻게 부족한지 (Lee "어떻게 부족한건지 알고 싶어")
@@ -33422,14 +33506,35 @@ async function shipRun(items, title){
   { const n0 = items.length; items = items.filter(x=>!shipBlocked(x.ch)); if (n0 && !items.length) return toast("컬리 · 코스트코 출고분은 검수에서 확인합니다");
     if (items.length < n0) title += `\n(컬리 · 코스트코 ${n0 - items.length}건은 검수에서 확인하므로 빼고 진행합니다)`; }
   if (!items.length) return toast("확인할 대상이 없습니다");
-  if (!(await requireUser({ ask:"확인 완료", station: items.some(x=>shipByQc(x.ch)) ? "qc" : "ship" }))) return;
-  const q = items.reduce((t,x)=>t+x.qty,0);
-  if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 출고장 재고(CFE)에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
-  const busy = setBusy(`확인 완료 처리 중… (${items.length}건)`); const fail = [];
-  for (const x of items) { const r = await shipPart(x.id, x.ch, true); if (!r || !r.ok) fail.push(`${x.name} ${x.serial||""} — ${r?.message||"실패"}` + (r && r.code === "stock_short" ? fgShortWhy((ordById(x.id) || {}).product_id, r.need != null ? r.need : (r.details || {}).need, r.have != null ? r.have : (r.details || {}).have) : "")); }
-  busy(); await loadYard(); quickRender(); try { renderShip(); } catch(_){ errQuiet(_); }
-  if (fail.length) return ask(`${items.length - fail.length}건 확인 완료 · ${fail.length}건 실패\n\n${fail.join("\n")}`, { title:"전량 확인 완료", yes:"확인", only:true });
-  toast(`전량 확인 완료 — ${items.length}건 · ${fmt(q)}개`);
+  const groups=new Map();
+  for (const x of items) {
+    const view=shipReview(ordById(x.id));
+    const group=groups.get(x.id)||{stamp:view?.stamp,channels:[],items:[]};
+    if (shipConfirmBusy.has(x.id)) return shipStop(false,"이미 확인 중인 지시가 있습니다.");
+    if (!view || group.channels.includes(x.ch) || view.o.serial!==x.serial ||
+        !view.ps.some(pt=>pt.ch===x.ch && !pt.shipped_at && pt.qty===x.qty)) return shipStop(false);
+    group.channels.push(x.ch); group.items.push(x); groups.set(x.id,group);
+  }
+  for (const id of groups.keys()) shipConfirmBusy.add(id);
+  let busy;
+  try {
+    if (!(await requireUser({ ask:"확인 완료", station: items.some(x=>shipByQc(x.ch)) ? "qc" : "ship" }))) return;
+    const q=items.reduce((t,x)=>t+x.qty,0);
+    if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 지시별 마지막 출고처 확인 시 출고장 재고에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
+    busy=setBusy(`확인 완료 처리 중… (${items.length}건)`);
+    const fail=[];
+    for (const [id,g] of groups) {
+      const r=await confirmShipSelection(id,g.channels,g.stamp,true);
+      if (!r?.ok) for (const x of g.items) fail.push(`${x.name} ${x.serial||""} — ${r?.message||"실패"}` + (r?.code==="stock_short" ? fgShortWhy(ordById(id)?.product_id,r.need??r.details?.need,r.have??r.details?.have) : ""));
+    }
+    busy(); busy=null;
+    await loadYard(); quickRender(); try { renderShip(); } catch(_){ errQuiet(_); }
+    if (fail.length) return ask(`${items.length-fail.length}건 확인 완료 · ${fail.length}건 실패\n\n${fail.join("\n")}`,{title:"전량 확인 완료",yes:"확인",only:true});
+    toast(`전량 확인 완료 — ${items.length}건 · ${fmt(q)}개`);
+  } finally {
+    for (const id of groups.keys()) shipConfirmBusy.delete(id);
+    if (busy) busy();
+  }
 }
 function shipItems(filterCh){
   const out = [];
@@ -33711,6 +33816,7 @@ function ordReady(o){
     else if (!R.bagUntracked && R.bagStock < R.bagNeed) { R.bagShort = R.bagNeed - R.bagStock; R.msgs.push(`봉투 부족 ${fmt(R.bagShort)}장`); } }
   if (todo > 0) {
     const materials = needOf(p,todo), issues = materials.map(matPlanIssue).filter(Boolean);
+    if (mixOf(p)) issues.push("분할 생산 · 지시별 봉투와 라벨 확인");
     // ICA는 일반 봉투·라벨을 쓰지 않는다. 롤패키지와 밸브 등은 BOM을 기준으로 알림만 표시한다.
     if (ordIca(o)) {
       if (!materials.length) issues.push("ICA 자재 기준 없음");
