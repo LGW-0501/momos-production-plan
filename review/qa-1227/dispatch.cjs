@@ -56,5 +56,20 @@ for(const [label,change] of [
   ['이동 수량 불일치',c=>c.DB.shipments[0].qty=90],
   ['전일 재고 혼합',c=>c.finLotsLive=()=>({sku:[{id:'prev',left:2,mfg:dT}]})]
 ]) verify(label,{change},[null,60,0,12],true);
+function mixed(n,status='생산완료'){
+  return c=>{
+    c.DB.orders[0].qty_done-=n;
+    c.DB.orders.push({...c.DB.orders[0],id:'other-work',qty_done:n,status});
+    c.DB.shipments[0].qty-=n;
+    c.YARD_LOTS[0].qty-=n;
+    c.YARD_LOTS[0].left_qty-=n;
+  };
+}
+verify('이동 68, 검수대기 2, 실출고 60',{change:mixed(2)},[60,60,8,4]);
+verify('이동 68, 검수대기 2, 실출고 65',{sent:65,change:mixed(2)},[65,65,3,9]);
+verify('이동 60, 검수대기 10, 실출고 60',{change:mixed(10)},[60,60,0,12]);
+verify('이동 68, 생산중 2, 실출고 60',{change:mixed(2,'생산중')},[60,60,8,4]);
+verify('동일 작업지시 상태 중복은 자동 차감 보류',{change:c=>{mixed(2)(c);c.DB.orders[1].id='qa';}},[null,60,0,12],true);
+verify('검수 대기 작업지시가 섞여도 상미 종료 잔량은 제외',{change:c=>{mixed(2)(c);c.YARD_LOTS[0].mfg_date='2026-12-24';}},[60,60,0,12]);
 console.log('QA-1227-06',JSON.stringify({ok,bad}));
 if(bad)process.exitCode=1;

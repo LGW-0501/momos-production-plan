@@ -22548,7 +22548,9 @@ function apInputFromAppInner(dT, dN){
     const byOrder = new Map(work.filter(m=>m.qc === "shipped").map(m=>[m.order_id, m.qty]));
     const byLot = new Map(incoming.map(l=>[l.id,l]));
     const used = new Map();
-    let valid = incoming.length > 0 && incoming.length === byLot.size && work.every(m=>m.qc === "shipped");
+    // 별도 작업지시의 검수 대기·생산 중 수량은 주문 충당 상태에만 남긴다. 출고장에 들어온 지시만 LOT와 대조한다.
+    const pendingOnly = m => (m.qc === "pending" || m.qc === "inprog") && m.order_id && !byOrder.has(m.order_id);
+    let valid = incoming.length > 0 && incoming.length === byLot.size && work.every(m=>m.qc === "shipped" || pendingOnly(m));
     for (const h of sent) {
       if (!byLot.has(h.lot_id) || !ea(h.qty)) { valid = false; break; }
       used.set(h.lot_id,(used.get(h.lot_id)||0) + Number(h.qty));
