@@ -5800,7 +5800,7 @@ const shortage = p => Math.max(0, Number(p.safety||0) - Number(p.cfe||0));
      완제품 재고(CFE 현재고)는 생산 완료 때 올라가므로 아직 검수하지 않은 수량이 섞여 있다. 그 수량만 옆에 따로 적는다
      · 검수 대기 = 상태가 '생산완료'(검수 전)인 지시의 완료 수량 합 · 검수 끝난 재고 = 현재고 − 검수 대기 · 부족 계산 · 생산계획은 전과 같다 */
 function qcWaitMap(){ if (QCW.at && Date.now() - QCW.at < 1500 && QCW.n === DB.orders.length) return QCW.m;
-  const m = {}; DB.orders.forEach(o=>{ if (o.status === "생산완료" && o.product_id && Number(o.qty_done) > 0 && !/^\[반려 삭제/.test(String(o.note||""))) m[o.product_id] = (m[o.product_id]||0) + Number(o.qty_done); });
+  const m = {}; DB.orders.forEach(o=>{ if (o.status === "생산완료" && o.product_id && Number(o.qty_done) > 0 && planMadeValid(o)) m[o.product_id] = (m[o.product_id]||0) + Number(o.qty_done); });
   QCW = { at:Date.now(), n:DB.orders.length, m }; return m; }
 let QCW = { at:0, n:0, m:{} };
 const qcWaitQty = pid => qcWaitMap()[pid] || 0;
@@ -11968,7 +11968,17 @@ function chProdHTML(os){
       <div class="v"><b>${fmt(x.done)}</b><span>/ ${fmt(x.plan)} EA</span></div><div class="pb"><i style="width:${pct}%"></i></div></div>`; }).join("")}</div>`;
 }
 /* 그 날 이미 만든 수량 — 생산중이어도 찍어 넣은 수량은 센다 */
-const planMadeValid = o => o.status !== "폐기" && !/^\[반려 삭제/.test(String(o.note||""));
+const planMadeValid = o => {
+  if (o.status==="폐기") return false;
+  const note=String(o.note||"");
+  if (!note.startsWith("[반려 삭제")) return true;
+  // 반려 후 다시 생산해도 작업지시에는 예전 메모가 남는다. 새 실적이 연결된 완료분만 인정한다.
+  if (!note.startsWith("[반려 삭제 → 다시 생산]") || !o.log_id || !(Number(o.qty_done)>0) ||
+      !["생산완료","검수완료","출고완료"].includes(o.status)) return false;
+  const log = (DB.logs||[]).find(l=>l.id===o.log_id);
+  return !!log && !log.voided_at && logLive(log) && log.product_id===o.product_id &&
+    !!log.order_id && (log.order_id===o.id || log.order_id===o.split_from) && Number(log.qty_ea)>=Number(o.qty_done);
+};
 const madeQty = (pid, d) => DB.orders
   .filter(o=>o.work_date===(d||tallyDay()) && o.product_id===pid && planMadeValid(o))
   .reduce((s,o)=>s+Number(o.qty_done||0), 0);
@@ -30135,7 +30145,7 @@ async function splitAllOrders(){
 }
 /* ★ IN1 — 작업지시 생성 직전에 그날 집계 · 작업지시가 미리보기 때와 같은지 본다 (다른 기기 · 새 차수 · 지시 변경이 실시간으로 들어온 경우 보내지 않음) */
 function ordStaleFp(d){ const T = (DB.tallies || []).filter(t=>t.date === d).map(t=>[t.product_id, tallyChOf(t) || "", t.round || "", Number(t.qty) || 0]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  const O = (DB.orders || []).filter(o=>o.work_date === d && o.status !== "폐기" && !/^\[반려 삭제/.test(String(o.note||""))).map(o=>[o.id, o.product_id, o.channel || "", Number(o.qty_plan) || 0, o.status || ""]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  const O = (DB.orders || []).filter(o=>o.work_date === d && planMadeValid(o)).map(o=>[o.id, o.product_id, o.channel || "", Number(o.qty_plan) || 0, o.status || ""]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   const quantities = planRows().map(r=>[r.p.id,r.ea]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   return JSON.stringify([T, O, quantities]); }
 async function makeOrders(){

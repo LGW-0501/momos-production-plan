@@ -13,6 +13,7 @@ const code=new vm.Script([
   part('const SAFETY_AUTO_KEY =','/* 품목 하나의 계획'),
   part('async function syncOrdersToPlan(', 'async function planSyncAfterDelete('),
   ...(html.includes('function matPlanIssue(')?[part('function matPlanIssue(', 'function renderMatNeed(')]:[]),
+  part('const planMadeValid =', 'const tallyLeft ='),
   part('function ordStaleFp(', 'async function addOrder('),
   'Object.assign(globalThis,{SETTINGS,planSettingPending,loadSettings,applySetting,setBufToday,saveBufDraft,setSafetyAuto});'
 ].join('\n'));
