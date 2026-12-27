@@ -11902,7 +11902,7 @@ function renderAtoday(){
   /* ② 재고 · 로스팅 부족 */
   { const B = F ? F.B : null, C = F ? F.C : null;
     const face = !B ? na("계산하지 못함") : `<div class="atBig">${B.nextAdd == null ? "—" : f2(B.nextAdd)} <small>kg 원두 추가 필요 · 다음 가동일 ${md(B.nextDate)}</small></div>
-      <div class="atL">오늘 부족 <b>${B.todayAdd == null ? "계산 불가" : f2(B.todayAdd) + "kg"}</b> · 추정 불가 원두 <b>${(B.nextUnk || []).length}</b>종 · 부자재 부족 <b>${C ? (C.err ? "계산 불가" : C.shortN + "종") : "—"}</b>${B.expN ? ` · 상미 지난 배치 <b>${B.expN}</b>` : ""}</div>
+      <div class="atL">오늘 부족 <b>${B.todayAdd == null ? "계산 불가" : f2(B.todayAdd) + "kg"}</b> · 추정 불가 원두 <b>${(B.nextUnk || []).length}</b>종 · 부자재 부족 <b>${C ? (C.err ? "계산 불가" : C.shortN + "종" + (C.noBom?.length || C.noMat?.length || C.bomErr?.length ? " · 일부 확인 필요" : "")) : "—"}</b>${B.expN ? ` · 상미 지난 배치 <b>${B.expN}</b>` : ""}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap">${B.nextAdd > 0.005 || B.todayAdd > 0.005 ? `<span class="tag warn">로스팅 요청 검토</span>` : `<span class="tag ok">원두 추가 필요 없음</span>`}${(B.nextUnk || []).length ? `<span class="tag bad">${esc(B.nextUnk.slice(0, 2).join(" · "))} 검토 필요</span>` : ""}${C && C.shortN ? `<span class="tag warn">부자재 부족 ${C.shortN}종</span>` : ""}</div>`;
     const kindT = { confirmed:"확정 주문", partial:"집계 진행 중", none:"주문 없음 (완료 표시)", estimate:"예상", unknown:"추정 불가" };
     const det = `${M ? `<b>원두별</b> <span class="hint" style="padding:0">(다음 가동일 준비와 같은 값 · 요청 보내기는 그 화면에서만)</span><table><tr><th>원두</th><th>구분</th><th>오늘 추가 필요</th><th>다음 가동일 ${md(M.dN)} 추가 필요</th></tr>${M.rows.map(x=>`<tr><td>${esc(x.b)}</td><td>${x.kind === "unknown" ? na("추정 불가") : esc(kindT[x.kind] || x.kind)}</td><td>${f2(x.R.todayAdd)}kg</td><td>${x.R.nextAdd == null ? "—" : f2(x.R.nextAdd) + "kg"}</td></tr>`).join("")}</table>` : ""}
@@ -15609,12 +15609,24 @@ async function addRound(pid, mid){
    BOM 을 전개해서 봉투·라벨·박스까지 한 번에 본다. */
 let matNeedKind = "";                    // 구분 필터
 function setMatNeedKind(k){ matNeedKind = k; renderPlan(); }
-function matNeedRows(rows){
+function matPlanIssue(x){
+  if (!x.M) return "자재 미지정";
+  if (!matActive(x.M)) return "사용 중지 자재";
+  if (x.b && (!(Number(x.b.qty)>0) || !Number.isFinite(Number(x.b.qty)))) return "소요량 확인";
+  if (!String(x.M.stock ?? "").trim() || !Number.isFinite(Number(x.M.stock))) return "재고 미확인";
+  if (x.b?.unit && x.M.unit && x.b.unit!==x.M.unit) return "단위 불일치";
+  return "";
+}
+function matNeedRows(rows, check=[]){
   const by = {};
   rows.forEach(r=>{
     if (!(r.ea>0)) return;
-    needOf(r.p, r.ea).forEach(x=>{
-      if (!x.M) return;
+    const lines = needOf(r.p, r.ea);
+    if (!lines.length) check.push(r.p.name+" · BOM 없음");
+    lines.forEach(x=>{
+      const why = matPlanIssue(x);
+      if (why) { check.push(r.p.name+" · "+(x.name||"부자재")+" · "+why); return; }
+      if (!(x.need>0)) return;
       const k = x.M.id;
       by[k] = by[k] || { M:x.M, need:0, items:[] };
       by[k].need = Math.round((by[k].need + x.need)*100)/100;
@@ -15624,24 +15636,38 @@ function matNeedRows(rows){
   return Object.values(by).map(x=>{
     const pack = Math.max(1, Math.round(Number(x.M.pack_qty)||1));
     const stock = Number(x.M.stock||0);
-    const short = Math.max(0, Math.round((x.need - stock)*100)/100);
+    const short = Math.max(0, Math.round((x.need - Math.max(0,stock))*100)/100);
     return { ...x, pack, stock, short, unit:unitOf(x.M),
       bundles: Math.ceil(x.need/pack), open: Math.ceil(x.need/pack)*pack,
       left: Math.ceil(x.need/pack)*pack - x.need,
       after: Math.round((stock - x.need)*100)/100,
-      havePacks: Math.floor(stock/pack), shortPacks: Math.ceil(short/pack) };
+      havePacks: Math.floor(Math.max(0,stock)/pack), shortPacks: Math.ceil(short/pack) };
   }).sort((a,b)=> b.short - a.short || b.need - a.need);
+}
+function orderMaterialWarnings(draft){
+  const by = new Map(), check = [];
+  for (const {p,qty} of draft) {
+    if (!by.has(p.id)) by.set(p.id,{p,ea:0});
+    by.get(p.id).ea += Number(qty)||0;
+  }
+  for (const x of matNeedRows([...by.values()],check)) {
+    if (x.short>0 && !isLabelMat(x.M)) check.push(x.M.name+" · 장부 "+fmt(x.stock)+x.unit+" · 부족 "+fmt(x.short)+x.unit);
+  }
+  return check;
 }
 function renderMatNeed(rows){
   if (!$("matNeedTbl")) return;
-  let list = matNeedRows(rows);
+  const check = []; let list = matNeedRows(rows, check);
+  const counted = list.length, negative = list.filter(x=>x.stock<0).length;
   const shortN = list.filter(x=>x.short>0).length;
   const lowN   = list.filter(x=>x.short<=0 && x.after < Number(x.M.safety||0)).length;
   const kinds  = [...new Set(list.map(x=>x.M.kind))];
   if (matNeedKind) list = list.filter(x=>x.M.kind===matNeedKind);
 
   if ($("matNeedSum")) $("matNeedSum").innerHTML =
-    `<span class="tag ${shortN?"bad":"ok"}">${shortN?`부족 ${shortN}종`:"자재 충분"}</span>` +
+    (shortN ? `<span class="tag bad">부족 ${shortN}종</span>` : check.length ? "" : counted ? '<span class="tag ok">자재 충분</span>' : '<span class="tag">필요 자재 없음</span>') +
+    (check.length ? ` <span class="tag warn" title="${xh(check.join(" · "))}">부자재 확인 ${check.length}건 · ${xh(check[0])}</span>` : "") +
+    (negative ? ` <span class="tag bad">음수 재고 ${negative}종 · 가용 0 기준 · 장부 확인</span>` : "") +
     (lowN?` <span class="tag warn">생산 후 안전재고 미달 ${lowN}종</span>`:"");
   if ($("matNeedKind")) $("matNeedKind").innerHTML =
     [["","전체"],...kinds.map(k=>[k,k])].map(([v,t])=>
@@ -19286,8 +19312,8 @@ function bomMax(p, set){
   return Math.max(0, Math.floor(Math.min(...lines.map(b=>{
     const M = matById(b.material_id);
     const q = Number(b.qty||0);
-    if (!M || q<=0) return Infinity;              // 자재 미지정은 제한으로 안 본다
-    return Number(M.stock||0) / q;
+    if (matPlanIssue({M,b})) return 0;  // 자재나 소요량이 불확실하면 대체 생산 가능량을 보장할 수 없다
+    return Math.max(0,Number(M.stock)) / q;
   }))));
 }
 /* 나눠 만들기 — 기본으로 되는 데까지, 나머지는 대체로 */
@@ -21619,13 +21645,13 @@ function fsBuild(d, rows, pool){
   if (M && B.todayAdd != null && B.draftKg != null && Math.abs(B.todayAdd - B.draftKg) > 0.05) warn.push({ k:"roast", t:`오늘 부족이 두 계산에서 다릅니다 — 다음 가동일 준비 ${fmt(B.todayAdd)}kg(상미 · 입고일 반영) / 기존 요청 초안 ${fmt(B.draftKg)}kg. 요청 전에 근거를 확인하십시오` });
   /* ③ 부자재 */
   const live = rows.filter(r=>r.ea > 0); let ML = [], matErr = ""; try { ML = matNeedRows(rows); } catch(e){ errQuiet(e); matErr = String(e && e.message || e).slice(0, 80) || "오류"; }
-  const noBom = [], noMat = [], bomErr = []; live.forEach(r=>{ let n = null; try { n = needOf(r.p, r.ea); } catch(e){ errQuiet(e); bomErr.push(r.p.name); return; } if (!n.length) noBom.push(r.p.name); else if (n.some(x=>!x.M)) noMat.push(r.p.name); });
+  const noBom = [], noMat = [], bomErr = []; live.forEach(r=>{ let n = null; try { n = needOf(r.p, r.ea); } catch(e){ errQuiet(e); bomErr.push(r.p.name); return; } if (!n.length) noBom.push(r.p.name); else if (n.some(matPlanIssue)) noMat.push(r.p.name); });
   noBom.sort(); noMat.sort(); bomErr.sort();          // 품목 순서가 바뀌어도 같은 경고문 · 같은 지문
   if (matErr) warn.push({ k:"mat", t:`부자재 필요량을 계산하지 못했습니다 (${matErr}) — 필요 0 · 부족 0 이 아닙니다. 부자재 탭에서 직접 확인하십시오` });
   if (bomErr.length) warn.push({ k:"mat", t:`BOM 을 읽다가 오류가 난 품목 ${bomErr.length}개 (${bomErr.slice(0, 3).join(", ")}${bomErr.length > 3 ? " …" : ""}) — 이 품목의 부자재는 계산되지 않았습니다` });
   const C = { err:matErr, bomErr, n:ML.length, shortN:ML.filter(x=>x.short > 0).length, short:ML.filter(x=>x.short > 0).slice(0, 4).map(x=>`${x.M.name} ${fmt(x.short)}${x.unit || ""}`), negN:ML.filter(x=>x.stock < 0).length, lowN:ML.filter(x=>!(x.short > 0) && x.after < Number(x.M.safety || 0)).length, noBom, noMat, liveN:live.length };
   if (noBom.length) warn.push({ k:"mat", t:`BOM(부자재 기준)이 없는 품목 ${noBom.length}개 (${noBom.slice(0, 3).join(", ")}${noBom.length > 3 ? " …" : ""}) — 부자재 부족을 계산하지 못했습니다. 「부족 0」 이 아닙니다` });
-  if (noMat.length) warn.push({ k:"mat", t:`BOM 에 자재가 지정되지 않은 줄이 있는 품목 ${noMat.length}개 (${noMat.slice(0, 3).join(", ")}${noMat.length > 3 ? " …" : ""})` });
+  if (noMat.length) warn.push({ k:"mat", t:`자재 지정·소요량·재고·단위 확인이 필요한 품목 ${noMat.length}개 (${noMat.slice(0, 3).join(", ")}${noMat.length > 3 ? " …" : ""})` });
   if (C.negN) warn.push({ k:"mat", t:`재고가 음수인 부자재 ${C.negN}종 — 재고 기록부터 확인하십시오` });
   /* ④ 설비 · 작업지시 */
   const over = [], noSpeed = new Set(); let usedH = 0, capH = 0;
@@ -22261,11 +22287,12 @@ const AP = (() => {
     // v4 — BOM 이 없거나 BOM 의 부자재가 기준에 없으면 오늘 만들 수 있는지 확인할 수 없음 → 새로 만드는 목표는 이월로 세지 않음
     Dd.lines.forEach(x => { const bs = (I.bom || []).filter(b => b.product_id === x.pid), tg = Math.min(x.newTgt || 0, x.pack); if (!tg) return;
       if (!bs.length) { out[x.key] = Math.max(out[x.key] || 0, tg); addW(x.key, "BOM 없음 — 부자재 확인 불가 · 이월 안 셈"); }
+      else if (bs.some(b => !(Number(b.qty)>0) || !Number.isFinite(Number(b.qty)))) { out[x.key] = Math.max(out[x.key] || 0, tg); addW(x.key, "BOM 소요량 확인 전 이월 제외"); }
       else if (bs.some(b => !M[b.material_id])) { out[x.key] = Math.max(out[x.key] || 0, tg); addW(x.key, "BOM 의 부자재가 기준에 없음 — 확인 불가 · 이월 안 셈"); } });
     const use = {}; Dd.lines.forEach(x => (I.bom || []).filter(b => b.product_id === x.pid).forEach(b => { const m = M[b.material_id]; if (!m) return; (use[m.id] = use[m.id] || []).push({ x, b, bad: !!(b.unit && m.unit && b.unit !== m.unit) }); }));
     Object.keys(use).forEach(id => { const m = M[id], U = use[id];
       U.filter(u => u.bad).forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack); if (tg) { out[u.x.key] = Math.max(out[u.x.key] || 0, tg); addW(u.x.key, `${m.name} 단위 오류 — 확인 전 목표 ${tg}개 이월 안 셈`); } });
-      const ok = U.filter(u => !u.bad), need = ok.reduce((t, u) => t + u.x.pack * (Number(u.b.qty) || 0), 0), short = Math.max(0, need - m.left); if (short <= 0.0005) return;
+      const ok = U.filter(u => !u.bad && Number(u.b.qty)>0 && Number.isFinite(Number(u.b.qty))), need = ok.reduce((t, u) => t + u.x.pack * (Number(u.b.qty) || 0), 0), short = Math.max(0, need - m.left); if (short <= 0.0005) return;
       const tq = ok.reduce((t, u) => t + Math.min(u.x.newTgt || 0, u.x.pack) * (Number(u.b.qty) || 0), 0);
       ok.forEach(u => { const tg = Math.min(u.x.newTgt || 0, u.x.pack), q = Number(u.b.qty) || 0; if (!tg || !q) return; const ea = Math.min(tg, Math.ceil((tq > short ? short * (tg * q) / tq : tg * q) / q - 1e-9));
         if (ea > 0) { out[u.x.key] = Math.max(out[u.x.key] || 0, ea); addW(u.x.key, `${m.name} 오늘 ${r3(short)} 부족 → 목표 ${ea}개 못 만듦`); } }); });
@@ -22345,13 +22372,14 @@ const AP = (() => {
       if (x.pack > 0 && !bs.length) noBom[x.pid] = (x.p || {}).name || x.pid;
       bs.forEach(b => { const m = M[b.material_id]; if (!m) { noMat[b.material_id] = 1; return; }
       const o = out[m.id] = out[m.id] || { id: m.id, name: m.name, unit: m.unit, need: [0, 0], short: [0, 0], neg: m.neg, unitErr: false };
+      if (!(Number(b.qty)>0) || !Number.isFinite(Number(b.qty))) { o.unitErr = "BOM 소요량 오류"; return; }
       if (b.unit && m.unit && b.unit !== m.unit) { o.unitErr = `BOM 단위 ${b.unit} ↔ 재고 단위 ${m.unit}`; return; }
       o.need[i] += (x.pack + (i === 1 ? x.carryUse || 0 : 0)) * (Number(b.qty) || 0); }); }));          // v3 — 다음 가동일은 예상 이월이 안 생길 때(보수적)
-    Object.values(out).forEach(o => { if (o.unitErr) { W.push({ k: "mat", t: `${o.name} — 단위 오류 (${o.unitErr}) · 계산 안 함` }); o.need = [null, null]; o.short = [null, null]; return; }
+    Object.values(out).forEach(o => { if (o.unitErr) { W.push({ k: "mat", t: `${o.name} — 부자재 기준 오류 (${o.unitErr}) · 계산 안 함` }); o.need = [null, null]; o.short = [null, null]; return; }
       const m = M[o.id]; [0, 1].forEach(i => { const k = Math.min(m.left, o.need[i]); m.left -= k; o.short[i] = r3(o.need[i] - k); });
       if (o.neg) W.push({ k: "mat", t: `${o.name} — 재고가 음수 (${M[o.id].stock}) · 0 으로 보고 계산` }); });
     Object.keys(noBom).sort().forEach(pid => W.push({ k: "mat", t: `${noBom[pid]} — BOM 없음 · 부자재를 계산하지 않았습니다 (「부족 0」 아님)` }));
-    Object.keys(noMat).sort().forEach(id => W.push({ k: "mat", t: `BOM 의 부자재 ${id} — 부자재 기준에 없음 · 계산 안 함` }));
+    Object.keys(noMat).sort().forEach(id => W.push({ k: "mat", t: `BOM 의 부자재 ${id} — 미지정·사용 중지·재고 미확인 · 계산 안 함` }));
     return Object.values(out).sort((a, b) => a.name.localeCompare(b.name));
   }
 
@@ -22518,7 +22546,7 @@ const AP = (() => {
       const kgEa = g / 1000 * (1 + ((p.loss_pct != null ? Number(p.loss_pct) : C.lossDef) / 100));
       const bom = (I.bom || []).filter(b => b.product_id === x.pid);
       if (!bom.length) return defer(c.ea, "BOM 없음 — 부자재 확인 불가 · 미리 준비 안 함");
-      if (bom.some(b => !mat[b.material_id] || mat[b.material_id].err || (b.unit && mat[b.material_id].unit && b.unit !== mat[b.material_id].unit))) return defer(c.ea, "BOM 부자재 기준 없음 · 단위 오류 — 미리 준비 안 함");
+      if (bom.some(b => !(Number(b.qty)>0) || !Number.isFinite(Number(b.qty)) || !mat[b.material_id] || mat[b.material_id].err || (b.unit && mat[b.material_id].unit && b.unit !== mat[b.material_id].unit))) return defer(c.ea, "BOM 자재·소요량·단위 확인 전 미리 준비 안 함");
       const elig = ms.filter(m => kindOf(m) === R.kind && S[m.id] && (g !== 100 || (apManual100(m) && (!isGround(p.grind) || m.can_grind !== false))));
       if (!elig.length) return defer(c.ea, `${R.kind} 설비 없음`);
       const okM = elig.filter(laneOk);
@@ -22559,6 +22587,8 @@ const AP = (() => {
 
   /* 진입점 — 같은 입력이면 같은 결과 */
   function plan(I, edits){
+    // 사용 중지·재고 미확인 자재는 오늘 이월, 부족량, 선행 준비 모두 기준 미확인으로 처리한다.
+    I = { ...I, materials:(I.materials||[]).filter(m=>m.active!==false && String(m.stock??"").trim() && Number.isFinite(Number(m.stock))) };
     edits = edits || {}; const C = cfgOf(I), W = [], dT = I.dT, dN = I.dN || nextWork(I, dT), dN2 = nextWork(I, dN), H = history(I, C);
     const pool = finPoolOf(I, W, dT), days = []; let carry = null, MR0 = null;
     [[dT, dN], [dN, dN2]].forEach(([D, after], di) => {
@@ -22792,7 +22822,7 @@ function apInputFromAppInner(dT, dN){
     shipped.push({date:dT, product_id:id, channel:"일반", qty:total(sent)});
   }
   const bom = (DB.bom || []).map(b=>({ product_id:b.product_id, material_id:b.material_id, qty:Number(b.qty) || 0, unit:b.unit || null }));
-  const materials = (DB.materials || []).map(m=>({ id:m.id, name:m.name, stock:Number(m.stock) || 0, unit:m.unit || null }));
+  const materials = (DB.materials || []).map(m=>({ id:m.id, name:m.name, stock:m.stock, active:m.active, unit:m.unit || null }));
   const kindOfName = n => { const k = machKind(n); return /로터리|rotary/i.test(String(n || "")) ? "로터리" : ["이카","리팩","수동"].includes(k) ? k : null; };
   const machines = (DB.machines || []).filter(m=>m.active !== false).map(m=>{ const sp = {}; [100, 200, 250, 500, 1000].forEach(g=>{ const v = effSpeed(m, { spec_g:g }); if (v > 0) sp[g] = Math.round(v / 60 * 1000) / 1000; });
     return { id:m.id, name:m.name, kind:kindOfName(m.name), ica_only:!!m.ica_only, hours:machHours(m), start:m.start || "08:00", speed:sp, cur_spec:m.cur_spec == null ? null : Number(m.cur_spec), down:Array.isArray(m.down) ? m.down : [], can_grind:m.can_grind !== false }; });
@@ -22828,7 +22858,7 @@ function apPanelHTML(){
       <td>${ed ? `<button class="btn" style="height:26px;padding:0 8px" onclick="apEdit('${xh(D.d)}','${xh(x.key)}')">수정</button>${x.manual ? ` <button class="btn" style="height:26px;padding:0 8px" onclick="apEditClear('${xh(D.d)}','${xh(x.key)}')">되돌리기</button>` : ""}` : ""}</td></tr>`; }).join("");
   const bean = R.beans.map(b=>`<tr data-apb="${xh(b.bean)}"><td class="l"><b>${xh(b.bean)}</b></td><td>${f2(b.needT)}</td><td>${f2(b.todayShort)}</td><td>${f2(b.needN)}</td><td>${f2(b.lotN)}</td><td>${f2(b.pendN)}</td><td><b>${f2(b.add)}</b>${b.addCond != null && b.addCond < b.add - 0.005 ? `<br><span class="aggMut" data-f="addCond">예상 이월이 생기면 ${f2(b.addCond)}</span>` : ""}${b.reduce ? `<br><span class="tag warn">기존 요청 ${f2(b.reduce)}kg 감량 검토</span>` : ""}${b.other ? `<br><span class="tag warn" data-f="other" title="2차가공 · 타팀 · 집계 밖 미완료 지시 — 차감하지 않음 (결정 대기)">집계 밖 미완료 지시 ${f2(b.other)}kg · 차감 안 함</span>` : ""}</td><td class="l" style="white-space:normal;font-size:11.5px">${xh(b.why.concat(b.todayUse).join(" · "))}</td></tr>`).join("");
   const mach = (D.mach || []).map(m=>`<tr><td class="l"><b>${xh(m.name)}</b> <span class="aggMut" style="display:inline">${xh(m.kind || "종류 미상")}</span></td><td>${m.start}~${m.end}</td><td>${fmt(m.used)}분</td><td>${m.changes}</td><td>${m.endAt}</td><td class="l" style="white-space:normal;font-size:11.5px">${xh(m.runs.map(r=>r.kind === "change" ? `[규격변경 ${r.min}분]` : `${r.name} ${fmt(r.ea)}개 ${r.from}~${r.to}`).join(" → "))}${m.down.length ? ` · 비가동 ${xh(m.down.join(", "))}` : ""}</td></tr>`).join("");
-  const mat = R.mats.filter(m=>m.short.some(v=>v == null || v > 0) || m.neg).map(m=>`<tr><td class="l">${xh(m.name)}</td><td>${m.short[0] == null ? `<span class="tag bad">단위 오류</span>` : fmt(m.short[0])}</td><td>${m.short[1] == null ? "—" : fmt(m.short[1])}</td><td>${m.neg ? `<span class="tag bad">음수 재고</span>` : ""}</td></tr>`).join("");
+  const mat = R.mats.filter(m=>m.short.some(v=>v == null || v > 0) || m.neg).map(m=>`<tr><td class="l">${xh(m.name)}</td><td>${m.short[0] == null ? `<span class="tag bad">${xh(m.unitErr || "기준 확인")}</span>` : fmt(m.short[0])}</td><td>${m.short[1] == null ? "—" : fmt(m.short[1])}</td><td>${m.neg ? `<span class="tag bad">음수 재고</span>` : ""}</td></tr>`).join("");
   return `<details class="panel" id="apPanel" style="margin-bottom:14px" ${AP_OPEN ? "open" : ""} ontoggle="AP_OPEN=this.open">
     <summary class="panel-h" style="cursor:pointer;list-style:revert">${tpCompare(R)}${md(R.dT)} 자동 추천 (초안) <b id="apSumT">${fmt(R.days[0].sum.pack)}</b>개 · 다음 가동일 ${md(R.dN)} <b id="apSumN">${fmt(R.days[1].sum.pack)}</b>개${W.length ? ` · <span style="color:var(--bad)">확인 ${W.length}</span>` : ""} <span class="tag warn">기존 판매 예측 비교용 · 자동 안전재고와 별도 · 저장 및 발행 없음</span></summary>
     <div class="panel-b" style="overflow-x:auto">
@@ -30133,6 +30163,12 @@ async function makeOrders(){
   /* ★ 2026-11-03 작업지시는 생산계획(집계) 날짜로 만든다 — 전에는 작업지시 화면 날짜(보통 오늘)로 만들어 계획 날짜와 어긋났다 */
   const d = tallyDay();
   if ($("woDate") && $("woDate").value && $("woDate").value !== d) toast(`생산계획 일자 ${d} 로 작업지시를 생성합니다`);
+  // 같은 자재를 쓰는 초안을 합산해 안내한다. 기존 라벨 확인은 아래에서 지정 라벨별로 수행한다.
+  const materialCheck = orderMaterialWarnings(draft);
+  if (materialCheck.length && !(await ask(materialCheck.slice(0,8).join("\n")+
+    (materialCheck.length>8 ? "\n외 "+(materialCheck.length-8)+"건" : "")+
+    "\n\n생산 전 [부자재]에서 재고와 기준을 확인하세요. 이 안내에서는 재고를 변경하지 않습니다.",
+    {title:"부자재 확인",yes:"지시 검토 계속"}))) return;
   // 라벨이 부족하면 먼저 알려준다 — 현장에서 멈추는 것보다 낫다
   const needL = {};
   draft.forEach(x=>{ const L = labelOf(x.p, x.label_id); if (!L) return;
@@ -30140,7 +30176,7 @@ async function makeOrders(){
   const lack = Object.entries(needL).map(([lid,n])=>({ L:labelById(lid), n }))
     .filter(x=>x.L && n0(x.n) > Number(x.L.stock||0));
   if (lack.length && !(await ask(
-    `라벨이 부족합니다.\n\n${lack.map(x=>`· ${x.L.name} — 필요 ${fmt(x.n)}장 / 보유 ${fmt(x.L.stock)}장 (${fmt(x.n-Number(x.L.stock||0))}장 부족)`).join("\n")}\n\n` +
+    `라벨이 부족합니다.\n\n${lack.map(x=>`· ${x.L.name} — 필요 ${fmt(x.n)}장 / 보유 ${fmt(x.L.stock)}장 (${fmt(x.n-Math.max(0,Number(x.L.stock||0)))}장 부족)`).join("\n")}\n\n` +
     `이대로 지시를 발행하면 라벨 재고가 마이너스가 됩니다. 입고된 발주 수량을 먼저 [기준정보 > 부자재 재고]에 등록하십시오.`,
     {title:"라벨 부족", yes:"그대로 지시", danger:true}))) return;
   /* 풀패키지가 아니면 라벨은 무조건 붙인다 — 라벨이 없으면 묻지 말고 만들어 둔다 */
@@ -33598,17 +33634,23 @@ function ordReady(o){
        라벨 미입고 = 라벨 재고 0 이고, 그날 이 품목의 라벨 작업도 한 장 없음 (라벨 작업을 끝냈으면 라벨은 이미 봉투에 붙어 있으므로 통과)
        봉투 미입고 = 봉투(풀패키지 포함) 재고 0 — 한 번도 입고를 적지 않은 봉투도 포함 · 재고가 있는데 모자라는 것은 전처럼 경고만 */
   const lkHave = ln.L ? Math.max(0, lkStock(p.id, ln.L.id)) : 0;                  /* ★ 2026-11-30 보관 중인 라벨 부착 봉투 */
-  if (ln.L && todo > 0 && ln.stock <= 0 && lkHave <= 0 && !labelWorkDone(o, p)) { R.labelNone = true; R.msgs.push(`라벨 미입고 — ${ln.L.name || "라벨"} 재고 0장`); }
+  if (ln.L && todo > 0 && ln.stock <= 0 && lkHave <= 0 && !labelWorkDone(o, p)) { R.labelNone = true; R.msgs.push(`라벨 미입고 — ${ln.L.name || "라벨"} 장부 ${fmt(ln.stock)}장`); }
   else if (ln.L && ln.short - lkHave > 0) { R.labelShort = ln.short - lkHave; R.msgs.push(`라벨 부족 ${fmt(R.labelShort)}장`); }
   R.labelKeep = lkHave;
   const M = ordIca(o) ? null : ordLotMat(o);
   if (M && (M.kind === "봉투" || isFullBag(M))) { R.bagMat = M; R.bagNeed = bagNeedEa(p, todo); R.bagStock = Number(M.stock||0);
     R.bagUntracked = R.bagStock === 0 && !DB.material_moves.some(x=>x.material_id === M.id);   // 재고를 한 번도 안 넣은 봉투는 부족으로 보지 않는다
-    if (todo > 0 && R.bagNeed > 0 && R.bagStock <= 0) { R.bagNone = true; R.msgs.push(`봉투 미입고 — ${M.name || "봉투"} 재고 0장`); }
+    if (todo > 0 && R.bagNeed > 0 && R.bagStock <= 0) { R.bagNone = true; R.msgs.push(`봉투 미입고 — ${M.name || "봉투"} 장부 ${fmt(R.bagStock)}장`); }
     else if (!R.bagUntracked && R.bagStock < R.bagNeed) { R.bagShort = R.bagNeed - R.bagStock; R.msgs.push(`봉투 부족 ${fmt(R.bagShort)}장`); } }
+  if (todo > 0) {
+    const issues = needOf(p,todo).map(matPlanIssue).filter(Boolean);
+    if (!M && !ordIca(o)) issues.push("봉투 미지정");
+    if (!ln.L && !ordIca(o) && packState(p,ordLabel(o))==="미지정") issues.push("라벨 미지정");
+    if (issues.length) { R.matCheck=true; R.msgs.push("부자재 확인 — "+[...new Set(issues)].join(" · ")); }
+  }
   if (R.beanNone) R.blocks.push("원두"); if (R.labelNone) R.blocks.push("라벨"); if (R.bagNone) R.blocks.push("봉투");
   R.noStart = R.blocks.length > 0;
-  R.tier = R.noStart ? 2 : (R.beanShort || R.labelShort || R.bagShort) ? 1 : 0;
+  R.tier = R.noStart ? 2 : (R.beanShort || R.labelShort || R.bagShort || R.matCheck) ? 1 : 0;
   return R;
 }
 const chRank = ch => { const l = beanCfg().ch_order, i = l.indexOf(ch || "일반"); return i < 0 ? l.length : i; };

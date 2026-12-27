@@ -12,6 +12,7 @@ const code=new vm.Script([
   part('const BUF_TODAY_KEY =','/* 원두 상태 한 줄'),
   part('const SAFETY_AUTO_KEY =','/* 품목 하나의 계획'),
   part('async function syncOrdersToPlan(', 'async function planSyncAfterDelete('),
+  ...(html.includes('function matPlanIssue(')?[part('function matPlanIssue(', 'function renderMatNeed(')]:[]),
   part('function ordStaleFp(', 'async function addOrder('),
   'Object.assign(globalThis,{SETTINGS,planSettingPending,loadSettings,applySetting,setBufToday,saveBufDraft,setSafetyAuto});'
 ].join('\n'));
@@ -46,6 +47,8 @@ function fixture(){
     mesEditOrder:async a=>{writes.push(['edit',a.patch.qty_plan]);return {ok:true};},
     ordAddRows:()=>[],planAlloc:{},orderChannelReview:()=>new Map(),planRows:()=>[{p,ea:c.amount()}],
     allocate:rows=>{for(const r of rows){r.alloc={};r.unalloc=r.ea;}},planBatches:noop,chQueue:()=>({q:[],def:'일반',buf:0}),splitByBatch:()=>[],planSplit:false,
+    matActive:m=>m.active!==false,isLabelMat:()=>false,unitOf:()=> '장',
+    needOf:(prod,ea)=>[{b:{qty:1},M:{id:'b',stock:c.short?-1:100,name:'봉투'},need:ea}],
     shareBatches:()=>'',labelNeed:()=>({bundles:1}),labelPick:()=>'',serialOfBatches:()=>({short:'S'}),labelOf:()=>null,
     $:()=>null,ensureLabels:()=>[],ordsOf:()=>[],costcoCarry:()=>[],isFullPack:()=>true,PACK_FULL:'F',PACK_LABEL:'L',
     mesCreateOrders:async a=>{writes.push(['create',a.draft[0].qty]);return {ok:true};},
@@ -80,6 +83,8 @@ async function test(label,fn){
     await c[action](day);assert.deepEqual(c.writes,[]);c.lost=false;await c.loadSettings();await c[action](day);assert.deepEqual(c.writes,[[name,60]]);
   });
  }
+ await test('short bag cancel without creating orders',async c=>{c.short=true;let warnings=0;c.ask=async(_,opt)=>{if(opt?.title==='부자재 확인'){warnings++;return false}return true};await c.makeOrders(day);assert.equal(warnings,1);assert.deepEqual(c.writes,[])});
+ await test('short bag review accepted',async c=>{c.short=true;await c.makeOrders(day);assert.deepEqual(c.writes,[['create',70]])});
  await test('stale deletion during backup',async c=>{c.erase=true;c.duringSnap=()=>c.erase=false;await c.syncOrdersToPlan(day);assert.deepEqual(c.writes,[]);});
  await test('status change during backup',async c=>{c.duringSnap=()=>c.o.status='생산중';await c.syncOrdersToPlan(day);assert.deepEqual(c.writes,[]);});
  await test('valid deletion',async c=>{c.erase=true;await c.syncOrdersToPlan(day);assert.deepEqual(c.writes,[['delete','o']]);});
