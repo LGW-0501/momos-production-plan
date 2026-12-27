@@ -8572,9 +8572,16 @@ async function mesConfirmReceive(a){
       const hit = idemHit(a.idem); if (hit) return hit;
       const l = DB.logs.find(x => x.id === a.log_id);
       if (!l) return MES_ERR("no_log","생산실적을 찾을 수 없습니다");
-      const diff = Number(a.received||0) - Number(l.qty_ea||0);
+      if (l.voided_at || !logLive(l) || DB.logs.some(x=>x.void_of===l.id))
+        return MES_ERR("void_receipt","이미 취소되거나 정정된 실적입니다. 새 실적에서 수령을 확인하세요.");
+      if (!["pending","fixed"].includes(statusOf(l)))
+        return MES_ERR("receipt_conflict","이미 처리된 실적입니다. 새로고침 후 수령 상태를 확인하세요.");
+      const received = Number(a.received);
+      if (!String(a.received??"").trim() || !Number.isSafeInteger(received) || received<0)
+        return MES_ERR("bad_qty","수령 수량은 0개 이상 정수로 입력하세요.");
+      const diff = received - Number(l.qty_ea||0);
       return localTx(T => {
-        T.upd(l, { received_qty:Number(a.received), qty_diff:diff,
+        T.upd(l, { received_qty:received, qty_diff:diff,
           received_by:CURRENT_USER, received_at:nowISO(),
           status: diff === 0 ? "approved" : "revision",
           revision_note: diff === 0 ? "" : (a.note||"") });
@@ -8978,6 +8985,10 @@ async function mesSetLogSign(a){
         return MES_ERR("bad_kind","수령 또는 검수만 가능합니다");
       const l = DB.logs.find(x => x.id === a.log_id);
       if (!l) return MES_ERR("no_log","생산실적을 찾을 수 없습니다");
+      if (l.voided_at || !logLive(l) || DB.logs.some(x=>x.void_of===l.id))
+        return MES_ERR("void_receipt","취소되거나 정정된 실적입니다. 새 실적에서 서명을 확인하세요.");
+      if (a.kind==="received" && !a.on && !["approved","pending"].includes(statusOf(l)))
+        return MES_ERR("receipt_conflict","수령 상태가 변경됐습니다. 새로고침 후 다시 확인하세요.");
       const who = CURRENT_USER || "(미지정)";
       const label = a.kind === "received" ? "수령" : "검수";
       return localTx(T => {
@@ -23827,9 +23838,16 @@ function editLogKg(p, qty){
   const kg = p && Number.isSafeInteger(qty) && qty > 0 ? round3(stdKg(p, qty)) : 0;
   return Number.isFinite(kg) && kg>0 ? kg : 0;
 }
-function editLogLive(l){
+function editLogLive(l, forReceipt=false){
   const cur = l && DB.logs.find(x=>x.id===l.id);
-  if (cur && !cur.voided_at && logLive(cur) && cur.product_id===l.product_id && Number(cur.qty_ea)===Number(l.qty_ea)) return true;
+  if (cur && !cur.voided_at && logLive(cur) && cur.product_id===l.product_id && Number(cur.qty_ea)===Number(l.qty_ea)) {
+    if (!forReceipt) return true;
+    // 수령 입력 중 승인·수정요청·정정이 들어오면 새 상태에서 다시 확인한다.
+    if (["pending","fixed"].includes(statusOf(cur)) && statusOf(cur)===statusOf(l) &&
+        !DB.logs.some(x=>x.void_of===cur.id)) return true;
+    toast("수령 상태가 변경되었거나 이미 처리된 실적입니다. 새로고침 후 확인하세요.");
+    return false;
+  }
   toast("취소되었거나 변경된 실적입니다. 새로고침 후 현재 실적을 확인하세요.");
   return false;
 }
@@ -24338,7 +24356,7 @@ async function receiveCheck(id){
   if (!(await requireUser({ ask:"수령 확인", station:"qc" }))) return;
   const found = DB.logs.find(x=>x.id===id); const l = found && { ...found }; if(!l) return;
   const p = prodById(l.product_id);
-  if (!editLogLive(l)) return;
+  if (!editLogLive(l,true)) return;
   const made = Number(l.qty_ea||0);
 
   const ans = await askText(
@@ -24347,7 +24365,7 @@ async function receiveCheck(id){
   if (ans === null) return;
   const got = Number(ans);
   if (!String(ans).trim() || !Number.isSafeInteger(got) || got<0) return toast("수령 수량은 0개 이상 정수로 입력하세요.");
-  if (!editLogLive(l)) return;
+  if (!editLogLive(l,true)) return;
   const diff = got - made;
   if (diff === 0) {
     const r0 = await mesConfirmReceive({ log_id:l.id, received:got, idem:`cr-${l.id}-${uid()}` });
@@ -24362,14 +24380,14 @@ async function receiveCheck(id){
       ...(editLogKg(p,got) ? [{ v:"accept", label:"수령 수량으로 승인" }] : []),
       { v:null,       label:"취소" },
     ]});
-  if (!pick) return;
+  if (!pick || !editLogLive(l,true)) return;
 
   if (pick === "revision") {
     const note = await askText(
       `작업자에게 전달할 내용을 입력하십시오.\n(예: 박스 1개 부족, 재확인 요청)`,
       `생산 ${fmt(made)} / 수령 ${fmt(got)} — 수량 확인 요청`, "수정요청");
     if (note === null) return;
-    if (!editLogLive(l)) return;
+    if (!editLogLive(l,true)) return;
     const r1 = await mesConfirmReceive({ log_id:l.id, received:got,
       note:String(note||"").trim(), idem:`cr-${l.id}-${uid()}` });
     return mesTell(r1, "수정을 요청했습니다");
@@ -24381,11 +24399,11 @@ async function receiveCheck(id){
   const kg = editLogKg(p,got);
   if (!kg) return toast("생산수량과 표준 투입량을 확인하세요. 수령 0개는 수정요청으로 처리하세요.");
   if (!await ask(editLogWeightNotice(l,kg),{title:"수령 수량으로 정정",yes:`${fmt(got)}개 정정`})) return;
-  if (!editLogLive(l)) return;
+  if (!editLogLive(l,true)) return;
   if (editLogKg(prodById(l.product_id),got)!==kg) return toast("표준 투입량이 바뀌었습니다. 다시 확인하세요.");
   const r2 = await mesCorrectLog({ log_id:l.id, new_qty:got,
     reason:`수령 수량으로 조정 (생산 ${fmt(made)} → ${fmt(got)})`,
-    idem:`cl-${l.id}-${uid()}` });
+    idem:`rcq-${l.id}-${uid()}` });
   if (!r2 || !r2.ok) { renderAll(); return toast(r2?.message || "조정하지 못했습니다"); }
   const r3 = await mesConfirmReceive({ log_id:r2.new_log_id, received:got,
     idem:`cr2-${r2.new_log_id}-${uid()}` });
