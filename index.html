@@ -33845,8 +33845,25 @@ async function confirmShipSelection(id,channels,stamp,quiet){
   if (!unchanged()) return shipStop(quiet);
   const current=ordById(id);
   if (!left.length) {
+    const before={...current};
     const r=await mesShipOrder({order_id:id,idem:`ship-${id}-${uid()}`});
-    if (r?.ok && !r.replayed) { yardLocalIn(current); await loadYard(); await yardAutoBuf(current); if (!quiet) await loadYard(); }
+    if (r?.ok===true) {
+      let checked=false;
+      try {
+        if(!r.replayed)yardLocalIn(current);
+        await loadYard();
+        checked=(await yardAutoBuf(before,r))!==false;
+        if (!quiet) await loadYard();
+      }catch(e){errQuiet(e);}
+      if(!checked){
+        if(!quiet){
+          quickRender();
+          await ask("출고장 이동은 완료됐습니다. 여유분 분리 결과를 확인하지 못했습니다. 출고를 다시 누르지 말고 묶음별 필요분과 여유분을 확인하세요.",
+            {title:"여유분 확인 필요",yes:"확인",only:true});
+        }
+        return {...r,bufferPending:true};
+      }
+    }
     if (!quiet) await mesTell(r,chName(ch)+" 확인 완료 — 출고장 재고로");
     return r;
   }
@@ -33888,12 +33905,15 @@ async function shipRun(items, title){
     const q=items.reduce((t,x)=>t+x.qty,0);
     if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 지시별 마지막 출고처 확인 시 출고장 재고에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
     busy=setBusy(`확인 완료 처리 중… (${items.length}건)`);
-    const fail=[],pending=[];
+    const fail=[],pending=[],bufferPending=[];
     for (const [id,g] of groups) {
       let r;
       try { r=await confirmShipSelection(id,g.channels,g.stamp,true); }
       catch(e){ errQuiet(e); }
-      if (r?.ok===true) continue;
+      if (r?.ok===true) {
+        if(r.bufferPending) bufferPending.push(g.items[0].name+" "+(g.items[0].serial||id));
+        continue;
+      }
       const unknown=!r || r.ok!==false || ["network","uncertain","verify"].includes(r.code);
       if (unknown && sb) { try { await pullOrder(id); } catch(e){ errQuiet(e); } }
       for (const x of g.items) {
@@ -33905,11 +33925,12 @@ async function shipRun(items, title){
     busy(); busy=null;
     try { await loadYard(); } catch(e){ errQuiet(e); }
     try { quickRender(); renderShip(); } catch(e){ errQuiet(e); }
-    if (fail.length || pending.length) {
+    if (fail.length || pending.length || bufferPending.length) {
       const count=[(items.length-fail.length-pending.length)+"건 확인 완료"];
       if (fail.length) count.push(fail.length+"건 실패");
       if (pending.length) count.push(pending.length+"건 결과 확인 필요");
       const info=[count.join(" · ")];
+      if (bufferPending.length) info.push("출고장 이동 완료 · 여유분 확인 필요 "+bufferPending.length+"건\n출고를 다시 누르지 말고 묶음별 필요분과 여유분을 확인하세요.\n"+bufferPending.join("\n"));
       if (fail.length) info.push(fail.join("\n"));
       if (pending.length) info.push("처리된 건이 있을 수 있습니다. 다시 누르기 전에 출고처 확인 내역과 출고장 재고를 확인하세요.\n"+pending.join("\n"));
       return ask(info.join("\n\n"),{title:"일괄 확인 결과",yes:"확인",only:true});
@@ -36075,11 +36096,17 @@ function yardLotsAt(pid, d){
 }
 const yardQtyAt = (pid, d) => yardLotsAt(pid, d).reduce((t,l)=>t+Number(l.left_qty||0),0);
 const yardBufQtyAt = (pid, d) => yardLotsAt(pid, d).filter(l=>l.is_buf).reduce((t,l)=>t+Number(l.left_qty||0),0);
-async function yardMark(lotId, qty, buf){
-  const r = await rpc("cfe_mark_buffer", { p_lot_id:lotId, p_qty:qty, p_buf:buf, p_user_name:CURRENT_USER }, () => {
+async function yardMark(lotId, qty, buf, expected, shipmentId){
+  const r = await rpc("cfe_mark_buffer_checked", { p_lot_id:lotId, p_qty:qty, p_buf:buf, p_user_name:CURRENT_USER,
+    p_expected_left:expected,p_shipment_id:shipmentId||null }, () => {
     const l = YARD_LOTS.find(x=>x.id===lotId); if (!l) return { ok:false, message:"묶음 없음" };
-    const q = Math.min(qty, Number(l.left_qty)); if (q >= Number(l.left_qty)) { l.is_buf = buf; return { ok:true, moved:q }; }
-    l.left_qty = Number(l.left_qty) - q; YARD_LOTS.push({ ...l, id:uid(), qty:q, left_qty:q, is_buf:buf }); return { ok:true, moved:q }; });
+    if (expected===undefined) { expected=Number(l.left_qty); shipmentId=l.shipment_id||null; } // 로컬 기존 호출
+    if (!!l.is_buf===buf || (l.shipment_id||null)!==(shipmentId||null) || Number(l.left_qty)!==expected ||
+        !Number.isSafeInteger(qty) || !(qty>0 && qty<=expected && expected<=Number(l.qty))) return {ok:false,message:"묶음 잔량을 다시 확인하세요."};
+    const q=qty;
+    if (q===Number(l.qty)) { l.is_buf=buf; return {ok:true,moved:q}; }
+    l.left_qty=expected-q; l.qty=Number(l.qty)-q;
+    YARD_LOTS.push({ ...l, id:uid(), qty:q, left_qty:q, is_buf:buf }); return { ok:true, moved:q }; });
   return r;
 }
 /* ★ 2026-11-27 품목을 누르면 묶음 창 (Lee "해당 원두 클릭도 가능했던걸로 기억하는데 … 출고 되었다 사용 완료했다 라는거를 새창이 나와서 수정 가능 할 수 있게")
@@ -36193,13 +36220,17 @@ async function yardProdDlg(pid){
 async function yardLotAct(lotId){
   if (!(await requireUser())) return;
   const l = YARD_LOTS.find(x=>x.id===lotId); if (!l) return;
-  const to = !l.is_buf;
+  const to = !l.is_buf, expected=Number(l.left_qty), sid=l.shipment_id||null;
   const n = await askNum(to ? "여유분으로 이동" : "필요분으로 이동", `${l.product_name} · 제조 ${l.mfg_date||"—"}${l.serial?` · ${l.serial}`:""}<br>현재 <b>${l.is_buf?"여유분":"필요분"} ${fmt(l.left_qty)}개</b> — 이 중 <b>${to?"여유분":"필요분"}</b>으로 이동하시겠습니까?`, Number(l.left_qty),
     { unit:"개", max:Number(l.left_qty), quick:[ {t:`모두 ${fmt(l.left_qty)}`, set:Number(l.left_qty)}, {t:"+1", add:1}, {t:"+10", add:10} ] });
-  if (n === null) return; const q = Math.max(0, Math.min(Number(l.left_qty), Math.round(Number(n)||0))); if (!q) return;
-  const r = await yardMark(lotId, q, to);
-  if (!r || r.ok === false) return toast(r?.message || "이동하지 못했습니다" + (/cfe_mark_buffer|schema cache|function/i.test(r?.message||"") ? " — 서버에 074 SQL 을 실행하십시오" : ""));
-  await loadYard(); renderYard(); try { renderCount(); } catch(_){ errQuiet(_); } toast(`${l.product_name} ${fmt(q)}개 → ${to?"여유분":"필요분"}`);
+  if (n === null) return;
+  const q=Number(n);
+  if(!Number.isSafeInteger(q) || q<=0 || q>expected) return toast("표시된 잔량 이내로 입력하세요.");
+  const r=await yardMark(lotId,q,to,expected,sid);
+  await loadYard(); renderYard(); try { renderCount(); } catch(_){ errQuiet(_); }
+  if (r?.ok!==true || Number(r.moved)!==q)
+    return toast(r?.ok===false && r.code!=="network" ? r.message||"묶음을 다시 확인하세요." : "이동 결과를 확인하지 못했습니다. 다시 누르기 전에 잔량을 확인하세요.");
+  toast(`${l.product_name} ${fmt(q)}개 → ${to?"여유분":"필요분"}`);
 }
 async function yardBackfill(){
   if (!(await requireUser())) return;
@@ -36216,18 +36247,37 @@ async function yardBackfill(){
   toast(r.rows ? `${dd} 포장분 ${r.rows}건 · ${fmt(r.qty)}개를 ${pick==="buf"?"여유분":"필요분"}으로 출고장에 반영했습니다` : `${dd} 에 불러올 출고가 없습니다 (이미 반영되었거나 출고 완료 건 없음)`);
 }
 /* 출고 완료 직후 — 그날 주문(집계)을 넘는 수량은 여유분으로 (주문이 없던 날 포장분은 전부 여유분) */
-async function yardAutoBuf(o){
+async function yardAutoBuf(o,receipt){
   try {
-    const p = prodById(o.product_id); if (!p) return;
-    const d = o.work_date || today();
-    const tally = hasTally(p.id, d) ? Number(tallyQty(p.id, undefined, d)||0) : 0;
-    const mine = YARD_LOTS.filter(l=>l.order_id===o.id && !l.is_buf && Number(l.left_qty) > 0);
-    if (!mine.length) return;
-    const sameDay = new Set(DB.orders.filter(x=>x.product_id===p.id && x.work_date===d && x.id!==o.id).map(x=>x.id));
-    const usedNeed = YARD_LOTS.filter(l=>sameDay.has(l.order_id) && !l.is_buf).reduce((t,l)=>t+Number(l.qty||0),0);
-    let buf = Math.max(0, mine.reduce((t,l)=>t+Number(l.left_qty),0) - Math.max(0, tally - usedNeed));
-    for (const l of mine) { if (buf <= 0) break; const q = Math.min(buf, Number(l.left_qty)); const r = await yardMark(l.id, q, true); if (r && r.ok !== false) buf -= q; else break; }
-  } catch(e){ console.warn(e); }
+    if (YARD_OK!==true) return false;
+    const current=ordById(o.id),p=prodById(o.product_id);
+    if (!current || !p || current.status!=="출고완료" || current.product_id!==o.product_id ||
+        current.log_id!==o.log_id || current.work_date!==o.work_date || Number(current.qty_done)!==Number(o.qty_done)) return false;
+    const sid=receipt?.shipment_id;
+    const total=Number(sb ? receipt?.qty : current.qty_done);
+    if ((sb && !sid) || !(total>0) || total!==Number(o.qty_done)) return false;
+    const own=YARD_LOTS.filter(l=>l.order_id===o.id && (!sb || l.shipment_id===sid));
+    if (!own.length || own.some(l=>l.product_id!==p.id || !(Number(l.left_qty)>=0 && Number(l.qty)>=Number(l.left_qty)))) return false;
+    const d=o.work_date||today();
+    const tally=hasTally(p.id,d) ? Number(tallyQty(p.id,undefined,d)||0) : 0;
+    const sameDay=new Set(DB.orders.filter(x=>x.product_id===p.id && x.work_date===d && x.id!==o.id && x.status==="출고완료").map(x=>x.id));
+    const usedNeed=YARD_LOTS.filter(l=>l.product_id===p.id && sameDay.has(l.order_id) && !l.is_buf)
+      .reduce((n,l)=>n+Number(l.qty||0),0);
+    const reserved=own.filter(l=>l.is_buf).reduce((n,l)=>n+Number(l.qty),0);
+    const mine=own.filter(l=>!l.is_buf && Number(l.left_qty)>0);
+    // 이미 여유로 옮긴 수는 다시 배정하지 않는다. 실출고 뒤에는 남은 묶음에서만 나눈다.
+    const left=mine.reduce((n,l)=>n+Number(l.left_qty),0);
+    let buf=Math.min(left,Math.max(0,total-Math.max(0,tally-usedNeed)-reserved));
+    if (!Number.isSafeInteger(buf) || reserved>total || reserved+left>total) return false;
+    for (const l of mine) {
+      if (!buf) break;
+      const expected=Number(l.left_qty),q=Math.min(buf,expected);
+      const r=await yardMark(l.id,q,true,expected,l.shipment_id||null);
+      if (r?.ok!==true || Number(r.moved)!==q) return false;
+      buf-=q;
+    }
+    return buf===0;
+  } catch(e){ errQuiet(e);return false; }
 }
 var SH_DAY = "";
 const ymdLocal = t => { if (!t) return ""; const d = new Date(t); if (isNaN(d)) return String(t).slice(0,10); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
