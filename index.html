@@ -6879,7 +6879,7 @@ async function savePackBag(action, productId, material, qty, details, orderId=nu
       return MES_ERR("pack_unknown","등록과 봉투 차감 결과를 확인하지 못했습니다. 이력에서 먼저 확인하고 중복 등록하지 마세요.");
     }
     if (!r.ok) {
-      if (!active) packWaiting.delete(key);
+      if (!active || (action==="rework" && ["stale_rework","duplicate_serial"].includes(r.code))) packWaiting.delete(key);
       if (/record_repack_with_bag|schema cache|PGRST202/i.test(r.message||""))
         return MES_ERR("pack_unavailable","재포장과 봉투를 함께 저장할 수 없습니다. 새로고침 후 다시 확인하세요.");
       return r;
@@ -8463,7 +8463,8 @@ async function mesDoRework(a){
       const p = prodById(a.out_product);
       if (!p) return MES_ERR("no_product","품목을 찾을 수 없습니다");
       const date = a.date || today(), who = CURRENT_USER || "(미지정)";
-      for (const d of a.inputs) {
+      for (const [product_id,qty] of rwInputTotals(a.inputs)) {
+        const d={product_id,qty};
         /* ★ 가용수량은 현재고(cfe)로 본다 — 원두·부자재와 같은 기준.
              수불합계로 보면 이행 전 데이터에서 재작업이 전부 막힌다. */
         const have = Number(prodById(d.product_id)?.cfe || 0);
@@ -12682,6 +12683,8 @@ function reserveRun(input,applySuggested=false,includePending=true){
   const general=x=>allowed.has(x.product_id)&&(x.channel||"일반")==="일반";
   const I={...input,products,
     tallies:input.tallies.filter(x=>general(x)&&live(x.product_id,x.date)),
+    // 일반 검토에서도 타 공용 채널과 함께 주문된 날은 선생산 배정 기준을 유지한다.
+    otherShared:input.tallies.filter(x=>x.qty>0 && x.channel && !["일반","네이버","컬리"].includes(x.channel)),
     made:input.made.filter(general),shipped:input.shipped.filter(general),orders:input.orders.filter(general),
     fin:input.fin.filter(general),reserveReview:true,applySuggested,
     roastReq:includePending?input.roastReq:[],safetyAuto:true,otherUse:[]};
@@ -16753,7 +16756,7 @@ let rwIn = [];        // [{id, product_id, qty, log_id}]
 const RW_KIND = ["소분","세트구성","재포장"];
 const rwKind = () => RW_KIND[Math.max(0, $("rwKind").selectedIndex)] || "소분";
 /* 그 품목을 만든 생산 기록 — 상자에 붙은 일련번호로 고른다 */
-const logsOf = pid => DB.logs.filter(l=>l.product_id===pid)
+const logsOf = pid => DB.logs.filter(l=>l.product_id===pid && !l.voided_at && logLive(l) && Number(l.qty_ea)>0)
   .sort((a,b)=>String(b.work_date+(b.serial||"")).localeCompare(String(a.work_date+(a.serial||""))))
   .slice(0,30);
 async function addRwIn(){
@@ -16772,6 +16775,15 @@ function setRwIn(id,k,v){
 }
 const delRwIn = id => { rwIn = rwIn.filter(x=>x.id!==id); renderRw(); };
 
+/* 로트는 줄별로 보관하고 현재고와 예상 잔량은 품목별 합계로 확인한다. */
+function rwInputTotals(rows){
+  const totals=new Map();
+  for(const row of rows){
+    const n=Number(row.qty||0);
+    if(n>0) totals.set(row.product_id,(totals.get(row.product_id)||0)+n);
+  }
+  return totals;
+}
 function renderRw(){
   if (!$("rwInTbl")) return;
   if (!$("rwDate").value) $("rwDate").value = today();
@@ -16783,11 +16795,12 @@ function renderRw(){
     rwIn.push({ id:uid(), product_id:p.id, qty:0, log_id:(logsOf(p.id)[0]||{}).id || "" });
   }
 
-  tbl("rwInTbl", ["No","투입 완제품","현재고(EA)","사용 수량(EA)","예상 잔여 재고","원 생산분 (박스 일련번호)","승계 원두 배치",'<span class="fix">제외</span>'],
+  const totals=rwInputTotals(rwIn);
+  tbl("rwInTbl", ["No","투입 완제품","현재고(EA)","사용 수량(EA)","품목별 투입 후 잔량","원 생산분 (박스 일련번호)","승계 원두 배치",'<span class="fix">제외</span>'],
     rwIn.map((r,i)=>{
       const p = prodById(r.product_id);
-      const have = Number(p?.cfe||0), left = have - Number(r.qty||0);
-      const lg = DB.logs.find(x=>x.id===r.log_id);
+      const have = Number(p?.cfe||0), left = have - (totals.get(r.product_id)||0);
+      const lg = logsOf(r.product_id).find(x=>x.id===r.log_id);
       return `<tr><td class="rowno">${i+1}</td>
         <td class="l"><select onchange="setRwIn('${r.id}','product_id',this.value)">${
           PRODS().map(x=>`<option value="${x.id}" ${x.id===r.product_id?"selected":""}>${x.name}</option>`).join("")}</select></td>
@@ -16801,25 +16814,25 @@ function renderRw(){
         <td class="l" style="font-size:11.5px">${lg?.batch_codes || '<span class="hint" style="padding:0">—</span>'}</td>
         <td class="c fix"><button class="btn danger" onclick="delRwIn('${r.id}')">제외</button></td></tr>`;
     }),
-    rwIn.length ? `<td colspan="3" class="c">합 계 · ${rwIn.length}품목</td>
+    rwIn.length ? `<td colspan="3" class="c">합 계 · ${totals.size}품목</td>
       <td><b>${fmt(rwIn.reduce((t,r)=>t+Number(r.qty||0),0))}</b></td><td colspan="4"></td>` : null);
 
   // 미리보기
   const op = prodById(out.value), oq = Math.max(0, Math.round(numOf($("rwQty").value)));
-  const bad = rwIn.filter(r=>Number(r.qty||0) > Number(prodById(r.product_id)?.cfe||0));
-  const codes = [...new Set(rwIn.map(r=>DB.logs.find(x=>x.id===r.log_id)?.batch_codes).filter(Boolean))];
-  $("rwPrev").innerHTML = (!rwIn.length || !oq || !op)
+  const bad = [...totals.keys()].filter(pid=>totals.get(pid)>Number(prodById(pid)?.cfe||0));
+  const codes = [...new Set(rwIn.filter(r=>Number(r.qty)>0).map(r=>logsOf(r.product_id).find(x=>x.id===r.log_id)?.batch_codes).filter(Boolean))];
+  $("rwPrev").innerHTML = (!totals.size || !oq || !op)
     ? `<div class="hint" style="padding:0">투입 완제품과 생산 수량을 입력하면 결과를 미리 표시합니다.</div>`
     : `<div class="guide" style="margin:0">
         <b>${rwKind()}</b> —
-        ${rwIn.map(r=>`${prodById(r.product_id)?.name||"?"} <b>${fmt(r.qty)}</b>개`).join(" + ")}
+        ${[...totals].map(([id,n])=>`${prodById(id)?.name||"?"} <b>${fmt(n)}</b>개`).join(" + ")}
         &nbsp;→&nbsp; <b>${op.name} ${fmt(oq)}개</b><br>
-        ${rwIn.map(r=>{ const p=prodById(r.product_id);
-          return `· ${p?.name}: ${fmt(p?.cfe)} → <b>${fmt(Number(p?.cfe||0)-Number(r.qty||0))}</b>개`; }).join("<br>")}<br>
-        · ${op.name}: ${fmt(op.cfe)} → <b>${fmt(Number(op.cfe||0)+oq)}</b>개<br>
+        ${[...new Set([...totals.keys(),op.id])].map(id=>{ const p=prodById(id);
+          const after=Number(p?.cfe||0)-(totals.get(id)||0)+(op.id===id ? oq : 0);
+          return `· ${p?.name} ${fmt(p?.cfe)} → <b>${fmt(after)}</b>개`; }).join("<br>")}<br>
         ${codes.length ? `승계 원두 배치: <b>${codes.join(" + ")}</b>`
           : `<span class="warn">원두 배치가 승계되지 않습니다 — 해당 생산분을 선택하십시오</span>`}
-        ${bad.length ? `<br><span class="bad">재고를 초과하여 입력했습니다 — ${bad.map(r=>prodById(r.product_id)?.name).join(", ")}</span>` : ""}
+        ${bad.length ? `<br><span class="bad">재고를 초과하여 입력했습니다 — ${bad.map(pid=>prodById(pid)?.name).join(", ")}</span>` : ""}
       </div>`;
 
   // 내역
@@ -16849,19 +16862,28 @@ async function doRework(){
   if (!op || !oq) return toast("생산 완제품과 수량을 입력하십시오");
   if (ins.some(r=>r.product_id===op.id) && rk!=="재포장")
     if (!(await ask("투입 품목과 생산 품목이 동일합니다.\n재포장이 맞습니까?", {title:"동일 품목", yes:"그대로 진행"}))) return;
-  const short = ins.filter(r=>Number(r.qty) > Number(prodById(r.product_id)?.cfe||0));
-  if (short.length && !(await ask(
-    `재고를 초과하여 입력했습니다.\n\n${short.map(r=>{ const p=prodById(r.product_id);
-      return `· ${p?.name} — 재고 ${fmt(p?.cfe)}개 / 투입 수량 ${fmt(r.qty)}개`; }).join("\n")}\n\n` +
-    `그대로 진행하면 재고가 마이너스가 됩니다.`, {title:"재고 부족", yes:"그대로 진행", danger:true}))) return;
-
   const codes = [...new Set(ins.map(r=>DB.logs.find(x=>x.id===r.log_id)?.batch_codes).filter(Boolean))].join(" + ");
   const srcs  = ins.map(r=>DB.logs.find(x=>x.id===r.log_id)?.serial).filter(Boolean).join(", ");
   const rwBag = rk === "세트구성" ? null : bagOfProd(op);
   const details = { kind:rk, serial:makeSerial(date),
     inputs: ins.map(x=>({ product_id:x.product_id, qty:Number(x.qty), log_id:x.log_id||null })),
     lot:$("rwLot").value.trim(), note:$("rwNote").value.trim(), date };
-  const pending = sb && rwBag && packWaiting.get(packRequestKey("rework",null,op.id,rwBag.id,oq,details));
+  const key = packRequestKey("rework",null,op.id,rwBag?.id||null,oq,details);
+  const pending = sb && packWaiting.get(key);
+  const totals=rwInputTotals(ins);
+  if(!pending){
+    if(ins.some(r=>r.log_id && !logsOf(r.product_id).some(l=>l.id===r.log_id)))
+      return toast("취소되었거나 확인할 수 없는 원 생산분입니다. 일련번호를 다시 선택하세요.");
+    const lacking=()=>[...totals].filter(([pid,n])=>n>Number(prodById(pid)?.cfe||0));
+    if(sb && lacking().length) await Promise.all(lacking().map(([pid])=>pullWhere("products","id",pid)));
+    const short=lacking();
+    if(short.length){
+      renderAll();
+      return ask(short.map(([pid,n])=>{const p=prodById(pid);
+        return `${p?.name||"완제품"} — 현재고 ${fmt(p?.cfe)}개 / 투입 합계 ${fmt(n)}개`;}).join("\n")+
+        "\n\n투입 수량을 현재고 이내로 조정하세요.",{title:"재고 부족",yes:"확인",only:true});
+    }
+  }
   const serial = pending?.details?.serial || details.serial;
 
   if (!(await ask(
@@ -16872,9 +16894,26 @@ async function doRework(){
 
   /* ★ 완제품도 수불로 움직입니다 (전에는 cfe 만 직접 고쳐 수불에 안 남았습니다).
        원두(MMS)는 여기서 다시 빼지 않습니다 — 이미 처음 생산에서 빠졌습니다. */
-  const r = sb && rk!=="세트구성" && !op.ica
-    ? await savePackBag("rework",op.id,rwBag,oq,details)
-    : await mesDoRework({ out_product:op.id, out_qty:oq, ...details, idem:`rw-${uid()}` });
+  let r;
+  if(sb && rk!=="세트구성" && !op.ica) r=await savePackBag("rework",op.id,rwBag,oq,details);
+  else {
+    const ticket=(sb && packWaiting.get(key))||pending||{id:`rw-${uid()}`,details};
+    if(ticket.busy)return toast("같은 작업을 저장 중입니다. 결과를 기다려 주세요.");
+    ticket.busy=true;
+    if(sb)packWaiting.set(key,ticket);
+    try{
+      r=await mesDoRework({out_product:op.id,out_qty:oq,...ticket.details,idem:ticket.id});
+      if(sb && r && r.code!=="network")packWaiting.delete(key);
+    }finally{ticket.busy=false;}
+  }
+  if(sb && r && (r.ok || ["stock_short","duplicate_serial","stale_rework"].includes(r.code))){
+    try{
+      const pulls=[...new Set([...totals.keys(),op.id])].map(pid=>pullWhere("products","id",pid));
+      if(r.rework_id)pulls.push(pullWhere("rework","id",r.rework_id),pullWhere("rework_in","rework_id",r.rework_id));
+      pulls.push(r.log_id?pullWhere("logs","id",r.log_id):pullWhere("logs","serial",serial));
+      await Promise.all(pulls);
+    }catch(e){errQuiet(e);}
+  }
   if (!r || !r.ok) { renderAll(); return toast(r?.message || "등록하지 못했습니다"); }
   /* ★ 2026-11-22 재작업에 쓴 새 봉투 — 재포장은 봉투 로스, 소분은 생산 사용 (세트구성은 봉투를 안 쓴다) */
   let rwBl = r.bag || 0;
@@ -16887,7 +16926,10 @@ async function doRework(){
 async function undoRework(id){
   if (!(await requireUser())) return;
   const w = DB.rework.find(x=>x.id===id); if(!w) return;
+  if(w.cancelled_at)return toast("이미 취소된 재작업입니다.");
+  if(sb)await pullWhere("rework_in","rework_id",id);
   const ins = DB.rework_in.filter(x=>x.rework_id===id);
+  if(sb && !ins.length)return toast("투입 기록을 확인할 수 없습니다. 새로고침 후 다시 확인하세요.");
   if (!(await ask(
     `${w.date} ${w.serial} 재작업을 취소합니다.\n\n` +
     `· ${pName(w)} ${fmt(w.qty)}개 → 재고에서 차감\n` +
@@ -16900,7 +16942,24 @@ async function undoRework(id){
   const why = await askText("취소 사유 (생략 가능)", "", "재작업 취소");
   if (why === null) return;
   const r = await mesUndoRework({ rework_id:id, reason:why || null, idem:`ur-${id}-${uid()}` });
-  const back = (r && r.ok && !r.replayed) ? await bagLossUndo(`bl:rw:${w.serial}`) : 0;      // 재작업에 쓴 봉투도 같이 되돌린다
+  let back=0;
+  if(sb && (r?.ok || r?.code==="already_cancelled")){
+    // 서버가 같은 거래에서 봉투까지 복원한다. 이 화면에서는 별도 차감·복원 없이 이력만 받는다.
+    for(const [key,v] of packWaiting){
+      if(w.serial && v.details?.serial===w.serial && !v.busy) packWaiting.delete(key);
+    }
+    const ref="bl:rw:"+w.serial;
+    try{
+      const pulls=[...new Set([w.product_id,...ins.map(x=>x.product_id)])].map(pid=>pullWhere("products","id",pid));
+      pulls.push(pullWhere("rework","id",id),pullWhere("logs","void_of",w.log_id));
+      if(w.serial)pulls.push(pullWhere("material_moves","ref",ref));
+      await Promise.all(pulls);
+      const moves=w.serial?DB.material_moves.filter(m=>m.ref===ref):[];
+      await Promise.all([...new Set(moves.map(m=>m.material_id))].map(mid=>pullWhere("materials","id",mid)));
+      if(w.cancelled_at)back=moves.filter(m=>m.at===w.cancelled_at && Number(m.qty)>0 &&
+        (m.kind==="사용취소" || (m.kind==="폐기" && /^봉투 로스 취소/.test(m.note||"")))).reduce((sum,m)=>sum+Number(m.qty),0);
+    }catch(e){errQuiet(e);}
+  }else if(!sb && r?.ok && !r.replayed)back=await bagLossUndo(`bl:rw:${w.serial}`);
   await mesTell(r, `취소했습니다 — 기록은 취소 표시로 유지됩니다${back ? ` · 봉투 ${fmt(back)}장도 복원했습니다` : ""}`);
 }
 function csvRw(){
@@ -21513,10 +21572,15 @@ function finDay(d){
   const start = today(), ids = new Set(ts.map(t=>t.product_id));
   // 작업일보다 먼저 출고장에 옮긴 제품은 해당 날짜의 기생산으로 이미 차감한다.
   // 같은 지시의 LOT를 공용 재고로 다시 쓰지 않는다. 별도 채널과 이후 날짜의 선생산도 보호한다.
-  const prepared = new Map();
+  const prepared = new Map(), moved = new Map();
   for (const o of DB.orders) {
-    if (o.id && o.work_date >= d && o.status==="출고완료" && Number(o.qty_done)>0 && planMadeValid(o))
+    if (o.id && o.work_date >= d && o.status==="출고완료" && Number(o.qty_done)>0 && planMadeValid(o)) {
       prepared.set(o.id,{pid:o.product_id,remaining:Number(o.qty_done)});
+      if (o.work_date===d && ids.has(o.product_id)) {
+        const ch=ordShipCh(o), key=JSON.stringify([o.product_id,ch]);
+        moved.set(key,(moved.get(key)||0)+Number(o.qty_done));
+      }
+    }
   }
   const earlyLots = new Set();
   if (prepared.size) {
@@ -21546,7 +21610,7 @@ function finDay(d){
     const pending = new Set([...prepared.values()].filter(w=>w.remaining>0).map(w=>w.pid));
     for (const l of unknown) if (pending.has(l.product_id)) earlyLots.add(l.id);
   }
-  const sig = JSON.stringify([d, start, YARD_OK, shelfLife(), finCfg(), swState(), beanCfg().ch_order, [...earlyLots],
+  const sig = JSON.stringify([d, start, YARD_OK, shelfLife(), finCfg(), swState(), beanCfg().ch_order, [...earlyLots], [...moved],
     ts.map(t=>[t.product_id, t.qty, tallyChOf(t)]),
     DB.products.filter(p=>ids.has(p.id)).map(p=>[p.id,p.channel,p.name,p.code,p.spec_g,p.off,p.grind]),
     snap ? [snap.at,snap.on,snap.lots,snap.res] : [
@@ -21566,11 +21630,14 @@ function finDay(d){
     let r = res; const lots = src.map(l=>{ const left = Number(l.left) || 0, dl = l.mfg ? yardLeftOf(l.mfg, d) : null, o = { id:l.id, mfg:l.mfg, in:l.in, left, res:0, free:left, dl, uses:[], why:"" };
       if (!free0 && !l.mfg) { o.why = "제조일자 미입력"; o.free = 0; return o; } if (!free0 && dl < 0) { o.why = "상미기한 초과"; o.free = 0; return o; }
       const k = Math.min(o.free, r); o.res = k; o.free -= k; r -= k; return o; });
+    // 채널별로 이미 출고장에 옮긴 수량에는 공용 재고까지 중복 배정하지 않는다.
+    const mixed=Object.keys(T).filter(c=>!finSeparate(c)).length>1;
     const byCh = {}; let use = 0;
     Object.keys(T).sort((a, b)=>rank(a) - rank(b) || chRank(a) - chRank(b) || a.localeCompare(b)).forEach(c=>{ let need = T[c]; const min = free0 ? 0 : finMinOf(c), x = byCh[c] = { need:T[c], use:0, short:0, min };
       if(finSeparate(c)){ x.short=need; return; }
+      if(mixed) need=Math.max(0,need-(moved.get(JSON.stringify([p.id,c]))||0));
       lots.forEach(l=>{ if (need <= 0 || l.free <= 0) return; if (!free0 && l.dl < min) { l.low = l.low || []; if (!l.low.includes(c)) l.low.push(c); return; } const k = Math.min(l.free, need); l.free -= k; need -= k; x.use += k; l.uses.push({ ch:c, qty:k }); });
-      x.short = need; use += x.use; });
+      x.short = x.need - x.use; use += x.use;  /* 비교표의 출고 부족분은 기생산 차감 전 수량 */ });
     items[p.id] = { p, tally:Object.values(T).reduce((a, b)=>a + b, 0), use, byCh, lots, res, stock:lots.reduce((t, l)=>t + l.left, 0) }; });
   const v = { d, snap, items, earlyLots, ok:!!snap || YARD_OK === true }; FIN_MEMO = { sig, v }; return v;
 }
@@ -22427,7 +22494,17 @@ const AP = (() => {
     const okFor = (f, x) => { if (f.ch ? f.ch !== x.ch : (x.ch==="네이버" || x.ch==="컬리")) return false; const minD = Number((I.finMin || {})[x.ch]) || 0;
       if (f.useUntil && daysBetween(D, f.useUntil) < minD) { f.warned = f.warned || {}; if (!f.warned[D + x.ch]) { f.warned[D + x.ch] = 1; W.push({ d: D, k: "fin", t: `완제품 ${(x.p || {}).name || x.pid} ${f.left}개 — ${D} 에 ${x.ch} 로 쓸 수 없음 (출고 가능 기한 ${f.useUntil}${minD ? ` · ${x.ch} 최소 잔여 ${minD}일` : ""}) · 차감 안 함` }); } return false; } return true; };
     // v3 · AP2-01 — ① 주문(확정 + 추가 예상)을 먼저 재고로 채우고(재고에서 빠짐) ② 목표 여유는 남은 재고로 「남겨 두기」 만 한다(재고에 그대로 남음 → 다음 가동일에 그날 기준으로 다시 확인)
-    sorted.forEach(x => { const want = x.conf + (x.exp || 0); let use = 0;
+    // 혼합 집계에서 먼저 배정하는 채널의 선생산분이 다른 채널의 재고까지 차지하지 않도록 한다.
+    const shared=new Map(), moved=new Map();
+    for(const x of sorted) if(x.conf>0 && x.ch!=="네이버" && x.ch!=="컬리")
+      shared.set(x.pid,(shared.get(x.pid)||0)+1);
+    if(I.reserveReview) for(const t of I.otherShared||[]) if(t.date===D && shared.has(t.product_id)) shared.set(t.product_id,2);
+    for(const m of made) if(!m.inStock && m.qc==="shipped" && shared.get(m.product_id)>1) {
+      const k=key(m.product_id,m.channel||chOf(I,m.product_id));
+      moved.set(k,(moved.get(k)||0)+Math.max(0,Number(m.qty)||0));
+    }
+    sorted.forEach(x => {
+      const want=Math.max(0,x.conf+(x.exp||0)-(moved.get(x.key)||0)); let use = 0;
       (finPool[x.pid] || []).forEach(f => { if (use >= want || f.left <= 0 || !okFor(f, x)) return; const k = Math.min(f.left, want - use); f.left -= k; use += k; }); x.finOrd = use; });
     sorted.forEach(x => { x.finTgt = 0; if (!(x.target > 0)) return; let use = 0;
       (finPool[x.pid] || []).forEach(f => { const free = f.left - (f.tg || 0); if (use >= x.target || free <= 0 || !okFor(f, x)) return;
@@ -32917,7 +32994,7 @@ function shipParts(o){
   if (n - used > 0 || !parts.length) parts.push({ ch:"일반", qty:Math.max(0, n-used), note:"", rest:true, shipped_at:flag("일반").shipped_at, shipped_by:flag("일반").shipped_by });
   return parts;
 }
-async function saveShipSplit(o, list){
+async function saveShipSplit(o, list, quiet=false){
   const n = shipQtyOf(o) || Math.round(Number(o.qty_plan)||0);
   const parts = list.filter(x=>x.ch && x.ch !== "일반").map(x=>({ ch:x.ch, qty:Math.max(0, Math.round(Number(x.qty)||0)), note:String(x.note||"").trim(), ...(x.shipped_at?{ shipped_at:x.shipped_at, shipped_by:x.shipped_by }:{}) }));
   const g = list.find(x=>x.ch === "일반"); if (g && (g.shipped_at || g.sel)) parts.push({ ch:"일반", qty:0, ...(g.sel?{ sel:true }:{}), ...(g.shipped_at?{ shipped_at:g.shipped_at, shipped_by:g.shipped_by }:{}) });
@@ -32929,7 +33006,12 @@ async function saveShipSplit(o, list){
   const split = parts.length ? parts : [];
   const r = await rpc("set_order_ship", { p_order_id:o.id, p_channel:ch, p_ship_note:note, p_user_name:CURRENT_USER, p_split:split },
     () => { o.channel = ch; o.ship_note = note; o.ship_split = split.length ? split : null; save("orders", o); return { ok:true }; });
-  if (!r || !r.ok) { toast(r?.message || "출고처를 저장하지 못했습니다 (069 SQL 실행 여부 확인)"); return r || { ok:false }; }
+  if (r?.ok!==true) {
+    const unknown=!r || r.ok!==false || ["network","uncertain","verify"].includes(r.code);
+    const failure=unknown ? {ok:false,code:"verify",message:"저장 결과가 불분명합니다. 다시 누르기 전에 출고처 확인 내역을 확인하세요."} : r;
+    if (!quiet) toast(failure.message || "출고처를 저장하지 못했습니다.");
+    return failure;
+  }
   o.channel = ch; o.ship_note = note; o.ship_split = split.length ? split : null;
   renderQc(); try { renderShip(); } catch(_){ errQuiet(_); }
   return r;
@@ -33733,7 +33815,7 @@ async function confirmShipSelection(id,channels,stamp,quiet){
     return r;
   }
   const list=ps.map(x=>selected.includes(x) ? {...x,shipped_at:nowISO(),shipped_by:CURRENT_USER||""} : x);
-  const r=await saveShipSplit(current,list);
+  const r=await saveShipSplit(current,list,quiet);
   if (r?.ok) {
     const detail=selected.map(x=>chName(x.ch)+" "+fmt(x.qty)+"개").join(" · ");
     logAudit("부분 출고",current.serial||current.order_no||"",detail);
@@ -33770,14 +33852,32 @@ async function shipRun(items, title){
     const q=items.reduce((t,x)=>t+x.qty,0);
     if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 지시별 마지막 출고처 확인 시 출고장 재고에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
     busy=setBusy(`확인 완료 처리 중… (${items.length}건)`);
-    const fail=[];
+    const fail=[],pending=[];
     for (const [id,g] of groups) {
-      const r=await confirmShipSelection(id,g.channels,g.stamp,true);
-      if (!r?.ok) for (const x of g.items) fail.push(`${x.name} ${x.serial||""} — ${r?.message||"실패"}` + (r?.code==="stock_short" ? fgShortWhy(ordById(id)?.product_id,r.need??r.details?.need,r.have??r.details?.have) : ""));
+      let r;
+      try { r=await confirmShipSelection(id,g.channels,g.stamp,true); }
+      catch(e){ errQuiet(e); }
+      if (r?.ok===true) continue;
+      const unknown=!r || r.ok!==false || ["network","uncertain","verify"].includes(r.code);
+      if (unknown && sb) { try { await pullOrder(id); } catch(e){ errQuiet(e); } }
+      for (const x of g.items) {
+        const item=`${x.name} ${x.serial||""} · ${chName(x.ch)} ${fmt(x.qty)}개`;
+        if (unknown) pending.push(item);
+        else fail.push(item+" — "+(r.message||"실패")+(r.code==="stock_short" ? fgShortWhy(ordById(id)?.product_id,r.need??r.details?.need,r.have??r.details?.have) : ""));
+      }
     }
     busy(); busy=null;
-    await loadYard(); quickRender(); try { renderShip(); } catch(_){ errQuiet(_); }
-    if (fail.length) return ask(`${items.length-fail.length}건 확인 완료 · ${fail.length}건 실패\n\n${fail.join("\n")}`,{title:"전량 확인 완료",yes:"확인",only:true});
+    try { await loadYard(); } catch(e){ errQuiet(e); }
+    try { quickRender(); renderShip(); } catch(e){ errQuiet(e); }
+    if (fail.length || pending.length) {
+      const count=[(items.length-fail.length-pending.length)+"건 확인 완료"];
+      if (fail.length) count.push(fail.length+"건 실패");
+      if (pending.length) count.push(pending.length+"건 결과 확인 필요");
+      const info=[count.join(" · ")];
+      if (fail.length) info.push(fail.join("\n"));
+      if (pending.length) info.push("처리된 건이 있을 수 있습니다. 다시 누르기 전에 출고처 확인 내역과 출고장 재고를 확인하세요.\n"+pending.join("\n"));
+      return ask(info.join("\n\n"),{title:"일괄 확인 결과",yes:"확인",only:true});
+    }
     toast(`전량 확인 완료 — ${items.length}건 · ${fmt(q)}개`);
   } finally {
     for (const id of groups.keys()) shipConfirmBusy.delete(id);
@@ -35951,13 +36051,17 @@ async function yardMark(lotId, qty, buf){
      · 출고됨 = 그날 출고 확정과 같은 기록(기출고에 잡힘) · 사용 완료 = 분쇄 재포장 · 샘플 · 폐기 등으로 써서 없는 것 (주문 출고로는 세지 않음)
      · 아래 「최근 나간 기록」에서 [되돌리기] · 서버 097_cfe_lot_out.sql */
 const YARD_KIND = { dispatch:"출고", use:"사용 완료", count:"재고 실사" };
+const yardLotBusy = new Set();
 async function mesLotOut(a){
-  return rpc("cfe_lot_out", { p_lot_id:a.lot_id, p_qty:a.qty, p_kind:a.kind, p_date:a.date, p_note:a.note || null, p_user_name:CURRENT_USER }, () => {
+  return rpc("cfe_lot_out_checked", { p_lot_id:a.lot_id, p_qty:a.qty, p_kind:a.kind, p_date:a.date,
+    p_note:a.note || null, p_user_name:CURRENT_USER, p_expected_left:a.expected_left }, () => {
     const l = YARD_LOTS.find(x=>x.id === a.lot_id); if (!l) return { ok:false, message:"묶음을 찾을 수 없습니다" };
-    const q = Math.min(Math.round(Number(a.qty)||0), Number(l.left_qty)||0); if (!(q > 0)) return { ok:false, message:"잔여 수량이 없습니다" };
-    l.left_qty = Number(l.left_qty) - q; const batch = uid();
+    const q=Number(a.qty), left=Number(l.left_qty);
+    if (a.expected_left!=null && left!==a.expected_left) return { ok:false, code:"stale", message:"묶음 잔량이 변경됐습니다." };
+    if (!Number.isSafeInteger(q) || !(q>0 && q<=left)) return { ok:false, message:"처리 수량을 확인하세요." };
+    l.left_qty = left-q; const batch = uid();
     YARD_OUTS.push({ id:uid(), batch_id:batch, out_date:a.date, product_id:l.product_id, product_name:l.product_name, lot_id:l.id, serial:l.serial, mfg_date:l.mfg_date, qty:q, kind:a.kind, note:a.note || null, by_name:CURRENT_USER, at:nowISO() });
-    return { ok:true, qty:q, batch_id:batch }; });
+    return { ok:true, qty:q, batch_id:batch, left:l.left_qty }; });
 }
 async function yardProdDlg(pid){
   const p = prodById(pid); if (!p) return;
@@ -35967,15 +36071,38 @@ async function yardProdDlg(pid){
   ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:16px";
   const close = () => ov.remove(); const qv = {};
   const after = async () => { await loadYard(); try { renderYard(); } catch(_){ errQuiet(_); } try { renderCount(); } catch(_){ errQuiet(_); } draw(); };
-  const act = async (lotId, kind) => {
-    if (!(await requireUser())) return;
-    const l = YARD_LOTS.find(x=>x.id === lotId); if (!l) return;
-    const q = Math.max(0, Math.min(Number(l.left_qty), Math.round(numOf(ov.querySelector(`.ylQ[data-id="${lotId}"]`)?.value) || 0))); if (!q) return toast("수량을 입력하십시오");
-    const note = String(ov.querySelector("#ylNote")?.value || "").trim();
-    const r = await mesLotOut({ lot_id:lotId, qty:q, kind, date:today(), note: note || (kind === "use" ? "사용 완료 (묶음 지정)" : "출고 (묶음 지정)") });
-    if (!r || r.ok === false) return ask(/cfe_lot_out|schema cache|PGRST20|function/i.test(String(r?.message || r?.code || "")) ? "서버에 이 기능이 아직 설치되지 않았습니다.\n\nSupabase SQL Editor 에서 097_cfe_lot_out.sql 을 실행한 후 다시 시도하십시오." : `처리하지 못했습니다 — ${r?.message||""}`, { title:"출고장 묶음", yes:"확인", only:true });
-    logAudit(kind === "use" ? "출고장 묶음 — 사용 완료" : "출고장 묶음 — 출고", p.name, `제조 ${l.mfg_date||"—"}${l.serial ? ` · ${l.serial}` : ""} · ${fmt(q)}개${note ? ` · ${note}` : ""}`);
-    delete qv[lotId]; toast(`${p.name} ${l.serial || (l.mfg_date||"").slice(5)} ${fmt(q)}개 — ${kind === "use" ? "사용 완료" : "출고"} 처리했습니다`); await after(); };
+  // 수량을 입력한 화면의 잔량으로만 처리한다. 두 버튼은 같은 묶음 잠금을 공유한다.
+  const act = async (lotId, kind, expected) => {
+    if (yardLotBusy.has(lotId)) return toast("이미 이 묶음을 처리하고 있습니다.");
+    yardLotBusy.add(lotId);
+    try {
+      const q=numOf(ov.querySelector(`.ylQ[data-id="${lotId}"]`)?.value);
+      if (!Number.isSafeInteger(q) || q<=0 || q>expected) return toast("잔량 이내에서 처리할 수량을 정수로 입력하세요.");
+      const note=String(ov.querySelector("#ylNote")?.value || "").trim();
+      if (!(await requireUser())) return;
+      const l=YARD_LOTS.find(x=>x.id===lotId);
+      if (YARD_OK!==true || !l || l.product_id!==pid || Number(l.left_qty)!==expected) {
+        qv[lotId]=""; await after(); return toast("묶음 잔량을 다시 확인하세요. 처리하지 않았습니다.");
+      }
+      let r;
+      try { r=await mesLotOut({ lot_id:lotId, qty:q, kind, expected_left:expected, date:today(),
+        note:note || (kind==="use" ? "사용 완료 (묶음 지정)" : "출고 (묶음 지정)") }); }
+      catch(e){ errQuiet(e); }
+      if (!r || r.ok!==true || Number(r.qty)!==q || !r.batch_id || r.left==null || Number(r.left)!==expected-q) {
+        const unknown=!r || r.ok!==false || ["network","uncertain","verify"].includes(r.code);
+        const message=unknown
+          ? (r?.ok && Number(r.qty)>0 && Number(r.qty)!==q ? `요청 ${fmt(q)}개와 응답 ${fmt(r.qty)}개가 다릅니다. ` : "") +
+            "처리 결과 확인이 필요합니다. 다시 누르기 전에 최근 나간 기록과 잔량을 확인하세요."
+          : /cfe_lot_out_checked|schema cache|PGRST20/i.test(r.message||"") ? "묶음 잔량 확인 기능에 연결되지 않았습니다. 새로고침 후 확인하세요."
+          : r.message || "처리하지 못했습니다. 잔량을 확인하세요.";
+        qv[lotId]=""; await after();
+        return ask(message,{title:unknown?"출고장 묶음 처리 내역 확인":"출고장 묶음",yes:"확인",only:true});
+      }
+      if (!sb) logAudit(kind==="use" ? "출고장 묶음 — 사용 완료" : "출고장 묶음 — 출고",p.name,`제조 ${l.mfg_date||"—"}${l.serial ? ` · ${l.serial}` : ""} · ${fmt(q)}개${note ? ` · ${note}` : ""}`);
+      delete qv[lotId]; await after();
+      toast(`${p.name} ${l.serial || (l.mfg_date||"").slice(5)} ${fmt(q)}개 — ${kind==="use" ? "사용 완료" : "출고"} 처리했습니다${YARD_OK!==true?" · 잔량 새로고침 필요":""}`);
+    } finally { yardLotBusy.delete(lotId); }
+  };
   const undo = async batch => {
     if (!(await requireUser())) return;
     if (!(await ask("이 기록을 되돌려 출고장 재고로 복원합니다.", { title:"복원", yes:"복원", no:"닫기" }))) return;
@@ -36019,8 +36146,9 @@ async function yardProdDlg(pid){
       </tbody></table></div>`}</div>`;
     ov.querySelector("#ylClose").onclick = close;
     ov.querySelectorAll(".ylQ").forEach(el=>el.oninput = () => { qv[el.dataset.id] = el.value; });
-    ov.querySelectorAll(".ylShip").forEach(b=>b.onclick = () => act(b.dataset.id, "dispatch"));
-    ov.querySelectorAll(".ylUse").forEach(b=>b.onclick = () => act(b.dataset.id, "use"));
+    const shown=new Map(lots.map(l=>[l.id,Number(l.left_qty)]));
+    ov.querySelectorAll(".ylShip").forEach(b=>b.onclick = () => act(b.dataset.id, "dispatch",shown.get(b.dataset.id)));
+    ov.querySelectorAll(".ylUse").forEach(b=>b.onclick = () => act(b.dataset.id, "use",shown.get(b.dataset.id)));
     ov.querySelectorAll(".ylUndo").forEach(b=>b.onclick = () => undo(b.dataset.b));
   }
   ov.onclick = e => { if (e.target === ov) close(); };

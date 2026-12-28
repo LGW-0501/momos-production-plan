@@ -98,7 +98,7 @@ const browserSource=[
  ...['isNetErr','RETRY_SAFE','PQC_RPC','bagOfProd','bagOfOrder','matActive'].map(n=>extract(new RegExp('^const '+n+' =.*$','m'))),
  extract(/^const MES_ERR = [^\n]*\n[^\n]*/m),
  extract(/^const packWaiting = [\s\S]*?(?=^async function resubmitPack\()/m),
- ...['rpc','resubmitPack','pqcRepackDo','doRework','makeSerial'].map(n=>extract(new RegExp('^(?:async )?function '+n+'\\([^\\n]*?\\{[\\s\\S]*?^}','m'))),
+ ...['rpc','resubmitPack','pqcRepackDo','doRework','rwInputTotals','makeSerial'].map(n=>extract(new RegExp('^(?:async )?function '+n+'\\([^\\n]*?\\{[\\s\\S]*?^}','m'))),
  'this.waiting = packWaiting;'
 ].join('\n');
 const ui=new vm.Script(browserSource,{filename:'index.html (selected functions)'});
