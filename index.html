@@ -23112,9 +23112,11 @@ function apInputFromAppInner(dT, dN){
     overrides[d]={};for(const p of PRODS()){const q=bufOverride(p,d);if(q!=null)overrides[d][p.id]=q;}
   }
   const noStock=!(YARD_OK===true||finSnap(dT));
+  let excludedPrior;
   // finDay는 주문이 있는 품목만 포함한다. 미집계 안전재고의 완제품도 한 번만 확인한다.
   if(!noStock){
     const snapshot=finSnap(dT),live=snapshot?snapshot.lots||{}:finLotsLive(dT),{items,earlyLots}=finDay(dT);
+    excludedPrior=earlyLots;
     for(const p of products){
       if(items[p.id])continue;
       let reserved=snapshot?Number(snapshot.res?.[p.id])||0:finReservedLive(p.id,dT,(live[p.id]||[]).filter(l=>!earlyLots?.has(l.id)),p);
@@ -23162,25 +23164,49 @@ function apInputFromAppInner(dT, dN){
   const priorSent=Object.create(null);
   if (yardReady && dT===today() && closed[dT]) {
     const available=new Map(), source=new Map(), paid=new Map(), undone=new Map();
+    const earlier=new Map(), seen=new Map(), restored=new Map(), freeze=finSnap(dT), at=Date.parse(freeze?.at);
     for (const f of fin) available.set(f.lotId,available.has(f.lotId)?null:f);
     for (const l of YARD_LOTS) source.set(l.id,source.has(l.id)?null:l);
     for (const h of YARD_OUTS) {
-      if (h.out_date!==dT || h.kind!=="dispatch" || !h.lot_id) continue;
+      if (!h.lot_id) continue;
       const l=source.get(h.lot_id);
-      if (!l || h.product_id!==l.product_id || !ea(h.qty) || !(+h.qty>0)) { source.set(h.lot_id,null); continue; }
+      if (h.id && seen.has(h.id)) { source.set(seen.get(h.id),null); source.set(h.lot_id,null); continue; }
+      if (h.id) seen.set(h.id,h.lot_id);
+      if (!l || h.product_id!==l.product_id || !ea(h.qty) || !(+h.qty>0) || !h.out_date || h.out_date<l.in_date) {
+        source.set(h.lot_id,null); continue;
+      }
+      // 전날까지 차감된 수량은 최초량 대조에만 쓰고 오늘 주문에는 배정하지 않는다.
+      if (h.out_date<dT && !h.cancelled_at && ["dispatch","use","count"].includes(h.kind))
+        earlier.set(l.id,(earlier.get(l.id)||0)+Number(h.qty));
+      if (h.out_date!==dT || h.kind!=="dispatch") continue;
       const rows=h.cancelled_at?undone:paid;
       rows.set(l.id,(rows.get(l.id)||0)+Number(h.qty));
+      if (Date.parse(h.at)<=at && at<Date.parse(h.cancelled_at))
+        restored.set(l.id,(restored.get(l.id)||0)+Number(h.qty));
     }
     for (const id of new Set([...paid.keys(),...undone.keys()])) {
       const l=source.get(id), f=available.get(id), sent=paid.get(id)||0;
-      if (!l || !f || l.product_id!==f.product_id || l.mfg_date!==f.mfg || !l.in_date || l.in_date>=dT ||
-          !ea(l.qty) || !ea(l.left_qty) || !ea(f.qty) || f.reserved || f.expired || f.hold) continue;
-      const pid=f.product_id, left=Number(l.left_qty), opening=left+sent;
-      if (opening!==Number(l.qty) || opening<=f.qty || left-f.qty>(undone.get(id)||0) ||
+      if (!l || !l.product_id || !l.in_date || l.in_date>=dT || !ea(l.qty) || !ea(l.left_qty) ||
+          excludedPrior?.has(id) || (!f && available.has(id))) continue;
+      const pid=l.product_id, left=Number(l.left_qty), opening=left+sent;
+      if (opening+(earlier.get(id)||0)!==Number(l.qty) ||
           produced.has(pid) || moved.has(pid) || ins.has(pid) ||
           (channels.get(pid)||[]).some(t=>t.channel && t.channel!=="일반")) continue;
-      // 이 값은 추천 입력의 사본이다. 고정 자료·실제 잔량·취소 내역은 그대로 유지한다.
-      f.qty=left;
+      if (f) {
+        if (pid!==f.product_id || l.mfg_date!==f.mfg || !ea(f.qty) || f.reserved || f.expired || f.hold ||
+            opening<=f.qty || left-f.qty>(undone.get(id)||0)) continue;
+        f.qty=left;
+      } else {
+        // 잔량 0인 묶음은 재고 목록에서 빠진다. 실출고 사실만 인정하고 재고는 늘리지 않는다.
+        const days=l.mfg_date && l.mfg_date<=dT ? yardLeftOf(l.mfg_date,dT) : null;
+        if (!Number.isFinite(days) || days<finMinOf("일반") || !["count","ship"].includes(l.src) ||
+            (freeze?.res?.[pid]||0)>0 || (freeze?.lots?.[pid]||[]).some(x=>x.id===id)) continue;
+        if (left>0) {
+          // 소진 후 고정하고 그 뒤에 취소했음이 확인된 경우만 현재 잔량을 추천 입력에 복원한다.
+          if (restored.get(id)!==left) continue;
+          fin.push({product_id:pid,lotId:id,qty:left,reserved:0,nextMax:left,mfg:l.mfg_date,useUntil:add(dT,days)});
+        }
+      }
       priorSent[pid]=(priorSent[pid]||0)+sent;
     }
   }
@@ -38630,14 +38656,17 @@ async function cntImportApply(rows, opt){ opt = opt || {};
       x.kept = mfgKept(base, x.mfg); x.mfg = mfgMerge(base, x.mfg); x.q = Object.values(x.mfg).reduce((t,v)=>t+v, 0); }); }
   const nC = list.filter(x=>x.type==="cfe").length, nM = list.filter(x=>x.type==="mat").length;
   if (!list.length) { if (!opt.noAsk) await ask(`일치하는 품목·자재를 찾지 못했습니다.\n\n${miss.slice(0,10).map(x=>"· "+x).join("\n")}`, { title:"재고 실사", yes:"확인", only:true }); return false; }
-  const reviewDay=cntDayOf(), beforeImport=list.filter(x=>x.type==="cfe").map(x=>[x.id,cntLotReview(x.id,reviewDay)]);
+  const reviewDay=cntDayOf(), draft=cntDraft();
+  const cntReviewEntry=(pid,d)=>JSON.stringify([d.cfe[pid],d.mfg[pid]]);
+  const beforeImport=list.filter(x=>x.type==="cfe").map(x=>[x.id,cntLotReview(x.id,reviewDay),cntReviewEntry(x.id,draft)]);
   if (!opt.noAsk && !(await ask(`${rows.length}행을 인식했습니다 — CFE ${nC}개 · 부자재 ${nM}개를 "실제" 항목에 입력합니다 (장부는 아직 변경되지 않음):\n\n` +
       list.slice(0,12).map(x=>`· ${x.label} → ${fmt(x.q)}${x.full ? (x.tot != null && x.tot !== x.q ? ` (표의 실재고 ${fmt(x.tot)} 과 다름)` : "") : x.dated ? (x.kept ? ` (기존 ${x.kept}줄 유지)` : "") + (x.dup ? ` (겹친 ${x.dup}행은 아래 줄 값)` : "") : x.n>1?` (${x.n}행 합산)`:""}${x.dated ? ` — 제조 ${cntMfgText(x.mfg)}` : ""}`).join("\n") + (list.length>12?`\n… 외 ${list.length-12}개`:"") +
       (list.some(x=>x.dated) ? `\n\n제조일자를 적은 CFE ${list.filter(x=>x.dated).length}개는 [반영]하면 출고장 재고가 그 제조일자별 수량으로 맞춰집니다.${list.some(x=>x.dated && !x.full) ? "\n같은 제조일자 · 일련번호는 새 수량으로 바꾸고 새 번호는 추가합니다 — 이번에 넣지 않은 기존 행은 그대로 둡니다 (삭제하려면 수량 0)." : ""}${list.some(x=>x.full) ? "\n날짜가 가로로 놓인 표(실재고 | 날짜별 | 기타)는 표의 수량이 그 품목의 전부입니다 — 표에 없는 제조일자의 기존 재고는 빠집니다." : ""}` : "") +
       (miss.length ? `\n\n미매칭 행 ${miss.length}개 (제외):\n${miss.slice(0,8).map(x=>"· "+x).join("\n")}${miss.length>8?`\n… 외 ${miss.length-8}개`:""}` : ""),
       { title:"재고 실사 — 엑셀 업로드", yes:"입력" }))) return;
-  if (beforeImport.length && (reviewDay!==cntDayOf() || beforeImport.some(([id,v])=>v!==cntLotReview(id,reviewDay))))
-    return toast("실사 날짜나 출고장 내역이 바뀌었습니다. 표를 다시 확인하세요.");
+  const current=cntDraft();
+  if (beforeImport.length && (reviewDay!==cntDayOf() || beforeImport.some(([id,v,u])=>v!==cntLotReview(id,reviewDay) || u!==cntReviewEntry(id,current))))
+    return toast("실사 날짜나 입력 또는 출고장 내역이 바뀌었습니다. 표를 다시 확인하세요.");
   list.forEach(x=>{ cntPut(x.type, x.id, Math.max(0, x.q)); if (x.type === "cfe") cntPutMfg(x.id, x.dated ? x.mfg : null); });
   if (nC && !nM) cntType = "cfe"; else if (nM && !nC) cntType = "mat";
   if (cntType === "mat") cntKind = "";

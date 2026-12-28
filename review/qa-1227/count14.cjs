@@ -200,6 +200,10 @@ async function main(){
    const allowed=['same','whole'].includes(kind);
    assert.equal((await x.apply(map,B)).ok,allowed);assert.equal(x.calls.length,Number(allowed));
  });
+ await check('excel pending input while confirming',async()=>{
+   const x=fixture();x.c.ask=async()=>{x.draft.cfe.p=12;return true;};
+   await x.c.cntImportApply([{code:'p',qty:9}]);assert.equal(x.draft.cfe.p,12);
+ });
  const x=fixture();consume(x);await x.submit('bulk');
  const y=fixture('ok',true),load=y.c.loadYard;
  y.c.loadYard=async()=>{await load();if(y.calls.length===1)y.c.YARD_LOTS.find(x=>x.product_id==='q').left_qty=16;};
