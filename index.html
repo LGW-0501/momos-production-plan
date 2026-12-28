@@ -35881,7 +35881,28 @@ async function loadYard(){
 const yardQty = pid => YARD_LOTS.filter(l=>l.product_id===pid).reduce((t,l)=>t+Number(l.left_qty||0),0);
 const yardLotsOf = pid => YARD_LOTS.filter(l=>l.product_id===pid && Number(l.left_qty) > 0).sort((a,b)=>String(a.mfg_date||"9").localeCompare(String(b.mfg_date||"9")) || String(a.at).localeCompare(String(b.at)));
 const yardOutQty = (pid, d) => YARD_OUTS.filter(x=>x.product_id===pid && x.out_date===d && x.kind==="dispatch" && !x.cancelled_at).reduce((t,x)=>t+Number(x.qty||0),0);
-const yardInQty = (pid, d) => YARD_LOTS.filter(l=>l.product_id===pid && l.in_date===d && l.src==="ship").reduce((t,l)=>t+Number(l.qty||0),0);
+const yardInQty = (pid, d, totals=yardInByProduct(d)) => totals.get(pid)||0;
+// 과거 분리된 묶음은 최초 수량이 중복될 수 있다. 확인 완료 표시만 원표와 대조하고 실재고·수불은 그대로 둔다.
+function yardInByProduct(d){
+  const totals=new Map(), receipts=new Map(), groups=new Map();
+  for (const s of DB.shipments||[]) {
+    if (!s.id || s.ship_date!==d || s.cancelled_at || !s.order_id ||
+        !Number.isSafeInteger(Number(s.qty)) || !(Number(s.qty)>0)) continue;
+    receipts.set(s.id,receipts.has(s.id) ? null : s);
+  }
+  for (const l of YARD_LOTS) {
+    if (l.in_date!==d || l.src!=="ship") continue;
+    const pid=l.product_id, q=Number(l.qty||0), s=receipts.get(l.shipment_id);
+    totals.set(pid,(totals.get(pid)||0)+q);
+    if (!s || s.product_id!==pid || s.order_id!==l.order_id || !Number.isSafeInteger(q) || q<=0) continue;
+    const g=groups.get(s.id) || {pid, count:0, qty:0, confirmed:Number(s.qty)};
+    g.count++; g.qty+=q; groups.set(s.id,g);
+  }
+  for (const g of groups.values()) {
+    if (g.count>1 && g.qty>g.confirmed) totals.set(g.pid,totals.get(g.pid)-(g.qty-g.confirmed));
+  }
+  return totals;
+}
 /* ★ 2026-11-30 CFE 완제품의 상미기한 = 원두(MMS)와 같다 (Lee "mms랑 같은 원리야 · 제조일자 즉 mms 로스팅 날짜랑 동일해서 상미기한이 동일")
    전: 출고장 재고 화면에 완제품만의 일수 칸(cfe.shelf_days)이 따로 있었고, 세는 법도 달랐다 (제조 다음 날부터) — 칸에 2 가 들어 있으면 11-27 제조분이 11-30 에 "상미 초과"
    이제: 원두 상미기한 일수(로스팅 › 상미기한 [기준 변경] · 기본 5일) 하나만 쓴다 · 제조 당일이 1일째 — 11-27 제조 · 5일이면 12-1 까지 출고 · 사용, 12-2 부터 초과
@@ -35937,12 +35958,13 @@ function yardLocalIn(o){
 function yardTakeLocal(pid, q, d, batch, kind, note){ let left = q; for (const l of yardLotsOf(pid)) { if (left <= 0) break; if (kind === "dispatch" && yardLotExpired(l, d)) continue; const t = Math.min(Number(l.left_qty), left); l.left_qty = Number(l.left_qty) - t; left -= t;
     YARD_OUTS.push({ id:uid(), batch_id:batch, out_date:d, product_id:pid, product_name:l.product_name, lot_id:l.id, serial:l.serial, mfg_date:l.mfg_date, qty:t, kind, note, by_name:CURRENT_USER, at:nowISO() }); } return left; }
 function yardRows(d){
+  const inbound=yardInByProduct(d);
   const pids = new Set([...YARD_LOTS.filter(l=>Number(l.left_qty)>0).map(l=>l.product_id), ...DB.tallies.filter(t=>t.date===d).map(t=>t.product_id), ...YARD_OUTS.filter(x=>x.out_date===d).map(x=>x.product_id)]);
   return [...pids].map(pid=>prodById(pid)).filter(Boolean).sort(prodCmp).map(p=>{
     const order = hasTally(p.id, d) ? Number(tallyQty(p.id, undefined, d)||0) : 0, out = yardOutQty(p.id, d);
     const plan = Math.max(0, Math.round(order - out)), have = yardQty(p.id);
     const exp = yardExpQty(p.id, d);
-    return { p, order, out, plan, have, exp, ship: Math.max(0, have - exp), lots:yardLotsOf(p.id), inQ:yardInQty(p.id, d) }; });
+    return { p, order, out, plan, have, exp, ship: Math.max(0, have - exp), lots:yardLotsOf(p.id), inQ:yardInQty(p.id, d, inbound) }; });
 }
 var YARD_EDIT = {};
 /* ══ ★ 2026-12-14 출고 현황 — 필요 · 생산 · 출고 (Lee "출고에서는 이만큼은 생산이 되어야하고 이정도는 이날에 나가야한다는 판단이 안 보여 · 언제 얼만큼 생산되어 출고되었는지 모르겠네") ══
@@ -35960,7 +35982,7 @@ function shPlanRows(d){ const D = d || today(), yard = YARD_OK === true, on = (t
     if (["생산완료","검수완료","출고완료"].includes(st) && on(o.done_at)) row(o.product_id).made += q;
     if (["검수완료","출고완료"].includes(st) && on(o.qc_at)) row(o.product_id).qcd += q;
     if (!yard && st === "출고완료" && on(o.ship_at)) row(o.product_id).inQ += q; });
-  if (yard) { YARD_LOTS.forEach(l=>{ if (l.in_date === D && l.src === "ship" && prodById(l.product_id)) row(l.product_id).inQ += n(l.qty); });
+  if (yard) { yardInByProduct(D).forEach((q,pid)=>{ if (prodById(pid)) row(pid).inQ = n(q); });
     YARD_OUTS.forEach(x=>{ if (x.out_date === D && x.kind === "dispatch" && !x.cancelled_at && prodById(x.product_id)) row(x.product_id).out += n(x.qty); }); }
   /* 지금 남아 있는 대기 수량 — 판단에만 쓴다 */
   DB.orders.forEach(o=>{ const r = by[o.product_id]; if (!r) return; const st = o.status;
@@ -38437,8 +38459,9 @@ function renderCount(){
   const CD = cntDayOf(), flow = cntType === "cfe" && CNT_FLOW;
   const F = {};
   if (flow) {
+    const inbound=YARD_OK===true ? yardInByProduct(CD) : null;
     rows.forEach(r=>{ const pid = r.key;
-      const inQ = YARD_OK === true ? yardInQty(pid, CD) : DB.orders.filter(o=>o.product_id===pid && o.status==="출고완료" && ymdLocal(o.ship_at)===CD).reduce((t,o)=>t+Number(o.qty_done||0),0);
+      const inQ = inbound ? yardInQty(pid, CD, inbound) : DB.orders.filter(o=>o.product_id===pid && o.status==="출고완료" && ymdLocal(o.ship_at)===CD).reduce((t,o)=>t+Number(o.qty_done||0),0);
       const tally = (typeof hasTally === "function" && hasTally(pid, CD)) ? Number(tallyQty(pid, undefined, CD)||0) : 0;
       const outQ = YARD_OK === true ? yardOutQty(pid, CD) : 0;
       const plan = Math.max(0, Math.round(tally - outQ));
