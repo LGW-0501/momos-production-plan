@@ -2992,7 +2992,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button class="btn" id="cntTplBtn" onclick="cntTemplate()" title="CFE 완제품 · 봉투 · 라벨 · 박스 등 지금 등록된 품목이 전부 기재된 엑셀 양식을 내려받습니다 — 수량을 적어 [엑셀 업로드]로 한 번에 올립니다">엑셀 양식</button>
     <button class="btn primary" id="cntStockBtn" onclick="openBulk('cfestock')" title="재고현황 엑셀 양식 그대로 — [품목코드 · 품목명 · 실재고 · 날짜별 수량 · 기타] 를 표로 붙여넣어 확인하고 저장합니다 (작업지시의 엑셀 붙여넣기와 같은 방식)">재고표 붙여넣기</button>
     <button class="btn" id="cntBulkBtn" onclick="openBulk('cfecount')" title="작업지시의 [엑셀 붙여넣기]와 같은 표 — 생산계획 엑셀의 [날짜 · 품목명 · 배치 · MK · kg · 1kg · 500g · 200g · 100g] 을 그대로 붙여넣어 CFE 완제품의 실제 수량을 제조일자 · 일련번호별로 넣습니다">생산계획 양식 붙여넣기</button>
-    <button class="btn" id="cntPasteBtn" onclick="cntImport('paste')" title="엑셀에서 복사한 표를 붙여넣기 — CFE 완제품 · 부자재 혼합 가능 · 코드(또는 이름)와 수량 열만 있으면 됩니다 · 제조일자 열이 있으면 제조일자별로 넣습니다">엑셀 붙여넣기</button>
+    <button class="btn" id="cntPasteBtn" onclick="cntImport('paste')" title="엑셀 파일을 선택하거나 표를 붙여넣습니다. 장부는 별도 반영 전까지 유지됩니다.">엑셀 붙여넣기 / 업로드</button>
     <button class="btn" onclick="cntImport('file')" title="엑셀 파일(.xlsx·.csv) — 시트가 여러 개인 경우 전체 시트를 읽음">엑셀 업로드</button>
     <input type="file" id="cntFile" accept=".xlsx,.xls,.csv,.txt" style="display:none">
     <label style="margin-left:6px;white-space:nowrap"><b>실사 일자</b></label><input type="date" id="cntDay" style="height:34px" onchange="renderCount()" title="이 일자로 장부에 반영됩니다 (전날 마감 실사분을 오늘 입력하는 경우 등) · CFE 입고·출고·출고 예정도 이 일자 기준">
@@ -4592,6 +4592,10 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
         <button class="btn" onclick="bulkClear()">초기화</button>
         <button class="btn" onclick="closeBulk()">닫기</button></span></div>
     <div class="hint" id="bkHint" style="border-bottom:1px solid var(--line)"></div>
+    <div id="bkCountFile" style="display:none;padding:8px 14px;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn primary" onclick="cntImport('bulk')">엑셀 업로드</button>
+      <span>파일을 선택하거나 이 창에 끌어 놓으세요. 내역을 확인하고 [입력]을 누르면 실사 수량만 임시 저장됩니다.</span>
+    </div>
     <div style="overflow:auto;padding:0 14px;flex:1 1 auto;min-height:0"><table id="bkTbl" class="bk"></table></div>
     <div style="padding:12px 18px;display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);flex:0 0 auto">
       <span class="hint" id="bkSum" style="padding:0">Enter = 아래 항목 · Tab = 옆 항목 · 빈 행은 제외됩니다</span><span style="flex:1"></span>
@@ -38342,7 +38346,7 @@ const BULK_DEFS = {
         : out[next++]); } },
   /* ★ 2026-12-17 재고 실사 — 엑셀 붙여넣기(글상자 팝업)를 표로. 코드(또는 이름)와 수량 · CFE 완제품 · 부자재 혼합 가능 · 저장하면 실사 화면의 "실제" 칸에 들어간다(장부는 [차이 전체 반영] 때) */
   cntpaste: { title:()=>`재고 실사 — 엑셀 붙여넣기 (실사일 ${cntDayOf()})`, table:"", tab:"",
-    hint:"‘MES 실사’의 A1:D20을 복사하세요. 코드, 이름, 수량, 단위 순서입니다. 자동롤은 m, 봉투는 장으로 입력합니다. · CFE 완제품은 제조일자 · 일련번호를 적으면 제조일자별 수량으로 넣습니다 · 날짜가 가로로 놓인 재고표는 붙여넣으면 [재고표 붙여넣기] 창으로 넘어갑니다 · [저장]하면 실사 화면의 \"실제\" 항목에 입력되며 장부는 [차이 전체 반영]에서 바뀝니다",
+    hint:"표를 복사할 때는 ‘MES 실사’의 A1:D20을 첫 칸에 붙여넣고 [저장]을 누르세요. 봉투는 장, 자동롤은 m로 입력합니다. 제조일자와 일련번호는 CFE 완제품 전용입니다. 장부는 별도 반영할 때만 바뀝니다.",
     cols:[ { k:"code", l:"코드", w:110 }, { k:"name", l:"이름", w:260 }, { k:"qty", l:"수량", w:92, num:true }, { k:"unit", l:"단위", w:52 }, { k:"bund", l:"묶음", w:70, num:true }, { k:"loose", l:"낱장", w:70, num:true }, { k:"mfg", l:"제조일자", w:130, date:true }, { k:"sn", l:"일련번호", w:90 }, {k:"spec",l:"규격",w:75}, {k:"excel",l:"소모품목코드",w:115} ],
     validate(v){ if (!v.code && !v.name) return "코드 또는 이름 없음"; if (v.qty === "" && v.bund === "" && v.loose === "") return "수량 없음";
       CNT_IMPORT_HINT = ""; const m = cntMatchRow(v.code, v.name, v.spec, v.excel, v.bund!=="" || v.loose!==""); if (!m) return "품목코드·자재명·규격을 확인하세요.";
@@ -38574,6 +38578,7 @@ function openBulk(t){
   if (t === "cfecount" || t === "cfestock" || t === "cntpaste") { if (!(can("stock") || can("work") || can("qc") || isManager())) return deny("stock"); }
   else if (t === "workers" ? !isSystemAdmin() : !can(need)) return toast(t === "workers" ? "시스템 관리자만 작업자를 추가할 수 있습니다" : `권한이 없습니다 — ${need === "stock" ? "재고 담당만" : need === "roast" ? "로스팅 담당만" : need === "plan" ? "계획 담당만" : "기준정보 담당만"}`);
   bulkT = t; $("bkTitle").textContent = typeof def.title === "function" ? def.title() : def.title; $("bkHint").textContent = def.hint;
+  $("bkCountFile").style.display = t === "cntpaste" ? "flex" : "none";
   if ($("bkFileBtn")) $("bkFileBtn").style.display = (t === "orders" || t === "cfecount" || t === "cfestock" || t === "roastin") ? "" : "none";
   $("bkTbl").innerHTML = `<thead><tr><th>No</th>${def.cols.map(c=>`<th style="min-width:${c.w}px">${c.l}${c.req?' <span class="bad">*</span>':""}</th>`).join("")}<th>상태</th></tr></thead><tbody></tbody>`;
   bulkAddRows(5);
@@ -38603,7 +38608,8 @@ function bulkRows(){
 }
 async function bulkSave(){
   const def = BULK_DEFS[bulkT]; if (!def) return;
-  if (!(await requireUser(bulkT === "cfecount" || bulkT === "cfestock" || bulkT === "cntpaste" ? { ask:"실사 입력", station:"ship" } : bulkT === "roastin" ? { ask:"입고 예정 배치 붙여넣기" } : undefined))) return;
+  const countPaste = bulkT === "cntpaste";
+  if (!countPaste && !(await requireUser(bulkT === "cfecount" || bulkT === "cfestock" ? { ask:"실사 입력", station:"ship" } : bulkT === "roastin" ? { ask:"입고 예정 배치 붙여넣기" } : undefined))) return;
   const rows = bulkRows().filter(r=>r.filled);
   rows.forEach(r=>{ r.tr.className = ""; r.tr.querySelector(".why").textContent = ""; });
   if (!rows.length) return toast("입력된 행이 없습니다");
@@ -38633,7 +38639,19 @@ async function bulkSave(){
   const plans = def.plan ? good.map(c=>{ c.plan = def.plan(c.r.v); c.r.tr.className = c.plan.kind === "new" ? "" : "upd"; c.r.tr.querySelector(".why").innerHTML = `<span style="color:var(--soft)">${xh(c.plan.note)}</span>`; return c.plan.kind; }) : [];
   const nNew = plans.filter(k=>k === "new").length, nUpd = plans.filter(k=>k === "upd").length, nSame = plans.filter(k=>k === "same").length;
   if (!good.length) return ask(`저장 가능한 행이 없습니다.\n\n${bad.slice(0,10).map(c=>`· ${c.r.tr.cells[0].textContent}번 행 — ${c.err}`).join("\n")}`, { title:"저장 불가", yes:"확인" });
-  if (!(await ask((def.plan ? `${bulkTitle(def).replace(" 일괄 입력","")} — 새로 등록 ${nNew}건 · 이미 있는 것 변경 ${nUpd}건${nSame ? ` · 변경된 칸 없음 ${nSame}건(제외)` : ""}\n저장하시겠습니까?${nUpd ? (bulkT === "mms" || bulkT === "orders" ? "\n\n이미 있는 것은 적은 값으로 변경합니다. 행마다 오른쪽 [상태] 항목에 바뀌는 내용이 기재되어 있습니다." : "\n\n변경은 표에 값이 있는 칸만 바꾸고(다르면 변경 · 비어 있었으면 채움), 표에서 비워 둔 항목은 그대로 둡니다. 행마다 오른쪽 [상태] 항목에 바뀌는 항목이 기재되어 있습니다.") : ""}`
+  if (countPaste) {
+    // 부자재는 현장 작업자를 선택한다. 완제품이 포함되면 기존 출고 담당자 선택을 유지한다.
+    CNT_IMPORT_HINT = "";
+    const materialsOnly = vals.every(v=>cntMatchRow(v.code,v.name,v.spec,v.excel,v.bund!=="" || v.loose!=="")?.type==="mat");
+    const day = cntDayOf(), body = $("bkTbl").querySelector("tbody"), snapshot = JSON.stringify(vals);
+    const current = ()=>bulkT==="cntpaste" && $("bulk").style.display==="block" && cntDayOf()===day &&
+      $("bkTbl").querySelector("tbody")===body && JSON.stringify(bulkRows().filter(r=>r.filled).map(r=>r.v))===snapshot;
+    if (!(await requireUser({ask:"실사 입력",station:materialsOnly?"work":"ship"}))) return;
+    if (!current()) return toast("실사 일자나 입력이 바뀌었습니다. 다시 확인하세요.");
+    if (!(await ask(`${day} 실사 수량 ${good.length}건을 이 기기의 ‘실제’ 칸에 임시 저장합니다. 재고 장부는 변경되지 않습니다.`,
+      {title:"실사 입력 확인",yes:`${good.length}건 저장`}))) return;
+    if (!current()) return toast("실사 일자나 입력이 바뀌었습니다. 다시 확인하세요.");
+  } else if (!(await ask((def.plan ? `${bulkTitle(def).replace(" 일괄 입력","")} — 새로 등록 ${nNew}건 · 이미 있는 것 변경 ${nUpd}건${nSame ? ` · 변경된 칸 없음 ${nSame}건(제외)` : ""}\n저장하시겠습니까?${nUpd ? (bulkT === "mms" || bulkT === "orders" ? "\n\n이미 있는 것은 적은 값으로 변경합니다. 행마다 오른쪽 [상태] 항목에 바뀌는 내용이 기재되어 있습니다." : "\n\n변경은 표에 값이 있는 칸만 바꾸고(다르면 변경 · 비어 있었으면 채움), 표에서 비워 둔 항목은 그대로 둡니다. 행마다 오른쪽 [상태] 항목에 바뀌는 항목이 기재되어 있습니다.") : ""}`
       : `${bulkTitle(def).replace(" 일괄 입력","")} ${good.length}건을 저장하시겠습니까?`) +
       (bad.length ? `\n\n오류가 있는 ${bad.length}건은 제외됩니다 (표에 적색 표시):\n${bad.slice(0,8).map(c=>`· ${c.r.tr.cells[0].textContent}번 행 — ${c.err}`).join("\n")}${bad.length>8?`\n… 외 ${bad.length-8}건`:""}` : ""),
       { title:"저장", yes: def.plan ? `${nNew + nUpd}건 저장` : `${good.length}건 저장` }))) return;
@@ -38709,6 +38727,15 @@ function bulkMmsRow(cells){
   return out;
 }
 // 본표에서 여러 칸을 붙여도 한 칸의 숫자로 처리하지 않고 동일한 미리보기를 연다.
+$("bulk").addEventListener("dragover",e=>{
+  if (bulkT==="cntpaste" && Array.from(e.dataTransfer?.types||[]).includes("Files")) e.preventDefault();
+});
+$("bulk").addEventListener("drop",e=>{
+  if (bulkT!=="cntpaste" || !e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  if (e.dataTransfer.files.length!==1) return toast("실사 파일은 한 번에 하나씩 선택하세요.");
+  return cntImport({file:e.dataTransfer.files[0]});
+});
 $("cntSheet").addEventListener("paste",async e=>{
   const txt=e.clipboardData?.getData("text/plain")||"";
   if(!txt.includes("\t") && !/[\r\n]/.test(txt.trimEnd())){
@@ -38725,6 +38752,12 @@ $("cntSheet").addEventListener("paste",async e=>{
   if(bulkT==="cntpaste" && $("bulk").style.display==="block") cntPasteRows(parseTSV(txt));
 });
 $("bkTbl").addEventListener("paste", e=>{
+  const files=e.clipboardData?.files;
+  if(bulkT==="cntpaste" && Array.from(files||[]).some(f=>/\.(xlsx?|csv|txt)$/i.test(f.name))){
+    e.preventDefault();
+    if (files.length!==1) return toast("실사 파일은 한 번에 하나씩 선택하세요.");
+    return cntImport({file:files[0]});
+  }
   const txt = e.clipboardData?.getData("text/plain") || ""; if (!txt) return;
   const grid = parseTSV(txt).map(r=>r.map(c=>{ const t = String(c||"").trim();
     if (/\n/.test(t)) { const parts = t.split(/\s*\n\s*/).filter(Boolean); return parts.every(x=>/^[\d.\-]+$/.test(x)) ? parts.join("") : parts.join(" "); }
@@ -39213,22 +39246,39 @@ async function cntTemplate(){
   } catch(e){ console.warn(e); toast("엑셀 양식을 생성하지 못했습니다 — 인터넷 연결을 확인하고 다시 눌러 보십시오"); }
 }
 async function cntImport(how){
-  if (!(await requireUser())) return;
-  let grids = [];
-  if (how === "paste") return openBulk("cntpaste");      /* ★ 2026-12-17 글상자 팝업 → 표(일괄 입력 창) */
-  if (how === "paste") {
-    const t = await ask("엑셀에서 표를 복사하여 붙여넣으십시오 (부자재·CFE 혼합 가능)\n코드 · 이름 · 수량 열이 있으면 그대로 적용하며, 묶음 · 낱장 열이 있으면 장수로 환산합니다.\nCFE 완제품은 [제조일자] 열이 있으면 제조일자별 수량으로 넣습니다 (같은 품목을 제조일자마다 한 행씩).\n재고표처럼 날짜가 가로로 놓인 표(품목코드 · 품목명 · 실재고 · 11월 24일 · 11월 25일 · … · 기타)도 그대로 붙여넣을 수 있습니다 — 배치번호는 없어도 됩니다.", { prompt:true, multi:true, value:"", title:"재고 실사 — 붙여넣기" });
-    if (!t) return;
-    grids = [parseTSV(String(t))];
-  } else {
-    const f = await new Promise(res=>{ const el = $("cntFile"); el.value = ""; el.onchange = () => res(el.files[0] || null); el.click(); });
-    if (!f) return;
-    try {
-      if (/\.xlsx?$/i.test(f.name)) { await loadXLSX(); const wb = XLSX.read(await f.arrayBuffer());
-        grids = wb.SheetNames.map(n=>{ const g = XLSX.utils.sheet_to_json(wb.Sheets[n], { header:1, defval:"" }); g.sheet = n; return g; }); }
-      else { const t = await f.text(); grids = [parseTSV(t.includes("\t") ? t : t.split(/\r?\n/).map(l=>l.split(",").join("\t")).join("\n"))]; }
-    } catch(e){ console.warn(e); return toast("파일을 불러오지 못했습니다"); }
+  if (how==="paste") {
+    if (await requireUser()) openBulk("cntpaste");
+    return;
   }
+  // 실사 팝업의 파일 선택도 도구 메뉴와 동일한 파일 검사와 [입력] 확인을 거친다.
+  const fromGrid=how==="bulk" || !!how?.file;
+  const day=cntDayOf(), body=fromGrid && $("bkTbl").querySelector("tbody");
+  const current=()=>day===cntDayOf() && (!fromGrid || (bulkT==="cntpaste" && $("bulk").style.display==="block" &&
+    body && $("bkTbl").querySelector("tbody")===body && !bulkRows().some(r=>r.filled)));
+  if (!current()) return toast("입력표에 내용이 있습니다. 먼저 저장하거나 확인 후 초기화하세요.");
+  if (!(await requireUser()) || !current()) return;
+  const f = how?.file || await new Promise(res=>{
+    const el=$("cntFile"); el.value="";
+    el.onchange=()=>res(el.files[0]||null);
+    el.oncancel=()=>res(null);
+    el.click();
+  });
+  if (!f || !current()) return;
+  if (!/\.(xlsx?|csv|txt)$/i.test(f.name)) return toast("엑셀(.xlsx, .xls), CSV 또는 텍스트 파일을 선택하세요.");
+  let grids;
+  try {
+    if (/\.xlsx?$/i.test(f.name)) {
+      await loadXLSX();
+      const wb=XLSX.read(await f.arrayBuffer());
+      grids=wb.SheetNames.map(n=>{
+        const g=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:""}); g.sheet=n; return g;
+      });
+    } else {
+      const t=await f.text();
+      grids=[parseTSV(t.includes("\t") ? t : t.split(/\r?\n/).map(l=>l.split(",").join("\t")).join("\n"))];
+    }
+  } catch(e){ console.warn(e); return toast("파일을 불러오지 못했습니다. 엑셀에서 표를 복사해 붙여넣어 주세요."); }
+  if (!current()) return toast("실사 일자나 입력표가 바뀌었습니다. 파일을 다시 확인하세요.");
   const rows=[];
   let warning="";
   for(const g of grids){
@@ -39242,7 +39292,9 @@ async function cntImport(how){
   }
   if (!rows.length) return ask((warning?warning+" ":"")+"실사 수량을 입력한 행이 없습니다. 생산 후 수량과 장부 수량은 자동 입력하지 않습니다.", { title:"재고 실사", yes:"확인", only:true });
   if(warning) toast(warning);
-  return cntImportApply(rows);
+  const ok=await cntImportApply(rows,{current});
+  if (ok && fromGrid && current()) closeBulk();
+  return ok;
 }
 /* 읽어 낸 행을 실사 화면의 "실제" 칸에 넣는다 (엑셀 업로드 · 표 붙여넣기 공용) — opt.noAsk: 표에서 이미 확인했으므로 다시 묻지 않는다 */
 async function cntImportApply(rows, opt){ opt = opt || {};
@@ -39327,7 +39379,7 @@ async function cntImportApply(rows, opt){ opt = opt || {};
       (miss.length ? `\n\n미매칭 행 ${miss.length}개 (제외):\n${miss.slice(0,8).map(x=>"· "+x).join("\n")}${miss.length>8?`\n… 외 ${miss.length-8}개`:""}` : ""),
       { title:"재고 실사 — 엑셀 업로드", yes:"입력" }))) return;
   const current=cntDraft();
-  if (reviewDay!==cntDayOf() || checked!==countedSnapshot(current) || beforeImport.some(([id,v,u])=>v!==cntLotReview(id,reviewDay) || u!==cntReviewEntry(id,current)))
+  if ((opt.current && !opt.current()) || reviewDay!==cntDayOf() || checked!==countedSnapshot(current) || beforeImport.some(([id,v,u])=>v!==cntLotReview(id,reviewDay) || u!==cntReviewEntry(id,current)))
     return toast("실사 날짜나 입력 또는 출고장 내역이 바뀌었습니다. 표를 다시 확인하세요.");
   // 미터 실측이 포함된 표는 한 번에 저장한다. 일부 품목만 남는 상황을 방지한다.
   if(meter){
