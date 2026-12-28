@@ -32632,6 +32632,11 @@ async function finishWork(id, preset){
     try { logAudit("봉투 부족 · 생산중 완료", o.order_no || o.id, `완료 허용(생산중 · 2026-11-16) · 봉투 장부 음수 — ${bagNegText(BW)} · 관리자 확인 대상`); } catch(_){ errQuiet(_); } }
   quickRender();
   if (F._carryWarning) await ask("생산 완료는 저장됐습니다. 생산을 다시 완료하거나 원두를 다시 합치지 마세요.\n\n"+F._carryWarning+"\n\n새로고침 후 두 배치 이력을 확인하세요.",{ title:"잔량 이월 확인 필요", yes:"확인", only:true });
+  if (quietFin && !r.replayed && Array.isArray(preset.bagWarnings)) {
+    const detail = Number(r.bag_after) < 0 ? `완료 후 봉투 장부 ${fmt(r.bag_after)}장`
+      : BW.length ? `완료 전 장부 기준 예상 잔량 · ${bagNegText(BW)}` : "";
+    if (detail) preset.bagWarnings.push(`${p.name} (${r.serial || o.serial || o.order_no || o.id}) · ${detail}`);
+  }
   if (quietFin) return true;
   if (F._bagLoss>0) F._unsMsg=(F._unsMsg||"")+` · 폐기 봉투 ${fmt(F._bagLoss)}장 기록`;
   if (Number(r.bag_after)<0 && !F._bagWarn) F._bagWarn=` · 폐기 반영 후 봉투 장부 ${fmt(r.bag_after)}장 · 관리자 확인 필요`;
@@ -35478,7 +35483,12 @@ async function wkgLastLeft(o, q){ const p = prodById(o.product_id); if (!p || !(
     const left = Math.max(0, kgOf(t)); if (left > row.before + 0.0005) { await ask(`입력한 실물 잔량 ${fmt(left)}kg 이 완료 전 전산 잔량 ${fmt(row.before)}kg 보다 많습니다.\n\n생산 완료로는 재고를 늘릴 수 없습니다 — 완료 후 로스팅 › 배치 재고의 재고 실사에서 조정하십시오.`, { title:"실물 잔량 확인", yes:"확인", only:true }); return false; }
     use += r3(row.before - left); changed = true; }
   return changed ? Math.max(0.001, r3(use)) : null; }
-async function wkgCheck(id, inAll){
+function wkgResult(message, bagWarnings){
+  if (!bagWarnings.length) return toast(message);
+  return ask(`${message}\n\n봉투 장부 확인 필요 ${bagWarnings.length}건\n${bagWarnings.join("\n")}\n\n완료된 작업은 다시 처리하지 마세요. 관리자에게 부자재 입고 내역과 실물 수량 확인을 요청하세요.`,
+    { title:"수동 포장 · 봉투 부족 확인", yes:"확인", only:true });
+}
+async function wkgCheck(id, inAll, bagWarnings = []){
   const o = ordById(id); if (!o) return false;
   if (o.status !== "생산중") { toast("먼저 [생산 시작]을 누르십시오"); return false; }
   if (!inAll && !(await requireUser())) return false;
@@ -35486,18 +35496,23 @@ async function wkgCheck(id, inAll){
   const key = wkgKeyOf(o);
   /* ★ 2026-12-09 같은 배치의 마지막 작업일 때만 실물 잔량을 한 번 확인한다 (Lee "수동 포장은 같은 배치의 마지막 작업을 완료할 때만 실물 잔량을 한 번 확인 · 중간 작업은 기존처럼 체크하면 바로 완료 · 전산 잔량과 실물 잔량의 차이만 반영") */
   let inputKg = null; { const L = await wkgLastLeft(o, q); if (L === false) return false; if (L != null) inputKg = L; }
-  await finishWork(id, { good:q, noAsk:true, quiet:true, inputKg });
-  const o2 = ordById(id), ok = !!o2 && (stIdx(o2) >= 2 || !!o2.log_id); if (!ok) return false;
+  await finishWork(id, { good:q, noAsk:true, quiet:true, inputKg, bagWarnings });
+  const o2 = ordById(id), ok = !!o2 && (stIdx(o2) >= 2 || !!o2.log_id);
+  if (!ok) {
+    if (!inAll && bagWarnings.length) await wkgResult("완료 응답을 받았습니다. 새로고침 후 작업 상태를 확인하세요.", bagWarnings);
+    return false;
+  }
   delete WKG_Q[id]; await wkgLap(key); renderWork();
-  if (!inAll) toast(`${prodById(o.product_id)?.name||""} ${fmt(q)}개 완료 — 검수 대기로 이관됩니다 (일련번호 ${o2.serial||""})`);
+  if (!inAll) await wkgResult(`${prodById(o.product_id)?.name||""} ${fmt(q)}개 완료 — 검수 대기로 이관됩니다 (일련번호 ${o2.serial||""})`, bagWarnings);
   return true;
 }
 async function wkgCheckAll(key){
   if (!(await requireUser())) return;
   const ms = wkgMembers(key).filter(o=>o.status === "생산중").sort((a,b)=>specOf(b) - specOf(a)); if (!ms.length) return;
   if (!(await ask(`남은 중량 ${ms.length}개를 기재된 수량으로 전부 완료합니다.\n\n${ms.map(o=>`· ${prodById(o.product_id)?.name||""} ${fmt(wkgQty(o))}개`).join("\n")}\n\n부적합이 있는 중량은 [취소] 후 그 행의 [부적합 · 상세]로 완료하십시오.`, { title:"남은 중량 전부 완료", yes:"전부 완료" }))) return;
-  let n = 0; for (const o of ms) { if (await wkgCheck(o.id, true)) n++; else break; }
-  renderWork(); toast(n === ms.length ? `중량 ${n}개 완료 — 검수 대기로 이관됩니다` : `${n}개 완료 · ${ms.length - n}개는 완료하지 못했습니다 — 행을 확인하십시오`);
+  const bagWarnings = [];
+  let n = 0; for (const o of ms) { if (await wkgCheck(o.id, true, bagWarnings)) n++; else break; }
+  renderWork(); await wkgResult(n === ms.length ? `중량 ${n}개 완료 — 검수 대기로 이관됩니다` : `${n}개 완료 · ${ms.length - n}개는 새로고침 후 작업 상태를 확인하세요`, bagWarnings);
 }
 function machKind(name){
   const n = String(name||"");
