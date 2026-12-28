@@ -131,6 +131,8 @@ def main():
             for _ in range(2):
                 connections.append(Connection(pg, env))
             scenarios(*connections)
+            from count_race import count_races
+            count_races(*connections)
         finally:
             try:
                 for conn in connections:
