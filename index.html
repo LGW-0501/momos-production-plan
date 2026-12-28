@@ -23230,16 +23230,24 @@ function apInputFromAppInner(dT, dN){
                 !(t.date===dN && finSeparate(t.channel)))) continue;
           const history=movements.get(pid)||[], active=history.filter(h=>!h.cancelled_at);
           const removed=active.filter(h=>h.out_date===dT && h.kind==="count");
-          const first=removed[0];
-          if (!first?.batch_id || !first.by_name || !first.at || !Number.isFinite(Date.parse(first.at)) ||
-              !/다시 넣기 전 정리\)$/.test(first.note||"")) continue;
+          // 전량 실사가 반복되면 각 정리 건의 출처가 바로 직전 실사 묶음인지 순서대로 대조한다.
+          // 같은 밀리초의 서로 다른 시각은 순서를 단정하지 않는다. 독립 입고도 연결하지 않는다.
+          const steps=new Map(removed.map(h=>[h.at,h]));
+          const times=[...steps.keys()].sort((a,b)=>Date.parse(a)-Date.parse(b));
+          if (!times.length || new Set(times.map(t=>steps.get(t).batch_id)).size!==times.length ||
+              times.some((t,i)=>!t || !Number.isFinite(Date.parse(t)) || (i && !(Date.parse(t)>Date.parse(times[i-1]))))) continue;
+          const index=new Map(times.map((t,i)=>[t,i])), last=times[times.length-1];
           const old=new Set(removed.map(h=>h.lot_id)), fresh=new Set(replacements.map(l=>l.id));
           const linked=new Set([...old,...fresh]);
-          if (old.size!==removed.length || fresh.size!==replacements.length || linked.size!==old.size+fresh.size ||
-              removed.some(h=>h.at!==first.at || h.by_name!==first.by_name || h.batch_id!==first.batch_id ||
-                h.note!==first.note || !(source.get(h.lot_id)?.in_date<dT) || +source.get(h.lot_id).left_qty!==0) ||
-              replacements.some(l=>l.at!==first.at || l.by_name!==first.by_name || l.order_id || l.shipment_id ||
-                !validDay(l.mfg_date) || l.mfg_date>dT) ||
+          if (old.size!==removed.length || fresh.size!==replacements.length ||
+              removed.some(h=>{
+                const first=steps.get(h.at), l=source.get(h.lot_id), i=index.get(h.at);
+                return !h.batch_id || !h.by_name || !/다시 넣기 전 정리\)$/.test(h.note||"") ||
+                  h.by_name!==first.by_name || h.batch_id!==first.batch_id || h.note!==first.note ||
+                  !l || +l.left_qty!==0 || (i ? !fresh.has(l.id) || l.at!==times[i-1] : !(l.in_date<dT));
+              }) ||
+              replacements.some(l=>!steps.has(l.at) || l.by_name!==steps.get(l.at).by_name || l.order_id || l.shipment_id ||
+                !validDay(l.mfg_date) || l.mfg_date>dT || (l.at!==last && +l.left_qty!==0)) ||
               (stock.get(pid)||[]).some(l=>+l.left_qty>0 && !fresh.has(l.id)) ||
               (freeze?.lots?.[pid]||[]).some(l=>!old.has(l.id) && !paid.has(l.id))) continue;
           const used=new Map();
@@ -23247,6 +23255,12 @@ function apInputFromAppInner(dT, dN){
           for (const h of active) {
             if (!linked.has(h.lot_id) && !(h.kind==="dispatch" && h.out_date===dT)) continue;
             const l=source.get(h.lot_id);
+            // 중간 묶음의 실출고·사용은 해당 입고와 다음 전량 교체 사이에만 인정한다.
+            if (times.length>1 && l && h.out_date===dT && h.kind!=="count") {
+              const i=fresh.has(l.id)?index.get(l.at):-1, when=Date.parse(h.at);
+              if (!Number.isFinite(when) || (i>=0 && when<=Date.parse(l.at)) ||
+                  (i+1<times.length && when>=Date.parse(times[i+1]))) {valid=false;break;}
+            }
             if (!l || !h.id || l.product_id!==pid || h.out_date>dT ||
                 !["dispatch","use","count"].includes(h.kind) ||
                 (h.mfg_date && h.mfg_date!==l.mfg_date) ||
@@ -36490,7 +36504,9 @@ async function yardProdDlg(pid){
   ov = document.createElement("div"); ov.id = "yardDlg";
   ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:16px";
   const close = () => ov.remove(); const qv = {};
-  const after = async () => { await loadYard(); try { renderYard(); } catch(_){ errQuiet(_); } try { renderCount(); } catch(_){ errQuiet(_); } draw(); };
+  // 처리 후 잔량이나 다음 묶음이 같은 버튼 자리에 남는다. 수량 자동 채움은 창을 처음 열 때만 한다.
+  let autoFill=true;
+  const after = async () => { autoFill=false; await loadYard(); try { renderYard(); } catch(_){ errQuiet(_); } try { renderCount(); } catch(_){ errQuiet(_); } draw(); };
   // 수량을 입력한 화면의 잔량으로만 처리한다. 두 버튼은 같은 묶음 잠금을 공유한다.
   const act = async (lotId, kind, seen) => {
     if (!seen) return;
@@ -36539,7 +36555,7 @@ async function yardProdDlg(pid){
       ${window.innerWidth < 700 ? `<div style="overflow:auto;flex:1 1 auto;padding:0 12px 12px">
         ${lots.map(l=>`<div data-lot="${l.id}" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--d-tint,#F7F8FB)">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">${xh(l.serial || "번호 없음")}</b><span>제조 ${l.mfg_date ? l.mfg_date.slice(5).replace("-","/") : "—"}</span>${yardShelfTag(l.mfg_date)}${l.is_buf ? '<span class="tag warn">여유</span>' : ""}<b style="margin-left:auto;font-size:16px">${fmt(l.left_qty)}<span class="hint" style="padding:0;font-weight:500">개</span></b></div>
-          <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="number" class="num ylQ" data-id="${l.id}" min="0" max="${Number(l.left_qty)}" value="${qv[l.id] != null ? qv[l.id] : Number(l.left_qty)}" style="width:76px;height:40px;text-align:center" inputmode="numeric">
+          <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="number" class="num ylQ" data-id="${l.id}" min="0" max="${Number(l.left_qty)}" value="${qv[l.id] ?? (autoFill ? Number(l.left_qty) : "")}" placeholder="수량" style="width:76px;height:40px;text-align:center" inputmode="numeric">
             <button class="btn primary ylShip" data-id="${l.id}" style="height:40px;flex:1">출고됨</button><button class="btn ylUse" data-id="${l.id}" style="height:40px;flex:1">사용 완료</button></div></div>`).join("") || `<div class="c hint" style="padding:18px">출고장에 남은 묶음이 없습니다</div>`}
         <div style="padding:10px 2px 6px;font-weight:800;font-size:13.5px">최근 나간 기록</div>
         ${outs.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--line);font-size:12.5px;${x.cancelled_at ? "opacity:.5" : ""}"><span class="tag ${x.kind === "use" ? "warn" : x.kind === "dispatch" ? "ok" : ""}">${YARD_KIND[x.kind] || xh(x.kind||"")}</span>
@@ -36549,7 +36565,7 @@ async function yardProdDlg(pid){
         ${lots.map(l=>`<tr data-lot="${l.id}"><td class="c"><b>${l.mfg_date ? l.mfg_date.slice(5).replace("-","/") : "—"}</b><br>${yardShelfTag(l.mfg_date)}</td><td class="c"><b style="font-size:15px">${xh(l.serial || "—")}</b></td>
           <td class="c">${xh((yardMadeDay(l)||"").slice(5).replace("-","/") || "—")}</td><td class="c">${l.is_buf ? '<span class="tag warn">여유</span>' : '<span class="tag">필요</span>'}</td>
           <td><b style="font-size:15px">${fmt(l.left_qty)}</b></td>
-          <td class="c"><input type="number" class="num ylQ" data-id="${l.id}" min="0" max="${Number(l.left_qty)}" value="${qv[l.id] != null ? qv[l.id] : Number(l.left_qty)}" style="width:84px;height:36px" inputmode="numeric"></td>
+          <td class="c"><input type="number" class="num ylQ" data-id="${l.id}" min="0" max="${Number(l.left_qty)}" value="${qv[l.id] ?? (autoFill ? Number(l.left_qty) : "")}" placeholder="수량" style="width:84px;height:36px" inputmode="numeric"></td>
           <td class="c" style="white-space:nowrap"><button class="btn primary ylShip" data-id="${l.id}" style="height:36px">출고됨</button> <button class="btn ylUse" data-id="${l.id}" style="height:36px">사용 완료</button></td></tr>`).join("")
           || `<tr><td colspan="7" class="c hint" style="padding:18px">출고장에 남은 묶음이 없습니다</td></tr>`}
       </tbody></table>
@@ -38555,7 +38571,7 @@ function cntParseGrid(grid){
   const out = [];
   let hdr = null;
   const find = (h, re) => h.findIndex(c=>re.test(String(c||"").replace(/\s+/g,"")));
-  grid.forEach(row=>{
+  grid.forEach((row,rowIndex)=>{
     const cells = row.map(c=>String(c??"").trim());
     if (!cells.some(Boolean)) return;
     /* 머리줄 */
@@ -38575,14 +38591,19 @@ function cntParseGrid(grid){
     let code = "", name = "", qty = null, bund = null, loose = null, mfg = "", sn = "";
     if (hdr && hdr.dates && hdr.dates.length) {
       code = hdr.code >= 0 ? cells[hdr.code] : ""; name = hdr.name >= 0 ? cells[hdr.name] : ""; if (!code && !name) return;
+      const fullLine = rowIndex + 1;
+      const values = [hdr.qty, hdr.etc, ...hdr.dates.map(x=>x.i)].filter(i=>i>=0 && cells[i]);
+      if (values.some(i=>!Number.isSafeInteger(num(cells[i])) || num(cells[i])<0)) {
+        out.push({code,name,full:true,fullLine,invalidCount:true}); return;
+      }
       const tot = hdr.qty >= 0 ? num(cells[hdr.qty]) : null, parts = [];
       hdr.dates.forEach(({ i, d })=>{ const q = num(cells[i]); if (q != null && q > 0) parts.push({ mfg:d, qty:q }); });
       const etc = hdr.etc >= 0 ? num(cells[hdr.etc]) : null; let loose0 = etc != null && etc > 0 ? etc : 0;
       const sumP = parts.reduce((t,x)=>t+x.qty, 0) + loose0;
       if (tot != null && tot > sumP) loose0 += tot - sumP;                       // 날짜 항목의 합이 실재고보다 입력하면 나머지는 제조일자 없는 수량으로
       if (!parts.length && !loose0 && tot == null) return;                       // 아무 것도 안 적은 줄
-      parts.forEach(x=>out.push({ code, name, qty:x.qty, bund:null, loose:null, mfg:x.mfg, sn:"", full:true, tot }));
-      if (loose0 > 0 || !parts.length) out.push({ code, name, qty:loose0, bund:null, loose:null, mfg:"", sn:"", full:true, tot });
+      parts.forEach(x=>out.push({ code, name, qty:x.qty, bund:null, loose:null, mfg:x.mfg, sn:"", full:true, fullLine, tot }));
+      if (loose0 > 0 || !parts.length) out.push({ code, name, qty:loose0, bund:null, loose:null, mfg:"", sn:"", full:true, fullLine, tot });
       return;
     }
     if (hdr) {
@@ -38726,7 +38747,13 @@ async function cntImportApply(rows, opt){ opt = opt || {};
     const q = (r.bund != null || r.loose != null) ? Math.round((r.bund||0)*m.pack + (r.loose||0)) : Math.round(Number(r.qty)||0);
     const k = `${m.type}|${m.id}`;
     if (sum[k]) { sum[k].q += q; sum[k].n++; } else { sum[k] = { ...m, q, n:1, mfg:{}, dated:false }; hit.push(k); }
-    if (r.full) { sum[k].full = true; if (r.tot != null) sum[k].tot = r.tot; }
+    if (r.full) {
+      const x=sum[k], source=JSON.stringify([r.sheet||"",r.fullLine??null]);
+      if (x.n>1 && x.fullSource!==source) x.mixedFull=true;
+      x.full=true; x.fullSource=source;
+      if (r.invalidCount) x.invalidCount=true;
+      if (r.tot!=null) x.tot=r.tot;
+    } else if (sum[k].full) sum[k].mixedFull=true;
     if (m.type === "cfe") { const dk = (r.mfg || "") + (r.sn ? "#" + r.sn : "");
       if (dk) { if (dk in sum[k].mfg) sum[k].dup = (sum[k].dup||0) + 1; sum[k].mfg[dk] = q; }             // 같은 제조일자 · 일련번호가 표에 두 번 나오면 아래 줄 값으로
       else sum[k].mfg[dk] = (sum[k].mfg[dk]||0) + q;                                                    // 제조일자도 일련번호도 없는 행은 전처럼 더한다
@@ -38742,11 +38769,27 @@ async function cntImportApply(rows, opt){ opt = opt || {};
       x.kept = mfgKept(base, x.mfg); x.mfg = mfgMerge(base, x.mfg); x.q = Object.values(x.mfg).reduce((t,v)=>t+v, 0); }); }
   const nC = list.filter(x=>x.type==="cfe").length, nM = list.filter(x=>x.type==="mat").length;
   if (!list.length) { if (!opt.noAsk) await ask(`일치하는 품목·자재를 찾지 못했습니다.\n\n${miss.slice(0,10).map(x=>"· "+x).join("\n")}`, { title:"재고 실사", yes:"확인", only:true }); return false; }
+  // 가로형의 한 줄이 해당 품목의 전체 실사다. 모순된 표는 일부 품목만 덮어쓰지 않는다.
+  const conflicts=[];
+  for (const x of list) {
+    if (!x.full) continue;
+    const reason=x.invalidCount || !Number.isSafeInteger(x.q) || x.q<0 ? "수량은 0 이상의 정수로 입력하세요."
+      : x.mixedFull ? "같은 품목의 전체 실사는 한 시트의 한 행에만 입력하세요."
+      : x.dup ? "중복된 제조일자 열을 확인하세요."
+      : x.tot!=null && x.tot!==x.q ? `실재고 ${fmt(x.tot)}개와 날짜별 수량·기타 합계 ${fmt(x.q)}개가 다릅니다.` : "";
+    if (reason) conflicts.push(`· ${x.label} — ${reason}`);
+  }
+  if (conflicts.length) {
+    const message=`실사표 ${conflicts.length}개 품목을 확인하세요. 기존 입력은 그대로 유지했습니다.\n\n`+conflicts.slice(0,10).join("\n");
+    if (opt.noAsk) toast(message);
+    else await ask(message,{title:"재고 실사 — 엑셀 확인",yes:"확인",only:true});
+    return false;
+  }
   const reviewDay=cntDayOf(), draft=cntDraft();
   const cntReviewEntry=(pid,d)=>JSON.stringify([d.cfe[pid],d.mfg[pid]]);
   const beforeImport=list.filter(x=>x.type==="cfe").map(x=>[x.id,cntLotReview(x.id,reviewDay),cntReviewEntry(x.id,draft)]);
   if (!opt.noAsk && !(await ask(`${rows.length}행을 인식했습니다 — CFE ${nC}개 · 부자재 ${nM}개를 "실제" 항목에 입력합니다 (장부는 아직 변경되지 않음):\n\n` +
-      list.slice(0,12).map(x=>`· ${x.label} → ${fmt(x.q)}${x.full ? (x.tot != null && x.tot !== x.q ? ` (표의 실재고 ${fmt(x.tot)} 과 다름)` : "") : x.dated ? (x.kept ? ` (기존 ${x.kept}줄 유지)` : "") + (x.dup ? ` (겹친 ${x.dup}행은 아래 줄 값)` : "") : x.n>1?` (${x.n}행 합산)`:""}${x.dated ? ` — 제조 ${cntMfgText(x.mfg)}` : ""}`).join("\n") + (list.length>12?`\n… 외 ${list.length-12}개`:"") +
+      list.slice(0,12).map(x=>`· ${x.label} → ${fmt(x.q)}${x.full ? "" : x.dated ? (x.kept ? ` (기존 ${x.kept}줄 유지)` : "") + (x.dup ? ` (겹친 ${x.dup}행은 아래 줄 값)` : "") : x.n>1?` (${x.n}행 합산)`:""}${x.dated ? ` — 제조 ${cntMfgText(x.mfg)}` : ""}`).join("\n") + (list.length>12?`\n… 외 ${list.length-12}개`:"") +
       (list.some(x=>x.dated) ? `\n\n제조일자를 적은 CFE ${list.filter(x=>x.dated).length}개는 [반영]하면 출고장 재고가 그 제조일자별 수량으로 맞춰집니다.${list.some(x=>x.dated && !x.full) ? "\n같은 제조일자 · 일련번호는 새 수량으로 바꾸고 새 번호는 추가합니다 — 이번에 넣지 않은 기존 행은 그대로 둡니다 (삭제하려면 수량 0)." : ""}${list.some(x=>x.full) ? "\n날짜가 가로로 놓인 표(실재고 | 날짜별 | 기타)는 표의 수량이 그 품목의 전부입니다 — 표에 없는 제조일자의 기존 재고는 빠집니다." : ""}` : "") +
       (miss.length ? `\n\n미매칭 행 ${miss.length}개 (제외):\n${miss.slice(0,8).map(x=>"· "+x).join("\n")}${miss.length>8?`\n… 외 ${miss.length-8}개`:""}` : ""),
       { title:"재고 실사 — 엑셀 업로드", yes:"입력" }))) return;
