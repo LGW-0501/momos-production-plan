@@ -22977,6 +22977,9 @@ const AP = (() => {
     [[dT, dN], [dN, dN2]].forEach(([D, after], di) => {
       // 작업지시 시점의 기초 재고로 당일 목표를 유지한다. 익일에는 이미 주문에 배정한
       // 수량을 다시 빼지 않고, 배정 후 잔량과 실제 LOT 잔량 중 작은 값만 쓴다.
+      // 전량 교체된 실사분은 당일 고정 재고에 더하지 않고 다음 가동일에 한 번만 사용한다.
+      if (di === 1 && I.recountNext?.length)
+        Object.assign(pool,finPoolOf({fin:I.recountNext},W,D));
       if (di === 1) for (const [pid,lots] of Object.entries(pool)) {
         let excluded = 0;
         for (const f of lots) if (f.nextMax != null && f.left > f.nextMax) {
@@ -23162,6 +23165,7 @@ function apInputFromAppInner(dT, dN){
   const ea = v => v != null && v !== "" && Number.isSafeInteger(Number(v)) && Number(v) >= 0;
   // 실출고 후 조회하거나 고정한 전일 재고. 당일과 같은 주문을 채운 사실이 대조되는 수량만 인정한다.
   const priorSent=Object.create(null);
+  const recountNext=[];
   if (yardReady && dT===today() && closed[dT]) {
     const available=new Map(), source=new Map(), paid=new Map(), undone=new Map();
     const earlier=new Map(), seen=new Map(), restored=new Map(), freeze=finSnap(dT), at=Date.parse(freeze?.at);
@@ -23191,7 +23195,9 @@ function apInputFromAppInner(dT, dN){
       const pid=l.product_id, left=Number(l.left_qty), opening=left+sent;
       if (opening+(earlier.get(id)||0)!==Number(l.qty) ||
           produced.has(pid) || moved.has(pid) || ins.has(pid) ||
-          (channels.get(pid)||[]).some(t=>t.channel && t.channel!=="일반")) continue;
+          // 내일의 네이버·컬리는 공용 재고를 쓰지 않는다. 오늘의 단일 일반 주문 실출고 대조는 유지한다.
+          (channels.get(pid)||[]).some(t=>t.channel && t.channel!=="일반" &&
+            !(t.date===dN && dT!==dN && finSeparate(t.channel)))) continue;
       if (f) {
         if (pid!==f.product_id || l.mfg_date!==f.mfg || !ea(f.qty) || f.reserved || f.expired || f.hold ||
             opening<=f.qty || left-f.qty>(undone.get(id)||0)) continue;
@@ -23208,6 +23214,58 @@ function apInputFromAppInner(dT, dN){
         }
       }
       priorSent[pid]=(priorSent[pid]||0)+sent;
+    }
+    // 제조일별 실사의 정리 출고와 새 묶음은 한 트랜잭션에서 같은 at으로 기록된다.
+    // 독립적인 실사 증가나 합계가 우연히 같은 입출고를 전량 교체로 연결하지 않는다.
+    if (dN>dT && !finSnap(dN)) {
+      const counts=group(YARD_LOTS.filter(l=>l.in_date===dT && l.src==="count"));
+      if (counts.size && finOn()) {
+        const movements=group(YARD_OUTS), stock=group(YARD_LOTS);
+        const next=finDay(dN), validDay=s=>/^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && add(s,0)===s;
+        const conflicts=new Set(made.map(m=>m.product_id));
+        for (const [pid,replacements] of counts) {
+          if (!next.items[pid] || conflicts.has(pid) || moved.has(pid) || ins.has(pid) ||
+              (next.items[pid].p.channel && next.items[pid].p.channel!=="일반") ||
+              (channels.get(pid)||[]).some(t=>t.channel && t.channel!=="일반" &&
+                !(t.date===dN && finSeparate(t.channel)))) continue;
+          const history=movements.get(pid)||[], active=history.filter(h=>!h.cancelled_at);
+          const removed=active.filter(h=>h.out_date===dT && h.kind==="count");
+          const first=removed[0];
+          if (!first?.batch_id || !first.by_name || !first.at || !Number.isFinite(Date.parse(first.at)) ||
+              !/다시 넣기 전 정리\)$/.test(first.note||"")) continue;
+          const old=new Set(removed.map(h=>h.lot_id)), fresh=new Set(replacements.map(l=>l.id));
+          const linked=new Set([...old,...fresh]);
+          if (old.size!==removed.length || fresh.size!==replacements.length || linked.size!==old.size+fresh.size ||
+              removed.some(h=>h.at!==first.at || h.by_name!==first.by_name || h.batch_id!==first.batch_id ||
+                h.note!==first.note || !(source.get(h.lot_id)?.in_date<dT) || +source.get(h.lot_id).left_qty!==0) ||
+              replacements.some(l=>l.at!==first.at || l.by_name!==first.by_name || l.order_id || l.shipment_id ||
+                !validDay(l.mfg_date) || l.mfg_date>dT) ||
+              (stock.get(pid)||[]).some(l=>+l.left_qty>0 && !fresh.has(l.id)) ||
+              (freeze?.lots?.[pid]||[]).some(l=>!old.has(l.id) && !paid.has(l.id))) continue;
+          const used=new Map();
+          let valid=true;
+          for (const h of active) {
+            if (!linked.has(h.lot_id) && !(h.kind==="dispatch" && h.out_date===dT)) continue;
+            const l=source.get(h.lot_id);
+            if (!l || !h.id || l.product_id!==pid || h.out_date>dT ||
+                !["dispatch","use","count"].includes(h.kind) ||
+                (h.mfg_date && h.mfg_date!==l.mfg_date) ||
+                (h.out_date===dT && h.kind==="dispatch" && !linked.has(l.id) &&
+                  (+l.left_qty!==0 || +l.qty!==(paid.get(l.id)||0)+(earlier.get(l.id)||0)))) {valid=false;break;}
+            used.set(l.id,(used.get(l.id)||0)+Number(h.qty));
+          }
+          if (!valid || [...linked].some(id=>{
+            const l=source.get(id);
+            return !id || !l || excludedPrior?.has(id) || next.earlyLots?.has(id) ||
+              !["count","ship"].includes(l.src) || !validDay(l.in_date) ||
+              !ea(l.qty) || !(+l.qty>0) || !ea(l.left_qty) || +l.qty!==+l.left_qty+(used.get(id)||0);
+          })) continue;
+          const lots=next.items[pid].lots;
+          if (!lots.length || lots.some(l=>!fresh.has(l.id) || !ea(l.res) || !ea(l.left) || l.res>l.left)) continue;
+          for (const l of lots) if (!l.why && Number.isFinite(l.dl) && l.dl>=0)
+            recountNext.push({product_id:pid,lotId:l.id,qty:l.left,reserved:l.res,mfg:l.mfg,useUntil:add(dN,l.dl)});
+        }
+      }
     }
   }
   for (const p of products) {
@@ -23280,7 +23338,7 @@ function apInputFromAppInner(dT, dN){
     (DB.orders || []).filter(o=>o.work_date === dT && ["대기","생산중"].includes(o.status) && !o.log_id && !tp.has(o.product_id)).forEach(o=>{ const p = prodById(o.product_id); if (!p || !p.bean) return;
       const left = Math.max(0, Math.round(ordPlan(o) - Number(o.qty_done||0))); if (!left) return; const kg = teamPlanNeedKg(p, left); const e = by[p.bean] = by[p.bean] || { bean:p.bean, kg:0, n:0 }; e.kg += kg; e.n++; });
     Object.values(by).forEach(x=>otherUse.push({ ...x, kg:Math.round(x.kg * 1000) / 1000 })); } catch(e){ errQuiet(e); }
-  return { dT, dN, products, tallies, closed, offDays, workDays, fin, finMin, made, shipped, yardCarry, priorSent, buffers, lots, roastReq, overrides,noStock,receiptIssues:receipts.warnings, ...bomChoice, bom, materials, machines, orders, existing, safetyAuto:sAuto, grind, otherUse, note };
+  return { dT, dN, products, tallies, closed, offDays, workDays, fin, finMin, made, shipped, yardCarry, priorSent, recountNext, buffers, lots, roastReq, overrides,noStock,receiptIssues:receipts.warnings, ...bomChoice, bom, materials, machines, orders, existing, safetyAuto:sAuto, grind, otherUse, note };
 }
 function apCalc(){ const dT = tallyDay(); let dN = null; try { dN = ND_DATE && ND_DATE>dT ? ND_DATE : ndNextDay(dT); } catch(e){ errQuiet(e); }
   const I = apInputFromApp(dT, dN), R = AP.plan(I, AP_EDIT); R.note = I.note; AP_LAST = R; return R; }
@@ -36231,7 +36289,9 @@ async function yardDispatchOnce(){
   ]));
   const reviewed = stamp(items);
   if (!items.length) return toast("출고 수량이 없습니다 — 주문 집계를 확인하거나 수량을 입력하십시오");
-  const expect = items.map(x=>({ product_id:x.r.p.id, done:yardDoneOf(d, x.r.p.id) }));      // ★ IN13 (QA-RELb-01) 수량을 정한 그 화면의 출고 확정 합 — 확인창 앞에서 고정
+  // 수기 출고량과 주문량은 다를 수 있다. 확인창에 들어간 시점의 주문·기출고 합계를 서버에서 함께 대조한다.
+  const expect = items.map(x=>({ product_id:x.r.p.id, done:yardDoneOf(d, x.r.p.id), order:x.r.order }));
+  if (expect.some(x=>!Number.isSafeInteger(x.order) || x.order<0)) return toast("주문 집계 수량을 확인한 뒤 다시 확정하세요.");
   const sh = items.filter(x=>x.q > x.r.ship);
   if (!(await ask(`${d} 출고 확정 — 제조일자가 빠른 순으로 차감합니다.\n\n${items.slice(0,14).map(x=>`· ${x.r.p.name} ${fmt(x.q)}개${x.q>x.r.ship?` (출고 가능 ${fmt(x.r.ship)}${x.r.exp?` · 상미 초과 ${fmt(x.r.exp)}개 제외`:""} — ${fmt(x.q-x.r.ship)}개 부족)`:""}`).join("\n")}${items.length>14?`\n… 외 ${items.length-14}`:""}\n\n합계 ${fmt(items.reduce((t,x)=>t+x.q,0))}개${sh.length?`\n※ 부족한 ${sh.length}품목은 보유 수량만큼만 차감됩니다`:""}`, { title:"오늘 출고 확정", yes:"확정" }))) return;
   if (YARD_OK!==true || d!==($("yardDay")?.value||today()) ||
@@ -36256,6 +36316,17 @@ async function yardDispatchOnce(){
   }
   if (r.ok === false) { YARD_IDEM.drop(sig);
     const miss = /cfe_dispatch_idem/.test(String(r.message || "")) && /(could not find|does not exist|schema cache)/i.test(String(r.message || ""));
+    if (r.code === "review_dispatch") {
+      // 주문 변경으로 거절된 수기 출고량이 새 주문량을 가리지 않게 한다.
+      for (const {r:row,q} of items) {
+        const k=`${d}|${row.p.id}`;
+        if (YARD_EDIT[k]===q) delete YARD_EDIT[k];
+      }
+      try { renderYard(); } catch(e){ errQuiet(e); }
+      return ask((r.message || "주문 집계 또는 출고 수량이 변경돼 확정하지 않았습니다. 새로고침 후 수량을 다시 확인하세요.")+
+        "\n\n직접 입력한 출고량은 새 주문량을 확인한 뒤 다시 입력하세요.",
+        { title:"출고 확정 — 주문 재확인", yes:"확인", only:true });
+    }
     if (r.code === "stale") { items.forEach(x=>delete YARD_EDIT[`${d}|${x.r.p.id}`]);      // ★ IN13 (QA-RELb-02) 예전 화면에서 넣은 수량은 버림 — 다시 받은 값으로 새로 확인
       try { await loadYard(); renderYard(); } catch(_){ errQuiet(_); }      // ★ IN12 다른 기기 · 오래된 화면 — 지금 값을 다시 받아 보여 준다
       const cur = (r.current || []).map(c=>{ const p = prodById(c.product_id); return `· ${(p && p.name) || c.product_id} — 화면 ${fmt(Number(c.expect) || 0)}개 · 지금 ${fmt(Number(c.done) || 0)}개 확정됨`; }).join("\n");
