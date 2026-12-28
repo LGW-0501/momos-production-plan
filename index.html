@@ -30057,6 +30057,7 @@ async function applyPaste(){
       const note = `제조일자별 실사 · ${Object.entries(lots).sort().map(([d,q])=>`${d==="미상"?"미상":d.slice(5)} ${fmt(q)}`).join(" · ")}`;
       /* ★ 2026-11-24 출고장 재고에도 넣는다 (Lee "날짜를 넣었는데 왜 안나오지?") — 전에는 예전 장부(품목 재고 합계 + 제조일자 메모)에만 들어가,
            재고 실사 · 출고 화면이 보는 "출고장 재고"에는 수량도 제조일자도 나오지 않았다. 출고장 재고를 쓰는 동안은 그 묶음을 제조일자별 수량으로 맞춘다 */
+      if (sb && YARD_OK!==true) { fail.push(p.name+" — 출고장 조회 실패로 보류했습니다. 재고를 다시 확인하세요."); continue; }
       if (YARD_OK === true) {
         const add = {}; Object.entries(lotsIn).forEach(([d, q])=>{ const k = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ""; add[k] = Number(q||0); });
         const map = mfgMerge(yardMapOf(p.id), add);                              // 출고장의 지금 묶음(일련번호 포함)에 겹친 제조일자만 변경한다
@@ -30071,6 +30072,7 @@ async function applyPaste(){
       } else nKeep++;
       all[p.id] = { at: nowISO(), lots };
     }
+    if (nFix+nKeep===0 && fail.length) return ask(fail.slice(0,10).join("\n"),{title:"제조일자별 실사 확인 필요",yes:"확인",only:true});
     SETTINGS[CFE_LOT_KEY] = all; await saveSetting(CFE_LOT_KEY, all);
     logAudit("CFE 제조일자별 실재고", `조정 ${nFix} · 일치 ${nKeep}`, fail.length ? `실패 ${fail.length}` : "");
     closePaste(); if (sb) await reloadDB({ silent:true }); renderAll();
@@ -38691,27 +38693,53 @@ async function negFix(pid){
   renderAll(); toast(`${p.name} → ${fmt(n)}EA 로 조정했습니다`);
 }
 /* 출고장 재고의 묶음을 제조일자별 수량(map = { 제조일자: 수량 })으로 맞춘다 — 재고 실사 반영 · "CFE 제조일자별 실재고" 붙여넣기가 같이 쓴다 */
-let YARD_SN_SRV = null;                                // 서버의 cfe_yard_count 가 일련번호를 받는지 (false = 094 미설치)
 async function yardSetByMfg(pid, name, map, day, noteOf){
+  if (sb && YARD_OK!==true) return {ok:false,message:"출고장 재고를 다시 불러온 뒤 실사 내역을 확인하세요."};
   const P = cntMfgPlan(pid, map, day); if (P.same) return { ok:true, same:true };
-  const call = async (counted, key, note) => { const { d:mfg, sn } = cntKeyOf(key||""); const args = { p_product_id:pid, p_counted:counted, p_date:day, p_mfg:mfg || null, p_note:note || noteOf(mfg), p_user_name:CURRENT_USER };
-    const local = () => { const dd = Number(counted) - yardQty(pid);
-      if (dd > 0) YARD_LOTS.push({ id:uid(), product_id:pid, product_name:name, serial:sn || null, mfg_date:mfg || day, in_date:day, qty:dd, left_qty:dd, src:"count", at:nowISO(), by_name:CURRENT_USER });
-      else if (dd < 0) yardTakeLocal(pid, -dd, day, uid(), "count", "재고 실사"); return { ok:true }; };
-    if (sn && YARD_SN_SRV !== false) { const r = await rpc("cfe_yard_count", { ...args, p_serial:sn }, local);
-      /* 서버에 094 가 아직 없으면 (p_serial 을 모름) 일련번호 없이 넣고 한 번 알려 준다 */
-      if ((!r || r.ok === false) && /p_serial|schema cache|function|PGRST20/i.test(String(r?.message || r?.code || ""))) { YARD_SN_SRV = false; toast("서버에 094_cfe_serial.sql 이 아직 없어 일련번호 없이 넣습니다 — SQL 을 실행한 뒤 다시 넣으면 일련번호가 붙습니다"); }
-      else { if (r && r.ok) YARD_SN_SRV = true; return r; } }
-    return rpc("cfe_yard_count", args, local); };
-  let cum = yardQty(pid), res = { ok:true };
-  if (P.past) {                                                          // ★ 2026-12-18 지난 날짜 — 0 으로 비우지 않는다. 그날 기준으로 줄어든 만큼만 빼고(선입 순), 늘어난 제조일자만 넣는다
-    const neg = Object.keys(P.have).reduce((t, k)=>t + Math.max(0, (P.have[k]||0) - (P.want[k]||0)), 0);
-    if (neg > 0 && cum > 0) { cum = Math.max(0, cum - neg); res = await call(cum, null, String(noteOf("") || "재고 실사 반영").replace(/\s*\(.*?정리\)\s*/, "") + ` · ${day} 기준 차이`); if (!res || !res.ok) return res; }
-  } else
-  if (!P.addOnly && cum > 0) { res = await call(0, null); if (!res || !res.ok) return res; cum = 0; P.have = {}; }
-  for (const dt of P.dates) { const add = (P.want[dt]||0) - (P.have[dt]||0); if (!(add > 0)) continue; cum += add; res = await call(cum, dt); if (!res || !res.ok) break; }
-  if (sb) await loadYard();
-  return res;
+  const steps=[];
+  const step=(counted,key,note)=>{
+    const {d,sn}=cntKeyOf(key||"");
+    steps.push({counted,mfg:d||null,serial:sn||null,note:note||noteOf(d)});
+  };
+  const before=yardQty(pid);
+  let cum=before;
+  if (P.past) {
+    // 과거 실사는 당시 차이만 조정해 그 뒤 입출고를 유지한다.
+    const neg=Object.keys(P.have).reduce((t,k)=>t+Math.max(0,(P.have[k]||0)-(P.want[k]||0)),0);
+    if (neg>0 && cum>0) {
+      cum=Math.max(0,cum-neg);
+      step(cum,null,String(noteOf("")||"재고 실사 반영").replace(/\s*\(.*?정리\)\s*/,"")+` · ${day} 기준 차이`);
+    }
+  } else if (!P.addOnly && cum>0) { step(0,null); cum=0; P.have={}; }
+  for (const dt of P.dates) {
+    const add=(P.want[dt]||0)-(P.have[dt]||0);
+    if (add>0) { cum+=add; step(cum,dt); }
+  }
+  if (!steps.length) return {ok:true};
+  if (!sb) {
+    for (const s of steps) {
+      const dd=s.counted-yardQty(pid);
+      if (dd>0) YARD_LOTS.push({id:uid(),product_id:pid,product_name:name,serial:s.serial,mfg_date:s.mfg||day,in_date:day,qty:dd,left_qty:dd,src:"count",at:nowISO(),by_name:CURRENT_USER});
+      else if (dd<0) yardTakeLocal(pid,-dd,day,uid(),"count","재고 실사");
+    }
+    return {ok:true};
+  }
+  const expected=YARD_LOTS.filter(l=>l.product_id===pid && Number(l.left_qty)>0).map(l=>({
+    id:l.id,left_qty:Number(l.left_qty),mfg_date:l.mfg_date??null,serial:l.serial??null,is_buf:!!l.is_buf
+  }));
+  // 같은 품목의 정리와 모든 제조일 입력은 한 번만 보낸다. 구방식으로 재시도하지 않는다.
+  let r;
+  try { r=await rpc("cfe_yard_count_group",{p_product_id:pid,p_date:day,p_expected:expected,p_steps:steps,p_user_name:CURRENT_USER},
+    ()=>({ok:false,code:"network"}),{quiet:true,noRetry:true}); }
+  catch(e){errQuiet(e);}
+  try { await loadYard(); } catch(e){ YARD_OK="missing"; errQuiet(e); }
+  if (r?.ok===true && r.before===before && r.after===cum && r.steps===steps.length) return r;
+  if (r?.ok===false && !["network","uncertain","verify"].includes(r.code)) {
+    if (/cfe_yard_count_group|PGRST20|schema cache/i.test(r.message||""))
+      return {ok:false,message:"제조일자별 실사 일괄 저장 기능에 연결하지 못했습니다. 반영 이력을 확인하세요."};
+    return {ok:false,message:r.message||"제조일자별 실사 내역을 다시 확인하세요."};
+  }
+  return {ok:false,code:"verify",message:"실사 반영 결과를 확인하지 못했습니다. 재입력 전에 새로고침 후 제조일자별 잔량과 실사 이력을 확인하세요."};
 }
 const cntDayOf = () => { const v = $("cntDay")?.value; return v && v <= today() ? v : today(); };
 /* ★ 2026-12-18 실사 일자 (Lee "재고 실사에 실제 보유 수량을 적으면 어제 날짜로 출고가 되버리더라고")
@@ -38728,6 +38756,8 @@ async function cntPastOk(){ if (!cntPast()) return true; const d = cntDayOf();
   return !!(await ask(`실사 일자가 ${d} 입니다 (오늘 아님).\n\n· ${d} 마감 기준 재고와 비교한 차이만큼만 지금 재고에 반영합니다\n· ${d} 이후의 생산 입고 · 출고는 그대로 둡니다\n· 줄어드는 수량은 ${d} 날짜의 「재고 실사」 차감으로 기록됩니다\n\n오늘 센 수량이면 [취소] 후 실사 일자를 오늘로 변경하십시오.`, { title:"지난 날짜 실사", yes:`${d.slice(5).replace("-","/")} 기준으로 반영`, no:"취소" })); }
 async function cntApplyRow(r, why){
   const d = Math.round((r.act - r.app)*1000)/1000;
+  if (cntType==="cfe" && sb && YARD_OK!==true)
+    return {ok:false,message:"출고장 조회 실패로 보류했습니다. 재고를 다시 확인하세요."};
   if (cntType === "cfe" && YARD_OK === true && r.mfg) {
     /* ★ 2026-11-24 제조일자별 수량으로 — 더하기만 하면 되면 모자란 만큼만, 아니면 0 으로 뺀 뒤 제조일자 순으로 다시 넣는다 */
     const P = cntMfgPlan(r.key, r.mfg); if (P.same) return { ok:true };
@@ -38775,11 +38805,19 @@ async function cntApplyAll(){
   if (!(await ask(`${diffs.length}건의 장부를 실사 수량으로 조정합니다:\n` + diffs.slice(0,8).map(r=>`· ${r.name}  ${fmt(r.app)} → ${fmt(r.act)} (${r.act-r.app>0?"+":""}${fmt(r.act-r.app)})${r.mfg ? ` · 제조 ${cntMfgText(r.mfg)}` : ""}`).join("\n") + (diffs.length>8?`\n… 외 ${diffs.length-8}건`:"") + `\n\n조정 이력에 ${CURRENT_USER} 명의로 기록됩니다.`, { title:"차이 전체 반영", yes:`${diffs.length}건 반영` }))) return;
   const qDiffs = diffs.filter(r=>r.act !== r.app);            // 수량은 같고 제조일자만 다른 것은 사유를 묻지 않는다
   const why = qDiffs.length ? await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", qDiffs) : {}; if (!why) return;
-  let ok = 0, fail = [];
-  for (const r of diffs) { const res = await cntApplyRow(r, why[r.key]); if (res && res.ok) { ok++; cntDone(cntType, r.key, r.act, r.app); } else fail.push(r.name); }
-  /* 일치한 것도 입력을 비운다 — 다음 날 헷갈리지 않게 */
-  cntRows().filter(r=>r.act != null && r.act === r.app && !r.mfgDiff).forEach(r=>cntDone(cntType, r.key, r.act, r.app));
-  renderAll(); toast(fail.length ? `${ok}건 반영 · 실패 ${fail.length}건 (${fail.slice(0,2).join(", ")})` : `${ok}건 반영했습니다`);
+  let ok=0; const fail=[],pending=[],attempted=new Set(diffs.map(r=>r.key));
+  for (const r of diffs) {
+    const res=await cntApplyRow(r,why[r.key]);
+    if (res?.ok) { ok++; cntDone(cntType,r.key,r.act,r.app); }
+    else (res?.code==="verify"?pending:fail).push(r.name+" — "+(res?.message||"실사 반영 실패"));
+  }
+  // 저장 응답이 불명확한 행은 재조회 후 수량이 같아졌더라도 완료로 표시하지 않는다.
+  if (!(cntType==="cfe" && sb && YARD_OK!==true))
+    cntRows().filter(r=>!attempted.has(r.key) && r.act!=null && r.act===r.app && !r.mfgDiff).forEach(r=>cntDone(cntType,r.key,r.act,r.app));
+  renderAll();
+  if (pending.length || fail.length) return ask([`${ok}건 반영 · 확인 필요 ${pending.length}건 · 실패 ${fail.length}건`,...pending,...fail].join("\n"),
+    {title:"실사 반영 결과",yes:"확인",only:true});
+  toast(`${ok}건 반영했습니다`);
 }
 
 /* ══════════════════════════════════════════════════════════════
