@@ -15104,8 +15104,52 @@ async function mtStart(id){
   const r = await mesStartMt({ task_id:id, idem:`mts-${id}-${uid()}` });
   INFLIGHT.delete(id);
   if (!r || !r.ok) { Object.assign(t, before); renderAll(); return toast(r?.message || "시작하지 못했습니다 — 이전 상태로 복원했습니다"); }
+  clearLabelPending(id);
   renderMt();
   toast(`${t.material_name} 작업 시작 — ${fmtTime(t.start_at)} · ${packText(t.order_qty, t.pack_qty, t.unit)}`);
+}
+/* 완료·취소가 확인될 때까지 동일 입력은 같은 요청 번호를 사용한다. */
+const labelPending = new Map();
+function clearLabelPending(id){
+  for(const [key,ticket] of labelPending) if(ticket.task===id && !ticket.busy) labelPending.delete(key);
+}
+async function labelBagRequest(t,name,params){
+  const key=JSON.stringify([name,t.id,params]);
+  const active=labelPending.get(key);
+  if(active?.busy) return MES_ERR("verify","같은 작업을 처리 중입니다. 저장 결과를 기다려 주세요.");
+  const ticket=active||{id:uid(),task:t.id};
+  ticket.busy=true;
+  labelPending.set(key,ticket);
+  try{
+    const r=await rpc(name,{p_task_id:t.id,...params,p_idempotency:ticket.id},null,{quiet:true});
+    if(!r || r.code==="network" || (r.ok!==true && r.ok!==false) ||
+       (r.ok && (r.bag==null || !Number.isSafeInteger(Number(r.bag)) || Number(r.bag)<0 ||
+               (params.p_bag_qty!=null && Number(r.bag)!==params.p_bag_qty))))
+      return MES_ERR("verify","라벨과 폐기 봉투 처리 결과를 확인하지 못했습니다. 중복 입력 전에 이력을 확인하세요.");
+    if(!r.ok){
+      if(!active) labelPending.delete(key);
+      if(/schema cache|PGRST202|label_with_bag/i.test(r.message||""))
+        return MES_ERR("not_ready","라벨과 폐기 봉투를 함께 처리할 수 없습니다. 새로고침 후 확인하세요.");
+      return r;
+    }
+    try{
+      const bags=params.p_material_id?[params.p_material_id]:r.bag_ids||[];
+      await Promise.all([pullWhere("material_tasks","id",t.id),pullWhere("materials","id",t.material_id),
+        pullWhere("material_moves","ref",t.id),pullWhere("material_moves","ref","bl:mt:"+t.id),
+        ...bags.map(id=>pullWhere("materials","id",id))]);
+    }catch(e){errQuiet(e);}
+    labelPending.delete(key);
+    clearLabelPending(t.id);
+    return r;
+  }catch(e){
+    errQuiet(e);
+    return MES_ERR("verify","라벨과 봉투 처리 결과가 불확실합니다. 이력을 먼저 확인하세요.");
+  }finally{ticket.busy=false;}
+}
+async function finishLabelWithBag(t,done,ng,bagM,bagNg){
+  if(!bagM?.id || !matActive(bagM))return MES_ERR("invalid_bag","폐기 봉투 연결과 사용 여부를 확인하세요.");
+  return labelBagRequest(t,"finish_label_with_bag",{p_done:done,p_ng:ng,p_material_id:bagM.id,
+    p_bag_qty:bagNg,p_worker_id:currentWorkerId()});
 }
 async function mtDone(id){
   if (!(await requireUser({ ask:"라벨작업 완료" }))) return;
@@ -15160,15 +15204,17 @@ async function mtDone(id){
     {title:"장부 재고 부족", yes:"완료하기"}))) return;
 
   const startAt = t.start_at;
-  const r = await mesFinishMt({ task_id:id, done, ng, idem:`mtd-${id}-${uid()}` });
+  const r = sb && bagNg>0 ? await finishLabelWithBag(t,done,ng,bagM,bagNg)
+    : await mesFinishMt({ task_id:id, done, ng, idem:`mtd-${id}-${uid()}` });
   if (!r || !r.ok) {
     renderAll();
-    await ask(`${r?.message || "완료하지 못했습니다"}\n\n` +
-              `재고는 변경되지 않았습니다.`,
-              { title:"완료하지 못했습니다", yes:"확인" });
+    const unknown = !r || r.code==="network" || r.code==="verify";
+    await ask(r?.message || "처리 결과를 확인할 수 없습니다. 라벨과 봉투 이력을 확인하세요.",
+              { title:unknown?"처리 내역 확인 필요":"완료하지 못했습니다", yes:"확인" });
     return;
   }
-  if (bagNg > 0 && !r.replayed) { const br = await mesBagLossEx({ material_id:bagM.id, qty:bagNg, why:"라벨 작업", name:t.product_name||"", ref:`bl:mt:${id}`, idem:`blmt-${id}-${uid()}` });
+  clearLabelPending(id);
+  if (!sb && bagNg > 0 && !r.replayed) { const br = await mesBagLossEx({ material_id:bagM.id, qty:bagNg, why:"라벨 작업", name:t.product_name||"", ref:`bl:mt:${id}`, idem:`blmt-${id}-${uid()}` });
     if (!br || br.ok === false) { bagLossFail(br, "라벨 작업"); bagNg = 0; } }
   const endAt = DB.material_tasks.find(x=>x.id===id)?.end_at || nowISO();
   const mins = minsSince(startAt, endAt);
@@ -15181,12 +15227,17 @@ async function mtDone(id){
 async function mtBack(id){
   if (!(await requireUser({ ask:"라벨작업 완료 취소" }))) return;
   const t = DB.material_tasks.find(x=>x.id===id); if(!t) return;
+  const joint=!!sb && (t.task_type||"label")==="label";
+  const expected=t.status==="작업완료" ? t.end_at : null;
+  if(joint && t.status==="작업완료" && !expected) return toast("라벨 작업의 완료 시각을 확인할 수 없습니다. 작업 이력을 먼저 확인하세요.");
   if (t.status === "작업완료" &&
       !(await ask(`${t.product_name} · ${t.material_name}\n완료를 취소하고 재고를 복원합니다.\n` +
                   `사용 기록은 삭제하지 않고 "사용취소" 로 1건이 추가 기록됩니다.`,
         {title:"완료 취소", yes:"완료 취소", danger:true}))) return;
-  const r = await mesRevertMt({ task_id:id, idem:`mtb-${id}-${uid()}` });
-  const back = (r && r.ok && !r.replayed) ? await bagLossUndo(`bl:mt:${id}`) : 0;      // 완료 때 적은 봉투 로스도 같이 되돌린다
+  const r = joint
+    ? await labelBagRequest(t,"revert_label_with_bag",{p_worker_id:currentWorkerId(),p_expected_end:expected})
+    : await mesRevertMt({ task_id:id, idem:`mtb-${id}-${uid()}` });
+  const back = joint ? Number(r?.bag)||0 : (r && r.ok && !r.replayed) ? await bagLossUndo(`bl:mt:${id}`) : 0;
   await mesTell(r, `대기 상태로 전환했습니다${back ? ` · 봉투 로스 ${fmt(back)}장도 복원했습니다` : ""}`);
 }
 function setMt(id, k, v){
@@ -24288,10 +24339,11 @@ function rejClosed(o){
   if (!r || !["deleted","cancelled"].includes(r.handling)) return false;
   return !DB.order_events.some(e=>e.order_id === o.id && e.event === "qc_reject" && String(e.at || "") > String(r.resolved_at || r.created_at || ""));
 }
+/* 실적 취소(log_void)는 그 실적의 반려 표시만 끝낸다. 이후 새 반려는 다시 표시한다. */
 function qcFlow(o){
   if (!o || ["검수완료","출고완료"].includes(o.status)) return null;
   if (rejClosed(o)) return null;
-  const ev = DB.order_events.filter(e=>e.order_id===o.id && ["qc_reject","qc_resubmit","qc_pass","qc_reject_undo","qc_delete"].includes(e.event))
+  const ev = DB.order_events.filter(e=>e.order_id===o.id && ["qc_reject","qc_resubmit","qc_pass","qc_reject_undo","qc_delete","log_void"].includes(e.event))
     .sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0) || String(a.at).localeCompare(String(b.at)));
   const last = ev[ev.length-1]; if (!last) return null;
   if (last.event === "qc_reject" && o.status === "생산중") return "조치 필요";
@@ -24301,8 +24353,8 @@ function qcFlow(o){
 const lastEv = (o, ev) => DB.order_events.filter(e=>e.order_id===o.id && e.event===ev).sort((a,b)=>(Number(b.seq)||0)-(Number(a.seq)||0) || String(b.at).localeCompare(String(a.at)))[0] || null;
 function qcState(o){
   const ev = DB.order_events.filter(e => e.order_id === o.id
-               && ["qc_reject","qc_pass","qc_reject_undo","qc_delete"].includes(e.event))
-               .sort((a,b) => (Number(a.seq)||0) - (Number(b.seq)||0));
+               && ["qc_reject","qc_pass","qc_reject_undo","qc_delete","log_void"].includes(e.event))
+               .sort((a,b) => (Number(a.seq)||0) - (Number(b.seq)||0) || String(a.at).localeCompare(String(b.at)));
   const last = ev[ev.length-1];
   const rejs = DB.qc_rejections.filter(r => r.order_id === o.id)
                .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)));
