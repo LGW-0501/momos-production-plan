@@ -3003,7 +3003,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <h2 class="page">재고 실사<small id="asof-count"></small></h2>
     <div class="guide"><b>창고에서 실사한 수량을 입력하는 화면입니다.</b>
       실제 수량 항목에 입력하면 차이가 즉시 표시되며, 입력값은 이 기기에 임시 저장되었다가 <b>[차이 전체 반영]</b>을 누르면 일괄로 장부에 반영됩니다 ·
-      포장재 실사표는 <b>엑셀 붙여넣기</b>에서 열 제목과 함께 붙여넣으세요. 자동롤 길이(m)는 별도로 기록하세요.<br>
+      포장재는 <b>엑셀 붙여넣기</b>에서 단위와 열 제목을 포함해 복사하세요. 자동롤(CFP0105)은 m로 실사하며 이 기기에 실사일별로 기록합니다. 길이는 장부 조정에서 제외됩니다.<br>
       라벨과 같이 묶음 단위가 있는 자재는 <b>묶음 수 + 낱장</b>으로 입력하면 장수가 자동 계산됩니다 ·
       장부 재고와 동일하면 <b>[=]</b>를 누르십시오 · MMS 원두는 배치(봉지) 단위로 실사해야 하므로 <b>로스팅 › 배치 재고</b>의 [배치별 실측]에서 입력합니다.</div>
     <div class="cards" id="cntCards"></div>
@@ -38270,14 +38270,16 @@ const BULK_DEFS = {
         : out[next++]); } },
   /* ★ 2026-12-17 재고 실사 — 엑셀 붙여넣기(글상자 팝업)를 표로. 코드(또는 이름)와 수량 · CFE 완제품 · 부자재 혼합 가능 · 저장하면 실사 화면의 "실제" 칸에 들어간다(장부는 [차이 전체 반영] 때) */
   cntpaste: { title:()=>`재고 실사 — 엑셀 붙여넣기 (실사일 ${cntDayOf()})`, table:"", tab:"",
-    hint:"품목코드와 수량 또는 묶음·낱장을 열 제목과 함께 복사하세요. 포장재 실사표는 ‘MES 복사용’의 F8:H26을 복사하세요. 자동롤 길이(m)는 제외됩니다. · CFE 완제품은 제조일자 · 일련번호를 적으면 제조일자별 수량으로 넣습니다 · 날짜가 가로로 놓인 재고표는 붙여넣으면 [재고표 붙여넣기] 창으로 넘어갑니다 · [저장]하면 실사 화면의 \"실제\" 항목에 입력되며 장부는 [차이 전체 반영]에서 바뀝니다",
-    cols:[ { k:"code", l:"코드", w:110 }, { k:"name", l:"이름", w:260 }, { k:"qty", l:"수량", w:80, num:true }, { k:"bund", l:"묶음", w:70, num:true }, { k:"loose", l:"낱장", w:70, num:true }, { k:"mfg", l:"제조일자", w:130, date:true }, { k:"sn", l:"일련번호", w:90 }, {k:"spec",l:"규격",w:75}, {k:"excel",l:"소모품목코드",w:115} ],
+    hint:"품목코드와 수량, 단위를 열 제목과 함께 복사하세요. ‘MES 복사용’ G8:J27은 실사 수량입니다. CFP0105 자동롤은 m로 기록하며 장부 수량을 바꾸지 않습니다. · CFE 완제품은 제조일자 · 일련번호를 적으면 제조일자별 수량으로 넣습니다 · 날짜가 가로로 놓인 재고표는 붙여넣으면 [재고표 붙여넣기] 창으로 넘어갑니다 · [저장]하면 실사 화면의 \"실제\" 항목에 입력되며 장부는 [차이 전체 반영]에서 바뀝니다",
+    cols:[ { k:"code", l:"코드", w:110 }, { k:"name", l:"이름", w:260 }, { k:"qty", l:"수량", w:92, num:true }, { k:"unit", l:"단위", w:52 }, { k:"bund", l:"묶음", w:70, num:true }, { k:"loose", l:"낱장", w:70, num:true }, { k:"mfg", l:"제조일자", w:130, date:true }, { k:"sn", l:"일련번호", w:90 }, {k:"spec",l:"규격",w:75}, {k:"excel",l:"소모품목코드",w:115} ],
     validate(v){ if (!v.code && !v.name) return "코드 또는 이름 없음"; if (v.qty === "" && v.bund === "" && v.loose === "") return "수량 없음";
       CNT_IMPORT_HINT = ""; const m = cntMatchRow(v.code, v.name, v.spec, v.excel, v.bund!=="" || v.loose!==""); if (!m) return "품목코드·자재명·규격을 확인하세요.";
+      if(m.meter && cntMatQty(v,m)==null) return "자동롤은 단위 m, 수량은 0 이상 소수 셋째 자리까지 입력하세요.";
+      if(!m.meter && v.unit && !/^(장|EA|개)$/i.test(v.unit)) return "자동롤 CFP0105만 m로 입력할 수 있습니다.";
       if (m.type==="mat" && cntMatQty(v,m)==null) return "묶음+낱장 또는 수량 중 하나만 0 이상의 정수로 입력하세요."; if (m.type !== "cfe" && (v.mfg || v.sn)) return "제조일자 · 일련번호는 CFE 완제품만"; return ""; },
-    plan(v){ CNT_IMPORT_HINT = ""; const m = cntMatchRow(v.code, v.name, v.spec, v.excel, v.bund!=="" || v.loose!==""); return { kind:"new", note:m ? `${m.type === "cfe" ? "CFE" : "부자재"} · ${m.label}${m.type==="mat"?" → "+fmt(cntMatQty(v,m)):""}` : "" }; },
+    plan(v){ CNT_IMPORT_HINT = ""; const m = cntMatchRow(v.code, v.name, v.spec, v.excel, v.bund!=="" || v.loose!==""); return { kind:"new", note:m ? `${m.type === "cfe" ? "CFE" : "부자재"} · ${m.label}${m.meter?" → "+v.qty+" m ("+cntMeterText(cntMatQty(v,m))+")":m.type==="mat"?" → "+fmt(cntMatQty(v,m))+(v.unit||""):""}` : "" }; },
     async saveAll(vals){ const num = x => x === "" || x == null ? null : Number(String(x).replace(/,/g, ""));
-      const rows = vals.map(v=>({ code:v.code, name:v.name, spec:v.spec, excel:v.excel, qty:num(v.qty), bund:num(v.bund), loose:num(v.loose), mfg:v.mfg || "", sn:v.sn || "", sheet:"" }));
+      const rows = vals.map(v=>({ code:v.code, name:v.name, spec:v.spec, excel:v.excel, unit:v.unit, qty:v.unit==="m" ? cntMeterValue(v.qty) : num(v.qty), bund:num(v.bund), loose:num(v.loose), mfg:v.mfg || "", sn:v.sn || "", sheet:"" }));
       const ok = await cntImportApply(rows, { noAsk:true }); return vals.map(()=>ok ? { ok:true } : { ok:false, message:"입력하지 못함" }); } },
   mms: { title:"MMS 배치 일괄 입력 (로스팅 입고)", table:"mms", tab:"mms",
     hint:"이전 원두 일괄 등록 — 엑셀 재고표(날짜 · 원두 · 순번 · kg)를 복사해 표에 그대로 붙여넣으면 항목에 맞춰 들어갑니다 (날짜 \"11월 19일\" · 공란 · 빈 행 가능) · 원두(\"쇼콜라\" 와 같이 줄여 입력 가능) · 로스팅일 · 당일 순번 · kg · 로스팅일 대신 \"당일 순번\" 항목에 현장번호(2801 = 28일 1번) 또는 전체번호(26102801)를 입력해도 됩니다 · 이미 있는 배치(같은 날짜 · 같은 번호)는 재고 kg 을 적은 값으로 변경합니다 (같으면 제외)",
@@ -38537,6 +38539,8 @@ async function bulkSave(){
   const checks = rows.map((r,i)=>({ r, err: def.validate(r.v, i, vals) }));
   const bad = checks.filter(c=>c.err), good = checks.filter(c=>!c.err);
   bad.forEach(c=>{ c.r.tr.className = "bad"; c.r.tr.querySelector(".why").textContent = c.err; });
+  if (bulkT==="cntpaste" && bad.length)
+    return ask("입력 오류가 있어 실사표 전체를 보류했습니다.\n"+bad.slice(0,8).map(c=>c.r.tr.cells[0].textContent+"행 "+c.err).join("\n"),{title:"실사표 확인",yes:"확인",only:true});
   if ((bulkT==="orders" || bulkT==="roastin") && bad.some(c=>/로스팅일|배치/.test(c.err)))
     return ask("배치 날짜와 순번을 먼저 확인하세요. 일부 행만 등록되거나 다른 날짜의 지시가 지워지지 않도록 저장을 보류했습니다.", {title:"배치 확인 필요",yes:"확인",only:true});
   /* ★ 2026-12-10 원두 표에 없는 원두 — 넣을지 묻는다 (Lee "없으면 넣겠냐고 그 추가 창을 띄어줘"). 추가하면 그 줄의 원두 칸을 등록된 이름으로 바꾸고 저장을 처음부터 다시 진행한다 */
@@ -38638,7 +38642,8 @@ $("cntSheet").addEventListener("paste",async e=>{
   if(!txt.includes("\t") && !/[\r\n]/.test(txt.trimEnd())){
     if(/[\d.]\s*(?:m|미터)$/i.test(txt.trim())){
       e.preventDefault();
-      toast("자동롤 길이(m)는 개수로 입력할 수 없습니다. 실사표에 별도로 기록하세요.");
+      if(e.target?.dataset?.meter){e.target.value=txt.trim();setCntMeter(e.target);return;}
+      toast("자동롤 길이는 CFP0105의 m 칸에 입력하세요.");
     }
     return;
   }
@@ -38654,7 +38659,7 @@ $("bkTbl").addEventListener("paste", e=>{
     return t; }));
   if(bulkT==="cntpaste" && grid.length===1 && grid[0].length===1 && /[\d.]\s*(?:m|미터)$/i.test(grid[0][0])){
     e.preventDefault();
-    return void toast("자동롤 길이(m)는 개수로 입력할 수 없습니다. 실사표에 별도로 기록하세요.");
+    return void toast("자동롤은 수량과 단위(m)를 각 열에 입력하세요.");
   }
   if (!grid.length || (grid.length === 1 && grid[0].length <= 1)) return;     // 한 칸짜리는 그냥 붙여넣기
   e.preventDefault();
@@ -38704,9 +38709,9 @@ function cntAll(){ try { const v = JSON.parse(localStorage.getItem(CNT_BYDATE_KE
   /* 예전 하루짜리 기록이 있으면 옮긴다 */
   const all = {}; try { const o = JSON.parse(localStorage.getItem(CNT_DRAFT_KEY) || "null"); if (o && o.date) all[o.date] = { mat:o.mat||{}, cfe:o.cfe||{}, done:{ mat:{}, cfe:{} } }; } catch(_){ errQuiet(_); }
   return all; }
-function cntSaveAll(all){ const keys = Object.keys(all).sort(); while (keys.length > 45) delete all[keys.shift()]; try { localStorage.setItem(CNT_BYDATE_KEY, JSON.stringify(all)); } catch(_){ errQuiet(_); } }
+function cntSaveAll(all){ const keys = Object.keys(all).sort(); while (keys.length > 45) delete all[keys.shift()]; try { localStorage.setItem(CNT_BYDATE_KEY, JSON.stringify(all)); return true; } catch(_){ errQuiet(_); return false; } }
 function cntDraft(d){ const k = d || (typeof cntDayOf === "function" ? cntDayOf() : today()); const e = cntAll()[k] || {};
-  return { date:k, mat:e.mat||{}, cfe:e.cfe||{}, mfg:e.mfg||{}, done:{ mat:(e.done||{}).mat||{}, cfe:(e.done||{}).cfe||{} } }; }
+  return { date:k, mat:e.mat||{}, meters:e.meters||{}, cfe:e.cfe||{}, mfg:e.mfg||{}, done:{ mat:(e.done||{}).mat||{}, cfe:(e.done||{}).cfe||{} } }; }
 function cntPut(type, id, v){ const all = cntAll(), k = cntDayOf(); const e = all[k] = all[k] || { mat:{}, cfe:{}, done:{ mat:{}, cfe:{} } };
   e[type] = e[type] || {}; if (v == null || v === "") delete e[type][id]; else e[type][id] = v; cntSaveAll(all); }
 /* 장부에 반영한 값 — 그 날짜에 남겨 둔다 (입력 칸은 비우고 "반영함" 으로 보임) */
@@ -38726,8 +38731,41 @@ function cntPackCode(code){ return /^(?:CPF|CFP|CEP)\d+$/.test(codeKey(code)); }
 function cntPackName(name){
   return matNorm(name).replace(/박스파우치|봉투|파우치|풀패키지/g,"").replace(/^코스트코/,"");
 }
+// CFP0105의 미터 실측은 일자별로 보관한다. 장부 및 생산 수불은 기존 단위를 유지한다.
+function cntMeterMaterial(M){ return !!M && stockPack(M)?.code==="CFP0105"; }
+function cntMeterValue(value){
+  const t=String(value??"").trim();
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,3})?(?:\s*(?:m|미터))?$/i.test(t)) return null;
+  const n=Number(t.replace(/,/g,"").replace(/(?:m|미터)$/i,""));
+  return Number.isSafeInteger(Math.round(n*1000)) && n===Math.round(n*1000)/1000 ? n : null;
+}
+function cntMeterText(m){
+  // 사업자용 에스쇼콜라 한 봉에 0.4m 사용. mm 정수로 계산해 1.2m도 정확히 3봉이다.
+  const perBagMM=400;
+  return fmt(Math.floor(Math.round(m*1000)/perBagMM))+"개 포장 가능";
+}
+function cntMeterStore(day,list){
+  const all=cntAll();
+  const e=all[day] ||= {};
+  for(const x of list){
+    const dest=x.meter ? "meters" : x.type;
+    e[dest] ||= {};
+    if(x.q==null) delete e[dest][x.id]; else e[dest][x.id]=x.q;
+    if(x.type==="cfe"){
+      e.mfg ||= {};
+      if(x.dated && x.mfg && Object.keys(x.mfg).length) e.mfg[x.id]=x.mfg;
+      else delete e.mfg[x.id];
+    }
+  }
+  // 최근 45개 실사일을 벗어나 저장하자마자 사라지는 경우도 성공으로 표시하지 않는다.
+  if(!Object.keys(all).sort().slice(-45).includes(day) || !cntSaveAll(all)){
+    toast("실사 내용을 저장하지 못했습니다. 실사일과 이 기기의 저장 공간을 확인하세요.");
+    return false;
+  }
+  return true;
+}
 function cntMaterial(M){
-  return {type:"mat",id:M.id,label:"["+M.kind+"] "+stockTitle(M),pack:stockPackSize(M),roll:stockRoll(M)};
+  return {type:"mat",id:M.id,label:"["+M.kind+"] "+stockTitle(M),pack:stockPackSize(M),roll:stockRoll(M),meter:cntMeterMaterial(M)};
 }
 function cntMatchRow(code,name,spec="",excel="",material=false){
   const ck=codeKey(code), alt=codeKey(excel), hint=String(CNT_IMPORT_HINT||"").trim();
@@ -38776,6 +38814,8 @@ function cntMatQty(r,m){
   const present=v=>v!=null && v!=="", parts=present(r.bund)||present(r.loose);
   const number=v=>present(v) && /^(?:\d+|\d{1,3}(,\d{3})+)$/.test(String(v).trim()) ? Number(String(v).replace(/,/g,"")) : -1;
   if (r.invalidCount || (m.roll && parts) || (parts && present(r.qty)) || (!parts && !present(r.qty))) return null;
+  if(m.meter) return r.unit==="m" && !r.mfg && !r.sn ? cntMeterValue(r.qty) : null;
+  if(r.unit==="m") return null;
   if (Number(r.bund)>0 && r.packRef && Number(r.packRef)!==m.pack) return null;
   return stockQty(present(r.bund)?number(r.bund):0, parts ? (present(r.loose)?number(r.loose):0) : number(r.qty),m.pack);
 }
@@ -38786,15 +38826,20 @@ function cntReadStockGrid(grid){
   const pack=v=>/^(?:CPF|CFP|CEP)\d+$/i.test(String(v??"").trim());
   const bad=error=>({rows:[],error});
   const headed=grid.findIndex(r=>r.some(v=>key.test(compact(v)) || /^(?:소모품목코드(?:\(엑셀\))?|자재명|품목명)$/.test(compact(v))));
+  // 열 제목을 빼도 복사용 표의 네 열과 명시된 단위가 일치하면 같은 규칙으로 처리한다.
+  if(headed<0 && grid.some(r=>pack(r[0])) && grid.every(r=>!r.some(v=>compact(v)) ||
+      (r.length===4 && pack(r[0]) && /^(장|m|미터)$/i.test(compact(r[3]))))){
+    return cntReadStockGrid([["기존품목코드","품목명","수량","단위"],...grid]);
+  }
   const h=(grid[headed]||[]).map(compact);
   const report=h.includes("실사묶음") || h.includes("기준묶음") || h.includes("기준낱장");
-  const meterHeader=h.some(v=>/길이\(m\)|수량\(m\)/i.test(v));
+  const meterHeader=h.some(v=>/^(?:실사낱장또는길이|(?:실사)?(?:길이|수량))\((?:장\/)?m\)$/i.test(v));
   const meterCell=v=>/(?:^|[\d.])\s*(?:m|미터)$/i.test(String(v).trim());
   const hasPack=r=>r.some(v=>pack(v) || /자동롤/.test(String(v))) ||
     (r.some(v=>/^CFE0004F$/i.test(String(v).trim())) && (meterHeader || r.some(meterCell)));
   if(!report && !grid.some(hasPack) && !h.includes("기존품목코드")) return {rows:cntParseGrid(grid)};
   if(h.filter(v=>key.test(v)).length>1) return bad("왼쪽과 오른쪽 표 중 한쪽만 열 제목과 함께 복사하세요.");
-  const headers=h.map(v=>v==="실사묶음" ? "묶음" : /^실사낱장(?:또는(?:EA|길이\(m\)))?$/i.test(v) ? "낱장" :
+  const headers=h.map(v=>/^(?:실사)?(?:길이|수량)\(m\)$/i.test(v) ? "수량" : v==="실사묶음" ? "묶음" : /^실사낱장(?:또는(?:EA|길이\(m\)))?$/i.test(v) ? "낱장" :
     /^(?:실사)?수량(?:\(장(?:\/m)?\))?$/i.test(v) ? "수량" : v);
   const col=re=>headers.findIndex(v=>re.test(v));
   const ci=col(key), xi=col(/^소모품목코드(?:\(엑셀\))?$/), ni=col(/^(품목명|자재명|제품명|이름|품명|품목)$/);
@@ -38806,16 +38851,47 @@ function cntReadStockGrid(grid){
     const t=String(v??"").trim().replace(suffix,"").trim();
     return /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(t) && Number.isSafeInteger(Number(t.replace(/,/g,""))) ? Number(t.replace(/,/g,"")) : null;
   };
-  let roll=false;
+  const ui=col(/^단위$/);
+  if(ui!==h.lastIndexOf("단위")) return bad("단위 열이 중복됩니다. 표 하나만 복사하세요.");
+  let roll=false,meterRow=null,meterIndex=0;
   for(let i=headed+1;i<grid.length;i++){
     const row=grid[i].map(v=>String(v??"").trim()), cells=row.filter(Boolean);
     if(!cells.length || (report && /^(?:봉투소계|봉투합계|전체합계|자동롤길이|합계)$/.test(compact(cells[0])))) continue;
     const code=headed<0 ? cells[0] : row[ci]||row[xi]||"",name=headed<0 ? cells[1] : row[ni];
     const fail=s=>bad((i+1)+"행 "+code+" "+s);
-    // 길이로 센 자동롤을 장부의 개수로 옮길 수 없다. 이전 실사표의 EA 표기도 신뢰하지 않는다.
     const meterValue=cells.some(meterCell), meter=meterValue || meterHeader;
-    if((/^CFP0105$/i.test(code) || /자동롤/.test(name||"") || (/^CFE0004F$/i.test(code) && (report || meter))) &&
-       (report || meter || !/^(?:EA|개)$/i.test(row[h.indexOf("단위")]||""))){ roll=true; continue; }
+    if(/^CFP0105$/i.test(code)){
+      const unit=String(row[ui]||"").trim();
+      const raw=headed<0 ? row.slice(row.indexOf(code)) : [];
+      if(headed<0 && (raw.length>3 || (raw.length===3 && /^[\d,.]+$/.test(raw[1]))))
+        return fail("열 제목과 단위를 포함해 자동롤 길이를 복사하세요.");
+      const qty=headed<0 ? (raw.length>1 ? raw[raw.length-1] : "") : row[qi]||"";
+      const length=report ? row[li]||"" : "";
+      if((row[bi] && !(report && row[bi]==="해당 없음")) || (!report && row[li]))
+        return fail("자동롤에는 묶음과 낱장을 입력할 수 없습니다.");
+      if(!qty && !length) continue;
+      // 생산 후·장부 등 참고 열의 m 표시는 실측값의 단위 근거가 아니다.
+      const measuredInMeters=meterHeader || [unit,qty,length].some(meterCell);
+      if(!measuredInMeters || /^(?:EA|개)$/i.test(unit)){
+        if(measuredInMeters && unit) return fail("자동롤 단위와 길이 표기가 다릅니다.");
+        if(unit && !/^(?:EA|개)$/i.test(unit)) return fail("자동롤의 단위는 m입니다.");
+        roll=true; continue;
+      }
+      if(unit && !/^(?:m|미터)$/i.test(unit)) return fail("자동롤의 단위는 m입니다.");
+      if(report && li>=0 && !length) return fail("자동롤 실측 길이가 비어 있습니다.");
+      const n=cntMeterValue(length||qty);
+      if(n==null || (qty && cntMeterValue(qty)!==n))
+        return fail("자동롤 길이는 0 이상, 소수 셋째 자리까지 입력하고 실사 수량과 일치시켜 주세요.");
+      if(meterRow) return fail("자동롤이 중복되었습니다. 한 줄로 입력하세요.");
+      const info={code,name:headed<0 && raw.length===2 ? "" : name||"",spec:row[col(/^(규격|제품규격)$/)]||"",excel:row[xi]||""};
+      const m=cntMatchRow(code,info.name,info.spec,info.excel,true);
+      if(!m?.meter) return fail("자동롤 품목코드와 자재명을 확인하세요.");
+      meterIndex=result.length-1;
+      meterRow={...info,material:true,qty:n,unit:"m"};
+      continue;
+    }
+    if(/^CFE0004F$/i.test(code) && (report || meter)){roll=true;continue;}
+    if(meterValue) return fail("m 단위는 자동롤 CFP0105에만 사용할 수 있습니다.");
     if(headed<0){
       // 빈 열도 열 수에 포함한다. '코드 | 63 | 빈칸'을 63장으로 잘못 읽지 않는다.
       const raw=row.slice(row.indexOf(code));
@@ -38826,9 +38902,9 @@ function cntReadStockGrid(grid){
       if(n==null) return fail("수량은 0 이상의 정수로 입력하세요. 묶음과 낱장은 열 제목을 포함하세요.");
       result.push([code,raw.length===3?raw[1]:"",n]);continue;
     }
-    if((meterValue || (meter && !report)) && (pack(code) || pack(row[xi]))) return fail("봉투 수량은 장 단위로 입력하세요.");
-    if(!report && !pack(code) && !pack(row[xi])){ result.push(grid[i]);continue; }
+    if(((meter && !report) || (row[ui] && !/^(장|EA|개)$/i.test(row[ui]))) && (pack(code) || pack(row[xi]))) return fail("봉투 수량은 장 단위로 입력하세요.");
     if(!code && !name && [bi,li,qi].some(j=>row[j])) return fail("품목코드가 없습니다.");
+    if(!report && !pack(code) && !pack(row[xi])){ result.push(grid[i]);continue; }
     for(const j of [bi,li,qi]){
       if(j<0 || !row[j]) continue;
       const n=numeric(row[j],j===bi ? /묶음$/ : /(?:장|EA|개)$/i);
@@ -38848,7 +38924,9 @@ function cntReadStockGrid(grid){
     }
     result.push(row);
   }
-  return {rows:cntParseGrid(result),warning:roll?"자동롤은 m 단위라 제외했습니다.":""};
+  const rows=cntParseGrid(result);
+  if(meterRow) rows.splice(meterIndex,0,meterRow);
+  return {rows,warning:roll?"자동롤은 CFP0105와 m 단위를 함께 적어야 합니다. 해당 행은 제외했습니다.":""};
 }
 function cntPasteRows(grid){
   const tb=$("bkTbl").querySelector("tbody");
@@ -38870,6 +38948,7 @@ function cntPasteRows(grid){
       const p=stockPack(matById(m.id));
       if(p){
         r.code=p.code;
+        r.unit=m.meter ? r.unit : "장";
         if(seen.has(r.code)) return toast(r.code+" 포장재가 이미 있습니다. 한 품목은 한 줄로 입력하세요.");
         seen.add(r.code);
         if(cntMatQty(r,m)==null) return toast(r.code+" 묶음과 낱장 또는 수량 중 한 가지 방식으로 입력하세요.");
@@ -38886,7 +38965,8 @@ function cntPasteRows(grid){
     const row=tb.rows[i++];
     for(const el of row.querySelectorAll("[data-bk]")) el.value=String(r[el.dataset.bk]??"");
   }
-  toast((warning?warning+" ":"")+R.length+"행을 붙여넣었습니다. 확인 후 [저장]을 누르세요.");
+  const roll=R.find(r=>r.unit==="m");
+  toast((warning?warning+" ":"")+R.length+"행을 붙여넣었습니다."+(roll?" 자동롤 "+roll.qty+" m 포함":" 확인 후 [저장]을 누르세요."));
 }
 function cntParseGrid(grid){
   const out = [];
@@ -39020,7 +39100,7 @@ function cntTemplateSheets(){
     ["· CFE 완제품(날짜 가로형) 시트: 배치번호 없이 제조일자별 수량만 적을 때 사용합니다 — 날짜 칸마다 그 제조일자의 수량 · [기타]는 제조일자를 모르는 수량 · [실재고]는 합계(비워도 됩니다). 날짜 항목의 제목은 필요한 제조일자로 바꾸거나 항목을 더 넣어도 됩니다 (11월 24일 · 2026-11-24 모두 읽음)."],
     ["· CFE 는 두 시트 중 하나만 사용하십시오 — 같은 품목을 양쪽에 적지 마십시오. 안 사용하는 시트는 비워 두면 됩니다."],
     ["· 부자재-포장재에는 기존 품목코드를 사용합니다. 프루티봉봉 500g은 CEP0093, 200g은 CEP0089입니다."],
-    ["· 봉투와 박스파우치는 1묶음 25장입니다. 2묶음과 낱장 3장은 53장입니다. 자동롤 길이(m)는 장부 수량으로 환산할 수 없으므로 별도 기록하세요."],
+    ["· 봉투와 박스파우치는 1묶음 25장입니다. 2묶음과 낱장 3장은 53장입니다. CFP0105 자동롤은 수량 칸에 실측 길이(m)를 입력하세요. 사업자용 1개당 0.4m로 포장 가능 수량만 계산합니다."],
     ["· 부자재 시트: [묶음]과 [낱장]을 입력하면 '묶음 × 묶음당 수량 + 낱장' 으로 계산합니다. 낱개로 센 것은 [수량]에만 입력합니다 (묶음 · 낱장은 비움)."],
     ["· 코드와 이름은 고치지 마십시오 — 이 값으로 품목을 찾습니다. 행을 지우거나 순서를 바꾸는 것은 괜찮습니다."],
     ["· 시트 이름은 바꾸지 마십시오 — CFE 와 부자재를 시트 이름으로 구분합니다."],
@@ -39038,7 +39118,7 @@ function cntTemplateSheets(){
       .sort(packs ? stockPackOrder : (a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ko"));
     if (!ms.length) continue;
     out.push({name:`부자재-${k}`,head:[packs?"기존 품목코드":"코드","자재명","규격","묶음당 수량(참고)","묶음","낱장","수량","장부(참고)","단위"],
-      rows:ms.map(M=>[stockCode(M).split(" / ")[0],stockName(M),M.spec||"",stockPackSize(M),"","","",Number(M.stock||0),stockUnit(M)])});
+      rows:ms.map(M=>[stockCode(M).split(" / ")[0],stockName(M),M.spec||"",cntMeterMaterial(M)?"":stockPackSize(M),"","","",cntMeterMaterial(M)?"":Number(M.stock||0),cntMeterMaterial(M)?"m":stockUnit(M)])});
   }
   return out;
 }
@@ -39098,17 +39178,17 @@ async function cntImportApply(rows, opt){ opt = opt || {};
     const m = cntMatchRow(r.code,r.name,r.spec,r.excel,r.material || r.bund!=null || r.loose!=null);
     if (!m) {
       const key=[r.code,r.name,r.spec,r.excel].filter(Boolean).join(" ");
-      if (cntPackCode(r.code) || cntPackCode(r.excel) || /^부자재-포장재/.test(r.sheet||"")) errors.push(key+" — 코드·자재명·규격 불일치");
+      if (r.unit==="m" || cntPackCode(r.code) || cntPackCode(r.excel) || /^부자재-포장재/.test(r.sheet||"")) errors.push(key+" — 코드·자재명·규격 불일치");
       else miss.push(key);
       return;
     }
     const q=m.type==="mat" ? cntMatQty(r,m) : (r.bund!=null || r.loose!=null) ? Math.round((r.bund||0)*m.pack+(r.loose||0)) : Math.round(Number(r.qty)||0);
-    if (q==null || (m.type==="mat" && !Number.isSafeInteger(q+(sum["mat|"+m.id]?.q||0)))){
-      errors.push(m.label+" — "+(m.roll?"자동롤은 수량(EA)만 입력하세요.":"묶음 기준을 확인하고 묶음+낱장 또는 수량 중 하나만 0 이상의 정수로 입력하세요."));
+    if (q==null || (r.unit==="m" && !m.meter) || (m.type==="mat" && !m.meter && !Number.isSafeInteger(q+(sum["mat|"+m.id]?.q||0)))){
+      errors.push(m.label+" — "+(m.meter?"자동롤은 m 단위 수량만 입력하세요.":m.roll?"롤 자재는 수량만 입력하세요.":"묶음 기준을 확인하고 묶음+낱장 또는 수량 중 하나만 0 이상의 정수로 입력하세요."));
       return;
     }
     const k = `${m.type}|${m.id}`;
-    if(sum[k] && m.type==="mat" && (cntPackCode(r.code) || cntPackCode(r.excel))) {
+    if(sum[k] && m.type==="mat" && (m.meter || cntPackCode(r.code) || cntPackCode(r.excel))) {
       errors.push(m.label+" — 포장재가 중복되었습니다. 한 품목은 한 줄로 입력하세요.");
       return;
     }
@@ -39157,30 +39237,40 @@ async function cntImportApply(rows, opt){ opt = opt || {};
     return false;
   }
   const reviewDay=cntDayOf(), draft=cntDraft();
+  const meter=list.find(x=>x.meter);
+  const countedSnapshot=d=>JSON.stringify(list.filter(x=>x.type==="mat").map(x=>(x.meter?d.meters:d.mat)?.[x.id]));
+  const checked=countedSnapshot(draft);
   const cntReviewEntry=(pid,d)=>JSON.stringify([d.cfe[pid],d.mfg[pid]]);
   const beforeImport=list.filter(x=>x.type==="cfe").map(x=>[x.id,cntLotReview(x.id,reviewDay),cntReviewEntry(x.id,draft)]);
   if (!opt.noAsk && !(await ask(`${rows.length}행을 인식했습니다 — CFE ${nC}개 · 부자재 ${nM}개를 "실제" 항목에 입력합니다 (장부는 아직 변경되지 않음):\n\n` +
-      list.slice(0,12).map(x=>`· ${x.label} → ${fmt(x.q)}${x.full ? "" : x.dated ? (x.kept ? ` (기존 ${x.kept}줄 유지)` : "") + (x.dup ? ` (겹친 ${x.dup}행은 아래 줄 값)` : "") : x.n>1?` (${x.n}행 합산)`:""}${x.dated ? ` — 제조 ${cntMfgText(x.mfg)}` : ""}`).join("\n") + (list.length>12?`\n… 외 ${list.length-12}개`:"") +
+      list.slice(0,12).map(x=>`· ${x.label} → ${x.meter?x.q+" m ("+cntMeterText(x.q)+")":fmt(x.q)}${x.full ? "" : x.dated ? (x.kept ? ` (기존 ${x.kept}줄 유지)` : "") + (x.dup ? ` (겹친 ${x.dup}행은 아래 줄 값)` : "") : x.n>1?` (${x.n}행 합산)`:""}${x.dated ? ` — 제조 ${cntMfgText(x.mfg)}` : ""}`).join("\n") + (list.length>12?`\n… 외 ${list.length-12}개`:"") +
       (list.some(x=>x.dated) ? `\n\n제조일자를 적은 CFE ${list.filter(x=>x.dated).length}개는 [반영]하면 출고장 재고가 그 제조일자별 수량으로 맞춰집니다.${list.some(x=>x.dated && !x.full) ? "\n같은 제조일자 · 일련번호는 새 수량으로 바꾸고 새 번호는 추가합니다 — 이번에 넣지 않은 기존 행은 그대로 둡니다 (삭제하려면 수량 0)." : ""}${list.some(x=>x.full) ? "\n날짜가 가로로 놓인 표(실재고 | 날짜별 | 기타)는 표의 수량이 그 품목의 전부입니다 — 표에 없는 제조일자의 기존 재고는 빠집니다." : ""}` : "") +
       (miss.length ? `\n\n미매칭 행 ${miss.length}개 (제외):\n${miss.slice(0,8).map(x=>"· "+x).join("\n")}${miss.length>8?`\n… 외 ${miss.length-8}개`:""}` : ""),
       { title:"재고 실사 — 엑셀 업로드", yes:"입력" }))) return;
   const current=cntDraft();
-  if (beforeImport.length && (reviewDay!==cntDayOf() || beforeImport.some(([id,v,u])=>v!==cntLotReview(id,reviewDay) || u!==cntReviewEntry(id,current))))
+  if (reviewDay!==cntDayOf() || checked!==countedSnapshot(current) || beforeImport.some(([id,v,u])=>v!==cntLotReview(id,reviewDay) || u!==cntReviewEntry(id,current)))
     return toast("실사 날짜나 입력 또는 출고장 내역이 바뀌었습니다. 표를 다시 확인하세요.");
-  list.forEach(x=>{ cntPut(x.type, x.id, Math.max(0, x.q)); if (x.type === "cfe") cntPutMfg(x.id, x.dated ? x.mfg : null); });
+  // 미터 실측이 포함된 표는 한 번에 저장한다. 일부 품목만 남는 상황을 방지한다.
+  if(meter){
+    if(!cntMeterStore(reviewDay,list)) return false;
+  }else list.forEach(x=>{ cntPut(x.type, x.id, Math.max(0, x.q)); if (x.type === "cfe") cntPutMfg(x.id, x.dated ? x.mfg : null); });
   if (nC && !nM) cntType = "cfe"; else if (nM && !nC) cntType = "mat";
-  if (cntType === "mat") cntKind = "";
+  if (cntType === "mat") {
+    cntKind = meter && list.every(x=>x.type==="mat" && stockPack(matById(x.id))) ? STOCK_PACK_KIND : "";
+    if(meter && $("cntFind")) $("cntFind").value="";
+  }
   renderCount();
   logAudit("재고 실사 엑셀 업로드", `CFE ${nC} · 부자재 ${nM}`, miss.length ? `미매칭 ${miss.length}행` : "");
-  toast(`실제 항목에 입력했습니다 — CFE ${nC} · 부자재 ${nM}${nC&&nM?" (위에서 CFE/부자재를 전환하여 각각 확인)":""} · 확인 후 [차이 전체 반영]`);
+  if(meter) toast(`${list.length}건 실사 입력 완료 · 자동롤 ${meter.q} m · 이 기기에 저장했습니다.`);
+  else toast(`실제 항목에 입력했습니다 — CFE ${nC} · 부자재 ${nM}${nC&&nM?" (위에서 CFE/부자재를 전환하여 각각 확인)":""} · 확인 후 [차이 전체 반영]`);
   return true;
 }
 async function cntDraftClear(){
   const k = cntDayOf(), all = cntAll(), e = all[k];
-  const n = e ? Object.keys(e.mat||{}).length + Object.keys(e.cfe||{}).length : 0;
+  const n = e ? Object.keys(e.mat||{}).length + Object.keys(e.meters||{}).length + Object.keys(e.cfe||{}).length : 0;
   if (!n) return toast(`${k} 에 입력한 내용이 없습니다`);
   if (!(await ask(`${k} 에 입력한 내용 ${n}개를 삭제합니다.\n(장부와 이미 반영한 기록은 유지 · 다른 일자의 입력도 유지)`, { title:"이 일자 입력 초기화", yes:"초기화" }))) return;
-  e.mat = {}; e.cfe = {}; cntSaveAll(all); try { localStorage.removeItem(CNT_DRAFT_KEY); } catch(_){ errQuiet(_); }
+  e.mat = {}; e.meters = {}; e.cfe = {}; e.mfg = {}; if(!cntSaveAll(all)) return toast("입력을 초기화하지 못했습니다."); try { localStorage.removeItem(CNT_DRAFT_KEY); } catch(_){ errQuiet(_); }
   renderCount(); toast(`${k} 입력을 초기화했습니다 (장부는 변동 없음)`); }
 function setCntType(t){ cntType = ROLE === "ship" ? "cfe" : t; renderCount(); }
 function setCntKind(k){ cntKind = k; renderCount(); }
@@ -39195,10 +39285,25 @@ function cntRows(){
   const codes=cntKind===STOCK_PACK_KIND;
   return matsOf(codes ? "" : cntKind).filter(M=>stockVisible(M) && (!codes || stockPack(M)) && stockSearch(M,q))
     .sort(stockPackOrder)
-    .map(M=>({ key:M.id, name:stockTitle(M), sub:[M.kind, M.spec, stockPouch(M)?"1묶음 25장":""].filter(Boolean).map(xh).join(" · "), pack:stockPackSize(M),
+    .map(M=>cntMeterMaterial(M)
+      ? {key:M.id,name:stockTitle(M),meter:true,unit:"m",pack:1,measured:D.meters?.[M.id]??null,act:null,app:null,done:null}
+      : ({ key:M.id, name:stockTitle(M), sub:[M.kind, M.spec, stockPouch(M)?"1묶음 25장":""].filter(Boolean).map(xh).join(" · "), pack:stockPackSize(M),
                unit:stockUnit(M), app:Number(M.stock||0), act:D.mat[M.id] ?? null, safety:Number(M.safety||0), done:D.done.mat[M.id] || null }));
 }
-function setCntOne(key, v){ if (cntType === "cfe") cntPutMfg(key, null); cntPut(cntType, key, v === "" ? null : Math.max(0, Math.round(numOf(v)))); typedRender("count", renderCount); }
+function setCntMeter(el){
+  const id=el.dataset.meter, day=el.dataset.day;
+  if(cntType!=="mat" || day!==cntDayOf() || !cntMeterMaterial(matById(id))){
+    toast("실사일과 자동롤 품목을 다시 확인하세요.");renderCount();return;
+  }
+  const t=el.value.trim(), n=cntMeterValue(t);
+  if(t && n==null){
+    el.value=cntDraft().meters[id]??"";
+    return toast("자동롤 길이를 0 이상 소수 셋째 자리까지 입력하세요. 기존 입력을 유지했습니다.");
+  }
+  if(!cntMeterStore(day,[{meter:true,id,q:n}])) el.value=cntDraft().meters[id]??"";
+  renderCount();
+}
+function setCntOne(key, v){ if(cntType==="mat" && cntMeterMaterial(matById(key))) return; if (cntType === "cfe") cntPutMfg(key, null); cntPut(cntType, key, v === "" ? null : Math.max(0, Math.round(numOf(v)))); typedRender("count", renderCount); }
 function setCntPack(key,b,p){
   const loose=$("cp-"+key)?.value||"";
   const parse=v=>{ const t=String(v).trim(); return !t ? 0 : /^(?:\d+|\d{1,3}(,\d{3})+)$/.test(t) ? Number(t.replace(/,/g,"")) : -1; };
@@ -39216,6 +39321,9 @@ function renderCount(){
   for(const id of ["cntStockBtn","cntBulkBtn"]) if($(id)) $(id).style.display=cntType==="mat"?"none":"";
   if($("cntPasteBtn")) $("cntPasteBtn").className=cntType==="mat"?"btn primary":"btn";
   const rows = cntRows(), ent = rows.filter(r=>r.act != null), diffs = ent.filter(r=>r.act !== r.app || r.mfgDiff);
+  const meter=rows.find(r=>r.meter), entered=ent.length+Number(meter?.measured!=null);
+  const otherRows=rows.filter(r=>!r.meter);
+  const quantitySuffix=meter && cntKind===STOCK_PACK_KIND?"장":"";
   $("cntTypeBtn").innerHTML = (shipOnly ? [["cfe","CFE 완제품"]] : [["mat","부자재 · 라벨"],["cfe","CFE 완제품"]]).map(([v,t])=>`<button class="btn ${cntType===v?"primary":""}" onclick="setCntType('${v}')">${t}</button>`).join(" ")
     + (shipOnly ? "" : ` <button class="btn" onclick="beanCountGo()" title="원두는 봉지(배치)마다 세어 입력합니다 — 로스팅 › 수불 표에서 원두를 골라 [배치별 실측]">원두 (MMS) →</button>`);
   const kinds = {}; DB.materials.filter(stockVisible).forEach(M=>{ kinds[M.kind]=(kinds[M.kind]||0)+1;
@@ -39224,7 +39332,7 @@ function renderCount(){
   $("cntTitle").innerHTML = cntType === "cfe" ? `CFE 완제품 (EA) — 출고장 재고 <span class="r"><button class="btn ${CNT_FLOW?"primary":""}" style="height:30px" onclick="CNT_FLOW=!CNT_FLOW;renderCount()" title="실사 일자의 출고장 입고 · 당일 출고 예정(생산계획)을 기준으로, 출고 예정을 차감한 예상 잔여 재고를 계산">${CNT_FLOW?"✓ ":""}잔여 재고 계산 (출고 예정 차감)</button></span>` : `부자재 · 라벨${cntKind?` — ${cntKind}`:""}`;
   $("cntCards").innerHTML = `
     <div class="card"><div class="lb">항목</div><div class="vl">${rows.length}</div></div>
-    <div class="card ${ent.length?"green":""}"><div class="lb">${cntDayOf()===today()?"오늘":cntDayOf().slice(5).replace("-","/")} 입력 완료</div><div class="vl">${ent.length} <small>/ ${rows.length}${rows.filter(r=>r.done).length?` · 반영 ${rows.filter(r=>r.done).length}`:""}</small></div></div>
+    <div class="card ${entered?"green":""}"><div class="lb">${cntDayOf()===today()?"오늘":cntDayOf().slice(5).replace("-","/")} 입력 완료</div><div class="vl">${entered} <small>/ ${rows.length}${rows.filter(r=>r.done).length?` · 반영 ${rows.filter(r=>r.done).length}`:""}</small></div></div>
     <div class="card ${diffs.length?"red":"green"}"><div class="lb">차이 있음</div><div class="vl">${diffs.length} <small>${diffs.length?`부족 ${fmt(diffs.filter(r=>r.act<r.app).reduce((s,r)=>s+(r.act-r.app),0))} / 초과 +${fmt(diffs.filter(r=>r.act>r.app).reduce((s,r)=>s+(r.act-r.app),0))}`:""}</small></div></div>`;
   if (cntType === "mat") { const g = matDupGroups(); if (g.length) $("cntCards").innerHTML += `<div class="card red" style="cursor:pointer" onclick="goTo('base','label');setTimeout(mergeDupMaterials,300)" title="동일 자재가 여러 행 — 눌러서 하나로 통합"><div class="lb">동일 자재 중복 행</div><div class="vl">${g.length} <small>건 · 눌러서 정리</small></div></div>`; }
   $("cntApplyBtn").style.display = diffs.length ? "" : "none";
@@ -39257,6 +39365,14 @@ function renderCount(){
   const cntHead = flow ? ["No","품목", YARD_OK === true ? "출고장 재고" : "장부 재고",`출고장 입고 <span class="hint" style="padding:0;font-size:10.5px">${CD.slice(5).replace("-","/")}</span>`,`당일 출고 예정 <span class="hint" style="padding:0;font-size:10.5px">생산계획</span>`,"예상 잔여 재고","제조일자별 (왼쪽이 선입)","실제 (실사 수량)","차이","", ""] : ["No","품목","장부 재고","실제 (실사 수량)","차이","", ""];
   tbl("cntSheet", cntHead,
     rows.map((r,i)=>{
+      if(r.meter){
+        const m=r.measured;
+        return `<tr><td class="rowno">${i+1}</td>
+          <td class="l"><b>${xh(r.name)}</b><br><small>에스쇼콜라 사업자용 1개당 0.4 m</small></td>
+          <td><span class="hint">길이 별도 기록</span></td>
+          <td><span class="cwrap"><input type="text" inputmode="decimal" class="cin" aria-label="자동롤 실측 길이(m)" data-f="meter:${r.key}" data-meter="${r.key}" data-day="${cntDayOf()}" value="${m??""}" placeholder="—" onchange="setCntMeter(this)"><small>m</small></span></td>
+          <td colspan="3" class="c">${m==null?"실측 길이 입력":`<b>${cntMeterText(m)}</b><br><small>이 기기에 저장 · 장부 조정 제외</small>`}</td></tr>`;
+      }
       const has = r.act != null, d = has ? r.act - r.app : 0;
       const f = F[r.key];
       const flowCells = !flow ? "" : `<td>${f.inQ?`<b style="color:var(--ok)">+${fmt(f.inQ)}</b>`:"—"}</td>
@@ -39276,7 +39392,7 @@ function renderCount(){
         <td class="cntDiff ${!has?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
         <td class="c"><button class="btn" style="height:34px;min-width:40px;font-size:15px" title="장부 재고와 일치" onclick="setCntOne('${r.key}','${r.app}')">=</button></td>
         <td class="c">${has && (d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">반영</button>` : ""}</td></tr>`; }),
-    rows.length ? `<td colspan="2" class="c">합 계 · ${rows.length}항목</td><td><b>${fmt(rows.reduce((s,r)=>s+r.app,0))}</b></td>${flow?`<td>+${fmt(rows.reduce((t,r)=>t+F[r.key].inQ,0))}</td><td>${fmt(rows.reduce((t,r)=>t+F[r.key].plan,0))}</td><td class="${shortN?"bad":""}">부족 ${shortN}</td><td></td>`:""}<td>${ent.length?`<b>${fmt(ent.reduce((s,r)=>s+r.act,0))}</b>`:""}</td><td colspan="3"></td>` : null);
+    rows.length ? `<td colspan="2" class="c">합 계 · ${rows.length}항목</td><td><b>${otherRows.length?fmt(otherRows.reduce((s,r)=>s+r.app,0))+quantitySuffix:"—"}</b></td>${flow?`<td>+${fmt(rows.reduce((t,r)=>t+F[r.key].inQ,0))}</td><td>${fmt(rows.reduce((t,r)=>t+F[r.key].plan,0))}</td><td class="${shortN?"bad":""}">부족 ${shortN}</td><td></td>`:""}<td>${ent.length?`<b>${fmt(ent.reduce((s,r)=>s+r.act,0))}${quantitySuffix}</b>`:""}${meter?.measured!=null?`<div>자동롤 <b>${meter.measured} m</b></div>`:""}</td><td colspan="3"></td>` : null);
 }
 /* 마이너스 CFE 재고 — 어떤 수불로 이렇게 됐는지 */
 async function negWhy(pid){
@@ -39427,6 +39543,8 @@ const cntPast = () => cntDayOf() < today();
 async function cntPastOk(){ if (!cntPast()) return true; const d = cntDayOf();
   return !!(await ask(`실사 일자가 ${d} 입니다 (오늘 아님).\n\n· ${d} 마감 기준 재고와 비교한 차이만큼만 지금 재고에 반영합니다\n· ${d} 이후의 생산 입고 · 출고는 그대로 둡니다\n· 줄어드는 수량은 ${d} 날짜의 「재고 실사」 차감으로 기록됩니다\n\n오늘 센 수량이면 [취소] 후 실사 일자를 오늘로 변경하십시오.`, { title:"지난 날짜 실사", yes:`${d.slice(5).replace("-","/")} 기준으로 반영`, no:"취소" })); }
 async function cntApplyRow(r, why){
+  if(r.meter || (cntType==="mat" && cntMeterMaterial(matById(r.key))))
+    return {ok:false,message:"자동롤 길이는 장부 수량으로 반영하지 않습니다."};
   const d = Math.round((r.act - r.app)*1000)/1000;
   if (cntType==="cfe" && sb && YARD_OK!==true)
     return {ok:false,message:"출고장 조회 실패로 보류했습니다. 재고를 다시 확인하세요."};
@@ -39465,7 +39583,7 @@ async function cntApplyRow(r, why){
 }
 async function cntApplyOne(key){
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
-  const r = cntRows().find(x=>x.key===key); if (!r || r.act == null) return;
+  const r = cntRows().find(x=>x.key===key); if (!r || r.meter || r.act == null) return;
   const valid=cntReviewRow(r);
   if (cntType === "cfe" && !(await cntPastOk())) return;
   let why = null;
@@ -39478,7 +39596,7 @@ async function cntApplyOne(key){
 }
 async function cntApplyAll(){
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
-  const entered=cntRows().filter(r=>r.act!=null);
+  const entered=cntRows().filter(r=>!r.meter && r.act!=null);
   const diffs=entered.filter(r=>r.act!==r.app || r.mfgDiff);
   const reviews=new Map(entered.map(r=>[r.key,cntReviewRow(r)]));
   if (!diffs.length) return toast("차이 나는 항목이 없습니다");

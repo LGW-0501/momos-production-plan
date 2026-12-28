@@ -25,10 +25,18 @@ const materials=[...bags,{...bags[0],kind:'라벨',name:'라벨 테스트',id:'l
  {...bags[4],id:'other',kind:'기타',name:'이카 롤패키지',code:''},
  {...bags[3],id:'unmapped',kind:'봉투',name:'공용봉투 100g',spec:'100g',code:''}].reverse();
 const products=bags.filter(m=>m.code).map(m=>({id:'p'+m.id,name:m.name,code:m.code}));
-const D={mat:{},cfe:{},done:{mat:{},cfe:{}},mfg:{}},dom={},tables={},noop=()=>{},today=()=>'2025-07-09';
+const D={mat:{},meters:{},cfe:{},done:{mat:{},cfe:{}},mfg:{}},dom={},tables={},noop=()=>{},today=()=>'2025-07-09';
+// Each read returns a fresh copy, just like an in-browser localStorage round trip.
+const copy=v=>JSON.parse(JSON.stringify(v));
+const archive={'2025-07-08':{mat:{old:17},meters:{m4:120},cfe:{}}};
+let saves=0;
 const c={DB:{materials,products,material_moves:[]},cntKind:'포장재',cntType:'mat',MI_KIND:'포장재',MAT_KINDS_OFF:[],
   matKindsUse:()=>['봉투','풀패키지','라벨','기타'],matHistN:()=>0,lotLedger:()=>[],mtOf:()=>[],canMatIn:()=>true,
-  cntAll:()=>({}),cntDraft:()=>D,cntPut:(type,id,n)=>{D[type][id]=n;},cntDayOf:today,today,YARD_OK:false,
+  cntAll:()=>copy({...archive,[today()]:D}),cntDraft:()=>copy(D),cntPut:(type,id,n)=>{D[type][id]=n;},cntDayOf:today,today,YARD_OK:false,
+  cntSaveAll(all){
+    assert.deepEqual(copy(all['2025-07-08']),archive['2025-07-08'],'other dates must be left alone');
+    Object.assign(D,copy(all[today()]));saves++;return true;
+  },
   prodCmp:()=>0,addDaysStr:today,$:k=>dom[k]??={value:'',style:{}},tbl:(id,h,rows)=>{tables[id]=rows;},
   fmt:String,xh:String,logAudit:noop,toast:noop,typedRender:noop,ask:async()=>true,renderCount:noop,
   normName:v=>v,matchProduct:()=>null,findProductLike:()=>null
@@ -45,7 +53,17 @@ const code=[
 vm.runInNewContext(code,c,{timeout:2500});
 const before=JSON.stringify(c.DB);
 const sheet=c.cntTemplateSheets().find(s=>s.name==='부자재-포장재');
-const parse=(header,rows,s=sheet.name)=>c.cntParseGrid([header,...rows]).map(r=>({...r,sheet:s}));
+const read=(header,rows)=>c.cntReadStockGrid([header,...rows]);
+const parse=(header,rows,s=sheet.name)=>{
+ const parsed=read(header,rows);
+ assert(!parsed.error,parsed.error);
+ return parsed.rows.map(r=>({...r,sheet:s}));
+};
+const reject=async(header,rows,s=sheet.name)=>{
+ const saved=JSON.stringify(D),parsed=read(header,rows);
+ if(!parsed.error)assert.equal(await c.cntImportApply(parsed.rows.map(r=>({...r,sheet:s}))),false,JSON.stringify(rows));
+ assert.equal(JSON.stringify(D),saved,'no partial import');
+};
 const eq=assert.equal;
 (async()=>{
  const rows=c.cntRows();eq(rows.length,19);eq(sheet.rows.length,19);
@@ -55,11 +73,16 @@ const eq=assert.equal;
  const filled=[];
  for (const [i,[code,excel,link]] of fixtures.entries()){
    const m=bags[i],q=i===4?1:25;
-   eq(rows[i].key,m.id);eq(rows[i].pack,q);eq(rows[i].unit,i===4?'EA':'장');
-   assert(rows[i].name.startsWith(code));eq(sheet.rows[i][0],code);eq(sheet.rows[i][3],q);
+   eq(rows[i].key,m.id);eq(rows[i].pack,q);eq(rows[i].unit,i===4?'m':'장');
+   assert(rows[i].name.startsWith(code));eq(sheet.rows[i][0],code);eq(sheet.rows[i][3],i===4?'':q);
    assert(tables.miTbl[i].includes(code));assert(!tables.miTbl[i].includes('CFE'));
    const x=[...sheet.rows[i]];
-   if(i===4)x[6]=7;else{x[4]=2;x[5]=i;}
+   if(i===4){
+     eq(rows[i].meter,true);eq(rows[i].act,null);eq(rows[i].measured,null);
+     eq(c.stockUnit(m),'EA');eq(x[sheet.head.indexOf('단위')],'m');
+     assert.notEqual(x[sheet.head.indexOf('장부(참고)')],m.stock,'do not relabel the EA ledger as meters');
+     x[6]=479.25;
+   }else{x[4]=2;x[5]=i;}
    filled.push(x);
    for(const alias of [code,excel].filter(Boolean)){
      eq(c.cntMatchRow(alias.toLowerCase(),'').id,m.id);
@@ -72,8 +95,13 @@ const eq=assert.equal;
      c.hint('부자재-풀패키지');eq(c.cntMatchRow(link,m.name).id,m.id);c.hint('');
    }
  }
+ const lastSave=saves;
  eq(await c.cntImportApply(parse(sheet.head,filled)),true);
- for(const [i,m] of bags.entries())eq(D.mat[m.id],i===4?7:50+i);
+ eq(saves,lastSave+1,'one commit for all 19 rows');
+ for(const [i,m] of bags.entries())eq(D.mat[m.id],i===4?undefined:50+i);
+ assert.deepEqual(D.meters,{m4:479.25});
+ const measured=c.cntRows().find(r=>r.key==='m4');
+ eq(measured.measured,479.25);eq(measured.act,null);eq(measured.unit,'m');
  eq(Object.keys(D.cfe).length,0);
  dom.cntFind.value=dom.miQ.value='cfp0038';c.renderMatIn();
  eq(c.cntRows().length,1);eq(c.cntRows()[0].key,'m9');eq(tables.miTbl.length,1);assert(tables.miTbl[0].includes('CFP0092'));
@@ -89,10 +117,9 @@ const eq=assert.equal;
    ['CEP9999','','프루티봉봉 500g','',1,2],['CEP0089','','','',1,2,53],
    ...[-1,1.5,'abc','1,5',Number.MAX_SAFE_INTEGER].map(v=>['CEP0089','','','',v,1])
  ]){
-   const saved=JSON.stringify(D);
-   eq(await c.cntImportApply(parse(head,[good,bad])),false,JSON.stringify(bad));eq(JSON.stringify(D),saved);
+   await reject(head,[good,bad]);
  }
- const err=[...filled[1]];err[3]=1;eq(await c.cntImportApply(parse(sheet.head,[err])),false);
+ const err=[...filled[1]];err[3]=1;await reject(sheet.head,[err]);
  eq(await c.cntImportApply(parse(head,[good])),true);eq(D.mat.m17,27);
  eq(await c.cntImportApply(parse(['소모품목코드(엑셀)','실사 수량'],[['CFP0038','1,100']])),true);eq(D.mat.m9,1100);
  eq(await c.cntImportApply(parse(['기존 품목코드','묶음','낱장'],[['CPF0035','',0]])),true);eq(D.mat.m1,0);
@@ -100,8 +127,8 @@ const eq=assert.equal;
  c.$('cp-m2').value='3';c.setCntPack('m2','2',25);eq(D.mat.m2,53);
  c.$('cp-m2').value='';c.setCntPack('m2','',25);eq(D.mat.m2,null);
  const last=JSON.stringify(D);
- eq(await c.cntImportApply(parse(['코드','수량'],[['CFE0004','확인중']],'CFE 완제품')),false);
- eq(await c.cntImportApply(parse(['기존 품목코드','규격','2025-07-08'],[['CEP0089','500g',12]])),false);
+ await reject(['코드','수량'],[['CFE0004','확인중']],'CFE 완제품');
+ await reject(['기존 품목코드','규격','2025-07-08'],[['CEP0089','500g',12]]);
  eq(JSON.stringify(D),last);
  eq(await c.cntImportApply(parse(['자재명','묶음','낱장'],[['프루티봉봉 500g',2,3]],'')),true);eq(D.mat.m17,53);
  eq(c.cntMatchRow('','프루티봉봉 500g','','',true).id,'m17');
