@@ -31091,6 +31091,38 @@ const consumeAtOf = M => M?.consume_at || CONSUME_BY_KIND[M?.kind] || "manual";
 
 /* ── 바깥에서 부르는 입구 ─────────────────────────────────────
    연결돼 있으면 서버 함수, 아니면 로컬 엔진. 돌려주는 모양은 같다. */
+/* 생산 완료와 부적합·봉투만 폐기를 한 요청으로 보낸다. 불명확할 때는 분리 저장하지 않는다. */
+async function finishAndScrap(o,args,extra,direct=false){
+  const ng=Number(args.ng||0), ex=Number(extra||0);
+  if (!sb || ordIca(o) || (ng===0 && ex===0))
+    return direct ? mesFinishDirect(args) : mesFinishWork(args);
+  const M=bagOfOrder(o);
+  if(!M?.id || !matActive(M))return MES_ERR("missing_bag","작업지시의 사용 가능한 봉투를 확인하세요. 완료하지 않았습니다.");
+  if(!Number.isSafeInteger(ng)||ng<0||!Number.isSafeInteger(ex)||ex<0)
+    return MES_ERR("bad_qty","부적합과 폐기 봉투는 0 이상의 정수로 입력하세요.");
+  try{
+    const {data,error}=await sb.rpc("finish_work_with_scrap",{
+      p_order_id:args.order_id,p_good:args.good,p_ng:ng,p_ng_type:args.ng_type||null,
+      p_input_kg:args.input_kg===""?null:args.input_kg??null,p_worker_id:args.worker_id||currentWorkerId(),
+      p_idempotency:args.idem,p_material_id:M.id,p_extra:ex,p_direct:direct,
+      p_ng_label:args.ng_type?ngLabel(args.ng_type):null
+    });
+    if(error){
+      if(error.code==="PGRST202") return MES_ERR("server","생산 완료와 폐기 봉투를 함께 저장할 수 없습니다. 새로고침 후 확인하세요.");
+      return MES_ERR(/^(PGRST\d+|[0-9A-Z]{5})$/.test(error.code||"")?"server":"uncertain",error.message||String(error));
+    }
+    if(data?.ok===false)return data;
+    if(data?.ok!==true || !data.log_id || data.bag==null || !Number.isSafeInteger(Number(data.bag)) ||
+       Number(data.bag)<ex || Number(data.bag)>ng+ex || Number(data.qty_done)!==Number(args.good) ||
+       data.qty_ng==null || Number(data.qty_ng)!==ng)
+      return MES_ERR("uncertain","생산과 봉투 처리 결과를 확인할 수 없습니다. 중복 입력 전에 실적과 수불을 확인하세요.");
+    try{
+      await Promise.all([pullAfterFinish(o.id,data.log_id),pullWhere("materials","id",M.id),
+        pullWhere("material_moves","ref",o.order_no)]);
+    }catch(e){errQuiet(e);}
+    return data;
+  }catch(e){return MES_ERR("uncertain",String(e?.message||e));}
+}
 async function mesFinishWork(args){
   if (sb) {
     try {
@@ -32325,7 +32357,7 @@ async function ecDoneApply(pick){
       const LZ = autoLoss(o, p, r.qty, 0, { input: productionKg(p, r.qty, ng) });
       const FA = { order_id:o.id, good:r.qty, ng, ng_type:null, input_kg:productionInput(p,null,LZ.batchKg), worker:CURRENT_USER, worker_id:currentWorkerId(), idem:`ecd-${o.id}-${uid()}` };
       const BW = bagShortRun(o, r.qty);      // ★ IN9 생산중 · 봉투 부족 → 완료는 그대로 · 결과에 관리자 확인 대상으로
-      let res = direct ? await mesFinishDirect(FA) : await mesFinishWork(FA);
+      let res = await finishAndScrap(o,FA,0,direct);
       /* ★ IN9 fail-closed (매니저 승인 2026-12-21): 즉시 완료 함수 미설치 · 오류 · 응답 불명이면 이전 start → finish 로 넘어가지 않는다 — 이 건만 미처리 */
       if (direct && (!res || res.ok !== true)) {      // ★ IN10 ok === true 만 성공 — 그 밖은 후속 처리(실적 수 · LOT · 로스) 없이 미처리 목록으로
         const c = res && res.code, why = !res || c === "network" || c === "uncertain" ? `서버 응답 불명 — 완료됐을 수 있음 · 새로고침 뒤 상태를 확인하고, 아직 대기이면 다시 일괄 완료 (관리자)${res && res.message ? ` · ${String(res.message).slice(0, 80)}` : ""}`
@@ -32340,8 +32372,9 @@ async function ecDoneApply(pick){
         if (was === "대기" && !direct && !unk) { try { await mesStopWork({ order_id:o.id, reason:note0, idem:`ecd-stop-${o.id}-${uid()}` }); } catch(_){ errQuiet(_); } }   // 시작만 해 놓고 남지 않게 되돌림
         continue; }
       ok++;
+      if (!res.replayed && !BW.length && Number(res.bag_after)<0) warn.push(`${nm} (폐기 반영 후 봉투 장부 ${fmt(res.bag_after)}장)`);
       if (!res.replayed && BW.length) { warn.push(`${nm} (${bagNegText(BW)})`); try { logAudit("봉투 부족 · 생산중 완료", o.order_no || o.id, `완료 허용(생산중 · 2026-11-16) · 봉투 장부 음수 — ${bagNegText(BW)} · 관리자 확인 대상`); } catch(_){} }
-      if (!res.replayed) { if (ng > 0) await bagLossOnFinish(ordById(o.id) || o, ng, null, 0, res.log_id); ordLotOnFinish(ordById(o.id) || o, r.qty + ng).catch(()=>{}); const lid = res.log_id || o.log_id; if (lid) recordLoss(lid, LZ).catch(()=>{}); }
+      if (!res.replayed) { if (!sb && ng > 0) await bagLossOnFinish(ordById(o.id) || o, ng, null, 0, res.log_id); ordLotOnFinish(ordById(o.id) || o, r.qty + ng).catch(()=>{}); const lid = res.log_id || o.log_id; if (lid) recordLoss(lid, LZ).catch(()=>{}); }
     } catch(e){ fail.push(`${nm} (${e?.message||"오류"})`); }
   }
   busy(); if (sb) await reloadDB({ silent:true }); renderAll();
@@ -32406,9 +32439,9 @@ async function finishWork(id, preset){
   const key = `fw-${o.id}-${uid()}`;
   const btnBusy = setBusy(`완료 처리 중…`);
   const who = (F && F.who) || CURRENT_USER;
-  const r = await mesFinishWork({
+  const r = await finishAndScrap(o,{
     order_id:o.id, good, ng, ng_type:ngType, input_kg: productionInput(p,F.inputKg,actualKg),
-    worker:who, worker_id: workerByName(who)?.id || currentWorkerId(), idem:key });
+    worker:who, worker_id: workerByName(who)?.id || currentWorkerId(), idem:key },F.bagLoss||0);
   btnBusy();
 
   if (!r || r.ok !== true) {
@@ -32448,7 +32481,8 @@ async function finishWork(id, preset){
     }
   }
   /* ★ 2026-11-16 봉투 로스 — 버린 봉투 수만큼 봉투 재고에서 더 뺀다 · ★ 2026-11-22 부적합 수량의 봉투도 같이 (전에는 양품 수량만큼만 빠졌다) */
-  if (!r.replayed && ((ng||0) > 0 || F.bagLoss > 0)) F._bagLoss = await bagLossOnFinish(ordById(o.id) || o, ng, ngType, F.bagLoss, r.log_id);
+  if (sb) F._bagLoss=Number(r.bag)||0;
+  else if (!r.replayed && ((ng||0) > 0 || F.bagLoss > 0)) F._bagLoss = await bagLossOnFinish(ordById(o.id) || o, ng, ngType, F.bagLoss, r.log_id);
   /* ★ 봉투 LOT별 사용수량 — 행이 없으면 선입선출로 나눠 남기고, 있으면 완료 수량(정상+버림)에 맞춘다 */
   if (!r.replayed) ordLotOnFinish(ordById(o.id) || o, good + (ng||0)).catch(()=>{});
   /* 로스 기록 — 재고와는 별개. 기다리지 않고 뒤에서 보낸다 */
@@ -32464,6 +32498,8 @@ async function finishWork(id, preset){
   quickRender();
   if (F._carryWarning) await ask("생산 완료는 저장됐습니다. 생산을 다시 완료하거나 원두를 다시 합치지 마세요.\n\n"+F._carryWarning+"\n\n새로고침 후 두 배치 이력을 확인하세요.",{ title:"잔량 이월 확인 필요", yes:"확인", only:true });
   if (quietFin) return true;
+  if (F._bagLoss>0) F._unsMsg=(F._unsMsg||"")+` · 폐기 봉투 ${fmt(F._bagLoss)}장 기록`;
+  if (Number(r.bag_after)<0 && !F._bagWarn) F._bagWarn=` · 폐기 반영 후 봉투 장부 ${fmt(r.bag_after)}장 · 관리자 확인 필요`;
   if (F._bagWarn) F._unsMsg = (F._unsMsg || "") + F._bagWarn;
   toast(r.replayed
     ? `이미 처리된 건입니다 (일련번호 ${r.serial}) — 중복 처리하지 않았습니다`
