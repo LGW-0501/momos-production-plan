@@ -6401,7 +6401,7 @@ async function rpc(name, params, localFn, opt = {}){
   if (sb) {
     /* ★ 연결돼 있으면 로컬 엔진으로 넘어가지 않습니다.
          실패는 실패로 돌려줍니다 — 성공한 것처럼 보이게 하지 않습니다. */
-    const canRetry = RETRY_SAFE.includes(name) || !!(params && params.p_idempotency);
+    const canRetry = !opt.noRetry && (RETRY_SAFE.includes(name) || !!(params && params.p_idempotency));
     for (let attempt = 0; ; attempt++) {
       try {
         const { data, error } = await sb.rpc(name, params);
@@ -21574,12 +21574,14 @@ function finDay(d){
   // 같은 지시의 LOT를 공용 재고로 다시 쓰지 않는다. 별도 채널과 이후 날짜의 선생산도 보호한다.
   const prepared = new Map(), moved = new Map();
   for (const o of DB.orders) {
-    if (o.id && o.work_date >= d && o.status==="출고완료" && Number(o.qty_done)>0 && planMadeValid(o)) {
-      prepared.set(o.id,{pid:o.product_id,remaining:Number(o.qty_done)});
-      if (o.work_date===d && ids.has(o.product_id)) {
-        const ch=ordShipCh(o), key=JSON.stringify([o.product_id,ch]);
-        moved.set(key,(moved.get(key)||0)+Number(o.qty_done));
-      }
+    const shipped=o.status==="출고완료";
+    if (!o.id || (!shipped && o.status!=="검수완료") || !(o.work_date>=d) || !(Number(o.qty_done)>0) || !planMadeValid(o)) continue;
+    if (shipped) prepared.set(o.id,{pid:o.product_id,remaining:Number(o.qty_done)});
+    // 출고장 이동만 취소해도 검수 합격분은 해당 채널에 남는다. 보류분은 공용 재고를 풀지 않는다.
+    if (o.work_date===d && ids.has(o.product_id)) {
+      const q=Number(o.qty_done), passed=shipped?q:Math.max(0,q-qcHoldQty(o));
+      const ch=ordShipCh(o), key=JSON.stringify([o.product_id,ch]);
+      if(passed>0)moved.set(key,(moved.get(key)||0)+passed);
     }
   }
   // 이동 취소 후 검수완료로 돌아와도 고정 당시 출고장 LOT가 살아나는 것은 아니다.
@@ -21644,7 +21646,7 @@ function finDay(d){
     let r = res; const lots = src.map(l=>{ const left = Number(l.left) || 0, dl = l.mfg ? yardLeftOf(l.mfg, d) : null, o = { id:l.id, mfg:l.mfg, in:l.in, left, res:0, free:left, dl, uses:[], why:"" };
       if (!free0 && !l.mfg) { o.why = "제조일자 미입력"; o.free = 0; return o; } if (!free0 && dl < 0) { o.why = "상미기한 초과"; o.free = 0; return o; }
       const k = Math.min(o.free, r); o.res = k; o.free -= k; r -= k; return o; });
-    // 채널별로 이미 출고장에 옮긴 수량에는 공용 재고까지 중복 배정하지 않는다.
+    // 채널별 검수 합격분과 출고장 이동분에 공용 재고까지 중복 배정하지 않는다.
     const mixed=Object.keys(T).filter(c=>!finSeparate(c)).length>1;
     const byCh = {}; let use = 0;
     Object.keys(T).sort((a, b)=>rank(a) - rank(b) || chRank(a) - chRank(b) || a.localeCompare(b)).forEach(c=>{ let need = T[c]; const min = free0 ? 0 : finMinOf(c), x = byCh[c] = { need:T[c], use:0, short:0, min };
@@ -22513,7 +22515,7 @@ const AP = (() => {
     for(const x of sorted) if(x.conf>0 && x.ch!=="네이버" && x.ch!=="컬리")
       shared.set(x.pid,(shared.get(x.pid)||0)+1);
     if(I.reserveReview) for(const t of I.otherShared||[]) if(t.date===D && shared.has(t.product_id)) shared.set(t.product_id,2);
-    for(const m of made) if(!m.inStock && m.qc==="shipped" && shared.get(m.product_id)>1) {
+    for(const m of made) if(!m.inStock && (m.qc==="shipped" || m.qc==="pass") && shared.get(m.product_id)>1) {
       const k=key(m.product_id,m.channel||chOf(I,m.product_id));
       moved.set(k,(moved.get(k)||0)+Math.max(0,Number(m.qty)||0));
     }
@@ -36093,7 +36095,7 @@ function renderYard(){
   if (!$("yardTbl")) return;
   const d = $("yardDay")?.value || today(); if ($("yardDay") && !$("yardDay").value) $("yardDay").value = d;
   if ($("yardShelf")) $("yardShelf").textContent = `${yardShelfDays()}일`;
-  if (YARD_OK === "missing") { $("yardTbl").innerHTML = `<tbody><tr><td class="c bad" style="padding:16px">서버에 073 SQL 을 실행해야 출고장 재고를 사용할 수 있습니다</td></tr></tbody>`; return; }
+  if (YARD_OK === "missing") { $("yardTbl").innerHTML = `<tbody><tr><td class="c bad" style="padding:16px">출고장 재고를 불러오지 못했습니다. 연결을 확인하고 새로고침하세요.</td></tr></tbody>`; return; }
   try { const yn = yardNoteHTML(); if ($("yardNote")) $("yardNote").innerHTML = yn ? `<div class="beanNote" style="margin-top:12px">${yn}</div>` : ""; } catch(_){ errQuiet(_); }
   const rows = yardRows(d);
   const short = rows.filter(r=>r.plan > r.ship).length;
@@ -36125,21 +36127,40 @@ const YARD_IDEM = {
 };
 /* 화면이 본 그 날짜 · 품목의 출고 확정 합(취소 제외) — 서버가 지금 값과 비교한다 (다른 기기 · 오래된 화면이면 거절) */
 const yardDoneOf = (d, pid) => YARD_OUTS.filter(x=>x.out_date === d && x.kind === "dispatch" && !x.cancelled_at && x.product_id === pid).reduce((t, x)=>t + Number(x.qty || 0), 0);
+let yardDispatchBusy=false;
 async function yardDispatch(){
+  if (yardDispatchBusy) return toast("이미 출고 확정을 확인하고 있습니다.");
+  yardDispatchBusy=true;
+  try { return await yardDispatchOnce(); }
+  finally { yardDispatchBusy=false; }
+}
+async function yardDispatchOnce(){
   if (!(await requireUser({ ask:"출고", station:"ship" }))) return;
   const d = $("yardDay")?.value || today();
+  if (YARD_OK!==true) return toast("출고장 재고를 다시 불러온 뒤 확정하세요.");
   const items = yardRows(d).map(r=>({ r, q: YARD_EDIT[`${d}|${r.p.id}`] != null ? YARD_EDIT[`${d}|${r.p.id}`] : r.plan })).filter(x=>x.q > 0);
   if (!items.length) return toast("출고 수량이 없습니다 — 주문 집계를 확인하거나 수량을 입력하십시오");
   const expect = items.map(x=>({ product_id:x.r.p.id, done:yardDoneOf(d, x.r.p.id) }));      // ★ IN13 (QA-RELb-01) 수량을 정한 그 화면의 출고 확정 합 — 확인창 앞에서 고정
   const sh = items.filter(x=>x.q > x.r.ship);
   if (!(await ask(`${d} 출고 확정 — 제조일자가 빠른 순으로 차감합니다.\n\n${items.slice(0,14).map(x=>`· ${x.r.p.name} ${fmt(x.q)}개${x.q>x.r.ship?` (출고 가능 ${fmt(x.r.ship)}${x.r.exp?` · 상미 초과 ${fmt(x.r.exp)}개 제외`:""} — ${fmt(x.q-x.r.ship)}개 부족)`:""}`).join("\n")}${items.length>14?`\n… 외 ${items.length-14}`:""}\n\n합계 ${fmt(items.reduce((t,x)=>t+x.q,0))}개${sh.length?`\n※ 부족한 ${sh.length}품목은 보유 수량만큼만 차감됩니다`:""}`, { title:"오늘 출고 확정", yes:"확정" }))) return;
+  if (YARD_OK!==true || d!==($("yardDay")?.value||today()) ||
+      expect.some(x=>yardDoneOf(d,x.product_id)!==x.done))
+    return toast("출고 내역이 변경됐습니다. 남은 수량을 확인하세요.");
   const batch = uid();
   /* ★ REL2 같은 날짜 · 품목 · 수량이면 같은 요청 키 — 응답이 끊겨 다시 눌러도 서버(cfe_dispatch_idem)가 한 번만 차감하고 앞 결과를 돌려준다 */
   const sig = d + "|" + items.map(x=>`${x.r.p.id}:${x.q}`).sort().join(","), idemK = YARD_IDEM.take(sig);
-  const r = await rpc("cfe_dispatch_idem", { p_date:d, p_items:items.map(x=>({ product_id:x.r.p.id, qty:x.q })), p_note:null, p_user_name:CURRENT_USER, p_idempotency:idemK, p_expect:expect }, () => {
-    const short = []; items.forEach(x=>{ const s0 = yardTakeLocal(x.r.p.id, x.q, d, batch, "dispatch", null); if (s0 > 0) short.push({ product_id:x.r.p.id, short:s0 }); }); return { ok:true, short }; });
-  const unk = !r || r.code === "network" || r.code === "uncertain" || (r.ok !== true && r.ok !== false);
-  if (unk) return ask(`서버 응답을 받지 못했습니다 — 출고 확정이 처리됐을 수 있습니다.\n\n[오늘 출고 확정] 을 같은 수량으로 다시 누르면 같은 요청으로 확인합니다 (두 번 차감하지 않습니다). 또는 새로고침 뒤 확정 내역을 확인하십시오.${r && r.message ? `\n\n(${String(r.message).slice(0, 120)})` : ""}`, { title:"출고 확정 — 확인 필요", yes:"확인", only:true });
+  let r;
+  try { r = await rpc("cfe_dispatch_idem", { p_date:d, p_items:items.map(x=>({ product_id:x.r.p.id, qty:x.q })), p_note:null, p_user_name:CURRENT_USER, p_idempotency:idemK, p_expect:expect }, () => {
+    const short = []; items.forEach(x=>{ const s0 = yardTakeLocal(x.r.p.id, x.q, d, batch, "dispatch", null); if (s0 > 0) short.push({ product_id:x.r.p.id, short:s0 }); }); return { ok:true, short }; }, {quiet:true,noRetry:true}); }
+  catch(e){ errQuiet(e); }
+  const unk = !r || ["network","uncertain","verify"].includes(r.code) || (r.ok !== true && r.ok !== false);
+  if (unk) {
+    // 갱신 뒤 대상 품목이 달라지면 같은 수량도 다른 요청이 된다. 미확인 입력은 자동으로 다시 보내지 않는다.
+    items.forEach(x=>{ YARD_EDIT[`${d}|${x.r.p.id}`]=0; });
+    try { await loadYard(); renderYard(); renderCount(); } catch(e){errQuiet(e);}
+    return ask(`${d} 출고 확정 결과를 확인하지 못했습니다. 이미 처리됐을 수 있습니다.\n\n중복 차감을 막기 위해 요청한 품목의 출고 입력칸만 0으로 바꿨습니다. ${YARD_OK===true?"":"연결 복구 후 새로고침하고 "}출고 확정 내역과 잔량을 확인한 뒤 미처리 수량만 입력하세요.`,
+      {title:"출고 확정 — 확인 필요",yes:"확인",only:true});
+  }
   if (r.ok === false) { YARD_IDEM.drop(sig);
     const miss = /cfe_dispatch_idem/.test(String(r.message || "")) && /(could not find|does not exist|schema cache)/i.test(String(r.message || ""));
     if (r.code === "stale") { items.forEach(x=>delete YARD_EDIT[`${d}|${x.r.p.id}`]);      // ★ IN13 (QA-RELb-02) 예전 화면에서 넣은 수량은 버림 — 다시 받은 값으로 새로 확인
