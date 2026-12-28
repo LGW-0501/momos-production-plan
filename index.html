@@ -7108,7 +7108,7 @@ async function mesShipOrder(a){
         const r = { ok:true, shipment_id:sh.id, qty };
         idemPut(T, a.idem, "ship_order", o.id, r); return r;
       });
-    });
+    }, {quiet:true});      /* 응답 유실은 출고 내역과 대조한다. 공통 재입력 안내는 제외한다. */
 }
 
 /* ── 7. 출고 취소 — ★ 지우지 않고 반대 수불 ─────────────────── */
@@ -21582,16 +21582,30 @@ function finDay(d){
       }
     }
   }
-  const earlyLots = new Set();
-  if (prepared.size) {
+  // 이동 취소 후 검수완료로 돌아와도 고정 당시 출고장 LOT가 살아나는 것은 아니다.
+  const earlyLots = new Set(), cancelled = new Map(), reversed = new Map();
+  for(const h of DB.shipments||[]) if(h.cancelled_at && h.product_id) {
+    if(h.id) cancelled.set(h.id,h.product_id);
+    if(h.order_id) reversed.set(h.order_id,h.product_id);
+  }
+  if (prepared.size || cancelled.size || reversed.size) {
     // 고정 이후 실시간 목록에서 빠져도 원래 연결을 보존한다. 연결 정정은 최신 자료를 따른다.
     const lots = new Map(YARD_LOTS.map(l=>[l.id,l]));
     for (const [pid,rows] of Object.entries(snap?.lots||{})) for (const l of rows)
       if (!lots.has(l.id)) lots.set(l.id,{...l,product_id:pid});
     // 지시 번호가 없더라도 미취소 이동 번호로 직출고와 선생산을 구분한다.
     const shipments = new Map((DB.shipments||[]).filter(s=>s.id && !s.cancelled_at).map(s=>[s.id,s]));
+    // 이동 번호가 없던 구버전 LOT는 같은 지시가 다시 이동됐는지 먼저 확인한다.
+    if(reversed.size) for(const h of shipments.values())
+      if(h.order_id && reversed.get(h.order_id)===h.product_id) reversed.delete(h.order_id);
     const unknown = [], linked = new Map();
     for (const l of lots.values()) {
+      if((!l.src || l.src==="ship") && l.product_id && (l.shipment_id
+          ? cancelled.get(l.shipment_id)===l.product_id
+          : reversed.get(l.order_id)===l.product_id)) {
+        earlyLots.add(l.id);
+        continue;
+      }
       const sh = shipments.get(l.shipment_id);
       const match = sh && sh.product_id===l.product_id;
       const work = prepared.get(l.order_id) || (match && prepared.get(sh.order_id));
@@ -33817,6 +33831,42 @@ async function shipPart(id,ch,quiet){
   try { return await confirmShipSelection(id,[ch],shipReview(ordById(id))?.stamp,quiet); }
   finally { shipConfirmBusy.delete(id); }
 }
+// 마지막 응답까지 끊기면 방금 보낸 요청의 처리 내역만 한 번 조회한다. 이 경로에서 출고를 다시 등록하지 않는다.
+async function readShipReceipt(o,idem){
+  const state=x=>x && JSON.stringify([x.status,x.product_id,x.log_id,x.work_date,x.serial,Number(x.qty_done),x.ship_at]);
+  const opening=state(ordById(o.id));
+  const one=async query=>{
+    try {
+      const {data,error}=await query();
+      return !error && Array.isArray(data) && data.length===1 ? data[0] : null;
+    }catch(e){errQuiet(e);return null;}
+  };
+  const rec=await one(()=>sb.from(tb("idempotency_keys")).select("op,ref_id,result")
+    .eq("key",idem).eq("op","ship_order").eq("ref_id",o.id));
+  const [current,sh]=await Promise.all([
+    one(()=>sb.from(tb("orders")).select("*").eq("id",o.id)),
+    one(()=>sb.from(tb("shipments")).select("*").eq("order_id",o.id).is("cancelled_at",null))
+  ]);
+  if(!current || current.id!==o.id || current.status!=="출고완료" || current.product_id!==o.product_id ||
+     current.log_id!==o.log_id || current.work_date!==o.work_date || current.serial!==o.serial ||
+     Number(current.qty_done)!==Number(o.qty_done) || !sh?.id || sh.cancelled_at || sh.order_id!==o.id ||
+     sh.product_id!==o.product_id || Number(sh.qty)!==Number(o.qty_done)) return null;
+  const latest=state(ordById(o.id));
+  const conflict=()=> (DB.shipments||[]).some(x=>x.order_id===o.id &&
+    (x.id===sh.id ? !!x.cancelled_at : !x.cancelled_at));
+  if ((latest!==opening && latest!==state(current)) || conflict()) return null;
+  const found=rec?.result;
+  const tied=rec?.op==="ship_order" && rec.ref_id===o.id && found?.ok===true &&
+    found.shipment_id===sh.id && Number(found.qty)===Number(sh.qty);
+  // 활성 원표만으로는 이 단말이 보낸 요청임을 단정할 수 없다.
+  try {
+    rtApply("orders","UPDATE",current,null);
+    rtApply("shipments","UPDATE",sh,null);
+    await pullWhere("order_events","order_id",o.id);
+  }catch(e){errQuiet(e);return {ok:true,bufferPending:true};}
+  if(state(ordById(o.id))!==state(current) || conflict()) return null;
+  return tied ? {ok:true,shipment_id:sh.id,qty:Number(sh.qty),replayed:true} : {ok:true,bufferPending:true};
+}
 // 같은 지시의 여러 출고처를 일괄 선택해도 한 번만 저장한다. 일부만 선택했다면 확인 표시만 남긴다.
 async function confirmShipSelection(id,channels,stamp,quiet){
   const view=shipReview(ordById(id));
@@ -33845,15 +33895,28 @@ async function confirmShipSelection(id,channels,stamp,quiet){
   if (!unchanged()) return shipStop(quiet);
   const current=ordById(id);
   if (!left.length) {
-    const before={...current};
-    const r=await mesShipOrder({order_id:id,idem:`ship-${id}-${uid()}`});
+    const before={...current},idem="ship-"+id+"-"+uid();
+    let r;
+    try { r=await mesShipOrder({order_id:id,idem}); }
+    catch(e){errQuiet(e);}
+    if (sb && (!r || (r.ok!==true && r.ok!==false) || ["network","uncertain","verify"].includes(r.code))) {
+      r=await readShipReceipt(before,idem);
+      if (!r) {
+        const message="출고장 이동 결과를 확인할 수 없습니다. 다시 누르기 전에 출고 이력과 출고장 재고를 확인하세요.";
+        if(!quiet){
+          try { await Promise.all([pullOrder(id),loadYard()]); quickRender(); } catch(e){errQuiet(e);}
+          await ask(message,{title:"출고 처리 내역 확인 필요",yes:"확인",only:true});
+        }
+        return {ok:false,code:"verify",message};
+      }
+    }
     if (r?.ok===true) {
       let checked=false;
       try {
-        if(!r.replayed)yardLocalIn(current);
+        if(!r.replayed && !r.bufferPending)yardLocalIn(current);
         await loadYard();
-        checked=(await yardAutoBuf(before,r))!==false;
-        if (!quiet) await loadYard();
+        if(!r.bufferPending)checked=(await yardAutoBuf(before,r))!==false;
+        if (!quiet && checked) await loadYard();
       }catch(e){errQuiet(e);}
       if(!checked){
         if(!quiet){
@@ -33932,7 +33995,7 @@ async function shipRun(items, title){
       const info=[count.join(" · ")];
       if (bufferPending.length) info.push("출고장 이동 완료 · 여유분 확인 필요 "+bufferPending.length+"건\n출고를 다시 누르지 말고 묶음별 필요분과 여유분을 확인하세요.\n"+bufferPending.join("\n"));
       if (fail.length) info.push(fail.join("\n"));
-      if (pending.length) info.push("처리된 건이 있을 수 있습니다. 다시 누르기 전에 출고처 확인 내역과 출고장 재고를 확인하세요.\n"+pending.join("\n"));
+      if (pending.length) info.push("처리된 건이 있을 수 있습니다. 다시 누르기 전에 출고 이력과 출고장 재고를 확인하세요.\n"+pending.join("\n"));
       return ask(info.join("\n\n"),{title:"일괄 확인 결과",yes:"확인",only:true});
     }
     toast(`전량 확인 완료 — ${items.length}건 · ${fmt(q)}개`);
