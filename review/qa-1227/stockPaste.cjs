@@ -133,7 +133,7 @@ async function check(label,grid,want={},warn=false){
  // Optional exported copy ranges. No production quantities are stored in this test.
  for(const fileName of process.argv.slice(3)){
    const grid=c.parseTSV(fs.readFileSync(fileName,'utf8').replace(/^\uFEFF/,''));
-   assert.deepEqual(Array.from(grid[0]),unitHead);
+   assert.deepEqual(Array.from(grid[0]),grid[0][0]==='코드'?['코드','이름','수량','단위']:unitHead);
    assert.equal(grid.length,20);
    const want={};
    for(const [code,,qty,unit] of grid.slice(1)){
