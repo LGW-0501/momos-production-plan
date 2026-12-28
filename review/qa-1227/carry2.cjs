@@ -9,6 +9,7 @@ function pick(a,b) {
   return html.slice(i,j);
 }
 const app = new vm.Script([
+  pick('function planEnded(', 'function planTallyView('),
   pick('const AP_DEFAULTS =','if (typeof module !== "undefined") module.exports = { AP, AP_DEFAULTS };'),
   pick('function apInputFromAppInner(', 'function apCalc()'),
   pick('const yardLeftOf =','function setYardShelf('),

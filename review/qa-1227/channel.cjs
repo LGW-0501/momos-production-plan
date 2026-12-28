@@ -28,7 +28,7 @@ function setup({orders=[order(100)],tally=[t(60),t(40,'네이버')],stock={},off
   const DB={orders:orders.map((o,i)=>({...o,id:'o'+i})),tallies:tally};
   const logs=[],writes=[];
   const c={
-    DB, logs, writes, planSettingPending:()=>false, planEA:manual, planAlloc:{}, fmt:String, xh:String, can:()=>true, requireUser:async()=>true, teamCheckProducts:()=>null,
+    DB, logs, writes, rpEndOf:()=>"", planSettingPending:()=>false, planEA:manual, planAlloc:{}, fmt:String, xh:String, can:()=>true, requireUser:async()=>true, teamCheckProducts:()=>null,
     ask:async (message,o)=>{logs.push(o.title+' '+message);return !!o.only;}, toast:msg=>logs.push(msg),
     ordAddAsk:async()=>true, allocate:rows=>{assert.equal(rows.length,0,'Unexpected production allocation');}, planBatches:()=>{},
     prodById:id=>id==='A'?prod:other, tallyDay:()=>day, swOn:()=>true, swChOff:c=>off.includes(c), finUseCh:()=>stock,

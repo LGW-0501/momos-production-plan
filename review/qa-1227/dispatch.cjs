@@ -3,7 +3,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
 const pick=(a,b)=>{let i=html.indexOf(a),j=html.indexOf(b,i);assert(i>0&&j>i);return html.slice(i,j)};
-const source=pick('const AP_DEFAULTS =','\n})();')+'\n})();\n'+pick('function apInputFromAppInner(', 'function apCalc()')
+const source=pick('function planEnded(', 'function planTallyView(')+pick('const AP_DEFAULTS =','\n})();')+'\n})();\n'+pick('function apInputFromAppInner(', 'function apCalc()')
   +pick('const yardOutQty =','const yardInQty =')+pick('const yardLeftOf =','function setYardShelf(')
   +'\nconst input=apInputFromAppInner(dT,dN), result=AP.plan(input,{}), x=result.days[0].lines.find(x=>x.ch==="일반");'
   +'[x.shipped,yardOutQty("sku",dT),x.carryOut,result.days[1].sum.pack,x.carryQc,result.warn.some(w=>w.t.includes("차감 보류")),result.days[1].lines[0].carryQc]';
