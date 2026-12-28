@@ -17,11 +17,11 @@ async function dialog({phone=false,remote=false,qty=4,left=20,kind='dispatch'}={
    errQuiet:noop,renderYard:noop,renderCount:noop,yardShelfTag:()=>'',yardMadeDay:x=>x.in_date,dtFull:String,
    toast:s=>notes.push(s),logAudit:(...args)=>audits.push(args.join(' ')),ask:async(msg,opt)=>{messages.push([msg,opt]);return !c.decline},
    loadYard:async()=>{c.reloads++;if(c.failRefresh)c.YARD_OK='missing';else if(remote)c.YARD_LOTS=[{...c.actual}]},
-   reloads:0,sb:null,tb:t=>t,actual:{...lot},rpc:async(name,p,fn)=>{
-     calls.push({name,p});if(c.throw)throw Error('interrupted');
+   reloads:0,sb:null,tb:t=>t,actual:{...lot},rpc:async(name,p,fn,opts)=>{
+     calls.push({name,p,quiet:opts?.quiet});if(c.throw)throw Error('interrupted');
      if(c.reply)return c.reply(name,p);
      if(!remote)return fn();
-     if(name==='cfe_lot_out_checked'&&p.p_expected_left!==c.actual.left_qty)
+     if(name==='cfe_lot_out_reviewed'&&p.p_expected_left!==c.actual.left_qty)
        return {ok:false,code:'stale_lot',message:'묶음 잔량이 바뀌었습니다.'};
      const n=Math.min(c.actual.left_qty,p.p_qty);
      c.actual.left_qty-=n;
@@ -53,7 +53,8 @@ async function check(name,opt,f){
  for(const kind of ['dispatch','use']){
    await check('server parameters '+kind,{kind,remote:true},async a=>{
      await a.run();assert.equal(a.calls.length,1);
-     const x=a.calls[0];assert.equal(x.name,'cfe_lot_out_checked');assert.equal(x.p.p_expected_left,20);
+     const x=a.calls[0];assert.equal(x.name,'cfe_lot_out_reviewed');assert.equal(x.p.p_expected_left,20);
+     assert.equal(x.quiet,true);assert.equal(x.p.p_is_buf,false);assert.equal(x.p.p_shipment_id,null);
      assert.equal(x.p.p_lot_id,'L');assert.equal(x.p.p_qty,4);assert.equal(x.p.p_kind,kind);
      assert.equal(a.audits.length,0,'Server already audits the movement');
      await a.run();assert.equal(a.calls[1].p.p_expected_left,16);
@@ -63,7 +64,7 @@ async function check(name,opt,f){
      assert.equal(a.c.reloads,1);assert.equal(a.notes.length,0);assert.match(a.messages[0][0],/잔량/);
    });
    for(const answer of [null,{}, {ok:true,qty:4,batch_id:'x'}, {ok:true,qty:4,left:16}, {ok:false,message:'PGRST202'}])await check('incomplete result '+kind,{kind,remote:true},async a=>{
-     a.c.reply=()=>answer;await a.run();assert.equal(a.calls.length,1);assert.equal(a.calls[0].name,'cfe_lot_out_checked');
+     a.c.reply=()=>answer;await a.run();assert.equal(a.calls.length,1);assert.equal(a.calls[0].name,'cfe_lot_out_reviewed');
      assert.equal(a.c.reloads,1);assert.equal(a.notes.length,0);assert.equal(a.messages.length,1);
    });
  }

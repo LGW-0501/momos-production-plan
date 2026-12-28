@@ -36201,15 +36201,16 @@ async function yardMark(lotId, qty, buf, expected, shipmentId){
 const YARD_KIND = { dispatch:"출고", use:"사용 완료", count:"재고 실사" };
 const yardLotBusy = new Set();
 async function mesLotOut(a){
-  return rpc("cfe_lot_out_checked", { p_lot_id:a.lot_id, p_qty:a.qty, p_kind:a.kind, p_date:a.date,
-    p_note:a.note || null, p_user_name:CURRENT_USER, p_expected_left:a.expected_left }, () => {
+  return rpc("cfe_lot_out_reviewed", { p_lot_id:a.lot_id, p_qty:a.qty, p_kind:a.kind, p_date:a.date,
+    p_note:a.note || null, p_user_name:CURRENT_USER, p_expected_left:a.expected_left,
+    p_is_buf:a.is_buf,p_shipment_id:a.shipment_id||null }, () => {
     const l = YARD_LOTS.find(x=>x.id === a.lot_id); if (!l) return { ok:false, message:"묶음을 찾을 수 없습니다" };
     const q=Number(a.qty), left=Number(l.left_qty);
-    if (a.expected_left!=null && left!==a.expected_left) return { ok:false, code:"stale", message:"묶음 잔량이 변경됐습니다." };
+    if (left!==a.expected_left || !!l.is_buf!==a.is_buf || (l.shipment_id||null)!==(a.shipment_id||null)) return { ok:false, code:"stale", message:"묶음 잔량이 변경됐습니다." };
     if (!Number.isSafeInteger(q) || !(q>0 && q<=left)) return { ok:false, message:"처리 수량을 확인하세요." };
     l.left_qty = left-q; const batch = uid();
     YARD_OUTS.push({ id:uid(), batch_id:batch, out_date:a.date, product_id:l.product_id, product_name:l.product_name, lot_id:l.id, serial:l.serial, mfg_date:l.mfg_date, qty:q, kind:a.kind, note:a.note || null, by_name:CURRENT_USER, at:nowISO() });
-    return { ok:true, qty:q, batch_id:batch, left:l.left_qty }; });
+    return { ok:true, qty:q, batch_id:batch, left:l.left_qty }; }, {quiet:true});
 }
 async function yardProdDlg(pid){
   const p = prodById(pid); if (!p) return;
@@ -36220,7 +36221,9 @@ async function yardProdDlg(pid){
   const close = () => ov.remove(); const qv = {};
   const after = async () => { await loadYard(); try { renderYard(); } catch(_){ errQuiet(_); } try { renderCount(); } catch(_){ errQuiet(_); } draw(); };
   // 수량을 입력한 화면의 잔량으로만 처리한다. 두 버튼은 같은 묶음 잠금을 공유한다.
-  const act = async (lotId, kind, expected) => {
+  const act = async (lotId, kind, seen) => {
+    if (!seen) return;
+    const {left:expected,buf,sid}=seen;
     if (yardLotBusy.has(lotId)) return toast("이미 이 묶음을 처리하고 있습니다.");
     yardLotBusy.add(lotId);
     try {
@@ -36229,11 +36232,12 @@ async function yardProdDlg(pid){
       const note=String(ov.querySelector("#ylNote")?.value || "").trim();
       if (!(await requireUser())) return;
       const l=YARD_LOTS.find(x=>x.id===lotId);
-      if (YARD_OK!==true || !l || l.product_id!==pid || Number(l.left_qty)!==expected) {
-        qv[lotId]=""; await after(); return toast("묶음 잔량을 다시 확인하세요. 처리하지 않았습니다.");
+      if (YARD_OK!==true || !l || l.product_id!==pid || Number(l.left_qty)!==expected ||
+          !!l.is_buf!==buf || (l.shipment_id||null)!==sid) {
+        qv[lotId]=""; await after(); return toast("묶음 구분과 잔량을 다시 확인하세요. 처리하지 않았습니다.");
       }
       let r;
-      try { r=await mesLotOut({ lot_id:lotId, qty:q, kind, expected_left:expected, date:today(),
+      try { r=await mesLotOut({ lot_id:lotId, qty:q, kind, expected_left:expected, is_buf:buf, shipment_id:sid, date:today(),
         note:note || (kind==="use" ? "사용 완료 (묶음 지정)" : "출고 (묶음 지정)") }); }
       catch(e){ errQuiet(e); }
       if (!r || r.ok!==true || Number(r.qty)!==q || !r.batch_id || r.left==null || Number(r.left)!==expected-q) {
@@ -36241,7 +36245,7 @@ async function yardProdDlg(pid){
         const message=unknown
           ? (r?.ok && Number(r.qty)>0 && Number(r.qty)!==q ? `요청 ${fmt(q)}개와 응답 ${fmt(r.qty)}개가 다릅니다. ` : "") +
             "처리 결과 확인이 필요합니다. 다시 누르기 전에 최근 나간 기록과 잔량을 확인하세요."
-          : /cfe_lot_out_checked|schema cache|PGRST20/i.test(r.message||"") ? "묶음 잔량 확인 기능에 연결되지 않았습니다. 새로고침 후 확인하세요."
+          : /cfe_lot_out_reviewed|schema cache|PGRST20/i.test(r.message||"") ? "묶음 잔량 확인 기능에 연결되지 않았습니다. 새로고침 후 확인하세요."
           : r.message || "처리하지 못했습니다. 잔량을 확인하세요.";
         qv[lotId]=""; await after();
         return ask(message,{title:unknown?"출고장 묶음 처리 내역 확인":"출고장 묶음",yes:"확인",only:true});
@@ -36294,7 +36298,7 @@ async function yardProdDlg(pid){
       </tbody></table></div>`}</div>`;
     ov.querySelector("#ylClose").onclick = close;
     ov.querySelectorAll(".ylQ").forEach(el=>el.oninput = () => { qv[el.dataset.id] = el.value; });
-    const shown=new Map(lots.map(l=>[l.id,Number(l.left_qty)]));
+    const shown=new Map(lots.map(l=>[l.id,{left:Number(l.left_qty),buf:!!l.is_buf,sid:l.shipment_id||null}]));
     ov.querySelectorAll(".ylShip").forEach(b=>b.onclick = () => act(b.dataset.id, "dispatch",shown.get(b.dataset.id)));
     ov.querySelectorAll(".ylUse").forEach(b=>b.onclick = () => act(b.dataset.id, "use",shown.get(b.dataset.id)));
     ov.querySelectorAll(".ylUndo").forEach(b=>b.onclick = () => undo(b.dataset.b));
@@ -36345,6 +36349,19 @@ async function yardAutoBuf(o,receipt){
     if (!own.length || own.some(l=>l.product_id!==p.id || !(Number(l.left_qty)>=0 && Number(l.qty)>=Number(l.left_qty)))) return false;
     const d=o.work_date||today();
     const tally=hasTally(p.id,d) ? Number(tallyQty(p.id,undefined,d)||0) : 0;
+    if (sb) {
+      // 같은 날 같은 품목의 자동 분리는 한 번에 처리한다. 다른 단말의 저장 순서는 서버가 확인한다.
+      if (!o.work_date || !Number.isSafeInteger(tally) || tally<0) return false;
+      const lots=own.map(l=>({id:l.id,qty:Number(l.qty),left_qty:Number(l.left_qty),is_buf:!!l.is_buf}));
+      if (lots.some(l=>!l.id || !Number.isSafeInteger(l.qty) || !Number.isSafeInteger(l.left_qty)) ||
+          lots.reduce((n,l)=>n+l.qty,0)!==total) return false;
+      const result=await rpc("cfe_auto_buffer_checked",{
+        p_shipment_id:sid,p_order_id:o.id,p_product_id:p.id,p_work_date:o.work_date,p_log_id:o.log_id||null,
+        p_qty:total,p_tally:tally,p_lots:lots,p_user_name:CURRENT_USER
+      },()=>({ok:false}),{quiet:true});
+      return result?.ok===true && result.shipment_id===sid && Number.isSafeInteger(result.moved) &&
+        result.moved>=0 && result.moved<=lots.reduce((n,l)=>n+(l.is_buf?0:l.left_qty),0);
+    }
     const sameDay=new Set(DB.orders.filter(x=>x.product_id===p.id && x.work_date===d && x.id!==o.id && x.status==="출고완료").map(x=>x.id));
     const usedNeed=YARD_LOTS.filter(l=>l.product_id===p.id && sameDay.has(l.order_id) && !l.is_buf)
       .reduce((n,l)=>n+Number(l.qty||0),0);

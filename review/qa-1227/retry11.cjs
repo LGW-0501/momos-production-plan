@@ -4,6 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
 function part(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,a);return html.slice(i,j);}
 const code=new vm.Script([
+  part('const RETRY_SAFE =',';')+';',
   part('const ordShipCh =','const shipGenSel ='),part('const SHIP_QC_CH =','async function shipBack('),
   ...['rpc','mesShipOrder','yardAutoBuf','yardMark','mesTell','pullWhere'].map(n=>part('async function '+n+'(','\n}')+'}')
 ].join('\n'));
@@ -34,10 +35,12 @@ async function simulate(bulk,mode) {
    return b;
  }
  const rpc=async(name,a)=>{
-  if(name==='cfe_mark_buffer_checked'){
-   moves.push([a.p_lot_id,a.p_qty,a.p_shipment_id,a.p_expected_left]);
+  if(name==='cfe_auto_buffer_checked'){
+   moves.push(JSON.parse(JSON.stringify(a)));
    if(mode==='markOffline')return {error:{message:'network'}};
-   return {data:{ok:true,moved:a.p_qty}};
+   if(mode==='markThrow')throw Error('network');
+   if(mode==='markOther')return {data:{ok:true,shipment_id:'other',moved:40}};
+   return {data:{ok:true,shipment_id:'s',moved:mode==='existing'?0:40}};
   }
   if(name!=='ship_order'){bad.push(name);return {error:{message:'unexpected'}};}
   sends.push(a.p_idempotency);
@@ -79,7 +82,7 @@ async function simulate(bulk,mode) {
   ask:async(msg,opt)=>{if(opt?.only)notes.push(msg);return true;},toast:m=>notes.push(m),
   hasTally:()=>true,tallyQty:()=>60,YARD_LOTS:[],YARD_OUTS:[],YARD_OK:true,
   yardLocalIn:noop,loadYard:async()=>{c.YARD_OK=mode!=='yardOffline';c.YARD_LOTS=[lot];},
-  teamOrderWarning:noop,RETRY_SAFE:[],BULK_FAST:false,PQC_RPC:[],UNLOADING:false,isNetErr:e=>e==='network',
+  teamOrderWarning:noop,BULK_FAST:false,PQC_RPC:[],UNLOADING:false,isNetErr:e=>e==='network',
   noteSaveFail:(...a)=>banners.push(a),setTimeout:f=>f(),MES_ERR:(code,message)=>({ok:false,code,message}),
   sb:{rpc,from:t=>({select:cols=>select(t,cols)})},tb:t=>t,
   pullOrder:id=>c.pullWhere('orders','id',id),
@@ -88,7 +91,7 @@ async function simulate(bulk,mode) {
  code.runInNewContext(c);
  if(bulk)await c.shipRun(c.shipItems(),'일괄');else await c.shipPart('o','일반');
  const ok=['normal','retry','refused'].includes(mode);
- assert.deepEqual(bad,[]);assert.deepEqual(banners.filter(x=>x[1]==="ship_order"),[]);
+ assert.deepEqual(bad,[]);assert.deepEqual(banners,[]);
  assert.equal(sends.length,['empty','verify','uncertain','normal','refused'].includes(mode)?1:mode==='retry'?2:3);
  assert.equal(new Set(sends).size,1);
  assert.equal(keys.length,ok?0:1);
@@ -99,11 +102,14 @@ async function simulate(bulk,mode) {
  }
  const msg=notes.join(' ');
  const recovered=['normal','retry','lost','empty','verify','uncertain','throw'].includes(mode);
- if(recovered||mode==='markOffline')assert.deepEqual(moves,[['l',40,'s',100]]);
+ if(recovered||['existing','markOffline','markThrow','markOther'].includes(mode))assert.deepEqual(moves,[{
+   p_shipment_id:'s',p_order_id:'o',p_product_id:'p',p_work_date:day,p_log_id:'L',p_qty:100,p_tally:60,
+   p_lots:[{id:'l',qty:100,left_qty:100,is_buf:mode==='existing'}],p_user_name:'QA'
+ }]);
  else assert.deepEqual(moves,[]);
  if(recovered||mode==='existing'){
    assert.match(msg,/완료|처리된 건/);assert.doesNotMatch(msg,/여유분 확인 필요|결과 확인 필요|실패/);
- }else if(['markOffline','otherLot','yardOffline','denied','keyOffline','emptyKey','multipleKeys','wrongOp','wrongRef','wrongKeyQty','wrongReceipt','failedReceipt'].includes(mode)){
+ }else if(['markOffline','markThrow','markOther','otherLot','yardOffline','denied','keyOffline','emptyKey','multipleKeys','wrongOp','wrongRef','wrongKeyQty','wrongReceipt','failedReceipt'].includes(mode)){
    assert.match(msg,/여유분/);assert.match(msg,/이동.*완료/);assert.doesNotMatch(msg,/1건 실패/);
  }else if(mode!=='refused'){
    assert.match(msg,/이력/);assert.doesNotMatch(msg,/전량 확인 완료|이동 완료/);
@@ -111,7 +117,7 @@ async function simulate(bulk,mode) {
 }
 (async()=>{
  let pass=0,fail=0;
- for(const bulk of [false,true])for(const mode of ['normal','retry','refused','lost','empty','verify','uncertain','throw','markOffline','otherLot','yardOffline','existing',
+ for(const bulk of [false,true])for(const mode of ['normal','retry','refused','lost','empty','verify','uncertain','throw','markOffline','markThrow','markOther','otherLot','yardOffline','existing',
   'denied','keyOffline','emptyKey','multipleKeys','wrongOp','wrongRef','wrongKeyQty','wrongReceipt','failedReceipt',
   'inflight','undoInFlight','orderOffline','shippingOffline','notSaved','cancelled','duplicate','qty','product','ref','changed','serial','date','status']){
    try{await simulate(bulk,mode);pass++;}catch(e){fail++;console.error('FAIL',bulk?'bulk':'single',mode,e.message.slice(0,100));}

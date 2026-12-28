@@ -19,7 +19,8 @@ function fixture(){
     pSnap:()=>({}),smSum:f=>DB.stock_moves.filter(f).reduce((s,m)=>s+m.qty,0),qcHoldQty:()=>0,ordById:i=>DB.orders.find(x=>x.id===i),prodById:i=>DB.products.find(x=>x.id===i),
     rpc:async(name,args,local)=>{c.calls.push(name);return c.sb ? {ok:!c.deny}:local();},
     ship:async(idem='s')=>{assert((await c.mesShipOrder({order_id:o.id,idem})).ok);c.yardLocalIn(o);assert.equal(p.cfe,0);assert.equal(c.YARD_LOTS.length,1);},
-    out:(qty,kind='dispatch',i=0)=>c.mesLotOut({lot_id:c.YARD_LOTS[i].id,qty,kind,date:day}),
+    out:(qty,kind='dispatch',i=0)=>c.mesLotOut({lot_id:c.YARD_LOTS[i].id,qty,kind,date:day,
+      expected_left:Number(c.YARD_LOTS[i].left_qty),is_buf:!!c.YARD_LOTS[i].is_buf,shipment_id:c.YARD_LOTS[i].shipment_id||null}),
     undo:()=>c.mesUnshipOrder({order_id:o.id,reason:'QA',idem:'u'}),
     cancel:()=>c.mesCancelShipment({shipment_id:DB.shipments[0].id,reason:'QA',idem:'d'}),
     snapshot:()=>JSON.stringify([DB,c.YARD_LOTS,c.YARD_OUTS])};
