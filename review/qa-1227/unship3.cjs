@@ -2,7 +2,7 @@
 // node unship3.cjs path/to/index.html — in-memory ledger and mocked RPC, no network.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
-const names=['localTx','idemHit','idemPut','putMove','pushEvent','addProductStock','mesShipOrder','mesUnshipOrder','mesShipDirect','mesCancelShipment','yardUndo','yardMark','mesLotOut','shipBack'];
+const names=['localTx','idemHit','idemPut','putMove','pushEvent','addProductStock','mesShipOrder','mesUnshipOrder','mesShipDirect','mesCancelShipment','yardUndo','yardMark','mesLotOut','shipBackReview','shipBack'];
 const code=names.map(fn=>{
   const m=html.match(new RegExp('^(?:async )?function '+fn+'\\([^\\n]*?\\{[\\s\\S]*?^\\}', 'm'));
   assert(m,fn);return m[0];
@@ -18,6 +18,8 @@ function fixture(){
     requireUser:async()=>true,renderYard:noop,renderCount:noop,quickRender:noop,toast:noop,mesTell:noop,errQuiet:noop,loadYard:async()=>{c.reload++},round3:x=>x,
     pSnap:()=>({}),smSum:f=>DB.stock_moves.filter(f).reduce((s,m)=>s+m.qty,0),qcHoldQty:()=>0,ordById:i=>DB.orders.find(x=>x.id===i),prodById:i=>DB.products.find(x=>x.id===i),
     rpc:async(name,args,local)=>{c.calls.push(name);return c.sb ? {ok:!c.deny}:local();},
+    tb:t=>t, pullOrder:noop,pullWhere:noop,
+    remote:()=>{c.sb={from:()=>({select:()=>({eq:async()=>({data:[{...o}]})})})};},
     ship:async(idem='s')=>{assert((await c.mesShipOrder({order_id:o.id,idem})).ok);c.yardLocalIn(o);assert.equal(p.cfe,0);assert.equal(c.YARD_LOTS.length,1);},
     out:(qty,kind='dispatch',i=0)=>c.mesLotOut({lot_id:c.YARD_LOTS[i].id,qty,kind,date:day,
       expected_left:Number(c.YARD_LOTS[i].left_qty),is_buf:!!c.YARD_LOTS[i].is_buf,shipment_id:c.YARD_LOTS[i].shipment_id||null}),
@@ -56,9 +58,9 @@ async function restored(c){
   await test('품목 불일치',c=>{c.DB.shipments[0].product_id='wrong';return blocked(c);});
   await test('연결된 출고장 묶음 누락',c=>{c.YARD_LOTS=[];return blocked(c);});
   await test('잔량만 맞고 차감 미취소',async c=>{await c.out(10);c.YARD_LOTS[0].left_qty=100;await blocked(c);});
-  await test('서버 판정, 중복 클릭과 재조회',async c=>{c.sb={};c.DB.shipments=[];c.YARD_LOTS[0].left_qty=0;c.calls.length=0;
+  await test('서버 판정, 중복 클릭과 재조회',async c=>{c.remote();c.YARD_LOTS[0].left_qty=0;c.calls.length=0;
     await Promise.all([c.shipBack('o'),c.shipBack('o')]);assert.deepEqual(c.calls,['unship_order']);assert.equal(c.reload,1);});
-  await test('서버 거절 및 재시도',async c=>{c.sb={};c.deny=true;await c.shipBack('o');assert.equal(c.reload,0);c.deny=false;await c.shipBack('o');assert.equal(c.reload,1);});
+  await test('서버 거절 및 재시도',async c=>{c.remote();c.deny=true;await c.shipBack('o');assert.equal(c.reload,0);c.deny=false;await c.shipBack('o');assert.equal(c.reload,1);});
   await test('사유 입력 중 지시 변경',async c=>{c.askText=async()=>{c.o.qty_done=90;return 'QA';};await c.shipBack('o');assert(!c.calls.includes('unship_order'));});
   console.log({ok,bad});if(bad)process.exitCode=1;
 })();
