@@ -1,0 +1,16 @@
+name: PostgreSQL two-session regression
+on:
+  push:
+    branches: ['qa/1228-postgres-concurrency']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify blocking and inventory invariants in a disposable cluster
+        run: python3 review/qa-1227/server/dual_pg/two_sessions.py
