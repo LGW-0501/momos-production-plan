@@ -42,6 +42,13 @@ async function restored(c){
 (async()=>{
   for(const kind of ['dispatch','use','count'])for(const n of [10,100]){
     await test(kind+' '+n+' 차감 중 취소 금지',async c=>{assert((await c.out(n,kind)).ok);await blocked(c);});
+    if(kind==='count'){
+      await test(kind+' '+n+' 실사 감소는 출고 복원 금지',async c=>{
+        const r=await c.out(n,kind);assert(r.ok);const before=c.snapshot();await c.yardUndo(r.batch_id);
+        assert.equal(c.snapshot(),before);assert(!c.calls.includes('cfe_dispatch_undo_safe'));await blocked(c);
+      });
+      continue;
+    }
     await test(kind+' '+n+' 되돌린 뒤 정상 취소와 재시도',async c=>{const r=await c.out(n,kind);assert(r.ok);await c.yardUndo(r.batch_id);await restored(c);});
   }
   await test('지시 출고 직접 취소 금지',c=>blocked(c,c.cancel));
