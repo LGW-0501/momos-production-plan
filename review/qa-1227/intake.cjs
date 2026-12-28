@@ -76,12 +76,32 @@ async function run(opts) {
     const sum = list=>list.reduce((n,x)=>n+x.qty,0);
     assert.equal(sum(data.p_lines),opts.qty||10);
     if (opts.manual || opts.round === '추가') assert.equal(data.p_sheet,undefined);
-    else assert.equal(sum(data.p_sheet),sum(data.p_lines));
+    else {
+      assert.equal(sum(data.p_sheet||[]),sum(data.p_lines),'channel '+sum(data.p_sheet||[])+' vs lines '+sum(data.p_lines));
+      for(const row of data.p_sheet){
+        assert.equal(row.qty, row.bean_qty); assert.equal(row.qty,row.kinds['원두']);assert.equal(row.kg,row.qty/5);
+        assert.equal(Object.values(row.beans).reduce((n,b)=>n+b.s[200],0),row.qty);
+        if(opts.totals)assert.equal(row.qty,opts.totals[row.platform]);
+      }
+    }
     if (opts.grind) assert.equal(sum(data.p_grind),opts.grind);
   }
 }
+
+const biz=(q)=>{const row=item(q,'아임웹','CFE9991F');row[3]='[B] 가상 원두 200g';return row};
 const edit = t => t.replace('\t10\t','\t7\t');
 const cases = [
+ ['single',{rows:[item('1,200')],qty:1200}],
+ ['mixed',{rows:[item('1,200'),item(8)],qty:1208}],
+ ['grind',{rows:[item(3),item('1,200','컬리','CFE9991A')],qty:1203,grind:1200,totals:{'자사몰':3,'컬리':1200}}],
+ ['biz',{rows:[biz('1,200')],qty:1200,totals:{B2B:1200}}],
+ ['mixed biz',{rows:[biz('1,200'),item(8)],qty:1208,totals:{B2B:1200,'자사몰':8}}],
+ ['edit',{rows:[item('1,200')],edit:t=>t.replace('1,200','7'),block:true}],
+ ['numeric',{rows:[item(1200)],display:[cols,item('1,200')],qty:1200}],
+ ['other channel',{rows:[item('  1,200  ','스마트스토어')],qty:1200,totals:{'네이버':1200}}],
+ ['million',{rows:[item('1,200,000')],qty:1200000}],
+ ['plain',{rows:[item('1200')],qty:1200}],
+ ['non-CFE',{rows:[item(4),item('1,200','컬리','DRB9991')],qty:4}],
   ['10 → 7, 재검토 후 저장 차단',{edit,block:true}],
   ['10 → 7, 미리보기 누락 차단',{edit,noPreview:true,block:true}],
   ['7개 미리보기 이후 입력만 원복한 경우 차단',{edit,revert:'text',block:true}],
@@ -104,4 +124,14 @@ const cases = [
     catch(e){process.exitCode=1;console.error('FAIL',name,e.stack);}
   }
   console.log(passed+'/'+cases.length+' passed');
-})();
+  const parseCtx={DB:{beans:[],products:[]}};
+  app.runInNewContext(parseCtx);
+  for(const raw of ['','1,20','1,,200','1,200개','1,200x','-1,200','0','1.2,000']){
+    const parsed=parseCtx.sheetParse([cols,item(raw)]);
+    assert.equal(parsed.rows.length,0,'invalid quantity '+raw);
+  }
+  const missing=item('1,200','아임웹','');missing[3]='원두 가상 200g';
+  const unkeyed=parseCtx.sheetParse([cols,missing]);
+  assert.equal(unkeyed.unkeyed,1200);assert.equal(unkeyed.unkeyedG,240000);assert.equal(unkeyed.rows.length,0);
+  console.log('8 invalid inputs and missing SKU weight checked');
+})().catch(e=>{console.error(e.message);process.exitCode=1;});
