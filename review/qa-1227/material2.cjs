@@ -13,6 +13,7 @@ const app=new vm.Script([
   part('const matById ='),part('const matActive ='),part('const isLabelMat ='),
   part('const BOM_BASE ='),part('const bomOf =','function setPlanSet('),
   part('function bomNeed(', 'function altSuggest('),part('function needOf(', 'const mixText ='),
+  part('const CONSUME_BY_KIND =','/* ── 바깥에서 부르는 입구'),
   part('const labelWorkDone =','const chRank =')
 ].join('\n'));
 const dT='2026-12-28', dN='2026-12-29', bean='가상원두';
@@ -77,7 +78,7 @@ for (const [description,m,pattern] of [
   ['BOM 없음',null,/ICA 자재 기준 없음/], ['충분',mat(10),null]
 ]){
   test('ICA '+description+' · 기존 생산 시작 조건 유지',()=>{
-    const c=fixture(m && {...m,name:'롤패키지',kind:'롤패키지'},m?[row()]:[]);
+    const c=fixture(m && {...m,name:'롤패키지',kind:'기타',consume_at:'production'},m?[row()]:[]);
     c.ordIca=()=>true;
     const r=c.ready();assert.equal(r.noStart,false);assert.equal(r.tier,pattern?1:0);
     if(pattern)assert.match(r.msgs.join(' '),pattern);

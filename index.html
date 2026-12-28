@@ -6295,7 +6295,7 @@ const isNetErr = m => /load failed|failed to fetch|networkerror|network request 
 const RETRY_SAFE = ["sync_material_tasks", "touch_device"];
 let UNLOADING = false;
 window.addEventListener("beforeunload", ()=>{ UNLOADING = true; });   // 새로고침 중 끊긴 요청은 실패로 적지 않는다
-const PQC_RPC = ["resubmit_qc","close_rejected","delete_rejected","reject_qc_partial","reject_qc_current"];
+const PQC_RPC = ["record_repack_with_bag","resubmit_qc","close_rejected","delete_rejected","reject_qc_partial","reject_qc_current"];
 // 원두파트 로컬 검토본. 계획에서 사용한 기준과 실행 기준이 다른 신규 지시를 구분한다.
 function teamCheckProducts(products) {
   const saleCodes=['CFE0004F','CFE1501'];
@@ -6855,6 +6855,55 @@ const FIX_ACTIONS = [ "재포장", "재실링", "라벨 교체", "제조일자·
    [다시 포장했음 → 검수로] : 그대로 전부 다시 검수 대기로 (수량 나누기 · 폐기 결정은 관리자 몫)
    [못 고쳤음 — 관리자 확인] : 문의로 관리자에게 알림 · 반려 칸에 "관리자 확인 요청함" 표시 */
 const rejAskedTicket = o => helpTickets().find(t=>t.order_id===o.id && t.st!=="완료");
+/* 실적과 봉투 수불은 한 요청으로 저장한다. 응답이 끊기면 같은 요청에 같은 키를 쓴다. */
+const packWaiting = new Map();
+function packRequestKey(action,orderId,productId,materialId,qty,details){
+  // 자동 갱신된 일련번호·원지시 잔량은 재시도 판단에서만 제외한다. 서버에는 최초 값을 그대로 보낸다.
+  const input = action==="rework" ? {...details,serial:undefined} : {...details,expected_qty:undefined};
+  return JSON.stringify([action,orderId,productId,materialId,qty,input]);
+}
+async function savePackBag(action, productId, material, qty, details, orderId=null){
+  if (!material?.id || !productId || !matActive(material))
+    return MES_ERR("missing_bag","사용할 봉투가 확인되지 않아 등록하지 않았습니다. 품목과 봉투 연결을 확인하세요.");
+  if (!Number.isSafeInteger(qty) || qty<=0) return MES_ERR("bad_qty","실제 포장 수량을 확인하세요.");
+  const key = packRequestKey(action,orderId,productId,material.id,qty,details);
+  const active = packWaiting.get(key);
+  if (active?.busy) return MES_ERR("pack_busy","같은 작업을 저장 중입니다. 결과를 기다려 주세요.");
+  const ticket = active || { id:uid(), details };
+  ticket.busy = true;
+  packWaiting.set(key,ticket);
+  try {
+    const r = await rpc("record_repack_with_bag", {p_action:action,p_product_id:productId,
+      p_material_id:material.id,p_qty:qty,p_details:ticket.details,p_order_id:orderId,p_idempotency:ticket.id},null,{quiet:true});
+    if (!r || r.code==="network" || (r.ok && (Number(r.bag)!==qty || r.bag_ref==null))) {
+      return MES_ERR("pack_unknown","등록과 봉투 차감 결과를 확인하지 못했습니다. 이력에서 먼저 확인하고 중복 등록하지 마세요.");
+    }
+    if (!r.ok) {
+      if (!active) packWaiting.delete(key);
+      if (/record_repack_with_bag|schema cache|PGRST202/i.test(r.message||""))
+        return MES_ERR("pack_unavailable","재포장과 봉투를 함께 저장할 수 없습니다. 새로고침 후 다시 확인하세요.");
+      return r;
+    }
+    try {
+      await Promise.all([pullWhere("materials","id",material.id),pullWhere("material_moves","ref",r.bag_ref)]);
+    } catch(e){ errQuiet(e); }
+    packWaiting.delete(key);
+    return r;
+  } catch(e) {
+    errQuiet(e);
+    return MES_ERR("pack_unknown","등록과 봉투 차감 결과가 불확실합니다. 이력을 먼저 확인하세요.");
+  } finally { ticket.busy=false; }
+}
+async function resubmitPack(o,a,isPack,expected){
+  if (!isPack || !a.qty || ordIca(o)) return mesResubmitQc(a);
+  if (sb) return savePackBag("resubmit",o.product_id,bagOfOrder(o),a.qty,{
+    expected_qty:expected,user_name:CURRENT_USER,note:a.note,rest_action:a.rest_action,merged_batch:a.merged_batch
+  },a.order_id);
+  const r = await mesResubmitQc(a);
+  if (r?.ok && !r.replayed) r.bag = await bagLossOnRepack(ordById(a.order_id)||o,a.qty);
+  return r;
+}
+
 async function resubmitQcFloor(id){
   const o = ordById(id); if (!o) return;
   const q = qcState(o), nm = o.product_name||prodById(o.product_id)?.name||"", n = Number(o.qty_done)||0;
@@ -6874,9 +6923,9 @@ async function resubmitQcFloor(id){
     renderWork(); return toast("관리자에게 확인을 요청했습니다 — 이 카드에 '관리자 확인 요청함'으로 표시됩니다");
   }
   if (!(await ask(`${nm} ${fmt(n)}개를 재검수 대기로 전환합니다.\n\n맞으면 [재검수 요청]을 누르십시오.`, { title:"재검수 요청", yes:"재검수 요청" }))) return;
-  const r = await mesResubmitQc({ order_id:id, note:"재포장 (현장)", qty:n, rest_action:null, merged_batch:null, idem:`rsq-${id}-${uid()}` });
+  const r = await resubmitPack(o,{ order_id:id, note:"재포장 (현장)", qty:n, rest_action:null, merged_batch:null, idem:`rsq-${id}-${uid()}` },true,n);
   if (!r || !r.ok) { quickRender(); return ask(r?.message||"재검수 요청에 실패했습니다", { title:"재검수 요청에 실패했습니다", yes:"확인", only:true }); }
-  const bl = r.replayed ? 0 : await bagLossOnRepack(ordById(id) || o, n);      // 다시 포장한 수만큼 새 봉투
+  const bl = r.bag || 0;      // 다시 포장한 수만큼 새 봉투
   quickRender(); toast(`재검수 대기로 전환했습니다 — 검수가 완료되면 이 영역에서 제외됩니다${bl ? ` · 재포장 봉투 ${fmt(bl)}장은 봉투 로스로 기록했습니다` : ""}`);
 }
 /* ★ 2026-11-02 반려 카드 — 수량이 잘못 들어갔으면 고쳐서 다시 검수로 (Lee)
@@ -6970,10 +7019,10 @@ async function resubmitQc(id){
     if (!rest_action) return;
     if (rest_action === "bean") { merged = await pickBatch(); if (merged === null) return; }
   }
-  const r = await mesResubmitQc({ order_id:id, note:String(note).trim(), qty, rest_action, merged_batch:merged, idem:`rsq-${id}-${uid()}` });
+  const r = await resubmitPack(o,{ order_id:id, note:String(note).trim(), qty, rest_action, merged_batch:merged, idem:`rsq-${id}-${uid()}` },/재포장/.test(pick),tot);
   if (!r || !r.ok) { quickRender(); return ask(`${r?.message||"재검수 요청에 실패했습니다"}${/resubmit_qc|schema cache/i.test(r?.message||"") ? "\n\n서버에 038_qc_resubmit.sql 이 실행되지 않았습니다." : ""}`, { title:"재검수 요청에 실패했습니다", yes:"확인" }); }
   if (sb && rest > 0) await pullWhere("products", "id", o.product_id);
-  const bl = (!r.replayed && qty > 0 && /재포장/.test(pick)) ? await bagLossOnRepack(ordById(id) || o, qty) : 0;      // 조치가 재포장일 때만 — 재실링 · 라벨 교체는 봉투를 새로 안 쓴다
+  const bl = r.bag || 0;      // 조치가 재포장일 때만 — 재실링 · 라벨 교체는 봉투를 새로 안 쓴다
   if (bl) setTimeout(()=>toast(`재포장 봉투 ${fmt(bl)}장은 봉투 로스로 기록했습니다`), 2200);
   quickRender(); toast(qty === 0 ? `재검수 없이 종료했습니다 — ${fmt(rest)}개 ${rest_action==="scrap"?"폐기":"원두로 합침"}` : `재검수 대기로 전환했습니다 (${fmt(qty)}개${rest>0?` · 나머지 ${fmt(rest)}개 처리`:""})`);
 }
@@ -9156,14 +9205,16 @@ function returnBeans(T, logId, date, who, note){
    (매니저 결정: 대기 → 바로 완료에서 봉투 재고가 음수가 되면 막기 · 생산중 완료는 2026-11-16 규칙 그대로 · 사후 입력은 입고 또는 재고 정정 뒤 완료) */
 function bagShortDirect(o, qty){ return (o && o.status === "대기") ? bagShortCalc(o, qty) : []; }
 /* ★ IN9 생산중 지시 완료 — 막지 않고(2026-11-16) 봉투 장부가 음수가 될지만 알려 관리자 확인 대상으로 남긴다 (매니저 승인 2026-12-21) */
-function bagShortRun(o, qty){ return (o && o.status === "생산중") ? bagShortCalc(o, qty) : []; }
+function bagShortRun(o, qty){ return (o && o.status === "생산중") ? bagShortCalc(o, qty, true) : []; }
 const bagNegText = L => L.map(x=>`${x.M.name} ${fmt(x.stock)} → ${fmt(Math.round((x.stock - x.need) * 1000) / 1000)}`).join(" · ");
-function bagShortCalc(o, qty){
+function bagShortCalc(o, qty, warnOnly=false){
   if (!o) return [];
   const p = prodById(o.product_id), q = Number(qty) || 0; if (!p || !(q > 0)) return [];
   const by = new Map();      // ★ IN8 같은 봉투가 여러 줄이면 합산 (QA_INT3 반례: 1+1 줄 · 재고 100 · 양품 60 → 줄마다 60 은 통과 · 실제 차감 120)
   for (const line of bomOf(p.id)) { const M = matById(line.material_id);
-    if (!M || M.kind !== "봉투" || consumeAtOf(M) !== "production") continue;
+    // 완료 결과의 경고에만 자동 차감 풀패키지·롤을 포함한다. 즉시 완료 차단 기준은 그대로 둔다.
+    if (!M || consumeAtOf(M) !== "production") continue;
+    if (M.kind !== "봉투" && !(warnOnly && (isFullBag(M) || M.name==="이카 롤패키지"))) continue;
     const need = Math.round((Number(line.qty) || 0) * q * 1000) / 1000; if (need <= 0) continue;
     const g = by.get(M.id) || { M, need:0 }; g.need = Math.round((g.need + need) * 1000) / 1000; by.set(M.id, g); }
   const out = [];
@@ -16739,13 +16790,13 @@ function renderRw(){
 }
 async function doRework(){
   if (!(await requireUser({ ask:"재작업" }))) return;
-  const date = $("rwDate").value || today();
+  const date = $("rwDate").value || today(), rk=rwKind();
   const op = prodById($("rwOut").value);
   const oq = Math.max(0, Math.round(numOf($("rwQty").value)));
-  const ins = rwIn.filter(r=>Number(r.qty||0) > 0);
+  const ins = rwIn.filter(r=>Number(r.qty||0) > 0).map(r=>({...r}));
   if (!ins.length) return toast("투입 완제품과 수량을 먼저 입력하십시오");
   if (!op || !oq) return toast("생산 완제품과 수량을 입력하십시오");
-  if (ins.some(r=>r.product_id===op.id) && rwKind()!=="재포장")
+  if (ins.some(r=>r.product_id===op.id) && rk!=="재포장")
     if (!(await ask("투입 품목과 생산 품목이 동일합니다.\n재포장이 맞습니까?", {title:"동일 품목", yes:"그대로 진행"}))) return;
   const short = ins.filter(r=>Number(r.qty) > Number(prodById(r.product_id)?.cfe||0));
   if (short.length && !(await ask(
@@ -16755,28 +16806,32 @@ async function doRework(){
 
   const codes = [...new Set(ins.map(r=>DB.logs.find(x=>x.id===r.log_id)?.batch_codes).filter(Boolean))].join(" + ");
   const srcs  = ins.map(r=>DB.logs.find(x=>x.id===r.log_id)?.serial).filter(Boolean).join(", ");
-  const serial = makeSerial(date);
+  const rwBag = rk === "세트구성" ? null : bagOfProd(op);
+  const details = { kind:rk, serial:makeSerial(date),
+    inputs: ins.map(x=>({ product_id:x.product_id, qty:Number(x.qty), log_id:x.log_id||null })),
+    lot:$("rwLot").value.trim(), note:$("rwNote").value.trim(), date };
+  const pending = sb && rwBag && packWaiting.get(packRequestKey("rework",null,op.id,rwBag.id,oq,details));
+  const serial = pending?.details?.serial || details.serial;
 
   if (!(await ask(
-    `${rwKind()}\n\n${ins.map(r=>`· ${prodById(r.product_id)?.name} ${fmt(r.qty)}개`).join("\n")}\n` +
+    `${rk}\n\n${ins.map(r=>`· ${prodById(r.product_id)?.name} ${fmt(r.qty)}개`).join("\n")}\n` +
     `  ↓\n· ${op.name} ${fmt(oq)}개\n\n` +
-    `새 일련번호 ${serial}${codes?`\n원두 배치 ${codes} 가 그대로 승계됩니다.`:"\n(원두 배치는 승계되지 않습니다)"}`,
+    `${pending ? "기존 요청 재확인" : "새 일련번호"} ${serial}${codes?`\n원두 배치 ${codes} 가 그대로 승계됩니다.`:"\n(원두 배치는 승계되지 않습니다)"}`,
     {title:"재작업 등록", yes:"등록"}))) return;
 
   /* ★ 완제품도 수불로 움직입니다 (전에는 cfe 만 직접 고쳐 수불에 안 남았습니다).
        원두(MMS)는 여기서 다시 빼지 않습니다 — 이미 처음 생산에서 빠졌습니다. */
-  const r = await mesDoRework({ out_product:op.id, out_qty:oq, kind:rwKind(), serial,
-    inputs: ins.map(x=>({ product_id:x.product_id, qty:Number(x.qty), log_id:x.log_id||null })),
-    lot:$("rwLot").value.trim(), note:$("rwNote").value.trim(), date,
-    idem:`rw-${uid()}` });
+  const r = sb && rk!=="세트구성" && !op.ica
+    ? await savePackBag("rework",op.id,rwBag,oq,details)
+    : await mesDoRework({ out_product:op.id, out_qty:oq, ...details, idem:`rw-${uid()}` });
   if (!r || !r.ok) { renderAll(); return toast(r?.message || "등록하지 못했습니다"); }
   /* ★ 2026-11-22 재작업에 쓴 새 봉투 — 재포장은 봉투 로스, 소분은 생산 사용 (세트구성은 봉투를 안 쓴다) */
-  const rk = rwKind(), rwBag = rk === "세트구성" ? null : bagOfProd(op); let rwBl = 0;
-  if (rwBag && !r.replayed) { const br = await mesBagLossEx({ material_id:rwBag.id, qty:oq, use: rk === "소분", why:`재작업(${rk})`, name:`${serial} ${op.name}`, ref:`bl:rw:${serial}`, idem:`blrw-${serial}-${uid()}` });
+  let rwBl = r.bag || 0;
+  if (!sb && rwBag && !r.replayed) { const br = await mesBagLossEx({ material_id:rwBag.id, qty:oq, use: rk === "소분", why:`재작업(${rk})`, name:`${serial} ${op.name}`, ref:`bl:rw:${serial}`, idem:`blrw-${serial}-${uid()}` });
     if (!br || br.ok === false) bagLossFail(br, "재작업"); else rwBl = oq; }
   rwIn = []; $("rwQty").value = "0"; $("rwLot").value = ""; $("rwNote").value = "";
   renderAll();
-  toast(`${op.name} ${fmt(oq)}개 재작업 등록 — 일련번호 ${serial}${rwBl ? ` · ${rwBag.name} ${fmt(rwBl)}장 ${rk === "소분" ? "사용" : "봉투 로스"} 기록` : ""}`);
+  toast(`${op.name} ${fmt(oq)}개 재작업 등록 — 일련번호 ${r.serial||serial}${rwBl ? ` · ${rwBag.name} ${fmt(rwBl)}장 ${rk === "소분" ? "사용" : "봉투 로스"} 기록` : ""}`);
 }
 async function undoRework(id){
   if (!(await requireUser())) return;
@@ -21362,8 +21417,11 @@ function finLotsLive(d){ const M = {}; if (YARD_OK !== true) return M;
 /* 다른 출고 건에 배정된 수량 — 오늘 ~ 계획일 전날의 집계 중 아직 출고 확정되지 않은 수량 */
 // 네이버·컬리 별도 주문에는 공용 완제품을 배정하지 않는다. 원두 배치의 잔량 규칙은 유지한다.
 const finSeparate = ch => ch === "네이버" || ch === "컬리";
-function finReservedLive(pid, d){
+function finReservedLive(pid, d, lots, product){
   let r = 0;
+  // 계획일에는 만료되지만 앞선 주문 날짜에는 쓸 수 있는 LOT. 원본 재고는 건드리지 않는다.
+  const old = lots && !isCostcoProd(product) ? lots.filter(l=>l.mfg && yardLeftOf(l.mfg,d)<0)
+    .map(l=>({ ...l, left:Math.max(0,Number(l.left)||0) })) : [];
   for (let x=today(),n=0; x<d && n<14; x=addDaysStr(x,1),n++){
     const q=tallyByCh(pid,x);
     let shared=0, separate=0;
@@ -21372,7 +21430,28 @@ function finReservedLive(pid, d){
       else shared+=Math.max(0,v);
     }
     // 실출고에 채널이 없으면 별도 주문 몫을 초과한 출고만 공용 예약에서 해제한다.
-    r+=Math.max(0,shared-Math.max(0,yardOutQty(pid,x)-separate));
+    let sent=Math.max(0,yardOutQty(pid,x)-separate), pending=Math.max(0,shared-sent);
+    // 이미 배정 가능한 만기분까지 익일 유효 재고에 또 예약하면 타 채널 배정이 사라진다.
+    // 실출고의 채널은 불명확하므로 출고 가능 조건이 넓은 주문부터 해제한다.
+    if(pending && old.length){
+      const frozen=finSnap(x);
+      if(frozen)for(const l of old){
+        const fixed=frozen?.lots?.[pid]?.find(f=>f.id===l.id && f.mfg===l.mfg);
+        l.left=Math.min(l.left,Math.max(0,Number(fixed?.left)||0));
+      }
+      const channels=Object.keys(q).filter(ch=>!finSeparate(ch) && !swChOff(ch) && q[ch]>0)
+        .sort((a,b)=>finMinOf(a)-finMinOf(b));
+      for(const ch of channels){
+        const done=Math.min(sent,q[ch]); sent-=done;
+        let need=Math.min(pending,q[ch]-done);
+        for(const l of old){
+          if(!need)break;
+          if(!l.left || !l.in || l.in>=x || !(yardLeftOf(l.mfg,x)>=finMinOf(ch)))continue;
+          const use=Math.min(need,l.left); l.left-=use; need-=use; pending-=use;
+        }
+      }
+    }
+    r+=pending;
   }
   return r;
 }
@@ -21424,13 +21503,15 @@ function finDay(d){
         .map(l=>[l.id,l.product_id,l.mfg_date,finLotIn(l),l.left_qty]),
       d>start ? DB.tallies.filter(t=>ids.has(t.product_id) && t.date>=start && t.date<d)
         .map(t=>[t.product_id,t.date,t.qty,tallyChOf(t)]) : [],
+      d>start ? Object.entries(finSnapAll()).filter(([day])=>day>=start && day<d)
+        .map(([day,s])=>[day,s?.at,Object.entries(s?.lots||{}).filter(([pid])=>ids.has(pid))]) : [],
       d>start ? YARD_OUTS.filter(o=>ids.has(o.product_id) && o.out_date>=start && o.out_date<d && o.kind==="dispatch" && !o.cancelled_at)
         .map(o=>[o.product_id,o.out_date,o.qty]) : []
     ]]);
   if (FIN_MEMO.sig === sig) return FIN_MEMO.v;
   const live = snap ? null : finLotsLive(d), ord = finOrder(), rank = c => { const i = ord.indexOf(chBucket(c)); return i < 0 ? 9 : i; }, items = {};
   tallyProds(d).forEach(p=>{ const T0 = tallyByCh(p.id, d), T = {}; Object.keys(T0).forEach(c=>{ if (!swChOff(c) && T0[c] > 0) T[c] = T0[c]; });
-    const free0 = isCostcoProd(p), src = ((snap ? (snap.lots || {})[p.id] : live[p.id]) || []).filter(l=>!earlyLots.has(l.id)), res = snap ? Number((snap.res || {})[p.id]) || 0 : finReservedLive(p.id, d);
+    const free0 = isCostcoProd(p), src = ((snap ? (snap.lots || {})[p.id] : live[p.id]) || []).filter(l=>!earlyLots.has(l.id)), res = snap ? Number((snap.res || {})[p.id]) || 0 : finReservedLive(p.id, d, src, p);
     let r = res; const lots = src.map(l=>{ const left = Number(l.left) || 0, dl = l.mfg ? yardLeftOf(l.mfg, d) : null, o = { id:l.id, mfg:l.mfg, in:l.in, left, res:0, free:left, dl, uses:[], why:"" };
       if (!free0 && !l.mfg) { o.why = "제조일자 미입력"; o.free = 0; return o; } if (!free0 && dl < 0) { o.why = "상미기한 초과"; o.free = 0; return o; }
       const k = Math.min(o.free, r); o.res = k; o.free -= k; r -= k; return o; });
@@ -21452,8 +21533,8 @@ function finRow(p, d){ const on = finOn(), pc = planCalc(p, d), x = finDay(d).it
   return { p, x, tally:t, use:x.use, short:Math.max(0, t - x.use), extra:ex, made, was, est, diff:est - was, ord, on }; }
 function finRows(d){ d = d || tallyDay(); return tallyProds(d).map(p=>finRow(p, d)).filter(r=>r.tally > 0); }
 /* 작업지시를 생성하는 시점의 재고를 적어 둔다 — 그날 처음 한 번만 */
-function finSnapTake(d){ try { if (finSnap(d) || YARD_OK !== true) return; const L = finLotsLive(d), lots = {}, res = {};
-    tallyProds(d).forEach(p=>{ if (L[p.id]) { lots[p.id] = L[p.id]; const r = finReservedLive(p.id, d); if (r > 0) res[p.id] = r; } });
+function finSnapTake(d){ try { if (finSnap(d) || YARD_OK !== true) return; const L = finLotsLive(d), lots = {}, res = {}, items = finDay(d).items;
+    tallyProds(d).forEach(p=>{ if (L[p.id]) { lots[p.id] = L[p.id]; const r = items[p.id]?.res || 0; if (r > 0) res[p.id] = r; } });
     const all = { ...finSnapAll() }, cut = addDaysStr(today(), -10); Object.keys(all).forEach(k=>{ if (k < cut) delete all[k]; });
     all[d] = { at:nowISO(), by:CURRENT_USER || "", on:finOn(), lots, res }; SETTINGS[FIN_SNAP_KEY] = all; FIN_MEMO = { sig:"", v:null }; saveSetting(FIN_SNAP_KEY, all).catch(errQuiet); } catch(e){ errQuiet(e); } }
 const finCanEdit = () => isManager() || ROLE === "lead";
@@ -22890,7 +22971,7 @@ function apInputFromAppInner(dT, dN){
     const snapshot=finSnap(dT),live=snapshot?snapshot.lots||{}:finLotsLive(dT),{items,earlyLots}=finDay(dT);
     for(const p of products){
       if(items[p.id])continue;
-      let reserved=snapshot?Number(snapshot.res?.[p.id])||0:finReservedLive(p.id,dT);
+      let reserved=snapshot?Number(snapshot.res?.[p.id])||0:finReservedLive(p.id,dT,(live[p.id]||[]).filter(l=>!earlyLots?.has(l.id)),p);
       for(const l of live[p.id]||[]){
         if(earlyLots?.has(l.id))continue;
         const qty=Math.max(0,Number(l.left)||0),dl=l.mfg?yardLeftOf(l.mfg,dT):null;
@@ -24869,21 +24950,26 @@ async function pqcAddDlg(){
 }
 
 /* ══ ★ 2026-11-30 품질관리에서 재포장 → 바로 검수로 (Lee "해당 품목을 다시 재포장 할 수 있잖아 · 그런것도 품질관리에서 작성하면 검수로 넘어오는 방식으로" → 바로 검수 대기로 · 목록의 줄과 위쪽 버튼 둘 다)
-   새 서버 기능 없이 지금 있는 흐름을 이어 부른다: ① 반려(검수 대기 건은 검수 반려 · 출고 대기 건은 출고 반려 — 일부만이면 그 수량만 떼어 낸다) → ② 조치 "재포장"으로 재검수 요청
+   운영에서 일반 봉투는 재검수와 함께 저장하며, 로컬은 기존 처리 순서를 따른다. ① 반려(검수 대기 건은 검수 반려 · 출고 대기 건은 출고 반려 — 일부만이면 그 수량만 떼어 낸다) → ② 조치 "재포장"으로 재검수 요청
    → 검수 화면에 재검수 건으로 뜨고, 이력에는 반려 → 재포장 → 재검수가 그대로 남는다 · 재포장에 쓴 봉투는 전과 같이 봉투 로스로
    · 검수 대기(생산완료) · 출고 대기(검수완료) 건만 — 아직 생산 전이거나 이미 출고 완료한 건은 안 된다 (출고 완료분은 출고장 재고에서 먼저 되돌려야 한다) ══ */
 const pqcRepackOk = o => !!o && (o.status === "생산완료" || o.status === "검수완료") && Number(o.qty_done) > 0;
 async function pqcRepackDo(o, qty, why){
-  const tot = Number(o.qty_done)||0, n = Math.max(1, Math.min(tot, Math.round(Number(qty)||0))), reason = `[품질관리] 재포장${why ? ` — ${why}` : ""}`;
+  const tot = Number(o.qty_done)||0, n = Number(qty);
+  if (!Number.isSafeInteger(n) || n<=0 || n>tot) return {ok:false,message:"재포장 수량이 현재 수량과 맞지 않습니다. 다시 확인하세요."};
+  const reason = `[품질관리] 재포장${why ? ` — ${why}` : ""}`;
   let r, tid = o.id, whole = false;
-  /* 서버에 재포장 함수(107)가 있으면 그것으로 한 번에 — 현장 계정도 된다 · 없으면(107 실행 전) 전처럼 반려 → 재검수 요청을 따로 부른다 (검수 권한 필요) */
-  if (sb) { const s1 = await rpc("repack_to_qc", { p_order_id:o.id, p_qty:n, p_why:why || null, p_user_name:CURRENT_USER, p_idempotency:`pqr-${o.id}-${uid()}` }, null, { quiet:true });
+  /* 서버 저장 실패 때 분리 저장으로 재시도하지 않는다. 아래 개별 처리는 로컬 전용이다. */
+  if (sb) {
+    const s1 = !ordIca(o)
+      ? await savePackBag("quality",o.product_id,bagOfOrder(o),n,{expected_qty:tot,user_name:CURRENT_USER,why:why||null},o.id)
+      : await rpc("repack_to_qc", { p_order_id:o.id, p_qty:n, p_why:why || null, p_user_name:CURRENT_USER, p_idempotency:`pqr-${o.id}-${uid()}` }, null, { quiet:true });
     if (s1 && s1.ok) { const t1 = s1.target_id || o.id;
       try { await Promise.all([ pullOrder(t1), pullOrder(o.id), pullWhere("qc_rejections", "order_id", t1), pullWhere("order_events", "order_id", t1), pullWhere("orders", "split_from", o.id) ]); } catch(_){ errQuiet(_); }
-      let b1 = 0; try { if (!s1.replayed) b1 = await bagLossOnRepack(ordById(t1) || o, n); } catch(_){ errQuiet(_); }
+      const b1 = s1.bag || 0;
       logAudit("재포장 → 재검수 (품질관리)", o.order_no || "", `${o.product_name || ""} ${fmt(n)}개${o.serial ? ` · ${o.serial}` : ""}${why ? ` · ${why}` : ""}`);
       return { ok:true, qty:n, target:t1, bag:b1 }; }
-    if (!/repack_to_qc|schema cache|does not exist|PGRST202/i.test(s1?.message || "")) return { ok:false, message:s1?.message || "재포장을 등록하지 못했습니다" }; }
+    return { ok:false, code:s1?.code, message:s1?.message || "재포장 처리 결과를 확인하지 못했습니다" }; }
   if (o.status === "검수완료") { r = await mesRejectShip({ order_id:o.id, qty:n, reason, idem:`pqr-s-${o.id}-${uid()}` }); if (r && r.ok) tid = r.target_id || o.id; }
   /* 검수 대기 건은 떼어 내지 않는다 — 아직 검수 전이라 재포장한 것까지 한 번에 검수하면 된다 (부분 반려는 나머지를 검수 완료로 넘겨 버린다) */
   else { whole = n < tot; r = await mesRejectQcCurrent({ order_id:o.id, reason:`${reason}${whole ? ` (${fmt(tot)}개 중 ${fmt(n)}개)` : ""}`, idem:`pqr-c-${o.id}-${uid()}` }); }
@@ -24907,7 +24993,7 @@ async function pqcRepack(rowId){
   const busy = setBusy("재포장 등록 중…"); let r; try { r = await pqcRepackDo(o, n, `${x.type}${x.kind === "pqc" && x.q.note && !/^(작업지시|\[품질관리\])/.test(x.q.note) ? ` · ${x.q.note}` : ""}`); } finally { busy(); }
   if (r.ok && x.unseen) { const all = { ...(SETTINGS[PQA_KEY] || {}) }; all[x.id] = { by:CURRENT_USER || "", at:nowISO() }; SETTINGS[PQA_KEY] = all; saveSetting(PQA_KEY, all); }
   renderPqc(); try { quickRender(); } catch(_){ errQuiet(_); }
-  if (!r.ok) return ask(r.message, { title:r.half ? "재포장 — 일부만 처리" : "재포장 — 처리하지 못했습니다", yes:"확인", only:true });
+  if (!r.ok) return ask(r.message, { title:r.code==="pack_unknown" ? "재포장 내역 확인 필요" : r.half ? "재포장 — 일부만 처리" : "재포장 — 처리하지 못했습니다", yes:"확인", only:true });
   toast(`${x.name} ${fmt(r.qty)}개 — 재포장으로 적었습니다 · 검수 화면에 재검수 건으로 표시됩니다${r.bag ? ` · 봉투 ${fmt(r.bag)}장 로스 기록` : ""}`);
 }
 async function pqcRepackDlg(){
@@ -24930,7 +25016,7 @@ async function pqcRepackDlg(){
       const r = await pqcRepackDo(o, n, String(PQN_NOTE||"").trim()); if (r.ok) { ok++; sum += r.qty; } else fail.push(`${x.item.name} — ${r.message}`); } }
   finally { busy(); }
   renderPqc(); try { quickRender(); } catch(_){ errQuiet(_); }
-  if (fail.length) return ask(`${ok ? `${ok}건(${fmt(sum)}개)은 검수로 보냈습니다.\n\n` : ""}처리하지 못한 것:\n${fail.map(f=>`· ${f}`).join("\n")}`, { title:"재포장 등록", yes:"확인", only:true });
+  if (fail.length) return ask(`${ok ? `${ok}건(${fmt(sum)}개)은 검수로 보냈습니다.\n\n` : ""}확인이 필요한 건\n${fail.map(f=>`· ${f}`).join("\n")}`, { title:"재포장 등록", yes:"확인", only:true });
   toast(`재포장 ${ok}건 · ${fmt(sum)}개 — 검수 화면에 재검수 건으로 표시됩니다`);
 }
 
@@ -33937,14 +34023,32 @@ function ordReady(o){
     if (todo > 0 && R.bagNeed > 0 && R.bagStock <= 0) { R.bagNone = true; R.msgs.push(`봉투 미입고 — ${M.name || "봉투"} 장부 ${fmt(R.bagStock)}장`); }
     else if (!R.bagUntracked && R.bagStock < R.bagNeed) { R.bagShort = R.bagNeed - R.bagStock; R.msgs.push(`봉투 부족 ${fmt(R.bagShort)}장`); } }
   if (todo > 0) {
-    const materials = needOf(p,todo), issues = materials.map(matPlanIssue).filter(Boolean);
+    // ICA 생산 완료 시에는 계획 화면의 임시 선택과 관계없이 기본 구성으로 차감한다.
+    const ica = ordIca(o), materials = ica ? bomNeed(p,todo,BOM_BASE) : needOf(p,todo);
+    const issues = materials.map(matPlanIssue).filter(Boolean);
     if (mixOf(p)) issues.push("분할 생산 · 지시별 봉투와 라벨 확인");
-    // ICA는 일반 봉투·라벨을 쓰지 않는다. 롤패키지와 밸브 등은 BOM을 기준으로 알림만 표시한다.
-    if (ordIca(o)) {
-      if (!materials.length) issues.push("ICA 자재 기준 없음");
+    if (ica) {
+      if (mixOf(p) || setOfProd(p)!==BOM_BASE) issues.push("ICA 생산 완료 시 기본 구성으로 차감 · 계획과 대조");
+      const sums = new Map(), packs = new Set();
       for (const x of materials) {
-        if (matPlanIssue(x) || !(x.need>0)) continue;
-        const stock = Number(x.M.stock), shortage = Math.round((x.need-Math.max(0,stock))*100)/100;
+        if (matPlanIssue(x)) continue;
+        const n = Math.round(Number(x.b.qty)*todo*1000);
+        if (!(n>0)) continue;
+        const total = sums.get(x.M.id) || { x, n:0 };
+        total.n += n; sums.set(x.M.id,total);
+        if (isFullBag(x.M) || x.M.kind==="봉투" || /롤패키지/.test(x.name)) {
+          packs.add(x.M.id);
+          if (consumeAtOf(x.M)!=="production") issues.push(xh(x.name)+" 생산 완료 시 자동 차감 안 됨 · 수불 확인");
+        }
+      }
+      if (!materials.length) issues.push("ICA 자재 기준 없음");
+      else if (!packs.size) issues.push("ICA 기본 포장재 미연결 · 사용 자재 확인");
+      else {
+        const lotMat = ordLotMat(o);
+        if (lotMat && !packs.has(lotMat.id)) issues.push("ICA 봉투 LOT와 기본 포장재가 다릅니다 · 수불 확인");
+      }
+      for (const {x,n} of sums.values()) {
+        const stock = Number(x.M.stock), shortage = Math.round(n-Math.max(0,stock)*1000)/1000;
         if (shortage>0) issues.push(xh(x.name)+" 장부 "+fmt(stock)+xh(x.unit)+" · 부족 "+fmt(shortage)+xh(x.unit));
       }
     }
