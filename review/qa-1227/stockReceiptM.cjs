@@ -10,6 +10,7 @@ const ext=new vm.Script([
  part('async function inLabel(id)','const MAT_LOT_KEY ='),
  part('async function scrapMat(id)','const BOM_BASE ='),
  part('async function miLot(id)', 'async function mesAddMaterialSimple('),
+ part('function lotEditSnapshot(mid)','async function saveLots('),
  part('async function editLot(mid, i)','async function delLot(mid, i)'),
  part('function miGroups(list)','async function miMerge('),
  part('const lotSnap =','function renderMatIn(')
@@ -20,7 +21,7 @@ function make({code='CFP0105',unit='m',name='에스쇼콜라 1kg 자동롤',appr
  c.DB.material_moves=[];
  const answers=[];
  Object.assign(c,{askText:async()=>answers.shift(),mesTell:async()=>{},matSame:()=>true,matHistN:()=>0,
-   renderLots:()=>{},renderAll:()=>{},saveLots:async()=>{}});
+   renderLots:()=>{},renderAll:()=>{},settingSig:JSON.stringify,saveLots:async(mid,base,list)=>{assert.deepEqual(base.rows,a.lots[mid]);a.lots[mid]=list;return true;}});
  ext.runInContext(c,{timeout:2000});c.miNewDraw();
  return {...a,answers};
 }
@@ -69,6 +70,7 @@ async function run(){
    b.answers.push(value);await b.c.fixLabel(b.m.id);
  }
  assert.equal(b.calls.length,3);
+ b.c.renderLots.seen=new Map([[b.m.id,{stock:b.m.stock,rows:b.lots[b.m.id]}]]);
  b.answers.push('B','1.234');await b.c.editLot(b.m.id,0);
  assert.equal(b.lots[b.m.id][0].qty,1.234);
  b.answers.push('C','0.432');await b.c.miLot(b.m.id);

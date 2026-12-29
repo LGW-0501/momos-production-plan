@@ -110,7 +110,14 @@ function hold(name,update,amount){
  try{assert.equal(reserved.runInNewContext(c,{timeout:1000}),amount);ok++;}
  catch(e){bad++;console.error('FAIL',name,e.actual,amount);}
 }
-hold('실출고 2개 이후 남은 만기 5개 우선 배정',c=>c.YARD_OUTS.push({...row,kind:'dispatch',out_date:d,qty:2,lot_id:'L'}),3);
+// 입고 7개에서 2개가 나가고 5개가 남은 정상 장부와 잔량 갱신이 늦은 장부를 분리한다.
+hold('실출고 2개 이후 남은 만기 5개 우선 배정',c=>{
+  c.YARD_LOTS[0].qty=7;
+  c.YARD_OUTS.push({...row,kind:'dispatch',out_date:d,qty:2,lot_id:'L'});
+},3);
+hold('입고 5개에 잔량 5개와 실출고 2개가 동시에 보이면 해당 LOT 보류',c=>{
+  c.YARD_OUTS.push({...row,kind:'dispatch',out_date:d,qty:2,lot_id:'L'});
+},8);
 hold('실출고 취소 시 예약 복원',c=>c.YARD_OUTS.push({...row,kind:'dispatch',out_date:d,qty:2,lot_id:'L',cancelled_at:d}),5);
 hold('출고와 별도 주문 동시',c=>{c.DB.tallies.push({...row,date:d,qty:2,channel:'컬리'});c.YARD_OUTS.push({...row,kind:'dispatch',out_date:d,qty:2});},5);
 hold('어제 미입고였던 당일 입고 재고는 차감 금지',c=>c.YARD_LOTS[0].in_date=d,10);

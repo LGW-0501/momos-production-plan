@@ -70,7 +70,7 @@ async function test(name,f,opts={}){
  }
  await test('authenticated startup syncs days only once',async c=>{
    c.db[yard]=2;await c.initDB();await c.runTimers();await c.yardShelfSync();
-   assert.deepEqual(c.calls,[[yard,6]]);assert.equal(c.cache[yard],6);assert(c.actions.includes('materials'));
+   assert.deepEqual(c.calls,[[yard,6]]);assert.equal(c.cache[yard],6);assert(!c.actions.includes('materials'));assert(!c.actions.includes('products'));assert(c.actions.includes('std'));
  });
  await test('logout before startup callbacks',async c=>{c.db[yard]=2;await c.initDB();c.verified=false;await c.runTimers();assert.equal(c.calls.length,0);assert.deepEqual(c.actions,['touch_device']);});
  await test('settings read error skips yard sync',async c=>{c.db[yard]=2;await c.initDB();await c.runTimers();assert.equal(c.calls.length,0);},{readError:true});
