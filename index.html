@@ -2351,6 +2351,39 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 @media print{#tp4Home,#tp4Toggle{display:none!important}}
 
 </style>
+<style id="mes-field-styles">
+.mesForm{background:var(--card);color:var(--ink);border:1px solid var(--line-2);border-radius:14px;width:min(92vw,840px);max-height:88dvh;overflow:auto;padding:18px}
+.mesForm::backdrop{background:rgba(5,12,27,.62)}
+.mesForm h3{margin:0;font-size:19px}
+.mesBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:4px 0}
+.mesBar .btn,.mesTools .btn{font-size:13px;height:36px;padding:0 12px}
+.mesBar .btn:focus-visible,.mesRow :focus-visible{outline:2px solid var(--blue-500);outline-offset:1px}
+.mesQuiet{color:var(--soft);line-height:1.55;font-size:13px;flex:1 1 170px}
+.mesRowList{max-height:40vh;overflow:auto;padding:2px}
+.mesRow{display:flex;align-items:flex-end;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.mesRow:last-child{border-bottom:none}
+.mesFields{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:10px}
+.mesFields label{display:grid;min-width:0;gap:6px;color:var(--ink);font-size:13px;font-weight:650;line-height:1.4}
+.mesFields :is(input,select){min-width:0;width:100%;color:var(--ink);background:var(--card);font:inherit;font-size:14px;font-weight:500;border:1px solid var(--line-2);border-radius:8px;padding:0 8px;height:40px}
+.mesFields input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.mesTools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:2px 0}
+.mesTools .btn{padding:0 9px}
+.mesSheet{border-block:1px solid var(--line);padding:8px 0;min-width:0;flex-shrink:0}
+.mesSheet .mesRowList{max-height:34vh}
+.mesForm.mesSingle{width:min(92vw,530px)}
+.mesSingle .mesFields{grid-template-columns:1fr;gap:14px}
+.mesSingle label{grid-template-columns:minmax(88px,30%) 1fr;align-items:center;font-size:15px}
+.mesForm .mesSubmit{justify-content:flex-end;padding:14px 0 0;margin-top:12px;border-top:1px solid var(--line)}
+.mesBatchInfo{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mesBatchInfo:empty{display:none}
+.mesBatchInfo button{height:30px;font-size:13px}
+.mesMsg{color:var(--bad);font-weight:600;font-size:14px;margin:6px 0}
+#overlay #pDrop{padding:12px 8px}
+#overlay #pDrop .pd-ico{display:none}
+#overlay #pDrop .pd-main{font-size:16px}
+@media(max-width:670px){.mesRow{flex-direction:column;align-items:stretch}.mesTools{justify-content:flex-end}.mesFields{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}.mesForm{padding:12px}}
+</style>
+
 </head>
 <body>
 
@@ -4606,7 +4639,7 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
 
 <div id="overlay">
   <div class="box">
-    <div class="panel-h">엑셀 · 사진 등록 <span class="r"><button class="btn" onclick="closePaste()">닫기</button></span></div>
+    <div class="panel-h">항목별 입력 · 엑셀 · 사진 등록 <span class="r"><button class="btn" onclick="closePaste()">닫기</button></span></div>
     <div class="inner">
       <div>모드 <select id="pMode" onchange="onPasteModeChange()">
         <option value="tally">주문 집계 · 선택한 일자와 차수에 등록</option>
@@ -4632,8 +4665,7 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
         <div class="pd-main" id="pDropMain">엑셀 파일을 이곳에 놓으십시오</div>
         <div class="pd-sub" id="pDropSub">파일을 끌어다 놓거나 · 이 영역을 눌러 선택 (.xlsx · .xls · .csv) — 표 사진도 가능</div>
       </div>
-      <div class="hint" style="padding:0">또는 엑셀에서 복사하여 아래 입력란에 붙여넣기 (Ctrl+V)</div>
-      <textarea id="pText" placeholder="엑셀에서 복사한 내용을 이곳에 붙여넣기 (Ctrl+V) · 표 사진도 Ctrl+V 로 붙여넣을 수 있습니다"></textarea>
+      <input type="hidden" id="pText"><div id="pFields" class="mesSheet"></div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <input type="file" id="pFile" accept=".xlsx,.xls,.csv,.txt" style="display:none">
         <span id="pSheetWrap" style="display:none">시트 <select id="pSheet" onchange="pickSheet(this.value)" style="height:28px;font-weight:700"></select></span>
@@ -4644,7 +4676,7 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
       <div id="pShot" style="display:none"></div>
       <div class="hint" style="padding:0">사진은 <b>표가 화면에 가득 차도록</b> 촬영하거나 캡처할수록 정확합니다 · 인식 후 위 사진과 수치를 대조한 다음 적용하십시오</div>
       <div id="pPrev"></div>
-      <button class="btn primary" id="pApply" style="display:none" onclick="applyPaste()">저장</button>
+      <button class="btn primary" id="pApply" style="display:none" onclick="mesApplyReviewed()">저장</button>
     </div>
   </div>
 </div>
@@ -4990,6 +5022,336 @@ const GRIND_ALIAS = {"분쇄안함":"홀빈","분쇄없음":"홀빈","홀빈":"�
   "가정용더치":"더치","가정용에스프레소":"에스프레소","에스프레소머신":"에스프레소"};   // ★ 2026-11-08 플토 SKU명 [가정용더치]·[가정용에스프레소]
 const isGround = g => !!g && g!=="홀빈";
 /* 앱 자체 확인창 — 브라우저 confirm/prompt가 차단되는 환경 대비 */
+/* 항목별 입력 · 클립보드의 표는 기존 가져오기 검증을 거친다. */
+function mesNode(parent,tag,cls,txt){
+  const el=document.createElement(tag); if(cls) el.className=cls;
+  if(txt!=null) el.textContent=txt;
+  parent.appendChild(el); return el;
+}
+function mesBtn(parent,label,action,primary=false){
+  const b=mesNode(parent,"button",primary?"btn primary":"btn",label);
+  b.type="button"; b.onclick=action; return b;
+}
+function mesPasteBar(host,scope,onText,onImg){
+  const bar=mesNode(host,"div","mesBar");
+  const btn=mesBtn(bar,"표 붙여넣기",async()=>{
+    const stamp=host.dataset.version;let txt;
+    try{ txt=await navigator.clipboard.readText(); }catch(_){}
+    if(!btn.isConnected || stamp!==host.dataset.version || scope.inert) return;
+    if(txt?.trim()) return onText(txt);
+    btn.focus(); help.textContent="표를 복사하고 여기서 Ctrl+V 또는 ⌘V를 누르세요.";
+  });
+  const help=mesNode(bar,"span","mesQuiet","엑셀"+(onImg?" · 사진":"")+"  Ctrl+V / ⌘V · 표 전체 교체");
+  scope.onpaste=e=>{
+    const clip=e.clipboardData; if(!clip || scope.inert) return;
+    const txt=clip.getData("text/plain");
+    const file=onImg && [...(clip.items||[])].find(i=>i.type.startsWith("image/"))?.getAsFile();
+    if(txt && (e.target===btn || /[\t\r\n]/.test(txt) || !e.target.closest("input,select,textarea,[contenteditable]"))){
+      e.preventDefault(); e.stopPropagation(); onText(txt);
+    }else if(file && !txt){ e.preventDefault(); e.stopPropagation(); onImg(file); }
+  };
+  return bar;
+}
+let mesFieldSeq=0;
+function mesFieldGrid(host,opt){
+  const cols=opt.columns, max=opt.maxRows||Infinity, id=++mesFieldSeq;
+  const body=mesNode(host,"div","mesRowList"), actions=mesNode(host,"div","mesBar");
+  const error=mesNode(host,"div","mesMsg"); error.setAttribute("role","alert");
+  const lists=cols.map((c,i)=>{
+    if(!c.list?.length) return "";
+    const list=mesNode(host,"datalist"); list.id="mesList"+id+"_"+i;
+    for(const name of new Set(c.list.filter(Boolean))) mesNode(list,"option").value=name;
+    return list.id;
+  });
+  const cells=row=>[...row.querySelectorAll("input,select")];
+  const values=()=>[...body.children].map(r=>cells(r).map(e=>e.value.trim()));
+  const filled=()=>values().filter(r=>r.some((v,i)=>v && !(cols[i].defaultValue && cols[i].type==="date")));
+  const notify=()=>{
+    host.dataset.version=String(Number(host.dataset.version||0)+1);
+    actions.dataset.version=host.dataset.version;
+    error.textContent=""; opt.onEdit?.(filled(),values());
+  };
+  function update(){
+    if(max===1) return;
+    add.disabled=body.childElementCount>=max;
+    [...body.children].forEach((r,i)=>{
+      const btns=r.querySelectorAll("button");
+      if(!opt.fixedOrder){ btns[0].disabled=!i; btns[1].disabled=i===body.childElementCount-1; }
+      if(opt.duplicate) r.querySelector(".mesCopy").disabled=add.disabled;
+    });
+  }
+  function row(data=[]){
+    const r=mesNode(body,"div","mesRow"), fs=mesNode(r,"div","mesFields");
+    cols.forEach((c,i)=>{
+      const label=mesNode(fs,"label","",c.label);
+      const e=mesNode(label,c.options?"select":"input");
+      if(c.options) for(const t of c.options) mesNode(e,"option","",t).value=t;
+      else {
+        e.type=c.type||"text"; e.placeholder=c.placeholder||(lists[i]?"선택 또는 입력":"");
+        if(c.type==="number"){e.step=c.step||"any"; if(c.min!=null) e.min=c.min;}
+        if(lists[i]) e.setAttribute("list",lists[i]);
+      }
+      e.setAttribute("aria-label",c.label); e.value=data[i]??c.defaultValue??"";
+      e.oninput=()=>{opt.link?.(cells(r),i);notify();};
+      if(c.options) e.onchange=e.oninput;
+    });
+    if(opt.rowHelp) opt.rowHelp(fs,cells(r),notify);
+    if(max!==1){
+      const tools=mesNode(r,"div","mesTools");
+      if(!opt.fixedOrder){
+        mesBtn(tools,"↑",()=>{if(r.previousElementSibling) body.insertBefore(r,r.previousElementSibling); update();notify();}).setAttribute("aria-label","행 위로");
+        mesBtn(tools,"↓",()=>{if(r.nextElementSibling) body.insertBefore(r.nextElementSibling,r); update();notify();}).setAttribute("aria-label","행 아래로");
+      }
+      if(opt.duplicate) mesBtn(tools,"복사",()=>{const copy=row(opt.duplicate(cells(r).map(e=>e.value))); r.after(copy); update(); notify(); cells(copy).at(-1).focus();}).classList.add("mesCopy");
+      mesBtn(tools,"삭제",()=>{r.remove(); if(!body.children.length) row(); update(); notify();});
+    }
+    return r;
+  }
+  const add=max===1?null:mesBtn(actions,"+ 행 추가",()=>{
+    const next=row(opt.next?.(values().at(-1))); update();notify();cells(next)[0].focus();
+  });
+  function setRows(grid){
+    body.replaceChildren(); (grid?.length?grid:[[]]).forEach(row);update();
+  }
+  function paste(txt,target){
+    let data=parseTSV(txt);
+    try {if(opt.mapPaste) data=opt.mapPaste(data);}
+    catch(e){error.textContent=e.message; return;}
+    const line=target?.closest(".mesRow"), start=line?[...body.children].indexOf(line):0;
+    const col=line?cells(line).indexOf(target):0;
+    if(data.length+start>max || data.some(a=>a.length+col>cols.length)){error.textContent="붙여넣을 행 수와 열 순서를 확인해 주세요.";return;}
+    const next=line?values():[];
+    for(let i=0;i<data.length;i++){
+      const item=next[i+start]||[];
+      for(let j=0;j<data[i].length;j++){
+        const value=String(data[i][j]??"").trim(), c=cols[j+col];
+        if(value && ((c.type==="number" && !/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value)) || (c.options && !c.options.includes(value)))){
+          error.textContent=(i+1)+"행 "+c.label+" 값을 확인해 주세요.";return;
+        }
+        item[j+col]=value;
+      }
+      next[i+start]=item;
+    }
+    setRows(next);notify();
+  }
+  if(!opt.external && max!==1){
+    mesPasteBar(actions,actions,paste).querySelector("button").textContent="표로 교체";
+    body.onpaste=e=>{const t=e.clipboardData?.getData("text/plain"); if(t && /[\r\n\t]/.test(t)){e.preventDefault();e.stopPropagation();paste(t,e.target);}};
+  }
+  setRows(opt.rows);
+  return {filled,values,error,focus:()=>body.querySelector("input,select")?.focus(),valid:()=>{
+    const bad=[...body.querySelectorAll("input,select")].find(e=>!e.validity.valid);
+    if(bad){bad.focus();bad.reportValidity();return false;}
+    return true;
+  }};
+}
+function mesRowsDialog(opt){
+  return new Promise(resolve=>{
+    const dlg=mesNode(document.body,"dialog","mesForm"+(opt.maxRows===1?" mesSingle":""));
+    dlg.setAttribute("aria-label",opt.title); const bar=mesNode(dlg,"div","mesBar");
+    mesNode(bar,"h3","",opt.title);
+    if(opt.hint) mesNode(dlg,"p","mesQuiet",opt.hint);
+    const grid=mesFieldGrid(dlg,opt);
+    let result=null;const footer=mesNode(dlg,"div","mesBar mesSubmit");
+    mesBtn(footer,"취소",()=>dlg.close());
+    mesBtn(footer,opt.submit||"확인",()=>{
+      if(!grid.valid()) return;
+      const rows=grid.filled();
+      const message=(!rows.length && !opt.allowEmpty)?"항목을 입력해 주세요.":opt.validate?.(rows);
+      if(message){grid.error.textContent=message;return;}
+      result=rows;dlg.close();
+    },true);
+    dlg.addEventListener("keydown",e=>e.stopPropagation());
+    dlg.onclose=()=>{dlg.remove();resolve(result);};
+    dlg.showModal();grid.focus();
+  });
+}
+
+/* 엑셀 양식과 같은 열 → 기존 미리보기/검증/저장 경로 하나만 사용 */
+function mesTSV(rows){
+  return rows.map(r=>r.map(c=>/["\t\r\n]/.test(c)?'"'+c.replaceAll('"','""')+'"':c).join("\t")).join("\n");
+}
+function mesImportOpt(mode){
+  const mms=["mms_batch","mmscode","beanmaster","beanroaster","roast","stock_mms"].includes(mode);
+  const machines=DB.roasters.filter(r=>r.active!==false).map(r=>r.name);
+  const master=mode==="beanmaster", mapping=["cfecode","mmscode"].includes(mode);
+  const heads=({
+    mms_batch:["MMS코드","로스팅날짜","원두","배치번호","무게"],
+    cfe_lot:["코드","품목명","제조일자","수량"],
+    roast:["로스팅일","로스터기","코드","원두명","수량","배치수"],
+    log:["일자","코드","품목명","수량","작업자","설비"],
+    beanmaster:["원두코드","머신종류","품목명","컬러","품목보고번호","조성","적요","출시일","종료일"],
+    beanroaster:["원두명",...machines],
+    mmscode:["코드","원두명","수량"],stock_mms:["코드","원두명","수량"],
+    ch:["품목코드","품목명","총 수량"]
+  })[mode] || ["코드","품목명","수량"];
+  const data=mms?DB.beans:DB.products, codeKey=mms?"mms_code":"code";
+  const choices=["roast","plan","tally","ch"].includes(mode) ? data.filter(x=>x.active!==false && (!x.end_date || x.end_date>=today())) : data;
+  const ci=heads.findIndex(h=>h.endsWith("코드")),ni=heads.findIndex(h=>["원두명","품목명","원두"].includes(h));
+  const columns=heads.map((h,i)=>{
+    if(i===ci) return {label:mms?"MMS 코드":"CFE 코드",list:choices.map(x=>x[codeKey])};
+    if(i===ni) return {label:mms?"원두":"품목명",list:choices.map(x=>x.name)};
+    if(mode==="beanroaster") return {label:h+" (kg)",type:"number",min:0};
+    if(["로스팅날짜","로스팅일","제조일자","일자","출시일","종료일"].includes(h))
+      return {label:h==="로스팅날짜"?"로스팅일":h,type:"date",defaultValue:["출시일","종료일","제조일자"].includes(h)?"":today()};
+    if(["수량","총 수량","배치수","배치번호","무게"].includes(h)){
+      const kg=h==="무게" || (mms && h==="수량");
+      return {label:(kg?"무게 (kg)":h)+(mapping?" · 선택":""),type:"number",min:h==="배치번호"||mode==="ch"?1:0,step:kg?"any":1};
+    }
+    const list=h==="작업자"?DB.workers.map(x=>x.name):h==="설비"?DB.machines.map(x=>x.name):h==="로스터기"?machines:h==="머신종류"?DB.beans.map(x=>x.machine):null;
+    return {label:h,list};
+  });
+  const link=(cells,i)=>{
+    if(ci<0 || (i!==ci && i!==ni)) return;
+    const key=i===ci?codeKey:"name", other=i===ci?ni:ci;
+    const value=cells[i].value.trim().toUpperCase();
+    delete cells[i].dataset.linked;
+    const found=value?data.filter(x=>String(x[key]||"").trim().toUpperCase()===value):[];
+    if(found.length===1){
+      if((mapping || master) && cells[other].value && !cells[other].dataset.linked) return;
+      cells[other].value=found[0][i===ci?"name":codeKey]||"";
+      cells[other].dataset.linked="1";
+    }else if(cells[other].dataset.linked){
+      cells[other].value=""; delete cells[other].dataset.linked;
+    }
+  };
+  function check(rows){
+    if(!rows.length) return "입력한 행이 없습니다.";
+    for(const [i,r] of rows.entries()){
+      const prefix=(i+1)+"행 · ";
+      if(!r[ni] && !(ci>=0 && r[ci])) return prefix+"품목을 선택해 주세요.";
+      if(mode==="beanroaster" && !machines.length) return "사용 중인 로스터기가 없습니다.";
+      if(mode==="mms_batch" && (!roastDateValid(r[1]) || Number(r[3])>99)) return prefix+"로스팅일과 배치번호(1~99)를 확인하세요.";
+      if(mapping && (!r[ni]||!r[ci])) return prefix+"코드와 이름을 입력해 주세요.";
+      if(master && !r[ni]) return prefix+"원두명을 확인해 주세요.";
+      if(!mapping && !master && ci>=0 && r[ci] && r[ni]){
+        const item=data.find(x=>String(x[codeKey]||"").toUpperCase()===r[ci].toUpperCase());
+        if(item && item.name!==r[ni]) return prefix+"코드와 이름이 다릅니다. 다시 선택해 주세요.";
+      }
+      for(const [j,c] of columns.entries()){
+        if(c.type==="number" && r[j] && !/^\d+(?:\.\d+)?$/.test(r[j]))return prefix+c.label+"에 숫자를 입력하세요.";
+        if(!mapping && !master && heads[j]!=="배치수" && r[j]==="" && (c.type==="date" || c.type==="number")) return prefix+c.label+"을 확인해 주세요.";
+      }
+    }
+    return "";
+  }
+  function rowHelp(fs,cells,notify){
+    const no=cells[3], hint=mesNode(fs,"div","mesBatchInfo mesQuiet");
+    const refresh=()=>{
+      hint.replaceChildren();
+      const bean=cells[ni].value.trim(), day=cells[1].value;
+      if(!bean || !day) return;
+      const known=DB.mms.filter(m=>m.bean===bean && m.roast_date===day);
+      const suggest=()=>{
+        const entries=[...(fs.closest(".mesRowList")?.children||[])].map(row=>{
+          const parts=row.querySelectorAll(".mesFields input");
+          return {bean:parts[ni].value.trim(), rd:parts[1].value, no:parts[3].value};
+        });
+        return ecNextNo(bean,day,entries);
+      };
+      const next=suggest();
+      const chosen=known.find(m=>Number(m.batch)===Number(no.value));
+      if(no.value){
+        hint.textContent=chosen?"등록 배치 · 장부 "+fmt(chosen.stock_kg)+" kg · 실측값으로 조정":"신규 배치로 등록";
+        return;
+      }
+      if(known.length) mesNode(hint,"span","", "기존 배치 "+known.map(m=>m.batch+"번").join(" · "));
+      if(next>0 && next<=99) mesBtn(hint,"신규 "+next+"번 선택",()=>{
+        if(suggest()!==next){refresh();return;}
+        no.value=String(next); notify(); refresh();
+      });
+    };
+    fs.addEventListener("input",refresh);
+    refresh();
+  }
+  return {heads,columns,link,check,external:true,fixedOrder:true,rowHelp:mode==="mms_batch"?rowHelp:null,
+    next:prev=>columns.map((c,i)=>!master && (c.type==="date" || ["로스터기","작업자","설비"].includes(heads[i]))?prev[i]:c.defaultValue),
+    duplicate:prev=>columns.map((c,i)=>c.type==="number"?"":prev[i])};
+}
+function mesChFields(C,txt){
+  const host=$("chInFields"),src=$("chInText");src.value=txt;
+  const opt=mesImportOpt("ch");
+  const bar=mesPasteBar(host,host,t=>{C.draft=null;chInSet({text:t});});
+  if(!C.draft && txt){
+    mesBtn(bar,"직접 입력",()=>{C.draft=[[]];chInSet({text:""});});
+    return;
+  }
+  const grid=mesFieldGrid(host,{...opt,rows:C.draft,onEdit:(rows,all)=>{
+    C.draft=all; C.text=src.value=""; C.rows=[]; $("chInOk").disabled=true;
+    $("chInT")?.remove(); $("chInOld")?.remove();
+  }});
+  $("chReview").onclick=()=>{
+    if(!grid.valid()) return;
+    const rows=grid.filled(),error=opt.check(rows);
+    if(error){grid.error.textContent=error;return;}
+    C.draft=null;chInSet({text:mesTSV([opt.heads,...rows])});
+  };
+}
+let mesPasteVersion=0;
+async function mesApplyReviewed(){
+  const panel=$("overlay");
+  if(panel.inert || !pRows.length || $("pApply").style.display==="none") return;
+  const mode=$("pMode").value;
+  if(mode==="mms_batch" || mode==="cfe_lot"){
+    const keys=new Set();
+    for(const r of pRows){
+      if(r.why) continue;
+      const key=JSON.stringify(mode==="mms_batch"?[r.bean,r.date,Number(r.batch)]:[r.p?.id,r.mfg]);
+      if(keys.has(key)) return toast(mode==="mms_batch"?"원두·날짜·배치번호가 중복됩니다. 한 행으로 정리하세요.":"같은 품목·제조일자는 한 행으로 정리하세요.");
+      keys.add(key);
+    }
+  }
+  panel.inert=true;
+  try{ await applyPaste(); }finally{panel.inert=false;}
+}
+function mesInvalidatePreview(){
+  pRows=[]; pHdr=null; pSkip=[]; pGrind=[]; $("pPrev").replaceChildren(); $("pApply").style.display="none";
+}
+function mesNewSource(){
+  mesInvalidatePreview();P_FILE={name:"",grid:null};U1_FILE="";pWB=null;pSheetName="";
+  $("pSheetWrap").style.display="none";$("pSheet").replaceChildren();pDropSet("");
+  $("pOcr").replaceChildren();$("pShot").replaceChildren();$("pShot").style.display="none";
+  return ++mesPasteVersion;
+}
+function mesImportFields(kind=""){
+  const host=$("pFields"), source=$("pText"), mode=$("pMode").value;
+  if(!host) return;
+  host.replaceChildren();host.dataset.mode=mode; host.dataset.kind=kind;host.verify=null;
+  const bar=mesPasteBar(host,$("overlay"),text=>{
+    if(!text.trim()) return;
+    mesNewSource();source.value=text;mesImportFields("붙여넣은 표");preview();
+  },readImage);
+  if(kind){
+    const count=source.value.split(/\r?\n/).filter(x=>x.trim()).length;
+    mesNode(bar,"b","",kind+" · "+count+"줄");
+    mesBtn(bar,"직접 입력",()=>{mesNewSource();source.value="";mesImportFields();});
+    if(!P_FILE.grid && !pWB && count && count<=250){
+      const raw=lines(), size=Math.max(0,...raw.map(r=>r.length));
+      if(size>0 && size<=20 && !parseTSV(source.value).some(r=>r.some(c=>c.includes("\n")))){
+        const edit=mesBtn(bar,"표 수정",()=>{
+          edit.remove();
+          const header=headerMap(raw[0]) || bmHeader([raw[0]]) || raw[0].includes("배치번호") ? raw.shift():null;
+          const labels=mesImportOpt(mode).columns;
+          mesFieldGrid(host,{external:true,fixedOrder:true,rows:raw,
+            columns:Array.from({length:size},(_,i)=>({label:header?.[i] || (size===labels.length?labels[i].label:null) || (i+1)+"열"})),
+            onEdit:rows=>{mesPasteVersion++;mesInvalidatePreview();source.value=mesTSV(header?[header,...rows]:rows);}
+          });
+        });
+      }
+    }
+    return;
+  }
+  const opt=mesImportOpt(mode);
+  const grid=mesFieldGrid(host,{...opt,onEdit:rows=>{
+    mesPasteVersion++;mesInvalidatePreview(); source.value=rows.length?mesTSV([opt.heads,...rows]):"";
+  }});
+  host.verify=()=>{
+    if(!grid.valid()) return false;
+    const err=opt.check(grid.filled());grid.error.textContent=err;return !err;
+  };
+  return grid;
+}
+
 function ask(message, opts={}){
   return new Promise(res=>{
     const box = $("dlg"), inp = $("dlgInput");
@@ -9731,15 +10093,40 @@ async function togglePart(id, part){
   const r = await saveSetting("worker_parts", map); if (r && r.ok === false) toast("저장 실패 — " + (r.message || "서버 연결 확인"));
   logAudit("작업자 파트", w.name||"", (map[id]||[]).join(" · ") || "없음");
 }
+async function saveRowPref(key, value, before){
+  if (settingSig(SETTINGS[key]) !== before) {
+    toast("입력 중 설정이 변경됐습니다. 다시 열어 최신 내용을 확인하세요.");
+    return false;
+  }
+  try {
+    const result = await saveSetting(key, value, {confirmFirst:true});
+    if (result?.ok === true) return true;
+    toast("설정 저장 실패 — " + (result?.message || "서버 연결 확인"));
+  } catch (e) { errQuiet(e); toast("설정 저장을 확인하지 못했습니다. 다시 조회하세요."); }
+  return false;
+}
 async function editPartList(){
   if (!isSystemAdmin()) return toast("시스템 관리자 계정만 변경할 수 있습니다");
-  const v = await askText("파트 이름을 쉼표(,)로 나눠 입력하십시오 — 적은 순서대로 보입니다.\n\n· 새 이름을 뒤에 붙이면 파트가 추가됩니다 (예: 자동, 수동, 분쇄, 검수, 출고)\n· 이름을 삭제하면 그 파트는 사라지고, 작업자에게 정해 둔 그 파트도 빠집니다", partList().join(", "), "파트 관리");
-  if (v === null) return;
-  const list = [...new Set(String(v).split(/[,，、\n]/).map(x=>x.trim()).filter(Boolean))].slice(0, 12);
-  if (!list.length) return toast("파트 이름을 하나 이상 입력하십시오");
-  if (list.some(x=>x.length > 10)) return toast("파트 이름은 10자 이내로 입력하십시오");
-  SETTINGS.worker_part_list = list; renderBase();
-  const r = await saveSetting("worker_part_list", list); if (r && r.ok === false) toast("저장 실패 — " + (r.message || "서버 연결 확인"));
+  const key = "worker_part_list", before = settingSig(SETTINGS[key]), current = partList();
+  const rows = await mesRowsDialog({
+    title:"파트 관리", submit:"파트 저장", maxRows:12,
+    hint:"표시 순서대로 최대 12개까지 등록할 수 있습니다. 이름을 바꾸거나 삭제하면 기존 작업자의 해당 파트가 목록에서 빠집니다.",
+    columns:[{label:"파트 이름", list:[...new Set([...PART_DEF, ...current])], placeholder:"선택 또는 입력 · 10자 이내"}],
+    rows:current.map(name=>[name]),
+    mapPaste:grid=>grid.flatMap(row=>row.flatMap(cell=>cell.split(/[,，、\n]/).map(x=>[x.trim()]).filter(([x])=>x))),
+    validate:rows=>{
+      if (!rows.length || rows.length > 12) return "파트는 1~12개까지 등록할 수 있습니다.";
+      const names = rows.map(([x])=>x);
+      if (names.some(x=>!x || x.length>10 || /[,，、|<>&"'\\]/.test(x))) return "파트 이름은 구분자와 따옴표를 제외하고 10자 이내로 입력하세요.";
+      if (new Set(names).size !== names.length) return "중복된 파트 이름을 확인하세요.";
+      if (names.join("|") === PART_OLD) return "이 순서는 기존 기본값으로 인식해 출고가 자동으로 추가됩니다. 순서를 바꾸거나 출고를 포함하세요.";
+      return "";
+    }
+  });
+  if (!rows || !isSystemAdmin()) return;
+  const list = rows.map(([name])=>name);
+  if (!await saveRowPref(key, list, before)) return;
+  renderBase();
   logAudit("작업자 파트 목록", "", list.join(" · ")); toast(`파트 ${list.length}개 — ${list.join(" · ")}`);
 }
 const stationWorkers = st => DB.workers.filter(w=>{ if (w.active === false) return false; const ps = partsOf(w);
@@ -11529,7 +11916,6 @@ function renderAll(){
   try { stationRender(); const st = document.querySelector(".screen.on")?.id?.replace("s-",""); if (STATION_SCREENS[st] && stationWho(st)) stationApply(st); } catch(e){ console.warn(e); }
   if (typeof applyRoleLock === "function") applyRoleLock();
   try { costcoAutoSoon(); } catch(e){ console.warn(e); }   // ★ 2026-11-17 코스트코 원두 입고 → 지시 자동 생성
-  try { grindBadge(); } catch(e){ console.warn(e); }
   try { menuBadges(); } catch(e){ console.warn(e); }
 }
 /* 설명 상자를 다 접거나 편다 — 브라우저가 기억한다 */
@@ -12369,12 +12755,38 @@ function ruleRoasterFor(bean){
   return null;
 }
 async function editBatchKgRules(){
-  const txt = batchKgRules().map(r=>`${r.match} ${r.kg||0}${r.roaster?` ${r.roaster}`:""}`).join("\n");
-  const v = await ask(`한 행에 [원두명에 포함된 문구] [1배치 kg] [로스터기(선택)] 순으로 입력합니다. 위에서부터 먼저 일치하는 규칙을 적용합니다.\n예) 하바나 싱글 10 S35 → 10kg · S35에서만 / 싱글 20 S35 / 하바나 0 S35 → kg은 기본값, 로스터기만 S35\n일치하는 규칙이 없으면 기본 ${fmt(batchKgDefault())}kg · 로스터기는 능력 여유가 있는 쪽으로 배정\n(기준정보 › 원두·MMS코드에 로스터기별 kg을 입력한 원두는 해당 값을 우선 적용합니다)`,
-    { prompt:true, multi:true, value:txt, title:"원두별 규칙 (1배치 kg · 로스터기)" });
-  if (v == null) return;
-  const out = []; v.split("\n").map(x=>x.trim()).filter(Boolean).forEach(line=>{ const m = line.match(/^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:kg)?(?:\s+(\S+))?$/i); if (m) out.push({ match:m[1].trim(), kg:Number(m[2]), roaster:(m[3]||"").trim() }); });
-  SETTINGS[BKR_KEY] = out; renderPlan(); renderWork(); saveSetting(BKR_KEY, out); toast(`1배치 kg 규칙 ${out.length}개 저장`);
+  const before = settingSig(SETTINGS[BKR_KEY]), rules = batchKgRules();
+  const matches = [...new Set([...rules.map(r=>r.match), ...DB.beans.map(b=>b.machine || b.name)].filter(Boolean))];
+  const machines = [...new Set([...DB.roasters.filter(r=>r.active!==false).map(r=>r.name), ...rules.map(r=>r.roaster)].filter(Boolean))];
+  const rows = await mesRowsDialog({
+    title:"원두별 규칙", submit:"규칙 저장", allowEmpty:true,
+    hint:`위에서부터 일치하는 규칙을 적용합니다. 0은 기본 중량(${fmt(batchKgDefault())} kg)입니다. 기준정보에 등록한 원두별 중량이 우선합니다. 로스터기를 비우면 여유 설비로 배정합니다.`,
+    columns:[
+      {label:"원두명에 포함된 문구", list:matches, placeholder:"선택 또는 입력"},
+      {label:"1배치 중량 (kg)", type:"number", placeholder:"0은 기본값"},
+      {label:"로스터기 (선택)", list:machines, placeholder:"자동 배정"}
+    ],
+    rows:rules.map(r=>[r.match, String(r.kg || 0), r.roaster || ""]),
+    mapPaste:grid=>grid.map(row=>{
+      if (row.length === 1) {
+        const old = row[0].trim().match(/^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:kg)?(?:\s+(\S+))?$/i);
+        if (old) return [old[1], old[2], old[3] || ""];
+      }
+      return row.map((cell,i)=>i===1 ? cell.replace(/\s*kg\s*$/i,"") : cell);
+    }),
+    validate:rows=>{
+      for (const [i, [match, kg]] of rows.entries()) {
+        if (!match || !nrmBean(match)) return `${i+1}행의 원두 문구를 입력하세요.`;
+        if (!/^\d+(?:\.\d+)?$/.test(kg) || !Number.isFinite(Number(kg))) return `${i+1}행의 중량을 0 이상의 숫자로 입력하세요.`;
+      }
+      return "";
+    }
+  });
+  if (!rows) return;
+  if (!rows.length && rules.length && !await ask("모든 원두별 규칙을 삭제하시겠습니까?", {title:"원두별 규칙", yes:"모두 삭제"})) return;
+  const out = rows.map(([match, kg, roaster])=>({match, kg:Number(kg), roaster:roaster || ""}));
+  if (!await saveRowPref(BKR_KEY, out, before)) return;
+  renderPlan(); renderWork(); toast(`1배치 kg 규칙 ${out.length}개 저장`);
 }
 /* 원두별 1배치 산출 kg — ① 기준정보 로스터기별 kg(× 수율) ② 이름 규칙(하바나 싱글 10 · 싱글 20) ③ 생산계획의 "1배치 기본 kg" */
 function virtBatchKg(bean){
@@ -13724,7 +14136,7 @@ function gsnLine(x, rdAttr){
   const btn = can("plan") ? `<button type="button" class="btn gsnBtn" data-rd="${rdAttr}" onclick="event.stopPropagation();grindSnEdit('${x.grind}','${x.pid}', this.dataset.rd)" title="가져올 완제품의 일련번호를 정합니다 — 출고장 재고에서 자동 추천 · 직접 입력">${sn.length ? "변경" : "지정"}</button>` : "";
   const delB = can("plan") ? `<button type="button" class="btn gdelBtn" data-rd="${rdAttr}" style="color:var(--bad);border-color:var(--bad)" onclick="event.stopPropagation();grindDelItem('${x.grind}','${x.pid}', this.dataset.rd)" title="이 분쇄 행을 삭제합니다 (잘못 들어간 줄 · 주문 집계는 그대로)">삭제</button>` : "";
   if (!sn.length) return `<div class="gsn none">일련번호 미지정 ${btn}${delB}</div>`;
-  const unsSn = new Set(DB.orders.filter(o=>o.product_id === x.pid && unsQty(o) > 0 && unsRec(o).recv_at).map(o=>String(o.serial||"").trim()));      // ★ 2026-12-02 미실링으로 받은 번호 표시
+  const unsSn = new Set(DB.orders.filter(o=>o.work_date===grindDay() && o.product_id === x.pid && unsQty(o) > 0 && unsRec(o).recv_at).map(o=>String(o.serial||"").trim()));      // ★ 2026-12-02 미실링으로 받은 번호 표시
   return `<div class="gsn"><span>일련번호</span>${sn.map(y=>`<span class="sn">${xh(y.sn)}<i>×${fmt(y.qty)}</i>${unsSn.has(y.sn) ? `<em class="tag ok" style="font-size:10px;font-style:normal;margin-left:3px">미실링</em>` : ""}</span>`).join("")}${lack > 0 ? `<span class="warn" style="font-weight:700">${fmt(lack)}개 미지정</span>` : ""}${btn}${delB}</div>`;
 }
 /* [일련번호 자동 지정] — 그날 아직 일련번호가 없고 분쇄 전인 줄 전부 */
@@ -14103,12 +14515,12 @@ function renderGrindBlade(){
 function grindBadge(){
   const b = document.querySelector('#menu button[data-s="grind"]'); if (!b) return;
   let n = 0, lv = "", nu = 0; try { n = grindItems(today()).filter(x=>x.state !== "done").length; lv = bladeState().lv; } catch(_){ errQuiet(_); }
-  try { nu = unsWait().length; } catch(_){ errQuiet(_); }
+  try { nu = unsWait(today()).length; } catch(_){ errQuiet(_); }
   let el = b.querySelector(".badge");
   if (!n && !nu && lv !== "bad") { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("span"); el.className = "badge"; b.appendChild(el); }
   el.textContent = (n + nu) || "!";
-  el.title = `${n ? `오늘 분쇄 미완료 ${n}품목` : ""}${nu ? `${n ? " · " : ""}미실링 받을 것 ${nu}건` : ""}${lv === "bad" ? `${n || nu ? " · " : ""}칼날 교체 기준 초과` : ""}`;
+  el.title = `${n ? `오늘 분쇄 미완료 ${n}품목` : ""}${nu ? `${n ? " · " : ""}오늘 미실링 받을 것 ${nu}건` : ""}${lv === "bad" ? `${n || nu ? " · " : ""}칼날 교체 기준 초과` : ""}`;
 }
 function renderGrindCharts(){
   if (!$("grindDayC") || !$("s-grind")?.classList.contains("on") || typeof draw !== "function") return;
@@ -14631,7 +15043,7 @@ function renderPlanInner(){
         onclick="setPlanCompact(${isCompact()?"false":"true"})">간략 보기 ${isCompact()?"켬":"끔"}</button>` +
     ` <label style="margin-left:8px" title="재고 배치가 없을 때 이 kg 단위로 예정 배치를 분할합니다 · 기준정보에 원두별 1배치 kg이 있으면 해당 값을 우선 적용">1배치 기본
         <input type="text" inputmode="decimal" class="num" style="width:56px" value="${fmt(batchKgDefault())}" onchange="setBatchKgDefault(this.value)"> kg</label>` +
-    ` <button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="editBatchKgRules()" title="${batchKgRules().map(r=>`${r.match} ${r.kg}kg`).join(" · ")||"규칙 없음"}">원두별 규칙 ${batchKgRules().length}</button>` +
+    ` <button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="editBatchKgRules()" title="${batchKgRules().map(r=>`${xh(r.match)} ${r.kg}kg`).join(" · ")||"규칙 없음"}">원두별 규칙 ${batchKgRules().length}</button>` +
     ` <button class="btn" id="planCfgBuf" style="margin-left:8px" onclick="$('planCfgMenu').open=false;setPlanTab('buf')" title="품목별 · 요일별로 더 생산할 완제품 수량의 기본값 — 오늘만 다르게 하려면 [집계] 표의 여유분 칸에서 수정합니다">요일별 여유분 기본값</button>` +
     ` <label style="margin-left:8px" title="포장 공정에서 발생하는 원두 손실 — 필요원두 = 표준투입 × (1+로스율). 품목별 값은 기준정보 › 품목 표">로스율 기본
         <input type="text" inputmode="decimal" class="num" style="width:48px" value="${lossCfg().def}" data-f="lossdef" onchange="setLossDefault(this.value)"> %</label>`;
@@ -14806,7 +15218,7 @@ function workBadge(){
   if (!el) { el = document.createElement("span"); el.className = "badge"; b.appendChild(el); }
   el.textContent = n > 99 ? "99+" : n; el.title = [rej ? `검수 반려 ${rej}건 — 조치 필요` : "", qf ? `검수 수량 확인 ${qf}건` : ""].filter(Boolean).join(" · ");
 }
-function menuBadges(){ [workBadge, qcBadge, pqcBadge, mtBadge].forEach(f=>{ try { f(); } catch(_){ errQuiet(_); } }); try { if (typeof paneApply === "function") paneApply(); } catch(_){ errQuiet(_); } try { if (typeof renderMNav === "function") renderMNav(); } catch(_){ errQuiet(_); } }
+function menuBadges(){ [workBadge, qcBadge, pqcBadge, mtBadge, grindBadge].forEach(f=>{ try { f(); } catch(_){ errQuiet(_); } }); try { if (typeof paneApply === "function") paneApply(); } catch(_){ errQuiet(_); } try { if (typeof renderMNav === "function") renderMNav(); } catch(_){ errQuiet(_); } }
 /* 왼쪽 메뉴에 대기 건수 뱃지 */
 function mtBadge(){
   const b = document.querySelector('#menu button[data-s="mt"]');
@@ -16263,7 +16675,7 @@ function chInParse(text, ch){
     out.rows.push({ code:code.toUpperCase(), name, qty:Math.max(0, Math.round(q)), pid:p ? p.id : "" }); });
   out.rows = out.rows.filter(r=>r.qty > 0); return out; }
 function chInOpen(){ if (!can("plan")) return deny("plan"); const d = tallyDay();
-  CHIN = { ch:"컬리", ship:"", day:d, round:tallyRound, text:"", rows:[], dayEdited:false }; chInDraw(); setTimeout(()=>{ const t = $("chInText"); if (t) t.focus(); }, 30); }
+  CHIN = { ch:"컬리", ship:"", day:d, round:tallyRound, text:"", rows:[], dayEdited:false }; chInDraw(); setTimeout(()=>{ $("chInFields")?.querySelector("input")?.focus(); }, 30); }
 function chInSet(patch){ if (!CHIN) return; const t = $("chInText"); if (t) CHIN.text = t.value; Object.assign(CHIN, patch); if ("day" in patch) CHIN.dayEdited = true;
   if ("ch" in patch || "text" in patch) { const P = chInParse(CHIN.text, CHIN.ch); CHIN.rows = P.rows; CHIN.skip = P.skip; if (P.ship) { CHIN.ship = P.ship; if (!CHIN.dayEdited) { const y = addDaysStr(P.ship, -1); CHIN.day = y >= today() ? y : (P.ship >= today() ? today() : CHIN.day); } } } chInDraw(); }
 function chInPick(i, pid){ if (CHIN && CHIN.rows[i]) { CHIN.rows[i].pid = pid; chInDraw(); } }
@@ -16283,13 +16695,13 @@ function chInDraw(){ if (!CHIN) return; let ov = $("chInDlg"); const txt = ov &&
         <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">출고일자 <input type="date" id="chInShip" value="${C.ship}" style="height:34px" onchange="chInSet({ship:this.value})"></label>
         <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700" title="이 날짜의 집계로 입력됩니다 — 발주서의 출고일자 전날이 기본값입니다">생산일 (집계 일자) <input type="date" id="chInDay" value="${C.day}" style="height:34px" onchange="chInSet({day:this.value})"></label>
         <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">차수 <select id="chInRound" style="height:34px;font-weight:800" onchange="chInSet({round:this.value})">${TALLY_ROUNDS.map(r=>`<option ${r === C.round ? "selected" : ""}>${r}</option>`).join("")}</select></label></div>
-      <textarea id="chInText" placeholder="발주서 표를 여기에 붙여넣으십시오 (제목 줄 · 출고일자 줄 포함 가능)&#10;예) MK0000052565	CFE0002	원두 에스쇼콜라 200g [마켓컬리]	210	120	300	630" style="width:100%;height:${C.rows.length ? 84 : 190}px;font-family:inherit;font-size:13px;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical" onchange="chInSet({text:this.value})" onpaste="setTimeout(()=>chInSet({text:$('chInText').value}),0)">${xh(txt)}</textarea>
+      <input type="hidden" id="chInText"><div class="mesSheet" id="chInFields"></div>
       <div class="hint" style="padding:6px 0 8px">품목코드(CFE…) → 품목명 순으로 품목을 찾습니다 · 수량은 「총 수량」 칸(없으면 줄의 마지막 숫자)을 사용합니다 · 「총 수량」 합계 줄은 제외됩니다</div>
       ${C.rows.length ? `<table class="aggT" id="chInT" style="width:100%"><thead><tr><th class="l" style="width:96px">품목코드</th><th class="l">발주서 품목명</th><th style="width:96px">수량</th><th class="l">연결된 품목</th><th class="l" style="width:230px">상태</th></tr></thead><tbody>${rows}
         <tr id="chInTot" style="font-weight:800;border-top:2px solid var(--line)"><td class="l" colspan="2">합계 · ${C.rows.length}품목${miss.length ? ` (품목 선택 필요 ${miss.length}건 제외)` : ""}</td><td>${fmt(tot)}</td><td colspan="2" class="l"><span class="hint" style="padding:0">${md(C.day)} · ${xh(C.round)} · ${xh(C.ch)} 집계로 입력 · 비고 「${xh(note)}」</span></td></tr></tbody></table>
         ${old.length ? `<div class="tag warn" id="chInOld" style="margin-top:8px;display:inline-block">이미 입력된 「${xh(note)}」 자료 ${old.length}건 · ${fmt(old.reduce((s, t)=>s + Number(t.qty || 0), 0))}개 — 입력하면 기존 자료를 교체합니다</div>` : ""}` : (txt.trim() ? `<div class="tag bad">인식된 품목이 없습니다 — 품목코드 또는 품목명과 수량이 포함되도록 복사하십시오</div>` : "")}</div>
-    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" onclick="chInSet({text:$('chInText').value})">다시 인식</button><button class="btn primary" id="chInOk" ${ok.length ? "" : "disabled"} onclick="chInApply()">${old.length ? "기존 자료 교체 후 입력" : "집계에 입력"}${ok.length ? ` · ${fmt(tot)}개` : ""}</button></div></div>`;
-  document.body.appendChild(ov); ov.querySelector("#chInX").onclick = () => { ov.remove(); CHIN = null; };
+    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" id="chReview" onclick="chInSet({text:$('chInText').value})">${C.draft||!txt?"입력 확인":"다시 인식"}</button><button class="btn primary" id="chInOk" ${ok.length ? "" : "disabled"} onclick="chInApply()">${old.length ? "기존 자료 교체 후 입력" : "집계에 입력"}${ok.length ? ` · ${fmt(tot)}개` : ""}</button></div></div>`;
+  document.body.appendChild(ov); mesChFields(C,txt); ov.querySelector("#chInX").onclick = () => { ov.remove(); CHIN = null; };
 }
 async function chInApply(){ const C = CHIN; if (!C) return; if (!can("plan")) return deny("plan"); if (!(await requireUser())) return; const ok = C.rows.filter(r=>r.pid && r.qty > 0), miss = C.rows.filter(r=>!r.pid); if (!ok.length) return;
   if (!C.ship && !await ask("출고일자가 입력되지 않았습니다.\n\n출고일자 없이 입력하면 같은 발주를 다시 입력할 때 중복 여부를 확인할 수 없습니다.", { title:"출고일자 미입력", yes:"그대로 입력" })) return;
@@ -19527,72 +19939,87 @@ const UNS_PFX = "uns.";
 const unsRec = o => { const v = o && SETTINGS[UNS_PFX + o.id]; return (v && typeof v === "object" && Number(v.qty) > 0) ? v : null; };
 const unsQty = o => { const r = unsRec(o); return r && ["생산완료","검수완료","출고완료"].includes(o.status) ? Math.min(Math.round(Number(r.qty)), Math.max(0, Math.round(Number(o.qty_done)||0))) : 0; };
 const unsCanShow = p => !!p && !isGround(p.grind);                    // 분쇄 품목 자체에는 미실링 항목이 없다
-async function unsSave(o, rec){ const r = await saveSetting(UNS_PFX + o.id, rec || { qty:0 }); if (r && r.ok === false) toast("미실링 수량을 저장하지 못했습니다 — " + (/forbidden|권한|denied/i.test(r.message||"") ? "서버에 112_unsealed.sql 을 실행해야 합니다" : (r.message || "서버"))); return r; }
+async function unsSave(o, rec){
+  let r;
+  try { r=await saveSetting(UNS_PFX+o.id,rec||{qty:0},{confirmFirst:true}); }
+  catch(e){ errQuiet(e); }
+  if(r?.ok===true) return r;
+  toast("미실링 저장 미확인 — "+(r?.message||"새로고침 후 수령 상태를 확인하세요."));
+  return {ok:false};
+}
 const unsTagHTML = o => { const n = unsQty(o); if (!n) return ""; const r = unsRec(o); return `<span class="tag warn unsTag" title="실링하지 않고 분쇄로 보낸 수량">미실링 ${fmt(n)}개 → 분쇄${r.recv_at ? ` · 받음 ${fmt(r.recv_qty)}` : ""}</span>`; };
 /* ★ 2026-12-02 미실링 요청 — 분쇄가 현장에 "이 지시에서 N개는 실링하지 말고 보내 달라" (Lee "반대로 미실링 요청도 넣어 줄 수 있어? 분쇄에서")
    같은 줄("uns.<지시 id>")에 req_qty · req_by · req_at 로 남긴다 · 현장 카드에 요청이 뜨고 [생산 완료] 창의 미실링 칸에 그 수량이 미리 들어간다 · 생산이 끝나면 요청은 끝난 것 */
 const unsRaw = o => { const v = o && SETTINGS[UNS_PFX + o.id]; return (v && typeof v === "object") ? v : null; };
 const unsReq = o => { const r = unsRaw(o); return r && Number(r.req_qty) > 0 && ["대기","생산중"].includes(o.status || "대기") ? Math.round(Number(r.req_qty)) : 0; };
 const unsReqTagHTML = o => { const n = unsReq(o); return n ? `<div class="unsReq" style="margin:4px 0;padding:6px 9px;border-radius:9px;border:2px solid var(--warn,#d97706);background:rgba(245,158,11,.14);font-weight:800;font-size:13.5px">분쇄 요청 — 미실링 ${fmt(n)}개 <span class="hint" style="padding:0;font-weight:500">실링하지 말고 분쇄로 · ${xh(unsRaw(o).req_by || "")}</span></div>` : ""; };
-const unsReqList = () => DB.orders.filter(o=>unsReq(o) > 0).map(o=>({ o, r:unsRaw(o), n:unsReq(o), p:prodById(o.product_id) }));
+const unsReqList = (d=grindDay()) => DB.orders.filter(o=>o.work_date===d && unsReq(o) > 0).map(o=>({ o, r:unsRaw(o), n:unsReq(o), p:prodById(o.product_id) }));
 /* 그 품목이 그날 분쇄에 얼마나 필요한가 (분쇄 전 줄의 합) */
 const unsGrindNeed = (pid, d) => (DB.grind_tallies||[]).filter(t=>t.date === d && t.product_id === pid && !t.done_at).reduce((t,x)=>t + Math.round(Number(x.qty)||0), 0);
 async function unsReqDlg(){
   if (!(can("work") || can("plan") || isManager())) return deny("work");
   const d = grindDay(), cands = DB.orders.filter(o=>o.work_date === d && ["대기","생산중"].includes(o.status || "대기") && unsCanShow(prodById(o.product_id)) && !qcState(o).rejected)
-    .map(o=>({ o, p:prodById(o.product_id), need:unsGrindNeed(o.product_id, d), cur:unsReq(o) })).sort((a,b)=>(b.need > 0) - (a.need > 0) || String(a.p?.name||"").localeCompare(String(b.p?.name||""), "ko") || (a.o.priority||0) - (b.o.priority||0));
+    .map(o=>({ o, p:prodById(o.product_id), need:unsGrindNeed(o.product_id, d), cur:unsReq(o), stamp:unsStamp(o) })).sort((a,b)=>(b.need > 0) - (a.need > 0) || String(a.p?.name||"").localeCompare(String(b.p?.name||""), "ko") || (a.o.priority||0) - (b.o.priority||0));
   if (!cands.length) return ask(`${d} 에 아직 생산 전 · 생산 중인 홀빈 지시가 없습니다.\n이미 생산이 완료된 것은 미실링으로 뺄 수 없습니다.`, { title:"미실링 요청", yes:"확인", only:true });
   const got = await new Promise(res=>{
     const ov = document.createElement("div"); ov.id = "unsReqDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px";
     let q = "";
     const row = x => { const need = x.need, o = x.o; return `<tr data-id="${o.id}" data-k="${xh((x.p?.name || "") + " " + (x.p?.bean || "") + " " + (o.serial || ""))}"><td class="l"><b>${xh(x.p?.name || o.product_name || "")}</b><br><span class="hint" style="padding:0;font-size:11.5px">${xh(o.machine || "설비 미지정")} · ${o.status === "생산중" ? `<b style="color:var(--ok)">생산 중</b>` : "대기"} · 지시 ${fmt(ordPlan(o))}개</span></td>
         <td class="c"><b class="kbig" style="font-size:16px">${xh(o.serial || "—")}</b></td>
-        <td class="c">${need ? `<button type="button" class="btn urFill" data-n="${Math.min(need, Math.round(ordPlan(o)))}" style="height:32px;font-size:12.5px" title="오늘 이 품목의 분쇄 전 수량 — 누르면 그 수량이 들어갑니다">분쇄 ${fmt(need)}개</button>` : `<span class="hint" style="padding:0">분쇄 줄 없음</span>`}</td>
+        <td class="c">${need ? `<button type="button" class="btn urFill" data-n="${Math.min(need, Math.round(ordPlan(o)))}" style="height:32px;font-size:12.5px" title="선택일의 분쇄 전 수량 — 누르면 그 수량이 들어갑니다">분쇄 ${fmt(need)}개</button>` : `<span class="hint" style="padding:0">분쇄 줄 없음</span>`}</td>
         <td class="c"><input type="number" inputmode="numeric" min="0" class="urQ" value="${x.cur || ""}" placeholder="0" style="width:78px;height:38px;text-align:center;font-weight:700"></td></tr>`; };
     ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(720px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
       <div style="padding:16px 20px 8px"><div style="font-size:19px;font-weight:800">미실링 요청</div>
         <div class="hint" style="padding:4px 0 8px">현장에 "이 지시에서 N개는 실링하지 말고 분쇄로 보내 달라"고 알립니다 — 현장 작업 카드에 뜨고, 생산 완료 창의 미실링 항목에 그 수량이 미리 들어갑니다 · 0 으로 두면 요청하지 않습니다 (이미 한 요청은 0 으로 변경하면 취소)</div>
         <input type="search" id="urFind" placeholder="품목 · 원두 · 일련번호 검색" style="width:100%;height:38px"></div>
-      <div style="overflow:auto;padding:0 20px;flex:1"><table class="wkgT" style="width:100%"><thead><tr><th class="l">품목 · 설비</th><th style="width:84px">일련번호</th><th style="width:110px">오늘 분쇄 필요</th><th style="width:100px">요청 수량</th></tr></thead><tbody id="urBody">${cands.map(row).join("")}</tbody></table></div>
+      <div style="overflow:auto;padding:0 20px;flex:1"><table class="wkgT" style="width:100%"><thead><tr><th class="l">품목 · 설비</th><th style="width:84px">일련번호</th><th style="width:110px">선택일 분쇄 필요</th><th style="width:100px">요청 수량</th></tr></thead><tbody id="urBody">${cands.map(row).join("")}</tbody></table></div>
       <div style="display:flex;gap:8px;padding:12px 20px 16px"><button class="btn" id="urNo" style="flex:1;height:46px">취소</button><button class="btn primary" id="urOk" style="flex:2;height:46px;font-weight:800">요청 보내기</button></div></div>`;
     document.body.appendChild(ov);
     ov.querySelector("#urFind").oninput = e => { q = String(e.target.value || "").trim().toLowerCase(); ov.querySelectorAll("#urBody tr").forEach(tr=>{ tr.style.display = !q || String(tr.dataset.k).toLowerCase().includes(q) ? "" : "none"; }); };
     ov.querySelectorAll(".urFill").forEach(b=>b.onclick = () => { b.closest("tr").querySelector(".urQ").value = b.dataset.n; });
     ov.querySelector("#urNo").onclick = () => { ov.remove(); res(null); };
     ov.querySelector("#urOk").onclick = () => { const out = []; let bad = "";
-      ov.querySelectorAll("#urBody tr").forEach(tr=>{ const x = cands.find(c=>c.o.id === tr.dataset.id), v = String(tr.querySelector(".urQ").value || "").trim(), n = v === "" ? 0 : Math.round(Number(v));
-        if (!(n >= 0)) bad = "수량을 숫자로 입력하십시오"; else if (n > Math.round(ordPlan(x.o))) bad = `${x.p?.name || ""} — 지시 수량(${fmt(ordPlan(x.o))})보다 많습니다`; else if (n !== x.cur) out.push({ o:x.o, n }); });
+      ov.querySelectorAll("#urBody tr").forEach(tr=>{ const x = cands.find(c=>c.o.id === tr.dataset.id), input=tr.querySelector(".urQ"), v=String(input.value||"").trim(), n=!input.validity?.badInput && /^\d*$/.test(v) ? Number(v) : NaN;
+        if (!Number.isSafeInteger(n)) bad = "0 이상의 정수를 입력하세요."; else if (n > Math.round(ordPlan(x.o))) bad = `${x.p?.name || ""} — 지시 수량(${fmt(ordPlan(x.o))})보다 많습니다`; else if (n !== x.cur) out.push({ o:x.o, n, stamp:x.stamp }); });
       if (bad) return toast(bad); ov.remove(); res(out); };
   });
   if (!got) return; if (!got.length) return toast("변경된 요청이 없습니다");
   if (!(await requireUser({ ask:"미실링 요청", station:"grind" }))) return;
   let nOk = 0;
-  for (const g of got) { const prev = unsRaw(g.o) || {}, rec = { ...prev, qty:Number(prev.qty)||0 };
+  for (const g of got) {
+    const live=ordById(g.o.id);
+    if(!live || grindDay()!==d || live.work_date!==d || unsStamp(live)!==g.stamp ||
+       !["대기","생산중"].includes(live.status||"대기") || g.n>Math.round(ordPlan(live))) continue;
+    const prev = unsRaw(live) || {}, rec = { ...prev, qty:Number(prev.qty)||0 };
     if (g.n > 0) { rec.req_qty = g.n; rec.req_by = CURRENT_USER || ""; rec.req_at = nowISO(); } else { delete rec.req_qty; delete rec.req_by; delete rec.req_at; }
-    const r = await unsSave(g.o, rec); if (!r || r.ok !== false) { nOk++; logAudit(g.n ? "미실링 요청" : "미실링 요청 취소", g.o.order_no || g.o.id, `${prodById(g.o.product_id)?.name || ""} · 일련번호 ${g.o.serial || "—"}${g.n ? ` · ${fmt(g.n)}개` : ""}`); } }
-  renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast(`미실링 요청 ${nOk}건을 저장했습니다 — 현장 작업 카드에 표시됩니다`);
+    const r = await unsSave(live, rec); if (r.ok) { nOk++; logAudit(g.n ? "미실링 요청" : "미실링 요청 취소", g.o.order_no || g.o.id, `${prodById(g.o.product_id)?.name || ""} · 일련번호 ${g.o.serial || "—"}${g.n ? ` · ${fmt(g.n)}개` : ""}`); } }
+  renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast(nOk===got.length ? `미실링 요청 ${nOk}건을 저장했습니다 — 현장 작업 카드에 표시됩니다` : `미실링 요청 ${nOk}건 저장 · ${got.length-nOk}건 미확인 — 최신 작업일과 지시를 확인하세요.`);
 }
-async function unsReqCancel(id){ const o = ordById(id), prev = unsRaw(o); if (!o || !prev) return;
+async function unsReqCancel(id){ const o = ordById(id), prev = unsRaw(o); if (!o || o.work_date!==grindDay() || !unsReq(o)) return;
   if (!(can("work") || can("plan") || isManager())) return deny("work");
-  const rec = { ...prev, qty:Number(prev.qty)||0 }; delete rec.req_qty; delete rec.req_by; delete rec.req_at; await unsSave(o, rec); renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast("미실링 요청을 취소했습니다"); }
-/* 분쇄가 받을 것 / 받은 것 — 최근 7일 */
-function unsList(){ const from = addDaysStr(today(), -7);
-  return DB.orders.filter(o=>unsQty(o) > 0 && String(o.work_date||"") >= from).map(o=>({ o, r:unsRec(o), n:unsQty(o), p:prodById(o.product_id) })).sort((a,b)=>String(a.r.at||"").localeCompare(String(b.r.at||""))); }
-const unsWait = () => unsList().filter(x=>!x.r.recv_at);
+  const rec = { ...prev, qty:Number(prev.qty)||0 }; delete rec.req_qty; delete rec.req_by; delete rec.req_at; if(!(await unsSave(o, rec)).ok)return; renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast("미실링 요청을 취소했습니다"); }
+/* 미실링은 작업지시 일자별로 조회한다. 수령일이 달라도 원래 작업일에 이력을 남긴다. */
+function unsList(d=grindDay()){
+  return DB.orders.filter(o=>o.work_date===d && unsQty(o)>0)
+    .map(o=>({o,r:unsRec(o),n:unsQty(o),p:prodById(o.product_id)}))
+    .sort((a,b)=>String(a.r.at||"").localeCompare(String(b.r.at||"")));
+}
+const unsWait = (d=grindDay()) => unsList(d).filter(x=>!x.r.recv_at);
 function unsPanelHTML(){
-  const W = unsWait(), T = today(), R = unsList().filter(x=>{ if (!x.r.recv_at) return false; try { return ymd(new Date(x.r.recv_at)) === T; } catch(_){ return false; } });      // 받은 날은 이 기기 시각으로 (UTC 로 자르면 오전에 어제가 된다)
-  const ed = can("work") || can("plan") || isManager(), Q = (typeof unsReqList === "function") ? unsReqList() : [];
+  const T=grindDay(), rows=unsList(T), W=rows.filter(x=>!x.r.recv_at), R=rows.filter(x=>x.r.recv_at);
+  const ed = can("work") || can("plan") || isManager(), Q = unsReqList(T);
+  const hint = `${xh(T)} 작업일 기준 · 지난 미실링은 상단 일자를 해당 작업일로 바꿔 확인하세요.`;
   const reqBtn = ed ? `<button class="btn" id="unsReqBtn" style="height:34px;font-weight:800" onclick="unsReqDlg()" title="현장에 미실링으로 빼 달라고 요청합니다 — 현장 작업 카드에 표시됩니다">＋ 미실링 요청</button>` : "";
-  if (!W.length && !R.length && !Q.length) return ed ? `<div id="unsPanel" class="unsBar" style="display:flex;align-items:center;gap:8px;margin:0 0 12px"><span class="hint" style="padding:0">미실링 — 받을 것이 없습니다</span><span style="flex:1"></span>${reqBtn}</div>` : "";
+  if (!W.length && !R.length && !Q.length) return `<div id="unsPanel" class="unsBar" style="display:flex;align-items:center;gap:8px;margin:0 0 12px"><span class="hint" style="padding:0">미실링 수령 대기 없음 · ${hint}</span><span style="flex:1"></span>${reqBtn}</div>`;
   return `<div class="panel" id="unsPanel" style="margin:0 0 14px;border:2px solid var(--warn,#d97706)"><div class="panel-h" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">미실링 받을 것 <span class="tag ${W.length ? "warn" : "ok"}">${W.length ? `${W.length}건 · ${fmt(W.reduce((t,x)=>t+x.n,0))}개` : (R.length ? "모두 받음" : "받을 것 없음")}</span>${Q.length ? ` <span class="tag">요청 ${Q.length}건</span>` : ""}
-      <span class="hint" style="padding:0;font-weight:500">현장에서 실링하지 않고 분쇄로 보낸 것 — 받은 수량을 확인하고 [받음] · 누르면 그 일련번호가 분쇄 행에 들어갑니다</span><span style="flex:1"></span>${reqBtn}</div>
+      <span class="hint" style="padding:0;font-weight:500">${hint} [받음]을 누르면 선택한 날의 분쇄 행에 일련번호가 들어갑니다.</span><span style="flex:1"></span>${reqBtn}</div>
     <div class="panel-b" style="overflow-x:auto"><table class="wkgT" style="width:100%;min-width:520px"><thead><tr><th class="l">품목</th><th style="width:90px">일련번호</th><th style="width:80px">보낸 수량</th><th style="width:100px">받은 수량</th><th style="width:130px"></th></tr></thead><tbody>
     ${Q.map(x=>`<tr data-uns-req="${x.o.id}"><td class="l"><b>${xh(x.p?.name || x.o.product_name || "")}</b> <span class="tag warn" style="font-size:10.5px">요청함</span><br><span class="hint" style="padding:0;font-size:11.5px">${xh(x.o.machine || "")} · ${x.o.status === "생산중" ? "생산 중" : "생산 전"} · 요청 ${xh(x.r.req_by || "")} ${dtFull(x.r.req_at)}</span></td>
       <td class="c"><b>${xh(x.o.serial || "—")}</b></td><td class="c"><b>${fmt(x.n)}</b><br><span class="hint" style="padding:0;font-size:11px">요청</span></td><td class="c"><span class="hint" style="padding:0">생산 완료 대기</span></td>
       <td class="c">${ed ? `<button class="btn" style="height:32px;font-size:12px" onclick="unsReqCancel('${x.o.id}')">요청 취소</button>` : ""}</td></tr>`).join("")}
-    ${W.map(x=>`<tr data-uns="${x.o.id}"><td class="l"><b>${xh(x.p?.name || x.o.product_name || "")}</b><br><span class="hint" style="padding:0;font-size:11.5px">${xh(x.o.machine || "")} · ${xh(x.r.by || "")} ${dtFull(x.r.at)}${x.o.work_date !== T ? ` · ${String(x.o.work_date).slice(5)}` : ""}</span></td>
+    ${W.map(x=>`<tr data-uns="${x.o.id}"><td class="l"><b>${xh(x.p?.name || x.o.product_name || "")}</b><br><span class="hint" style="padding:0;font-size:11.5px">${xh(x.o.machine || "")} · ${xh(x.r.by || "")} ${dtFull(x.r.at)}</span></td>
       <td class="c"><b class="kbig" style="font-size:17px">${xh(x.o.serial || "—")}</b></td><td class="c"><b>${fmt(x.n)}</b>${Number(x.r.req_qty) > 0 && Number(x.r.req_qty) !== x.n ? `<br><span class="tag bad" style="font-size:10.5px">요청 ${fmt(x.r.req_qty)}</span>` : ""}</td>
-      <td class="c">${ed ? `<input type="number" inputmode="numeric" min="0" id="unsq-${x.o.id}" value="${x.n}" style="width:76px;height:36px;text-align:center;font-weight:700">` : "—"}</td>
+      <td class="c">${ed ? `<input type="number" inputmode="numeric" min="0" step="1" id="unsq-${x.o.id}" value="${x.n}" style="width:76px;height:36px;text-align:center;font-weight:700">` : "—"}</td>
       <td class="c">${ed ? `<button class="btn primary" style="height:36px;font-weight:800" onclick="unsRecv('${x.o.id}')">받음</button>` : `<span class="hint" style="padding:0">수령 대기</span>`}</td></tr>`).join("")}
     ${R.map(x=>`<tr data-uns-done="${x.o.id}" style="opacity:.75"><td class="l">${xh(x.p?.name || x.o.product_name || "")}<br><span class="hint" style="padding:0;font-size:11.5px">받음 ${xh(x.r.recv_by || "")} ${dtFull(x.r.recv_at)}</span></td>
       <td class="c"><b>${xh(x.o.serial || "—")}</b></td><td class="c">${fmt(x.n)}</td><td class="c"><b>${fmt(x.r.recv_qty)}</b>${Number(x.r.recv_qty) !== x.n ? ` <span class="tag bad" style="font-size:10.5px">${Number(x.r.recv_qty) - x.n > 0 ? "+" : ""}${fmt(Number(x.r.recv_qty) - x.n)}</span>` : ""}</td>
@@ -19600,31 +20027,52 @@ function unsPanelHTML(){
     </tbody></table></div></div>`;
 }
 /* [받음] — 받은 수량 · 받은 사람을 적고, 그날 그 품목의 분쇄 전 줄에 일련번호를 넣는다 (비어 있는 수량만큼 · 이미 정한 번호는 건드리지 않는다) */
-async function unsRecv(id){
-  const o = ordById(id), rec = unsRec(o); if (!o || !rec) return;
+const unsInFlight=new Set();
+function unsStamp(o,record=unsRaw(o)){
+  return o && settingSig([o.work_date,o.product_id,o.serial,o.status,o.qty_done,record]);
+}
+async function unsAction(id,undo){
   if (!(can("work") || can("plan") || isManager())) return deny("work");
-  const raw = String($("unsq-" + id)?.value ?? "").trim(), q = raw === "" ? unsQty(o) : Math.round(Number(raw));
-  if (!(q >= 0)) return toast("받은 수량을 숫자로 입력하십시오");
-  if (!(await requireUser({ ask:"미실링 받음", station:"grind" }))) return;
-  const r = await unsSave(o, { ...rec, recv_qty:q, recv_by:CURRENT_USER || "", recv_at:nowISO() }); if (r && r.ok === false) return renderAll();
-  let put = 0;
-  try { const sn = String(o.serial || "").trim(), d = grindDay(); let left = q;
+  if(unsInFlight.has(id))return toast("이미 처리 중입니다.");
+  const d=grindDay(), o=ordById(id), rec=unsRec(o), stamp=unsStamp(o), viewer=LOGIN_USER;
+  const stale=()=>{renderGrind();toast("작업일이나 미실링 기록이 바뀌었습니다. 다시 확인하세요.");};
+  if(!o || o.work_date!==d || !unsQty(o) || !!rec.recv_at!==undo)return stale();
+  const sent=unsQty(o), sn=String(o.serial||"").trim(), pid=o.product_id;
+  const raw=String($("unsq-"+id)?.value??"").trim(), q=Number(raw);
+  if(!undo && (!/^\d+$/.test(raw)||!Number.isSafeInteger(q)||q<0))
+    return toast(`받은 수량은 0 이상의 정수로 입력하세요.`);
+  unsInFlight.add(id);
+  try{
+    const next={...rec};
+    if(undo){
+      if(!await ask(`${d} · ${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn||"—"}\n\n이 작업일의 수령 대기로 되돌립니다.\n분쇄 행에 들어간 일련번호는 그대로이니 필요하면 [변경]에서 수정하세요.`,{title:"받음 취소",yes:"복원"})) return;
+      delete next.recv_qty; delete next.recv_by; delete next.recv_at;
+    }else{
+      if(q!==sent && !await ask(`${d} · ${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn||"—"}\n보낸 수량 ${fmt(sent)}개와 실제 수령한 ${fmt(q)}개가 다릅니다. 이 수량으로 수령 완료할까요?`,{title:"수령 수량 확인",yes:"수량 확인 후 받음"})) return;
+      if(!await requireUser({ask:"미실링 받음",station:"grind"}))return;
+      Object.assign(next,{recv_qty:q,recv_by:CURRENT_USER||"",recv_at:nowISO()});
+    }
+    if(d!==grindDay() || viewer!==LOGIN_USER || unsStamp(ordById(id))!==stamp ||
+       (!undo && raw!==String($("unsq-"+id)?.value??"").trim()))return stale();
+    const target=unsStamp(o,next);
+    if(!(await unsSave(o,next)).ok)return;
+    if(undo){renderAll();renderGrind();return;}
+    if(d!==grindDay() || viewer!==LOGIN_USER || unsStamp(ordById(id))!==target){
+      renderGrind();return toast(`${d} 수령 저장 후 화면 또는 지시가 바뀌어 일련번호를 배정하지 않았습니다. 해당 일자를 확인하세요.`);
+    }
+    let put=0;
+    try { let left=q;
     if (sn && left > 0) (DB.grind_tallies||[]).filter(t=>t.date === d && t.product_id === o.product_id && !t.done_at).forEach(t=>{ if (left <= 0) return;
       const cur = gsnOf(t), room = Math.round(Number(t.qty)||0) - cur.reduce((a,x)=>a + x.qty, 0); if (room <= 0) return;
       const take = Math.min(room, left), hit = cur.find(x=>x.sn === sn); if (hit) hit.qty += take; else cur.push({ sn, qty:take });
       t.note = gsnText(cur); gsnSave(t); left -= take; put += take; }); } catch(e){ errQuiet(e); }
-  logAudit("미실링 받음", o.order_no || o.id, `${prodById(o.product_id)?.name || o.product_name || ""} · 일련번호 ${o.serial || "—"} · 보냄 ${fmt(unsQty(o))} → 받음 ${fmt(q)}`);
-  renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); } toast(`미실링 ${fmt(q)}개 받음${put ? ` — 일련번호 ${o.serial} 을 분쇄 행에 ${fmt(put)}개 넣었습니다` : " — 오늘 이 품목의 분쇄 행에 빈 자리가 없어 일련번호는 넣지 않았습니다 (분쇄 행의 [지정]에서 선택할 수 있습니다)"}`);
+    logAudit("미실링 받음", o.order_no || id, `${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn || "—"} · 보냄 ${fmt(sent)} → 받음 ${fmt(q)}`);
+    renderAll();renderGrind();
+    toast(`${d} 미실링 ${fmt(q)}개 받음` + (put ? ` — 일련번호 ${sn}을 분쇄 행에 ${fmt(put)}개 배정` : " — 일련번호는 분쇄 행의 [지정]에서 확인하세요."));
+  }finally{unsInFlight.delete(id);}
 }
-async function unsRecvUndo(id){
-  const o = ordById(id), rec = unsRec(o); if (!o || !rec || !rec.recv_at) return;
-  if (!(can("work") || can("plan") || isManager())) return deny("work");
-  if (!(await ask(`${prodById(o.product_id)?.name || o.product_name || ""} · 일련번호 ${o.serial || "—"}
-
-받음 표시를 복원합니다 — 다시 「미실링 받을 것」에 표시됩니다.
-분쇄 행에 들어간 일련번호는 그대로이니, 필요하면 분쇄 행의 [변경]에서 수정하십시오.`, { title:"받음 취소", yes:"복원" }))) return;
-  const n = { ...rec }; delete n.recv_qty; delete n.recv_by; delete n.recv_at; await unsSave(o, n); renderAll(); try { renderGrind(); } catch(_){ errQuiet(_); }
-}
+async function unsRecv(id){return unsAction(id,false);}
+async function unsRecvUndo(id){return unsAction(id,true);}
 const OLOT_PFX = "olot.";
 const ordLotRec = o => { const v = o && SETTINGS[OLOT_PFX + o.id]; return (v && typeof v === "object" && Array.isArray(v.rows)) ? v : null; };
 const ordLotUsed = o => !!o && (!!o.log_id || ["생산완료","검수완료","출고완료"].includes(o.status));
@@ -21020,80 +21468,157 @@ function ecNextNo(bean, rd, plan){
     ...(plan||[]).filter(r=>r.bean===bean && r.rd===rd).map(r=>Number(r.no)||0) ];
   return (nums.length ? Math.max(...nums) : 0) + 1;
 }
+/* 이카운트 표·사진은 동일한 편집 표로 가져온다. 입력을 시작하면 이전 인식 결과는 버린다. */
+function ecImportBar(id, wrap, parse, use){
+  const host = $(id+"Paste"), info = $(id+"Ocr"), img = $(id+"Img");
+  let version = 0;
+  const invalidate = ()=>{
+    host.dataset.version = String(++version);
+    info.textContent = "";
+  };
+  const read = (text, photo=false)=>{
+    if (!wrap.isConnected) return;
+    invalidate();
+    const rows = parse(text);
+    if (!rows.length) {
+      info.textContent = "인식할 행이 없어 입력한 내용을 유지했습니다. 표와 적요를 확인해 주세요.";
+      return;
+    }
+    use(rows);
+    info.textContent = (photo ? "사진에서 " : "표에서 ") + rows.length + "행을 가져왔습니다. 품목과 수치, 번호를 확인해 주세요.";
+  };
+  const doImg = async file=>{
+    invalidate();
+    const request = version, current = ()=>request===version && wrap.isConnected;
+    let worker, url;
+    info.textContent = "사진 문자 인식 중… 처음에는 시간이 걸릴 수 있습니다.";
+    try {
+      const T = await loadOCR();
+      if (!current()) return;
+      url = URL.createObjectURL(file);
+      const cv = prepShot(await loadImg(url));
+      if (!current()) return;
+      worker = await T.createWorker("kor+eng", 1);
+      if (!current()) return;
+      const {data} = await worker.recognize(cv);
+      if (!current()) return;
+      const text = fixNums(ocrToTable(data));
+      read(id==="ec" ? text.replace(/(\d)\s*\.\s*(\d)/g,"$1.$2") : text, true);
+    } catch(e){
+      if (current()) info.textContent = "사진 인식에 실패했습니다. 표를 붙여넣거나 직접 입력하세요.";
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      if (worker) try { await worker.terminate(); } catch(e){ errQuiet(e); }
+    }
+  };
+  mesPasteBar(host, wrap, read, doImg);
+  img.onchange = e=>{const file = e.target.files[0]; e.target.value=""; if (file) doImg(file);};
+  for (const type of ["input","change"]) wrap.addEventListener(type, e=>{if (e.target!==img) invalidate();}, true);
+  return invalidate;
+}
+function ecSelectRows(id, wrap, plan, sum){
+  const boxes = [...wrap.querySelectorAll("."+id+"Chk")], all = $(id+"All");
+  const enabled = boxes.filter(b=>!b.disabled);
+  const update = ()=>{
+    const picked = enabled.filter(b=>b.checked).length;
+    all.disabled = !enabled.length;
+    all.checked = !!enabled.length && picked===enabled.length;
+    all.indeterminate = picked>0 && picked<enabled.length;
+    sum();
+  };
+  for (const b of boxes) {
+    const row = plan[+b.dataset.i];
+    b.checked = !b.disabled && row.selected!==false;
+    b.onchange = ()=>{ row.selected = b.checked; update(); };
+  }
+  all.onchange = ()=>{
+    for (const b of enabled) plan[+b.dataset.i].selected = b.checked = all.checked;
+    update();
+  };
+  update();
+}
 async function openEcIn(inDay, preBean){
   if (!(await requireUser())) return;
   const esc = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  if ($("ecInDlg")) return;
   const wrap = document.createElement("div"); wrap.id = "ecInDlg";
   wrap.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px";
   wrap.innerHTML = `<div style="background:var(--card,#fff);border-radius:16px;width:min(1000px,100%);max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)">
     <div style="padding:16px 20px 6px"><div style="font-size:18px;font-weight:800">${preBean!=null?"입고 배치 추가":"이카운트 표로 입고 배치 일괄 등록"}</div>
-      <div class="hint" style="padding:4px 0 0;line-height:1.6">이카운트 <b>창고이동현황</b>에서 행을 드래그하여 <b>복사(Ctrl+C)</b> → 아래 입력란에 <b>붙여넣기(Ctrl+V)</b> · 또는 캡처 사진을 붙여넣거나 [사진 등록]<br>
-      적요 <b>11/02-3</b> = 11월 2일 로스팅 3번 배치 · 수량 = kg · 입고일 = 일자 (없으면 ${inDay})</div></div>
+      <div class="hint" style="padding:4px 0 0;line-height:1.6">원두를 고르면 다음 배치번호와 평소 중량을 제안합니다. 실제 입고량을 확인하세요.<br>이카운트 <b>창고이동현황</b> 표와 사진도 사용할 수 있습니다. 적요 예시 <b>11/02-3</b> · 기본 입고일 ${esc(inDay)}</div></div>
     <div style="padding:0 20px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <textarea id="ecTxt" placeholder="이곳에 붙여넣기 (표 복사 또는 캡처 사진)" style="flex:1 1 520px;height:110px;font-size:13px;font-family:inherit"></textarea>
-      <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="height:34px;display:flex;align-items:center">📷 사진 등록<input type="file" accept="image/*" id="ecImg" style="display:none"></label>
-        <button class="btn primary" id="ecRead" style="height:34px">인식</button><button class="btn" id="ecAdd" style="height:34px;font-weight:800">+ 행 추가</button></div>
+      <button type="button" class="btn" id="ecAdd" style="font-weight:800">+ 행 추가</button>
+      <div id="ecPaste"></div>
+      <label class="btn" style="display:flex;align-items:center">사진 등록<input type="file" accept="image/*" id="ecImg" style="display:none"></label>
     </div>
     <div id="ecOcr" class="hint" style="padding:0 20px"></div>
-    <div style="overflow:auto;flex:1 1 auto;padding:0 16px 8px"><table style="width:100%"><thead><tr><th><input type="checkbox" id="ecAll" checked></th><th>원두</th><th>로스팅일</th><th>번호</th><th>kg</th><th>입고일</th><th>처리 내용</th></tr></thead><tbody id="ecRows"><tr><td colspan="7" class="c hint">붙여넣으면 이곳에 표시됩니다</td></tr></tbody></table></div>
+    <div style="overflow:auto;flex:1 1 auto;padding:0 16px 8px"><table style="width:100%"><thead><tr><th><input type="checkbox" id="ecAll" checked></th><th>원두</th><th>로스팅일</th><th>번호</th><th>kg</th><th>입고일</th><th>처리 내용</th></tr></thead><tbody id="ecRows"></tbody></table></div>
     <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;align-items:center"><span id="ecSum" class="hint" style="margin-right:auto;padding:0"></span>
       <button class="btn" id="ecClose">닫기</button><button class="btn primary" id="ecGo" disabled>적용</button></div></div>`;
   document.body.appendChild(wrap);
   let plan = [];
   const beans = DB.beans.map(b=>b.name).filter(Boolean).sort(beanCmp);
   const ACT = { fix:["warn","kg 수정"], recv:["ok","입고"], new:["ok","신규 입고"], same:["","동일"], skip:["bad","제외"] };
+  const strip = x=>{ const y={...x}; delete y.m; delete y.l; return y; };
+  const preview = rows=>{
+    const badDate = r=>!roastDateValid(r.rd) || !roastDateValid(r.inD);
+    const parsed = ecPlan(rows.map(r=>badDate(r) || !Number.isInteger(r.no) ? {...r, no:0} : r));
+    plan = parsed.map((r,i)=>badDate(rows[i]) || !Number.isInteger(rows[i].no)
+      ? {...rows[i], act:"skip", why:badDate(rows[i])?"날짜 확인 필요":"배치번호는 정수로 입력하세요"} : r);
+    draw();
+  };
+  const suggest = (r, others)=>{
+    if (r.autoNo) r.no = r.bean && roastDateValid(r.rd) ? ecNextNo(r.bean, r.rd, others) : 0;
+    if (r.autoKg) r.kg = r.bean ? Math.round(batchExpKg(r.bean,0)*100)/100 || 0 : 0;
+    return r;
+  };
   const draw = ()=>{
     const tb = $("ecRows");
-    if (!plan.length) { tb.innerHTML = `<tr><td colspan="7" class="c hint">인식된 행이 없습니다 — 적요(11/02-3) 가 포함된 행을 붙여넣으십시오</td></tr>`; $("ecGo").disabled = true; $("ecSum").textContent=""; return; }
     tb.innerHTML = plan.map((r,i)=>`<tr style="${r.act==="skip"||r.act==="same"?"opacity:.6":""}">
       <td class="c"><input type="checkbox" data-i="${i}" class="ecChk" ${r.act==="skip"||r.act==="same"?"":"checked"} ${r.act==="skip"||r.act==="same"?"disabled":""}></td>
       <td><select data-i="${i}" data-k="bean" class="ecEd" style="min-width:150px;max-width:190px"><option value="">— 원두 —</option>${(r.bean && !beans.includes(r.bean) ? [r.bean, ...beans] : beans).map(b=>`<option ${b===r.bean?"selected":""}>${esc(b)}</option>`).join("")}</select></td>
       <td><input type="date" data-i="${i}" data-k="rd" class="ecEd" value="${r.rd}"></td>
-      <td><input type="number" data-i="${i}" data-k="no" class="ecEd" value="${r.no}" style="width:56px;text-align:center"></td>
-      <td><input type="number" step="0.01" data-i="${i}" data-k="kg" class="ecEd" value="${r.kg||""}" style="width:80px;text-align:right${isSmallBatch(r.bean, r.kg, 0)?";color:var(--bad);font-weight:800":""}"></td>
+      <td><input type="number" data-i="${i}" data-k="no" class="ecEd" min="1" max="99" step="1" value="${r.no || ""}" style="width:56px;text-align:center"></td>
+      <td><input type="number" min="0.01" step="0.01" data-i="${i}" data-k="kg" class="ecEd" value="${r.kg||""}" style="width:80px;text-align:right${isSmallBatch(r.bean, r.kg, 0)?";color:var(--bad);font-weight:800":""}"></td>
       <td><input type="date" data-i="${i}" data-k="inD" class="ecEd" value="${r.inD}"></td>
       <td style="white-space:normal;min-width:170px;line-height:1.4"><span class="tag ${ACT[r.act][0]}">${ACT[r.act][1]}</span> <span class="hint" style="padding:0;font-size:11.5px">${esc(r.why)}</span></td></tr>`).join("");
-    tb.querySelectorAll(".ecEd").forEach(el=>el.onchange=()=>{ const i=+el.dataset.i, k=el.dataset.k; const r={ ...plan[i] }; delete r.m; delete r.l;
-      r[k] = k==="no" ? Math.round(numOf(el.value)) : k==="kg" ? Math.round(numOf(el.value)*100)/100 : el.value; plan[i] = r;
-      plan = ecPlan(plan.map(x=>{ const y={...x}; delete y.m; delete y.l; return y; })); draw(); });
-    tb.querySelectorAll(".ecChk").forEach(el=>el.onchange=sum);
-    sum();
+    tb.querySelectorAll(".ecEd").forEach(el=>el.onchange=()=>{
+      const i=+el.dataset.i, k=el.dataset.k, next=plan.map(strip), r=next[i];
+      r[k] = k==="no" ? numOf(el.value) : k==="kg" ? Math.round(numOf(el.value)*100)/100 : el.value;
+      if (k==="no") r.autoNo=false;
+      if (k==="kg") r.autoKg=false;
+      if (k==="bean" || k==="rd") suggest(r, next.filter((_,j)=>i!==j));
+      preview(next);
+    });
+    ecSelectRows("ec", wrap, plan, sum);
   };
-  const sum = ()=>{ const n = [...document.querySelectorAll(".ecChk:checked")].length; const c = k=>plan.filter(r=>r.act===k).length;
+  const sum = ()=>{ const n = [...wrap.querySelectorAll(".ecChk:checked")].length; const c = k=>plan.filter(r=>r.act===k).length;
     $("ecSum").innerHTML = `${plan.length}행 · kg 수정 ${c("fix")} · 입고 ${c("recv")} · 신규 ${c("new")} · 동일 ${c("same")}${c("skip")?` · <b class="bad">제외 ${c("skip")}</b>`:""}`;
     $("ecGo").disabled = !n; $("ecGo").textContent = n ? `${n}행 적용` : "적용"; };
-  const read = ()=>{ plan = ecPlan(ecParse($("ecTxt").value, inDay)); draw(); };
-  const doImg = async file=>{
-    const info = $("ecOcr"); info.innerHTML = "<b>사진 문자 인식 중…</b> (최초 1회는 시간이 소요됩니다)";
-    try { const T = await loadOCR(); const img = await loadImg(URL.createObjectURL(file)); const cv = prepShot(img);
-      const w = await T.createWorker("kor+eng", 1); const { data } = await w.recognize(cv); await w.terminate();
-      const txt = fixNums(ocrToTable(data)).replace(/(\d)\s*\.\s*(\d)/g,"$1.$2");
-      $("ecTxt").value = txt; read();
-      info.innerHTML = `사진에서 ${plan.length}행 인식 — <b>수치·번호를 반드시 확인</b>하십시오 (표 복사가 더 정확합니다)`;
-    } catch(e){ info.innerHTML = `<b class="bad">사진을 인식하지 못했습니다</b> — 표를 복사하여 붙여넣으십시오`; }
+  const invalidate = ecImportBar("ec", wrap, text=>ecParse(text, inDay), preview);
+  const addRow = bean=>{
+    invalidate();
+    const last=plan.at(-1);
+    const row=suggest({ bean:bean || last?.bean || "", rd:last?.rd || inDay, inD:last?.inD || inDay,
+      no:0, kg:0, raw:"", autoNo:true, autoKg:true },plan);
+    preview([...plan.map(strip),row]);
   };
-  $("ecTxt").addEventListener("paste", e=>{ const f = [...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"))?.getAsFile();
-    if (f) { e.preventDefault(); doImg(f); } else setTimeout(read, 0); });
-  $("ecImg").onchange = e=>{ const f = e.target.files[0]; if (f) doImg(f); };
-  $("ecRead").onclick = read;
-  /* ★ 2026-11-03 직접 한 줄씩 추가 (Lee "이 화면에서도 추가되는 게 있으면") — 원두·로스팅일·번호·kg 를 칸에 적어 받기 */
-  const addRow = bean=>{ const last = plan[plan.length-1];
-    const b = bean || last?.bean || "", rd = last?.rd || inDay;
-    const strip = x=>{ const y = { ...x }; delete y.m; delete y.l; return y; };
-    plan = ecPlan([ ...plan.map(strip), { bean:b, rd, no:b ? ecNextNo(b, rd, plan) : 1, kg:Math.round(batchExpKg(b, 0)*100)/100 || 0, inD:inDay, raw:"" } ]); draw(); };
   $("ecAdd").onclick = ()=>addRow();
-  if (preBean) { addRow(preBean); $("ecOcr").innerHTML = `<b>${esc(preBean)}</b> 배치를 추가합니다 — 로스팅일·번호·kg 를 확인한 후 [적용] · 추가 입력은 [+ 행 추가]`; }
-  $("ecAll").onchange = e=>{ document.querySelectorAll(".ecChk:not(:disabled)").forEach(c=>c.checked = e.target.checked); sum(); };
+  addRow(preBean);
   $("ecClose").onclick = ()=>wrap.remove();
   $("ecGo").onclick = async ()=>{
-    const pick = [...document.querySelectorAll(".ecChk:checked")].map(c=>plan[+c.dataset.i]).filter(r=>r && r.act!=="skip" && r.act!=="same");
+    const pick = [...wrap.querySelectorAll(".ecChk:checked")].map(c=>plan[+c.dataset.i]).filter(r=>r && r.act!=="skip" && r.act!=="same");
     if (!pick.length) return;
-    wrap.style.display = "none";
+    if (new Set(pick.map(r=>JSON.stringify([r.bean,r.rd,r.no]))).size!==pick.length) {
+      $("ecOcr").textContent = "같은 원두·로스팅일·배치번호가 중복됩니다. 수량을 확인한 뒤 한 행만 선택하세요.";
+      return;
+    }
+    invalidate(); wrap.style.display = "none";
     const r = await ecApply(pick);
     if (r === null) { wrap.style.display = "flex"; return; }
     wrap.remove();
   };
-  setTimeout(()=>$("ecTxt").focus(), 50);
+  wrap.querySelector(".ecEd")?.focus();
 }
 async function ecApply(pick){
   if (!(await ask(`${pick.length}행을 적용합니다:\n\n${pick.slice(0,18).map(r=>`· ${r.bean} ${r.rd.slice(5)} ${r.no}번  ${fmt(r.kg)}kg — ${r.why}`).join("\n")}${pick.length>18?`\n… 외 ${pick.length-18}행`:""}`, { title:"이카운트 표 일괄 입고", yes:`${pick.length}행 적용`, no:"뒤로" }))) return null;
@@ -21561,18 +22086,27 @@ async function setCount(bean){
 async function assignUse(bean, suggestKg){
   if (!(await requireUser({ ask:"생산 외 사용" }))) return;
   const D = $("asOf").value || today();
-  const kgAns = await askText(
-    `${bean} · ${D}\n원인 미상 차이 ${fmt(suggestKg)} kg\n\n용도를 지정할 수량을 입력하십시오.`,
-    String(Math.abs(Math.round(suggestKg*100)/100)), "사용 수량");
-  if (kgAns === null) return;
-  const kg = Number(kgAns);
-  if (!(kg > 0)) return toast("0보다 큰 숫자를 입력하십시오");
-
-  const reason = await ask(`${bean} ${fmt(kg)}kg의 사용처를 선택하십시오.`,
-    { title:"용도 지정", choices:[...USE_REASONS.map(r=>({ v:r.k, label:r.k, cls:r.c==="bad"?"":"primary" })), { v:null, label:"취소" }] });
-  if (!reason) return;
-  const note = await askText("메모 (선택)", "", `${reason} 메모`);
-  if (note === null) return;
+  const who = CURRENT_USER, reasons = USE_REASONS.map(r=>r.k);
+  const rows = await mesRowsDialog({
+    title:"생산 외 사용 · 용도 지정",
+    hint:`${bean} · ${D} · 원인 미상 차이 ${fmt(suggestKg)}kg\n저장하면 입력한 수량만큼 원두 재고가 차감됩니다.`,
+    columns:[
+      {label:"사용 수량 (kg)", type:"number", min:0.001, step:0.001},
+      {label:"사용처", options:["용도 선택", ...reasons]},
+      {label:"메모 (선택)", placeholder:"사용 내역"}
+    ],
+    rows:[[String(Math.abs(Math.round(suggestKg*100)/100)), "용도 선택", ""]],
+    maxRows:1, allowEmpty:false, submit:"저장 및 차감",
+    validate:rows=>{
+      const [qty, reason] = rows[0] || [];
+      if (!/^\d+(?:\.\d{1,3})?$/.test(qty) || !(Number(qty)>0) || !Number.isSafeInteger(Math.round(Number(qty)*1000)))
+        return "사용 수량은 0보다 큰 kg 단위로 소수 셋째 자리까지 입력하세요.";
+      return reasons.includes(reason) ? "" : "사용처를 선택하세요.";
+    }
+  });
+  if (!rows) return;
+  if (D !== ($("asOf").value || today()) || who !== CURRENT_USER) return toast("작업일 또는 작업자가 바뀌었습니다. 다시 확인하세요.");
+  const [[qty, reason, note]] = rows, kg = Number(qty);
 
   /* ★ 모자라면 일부만 빼지 않고 아무것도 빼지 않습니다.
        전에는 "부족 — 미차감" 토스트만 띄우고 반쯤 차감된 상태로 끝났습니다. */
@@ -21643,10 +22177,11 @@ async function addRoast(){
   renderRoast();
   toast(fail.length ? `${ok}건 추가 · ${fail.length}건은 추가하지 못했습니다 — ${fail[0]}` : `로스팅 계획 ${ok}건을 추가했습니다 — 날짜 · 로스터기는 표에서 변경할 수 있습니다`);
 }
-async function receive(id){
+async function receive(id, edited){
   if (!(await requireUser({ ask:"원두 입고" }))) return;
   const r = DB.roasting.find(x=>x.id===id); if(!r) return;
-  const kg = Number(r.received_kg) || Number(r.plan_kg) || 0;
+  if (edited && !edited.valid()) return toast("로스팅 계획이 변경되었습니다. 다시 확인하세요.");
+  const kg = edited ? edited.kg : Number(r.received_kg) || Number(r.plan_kg) || 0;
   const n = Math.max(1, Math.round(Number(r.batches)||1));
   if (kg<=0) return toast("실제 입고 수량을 [입고(kg)] 항목에 먼저 입력하십시오");
   const date = r.plan_date || today();
@@ -21666,6 +22201,7 @@ async function receive(id){
 
   /* ★ 입고도 수불로 남깁니다 (전에는 MMS 만 생기고 수불이 없었습니다).
        두 사람이 같이 눌러도 배치가 두 벌 생기지 않습니다. */
+  if (edited && !edited.valid()) return toast("로스팅 계획이 변경되었습니다. 다시 확인하세요.");
   const res = await mesReceivePlan({ plan_id:id, kg, batches:n, idem:`rp-${id}-${uid()}` });
   if (!res || !res.ok) { renderAll(); return toast(res?.message || "입고하지 못했습니다"); }
   await pullAfterReceive([{ id:null, plan_id:id }], (res.made||[]).map(x=>x.mms_id));      // ★ 2026-11-22 새 배치를 바로 받아 온다
@@ -21676,20 +22212,46 @@ async function receive(id){
 async function quickReceive(id){
   if (!(await requireUser())) return;
   const r = DB.roasting.find(x=>x.id===id); if(!r) return;
-  const kg = await askText(`${r.bean} — 실제 입고 수량(kg)`,
-    String(r.received_kg || r.plan_kg || 0), "입고 수량");
-  if (kg===null) return;
-  /* 여기서는 계획 칸(받은 수량·배치 수)만 적어 두고, 실제 입고는 receive() 가
-     RPC 로 한 번에 처리합니다 — 재고는 여기서 안 움직입니다. */
-  const n = await askText(`입고 배치 수를 입력하십시오.`, String(r.batches||1), "배치 수");
-  if (n===null) return;
-  const up = await mesUpsertRoast({ id:r.id,
-    patch:{ plan_kg: numOf(kg) > 0 ? numOf(kg) : r.plan_kg,
-            batches: Math.max(1, Math.round(numOf(n))) },
-    idem:`rq-${r.id}-${uid()}` });
+  if (r.done) return toast("이미 입고된 계획입니다.");
+  const bean = r.bean, date = r.plan_date || today(), who = CURRENT_USER;
+  const planned = Number(r.plan_kg), count = Number(r.batches || 1), received = Number(r.received_kg || 0);
+  const lastBatch = () => DB.mms.filter(m=>m.bean===bean && m.roast_date===date)
+    .reduce((mx,m)=>Math.max(mx,Number(m.batch)||0),0);
+  const start = lastBatch();
+  const matches = (kg, n) => {
+    const plan = DB.roasting.find(x=>x.id===id);
+    return plan && !plan.done && plan.bean===bean && (plan.plan_date || today())===date &&
+      Number(plan.plan_kg)===kg && Number(plan.batches || 1)===n &&
+      Number(plan.received_kg || 0)===received && start===lastBatch();
+  };
+  const rows = await mesRowsDialog({
+    title:"원두 입고 · 수량 입력",
+    hint:`${bean} · ${date}\n전체 입고량과 배치 수를 계획에 저장합니다. 다음 화면에서 배치별 수량을 확인하고 입고를 확정하세요.`,
+    columns:[
+      {label:"전체 입고량 (kg)", type:"number", min:0.01, step:0.01},
+      {label:"배치 수", type:"number", min:1, step:1}
+    ],
+    rows:[[String(received || planned || 0), String(count)]],
+    maxRows:1, allowEmpty:false, submit:"계획 저장 후 입고 확인",
+    validate:rows=>{
+      const [qty, count] = rows[0] || [], kg = Number(qty), n = Number(count);
+      if (!/^\d+(?:\.\d{1,2})?$/.test(qty) || !(kg>0) || !Number.isSafeInteger(Math.round(kg*100)))
+        return "전체 입고량은 0보다 큰 kg 단위로 소수 둘째 자리까지 입력하세요.";
+      if (!/^\d+$/.test(count) || !Number.isSafeInteger(n) || n<1 || start+n>99)
+        return "배치 수는 양의 정수이며 마지막 배치 순번은 99 이하여야 합니다.";
+      return Math.floor(kg/n*100)>0 ? "" : "배치당 입고량이 0.01kg 미만입니다.";
+    }
+  });
+  if (!rows) return;
+  if (!matches(planned, count) || who!==CURRENT_USER) return toast("계획 또는 작업자가 바뀌었습니다. 다시 확인하세요.");
+  const [kg, n] = rows[0].map(Number);
+  // 계획 저장과 실제 입고 확정은 별개다. 저장 직후에도 이전 수량으로 입고되지 않게 확인한다.
+  const up = await mesUpsertRoast({ id:r.id, patch:{ plan_kg:kg, batches:n }, idem:`rq-${r.id}-${uid()}` });
   if (!up || !up.ok) return toast(up?.message || "요청을 수정하지 못했습니다");
+  if (sb) await pullWhere("roasting","id",id);
   renderRoast();
-  return receive(id);
+  if (!matches(kg, n)) return toast("저장된 계획을 다시 확인하세요. 입고는 진행하지 않았습니다.");
+  return receive(id, {kg, valid:()=>matches(kg, n)});
 }
 function csvNeed(){
   const need = beanNeeds(), quoteByBean=new Map(reqNeedRows().map(x=>[x.b,x]));
@@ -21876,7 +22438,7 @@ async function loadSettings(){
       if(!remaining) break;
     }
     // 전체 확인 전에는 기존 값을 건드리지 않는다. 삭제된 공용 기준·LOT를 캐시로 되살리지 않는다.
-    const shared=k=>planSettingKeys.includes(k) || k==="mat_lots" || k.startsWith("olot.");
+    const shared=k=>planSettingKeys.includes(k) || k==="mat_lots" || k.startsWith("olot.") || k.startsWith("uns.");
     for(const [k,v] of Object.entries(cached))
       if(!shared(k) && !(k in SETTINGS) && !next.has(k) && !touched.has(k)) SETTINGS[k]=v;
     for(const k of Object.keys(SETTINGS))
@@ -21925,7 +22487,7 @@ async function saveSetting(k, v, {confirmFirst=false,lotCheck=null}={}){
     if (r && (confirmFirst ? r.ok === true : r.ok)) {
       if (confirmFirst) {
         if (!sharedLoginReady() || writer!==LOGIN_USER || (SETTINGS[k]!==before && settingSig(SETTINGS[k])!==settingSig(v)))
-          return {ok:false,message:"LOT 저장 중 로그인 또는 기록이 변경됐습니다. 새로고침 후 다시 확인하세요."};
+          return {ok:false,message:`${k.startsWith("uns.")?"미실링":"LOT"} 저장 중 로그인 또는 기록이 변경됐습니다. 새로고침 후 다시 확인하세요.`};
         remember();
       }
       SETTINGS_SERVER = true; return r;
@@ -29056,7 +29618,11 @@ function startRealtime(){
   RT_STATE = "wait"; rtBadge();
   RT_CH = sb.channel("momos-mes-live")
     .on("postgres_changes", { event:"*", schema:"public" }, p => {
-      if (p.table === tb("settings")) { if (p.new && p.new.key) { const before = SETTINGS[p.new.key]; applySetting(p.new.key, p.new.value); try { notifySetting(p.new.key, before, p.new.value); } catch(e){} } liveRender(); return; }
+      if (p.table === tb("settings")) {
+        if(p.eventType==="DELETE" && p.old?.key?.startsWith("uns.")){
+          loadSettings.pending?.add(p.old.key); delete SETTINGS[p.old.key];
+        }
+        if (p.new && p.new.key) { const before = SETTINGS[p.new.key]; applySetting(p.new.key, p.new.value); try { notifySetting(p.new.key, before, p.new.value); } catch(e){} } liveRender(); return; }
       const t = byName[p.table]; if (!t) return;
       try { rtApply(t, p.eventType, p.new && Object.keys(p.new).length ? p.new : null, p.old); }
       catch(e){ console.warn("실시간 반영 실패", e); }
@@ -29189,6 +29755,15 @@ async function manualRefresh(){
   try { render(cur); } catch(_){ errQuiet(_); }
   toast(AUTO_OK_AT && Date.now() - AUTO_OK_AT.getTime() < 5000 ? "최신 데이터로 갱신했습니다" : "갱신하지 못했습니다 — 인터넷 연결을 확인하십시오");
 }
+let grindCalendarDay=today();
+function syncGrindDay(){
+  if(document.hidden || grindCalendarDay===today())return;
+  grindCalendarDay=today();
+  if(curScreen()==="grind" && !grindDate && !tallyDate)renderGrind();
+  menuBadges();
+}
+setInterval(syncGrindDay,30000);
+document.addEventListener("visibilitychange",syncGrindDay);
 setInterval(()=>autoTick(false), 1000);
 document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) { AUTO_LAST = 0; autoTick(false); } });
 window.addEventListener("online", ()=>{ AUTO_LAST = 0; autoTick(false); });
@@ -29695,9 +30270,9 @@ function openPaste(mode){
   $("pMode").style.pointerEvents = group.length > 1 ? "" : "none";  // 하나뿐이면 고를 것도 없다
   $("overlay").style.display = "block";
   $("pHelp").textContent = pasteHelp(mode);
-  $("pText").focus();
+  mesNewSource(); $("pText").value=""; mesImportFields()?.focus();
 }
-function closePaste(){ P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
+function closePaste(){ mesPasteVersion++; $("pFields").replaceChildren(); $("pFields").verify=null; P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
   $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML=""; }
 /* ══ 엑셀 파일의 시트 고르기 (★ 2026-11-08) ══
    플토 출고지시서 파일처럼 시트가 여러 장이면 — 모드에 맞는 시트를 먼저 고른다.
@@ -29731,11 +30306,20 @@ function pickSheet(name){
   const qc = v => { const t = String(v ?? ""); return /[\t\n"]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
   $("pText").value = pWB.sheets[name].map(r=>r.map(qc).join("\t")).join("\n");
   pSheetName = name;
+  if($("pFields")){ mesPasteVersion++;mesInvalidatePreview();mesImportFields("엑셀"); }
   preview();
 }
 let pSheetName = "";
 function onPasteModeChange(){
-  const mode = $("pMode").value;
+  const mode=$("pMode").value, host=$("pFields");
+  $("pHelp").textContent=pasteHelp(mode);
+  if(!host.dataset.kind){
+    if($("pText").value && !confirm("입력한 행을 비우고 새 양식으로 바꿀까요?")){
+      $("pMode").value=host.dataset.mode;$("pHelp").textContent=pasteHelp(host.dataset.mode);return;
+    }
+    mesNewSource();$("pText").value="";mesImportFields();return;
+  }
+  mesPasteVersion++;mesInvalidatePreview(); mesImportFields(host.dataset.kind);
   if (pWB) { const n = pickSheetFor(mode); if (n && n !== pSheetName) return pickSheet(n); }   // 모드를 변경하면 그 모드에 맞는 시트로
   preview();
 }
@@ -29760,14 +30344,15 @@ function pDropSet(name){
   $("overlay").addEventListener("dragover", e=>e.preventDefault()); $("overlay").addEventListener("drop", e=>e.preventDefault());
 })();
 let U1_FILE = "";   // ★ U1 — CSV 도 파일 이름을 가져오기 기록에 남기려고
-$("pFile").addEventListener("change", e=>{ const f = e.target.files[0]; if (f) { pDropSet(f.name); U1_FILE = f.name; } });
 $("pFile").addEventListener("change", async e=>{
   const f = e.target.files[0]; if(!f) return;
+  const version=mesNewSource();e.target.value="";pDropSet(f.name);U1_FILE=f.name;$("pText").value="";mesImportFields("파일 읽는 중");
   try {
     if (/\.xlsx?$/i.test(f.name)) {
       if (!window.XLSX) await new Promise((res,rej)=>{ const s=document.createElement("script");
         s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
-      const wb = XLSX.read(await f.arrayBuffer(), { cellDates:true });
+      const buffer=await f.arrayBuffer(); if(version!==mesPasteVersion)return;
+      const wb = XLSX.read(buffer, { cellDates:true });
       try { P_FILE = { name:f.name, grid: wb.Sheets["마스터파일"] ? XLSX.utils.sheet_to_json(wb.Sheets["마스터파일"], { header:1, defval:"" }) : null }; } catch(_){ P_FILE = { name:"", grid:null }; }      // ★ 2026-12-08 집계 자동 저장용
       /* ★ 2026-11-08 — 시트가 여러 장(플토 출고지시서 파일 등)이면 모드에 맞는 시트를 고른다 (Lee "마스터시트에서 인식해야해")
            전에는 무조건 첫 시트만 읽어 '이카운트 판매입력' 처럼 이름이 비어 있는 시트가 들어갔다 */
@@ -29780,11 +30365,12 @@ $("pFile").addEventListener("change", async e=>{
       pickSheet(pick); e.target.value = ""; return;
     } else {
       pWB = null; pSheetName = ""; $("pSheetWrap").style.display = "none"; P_FILE = { name:"", grid:null };
-      const t = await f.text();
+      const t = await f.text(); if(version!==mesPasteVersion)return;
       $("pText").value = t.includes("\t") ? t : t.split(/\r?\n/).map(l=>l.split(",").join("\t")).join("\n");
+      mesImportFields("파일");
     }
     preview();
-  } catch(err){ console.warn(err); toast("파일을 불러오지 못했습니다"); }
+  } catch(err){ if(version!==mesPasteVersion)return; mesNewSource();$("pText").value="";mesImportFields();console.warn(err); toast("파일을 불러오지 못했습니다"); }
   e.target.value = "";
 });
 /* ══ 사진(스크린샷) 읽기 — 글자 인식 후 표로 되돌림 ══ */
@@ -29870,6 +30456,7 @@ function prepShot(img){
 const loadImg = url => new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
 
 async function readImage(file){
+  const version=mesNewSource(); $("pText").value="";mesImportFields("사진 인식 중");
   const info = $("pOcr"), shot = $("pShot");
   const url = URL.createObjectURL(file);
   shot.style.display = "block";
@@ -29878,28 +30465,31 @@ async function readImage(file){
   let T;
   try { T = await loadOCR(); }
   catch(e){
-    info.innerHTML = `<b class="bad">사진 인식 기능을 불러오지 못했습니다</b> — 인터넷 연결이 필요합니다. 엑셀 또는 텍스트로 입력하십시오.`;
+    if(version!==mesPasteVersion){URL.revokeObjectURL(url);return;}
+    mesImportFields();info.innerHTML = `<b class="bad">사진 인식 기능을 불러오지 못했습니다</b> — 인터넷 연결이 필요합니다. 엑셀 또는 텍스트로 입력하십시오.`;
     URL.revokeObjectURL(url); return;
   }
   let worker;
   try {
     const img = await loadImg(url);
+    if(version!==mesPasteVersion) return;
     const cv = prepShot(img);                       // 표 선 제거가 정확도의 핵심
     info.innerHTML = `글자 인식 준비 중… <span class="hint" style="padding:0">(최초 1회는 한글 인식 데이터를 내려받아 시간이 소요됩니다)</span>`;
     worker = await T.createWorker("kor+eng", 1, {
-      logger: m => { if (m.status==="recognizing text")
+      logger: m => { if (version===mesPasteVersion && m.status==="recognizing text")
         info.innerHTML = `사진 인식 중… <b>${Math.round(m.progress*100)}%</b>`; }
     });
     await worker.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1" });
     const r = await worker.recognize(cv);
     const txt = fixNums(ocrToTable(r.data));
-    $("pText").value = txt;
+    if(version!==mesPasteVersion) return; $("pText").value=txt;mesImportFields("사진");
     const nL = txt.split("\n").filter(x=>x.trim()).length;
     info.innerHTML = `<b class="ok">${nL}행 인식</b> — <b class="bad">숫자는 반드시 사진과 대조하십시오.</b>
-      위 입력란에서 직접 수정할 수 있으며, 수정 후 [미리보기]를 다시 누르십시오.`;
+      표와 숫자를 대조하고 수정한 뒤 [미리보기]를 다시 누르세요.`;
     preview();
   } catch(e){
-    console.warn(e);
+    if(version!==mesPasteVersion) return;
+    mesImportFields();console.warn(e);
     info.innerHTML = `<b class="bad">사진을 인식하지 못했습니다</b> — 더 선명한 사진을 사용하거나 엑셀로 입력하십시오.`;
   } finally {
     URL.revokeObjectURL(url);
@@ -29907,14 +30497,6 @@ async function readImage(file){
   }
 }
 $("pImg").addEventListener("change", e=>{ const f=e.target.files[0]; if(f) readImage(f); e.target.value=""; });
-/* 사진을 그대로 Ctrl+V */
-$("pText").addEventListener("paste", e=>{
-  const it = [...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));
-  if (!it) return;
-  e.preventDefault();
-  const f = it.getAsFile(); if (f) readImage(f);
-});
-
 /* 엑셀에서 복사한 표 읽기 — 칸 안에 줄바꿈이 있으면 엑셀이 "..." 로 감싸서 준다.
    전에는 줄 단위로만 잘라서 "2010014↵7027120" 같은 칸이 두 줄로 쪼개져 표가 무너졌다. */
 function parseTSV(text){
@@ -30246,8 +30828,10 @@ async function xlsxOut(name, head, rows){
 }
 /* 사업자 줄이 있는데 사업자 품목이 없으면 — 먼저 되살리기(fixBizSplit)를 묻고 미리보기 */
 async function previewBiz(){
+  const host=$("pFields");if(host.verify && !host.verify())return;
+  const version=mesPasteVersion;
   if (/사업자|업소용/.test($("pText").value || "") && !DB.products.some(p=>prodVariant(p.name))) { try { await fixBizSplit(); } catch(e){ console.warn(e); } }
-  preview();
+  if(version===mesPasteVersion) preview();
 }
 function preview(){
   pRows = []; pHdr = null; pSkip = []; pGrind = []; pBeanFix = {};
@@ -30639,7 +31223,7 @@ function preview(){
           L.slice(hi+1).some(r=>/^\s*-?[\d,]+\s*$/.test(String(r[x.j]||"").trim()) && String(r[x.j]).trim()!==""));
       return `<div class="hint" style="padding:0 0 6px">표 형식(원두명 × 규격)으로 인식 — 규격 열 ${got} · [컬리] 등 동일 품목은 자동 합산` +
         (miss.length ? `<br><b class="bad">숫자는 있으나 규격을 인식하지 못한 열 ${miss.length}개: ${miss.map(x=>`"${x.c}"`).join(", ")}</b>
-           — 해당 열의 수량은 <b>제외됩니다</b>. 위 입력란에서 머리글을 <b>1kg / 500g / 200g / 100g</b> 으로 수정한 후 [미리보기]를 다시 누르십시오.` : "") +
+           — 해당 열의 수량은 <b>제외됩니다</b>. 원본 표에서 머리글을 <b>1kg / 500g / 200g / 100g</b> 으로 수정한 후 [미리보기]를 다시 누르십시오.` : "") +
         `</div>`; })() : "") +
     (pSheetName ? `<div class="hint" style="padding:0 0 6px">시트 <b>${pSheetName}</b> 에서 불러옴 — 다른 시트인 경우 위 [시트]에서 변경하십시오</div>` : "") +
     (()=>{ const nCode = pRows.filter(r=>r.viaCode && !r.warnHow).length, nFold = pRows.filter(r=>r.warnHow).length, nNewC = pRows.filter(r=>!r.p && r.mk && r.code).length;
@@ -33424,61 +34008,63 @@ async function openEcDone(day){
   if (!(await requireUser())) return;
   if (!can("plan")) return deny("plan");
   const esc = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const wrap = document.createElement("div");
+  if ($("edInDlg")) return;
+  const wrap = document.createElement("div"); wrap.id = "edInDlg";
   wrap.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px";
   wrap.innerHTML = `<div style="background:var(--card,#fff);border-radius:16px;width:min(1040px,100%);max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)">
     <div style="padding:16px 20px 6px"><div style="font-size:18px;font-weight:800">이카운트 표 일괄 생산 완료</div>
-      <div class="hint" style="padding:4px 0 0;line-height:1.6">이카운트 <b>생산입고</b> 표에서 행을 드래그하여 <b>복사(Ctrl+C)</b> → 아래에 <b>붙여넣기(Ctrl+V)</b> · 캡처 이미지도 가능합니다<br>
-      품목 = CFE 코드·품목명 · 수량 = 생산 수량 · 일련번호 = 적요(11/01-08 → 0108 · 0108 · 배치코드) · 지시는 일련번호 → ${day} → 가까운 일자 순으로 검색합니다</div></div>
+      <div class="hint" style="padding:4px 0 0;line-height:1.6">품목을 고르고 생산 수량과 일련번호를 확인하세요. 이카운트 <b>생산입고</b> 표와 사진도 사용할 수 있습니다.<br>일련번호와 배치 정보를 대조하고 ${esc(day)} 기준 가까운 작업지시를 표시합니다.</div></div>
     <div style="padding:0 20px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <textarea id="edTxt" placeholder="이곳에 붙여넣기 (표 복사 또는 캡처 사진)" style="flex:1 1 560px;height:110px;font-size:13px;font-family:inherit"></textarea>
-      <div style="display:flex;flex-direction:column;gap:6px"><label class="btn" style="height:34px;display:flex;align-items:center">📷 사진 등록<input type="file" accept="image/*" id="edImg" style="display:none"></label>
-        <button class="btn primary" id="edRead" style="height:34px">인식</button></div></div>
+      <button type="button" class="btn" id="edAdd" style="font-weight:800">+ 행 추가</button>
+      <div id="edPaste"></div>
+      <label class="btn" style="display:flex;align-items:center">사진 등록<input type="file" accept="image/*" id="edImg" style="display:none"></label>
+    </div>
     <div id="edOcr" class="hint" style="padding:0 20px"></div>
-    <div style="overflow:auto;flex:1 1 auto;padding:0 16px 8px"><table style="width:100%"><thead><tr><th><input type="checkbox" id="edAll" checked></th><th>품목</th><th>일련번호</th><th>생산 수량</th><th>매칭 지시</th></tr></thead><tbody id="edRows"><tr><td colspan="5" class="c hint">붙여넣으면 이곳에 표시됩니다</td></tr></tbody></table></div>
+    <div style="overflow:auto;flex:1 1 auto;padding:0 16px 8px"><table style="width:100%"><thead><tr><th><input type="checkbox" id="edAll" checked></th><th>품목</th><th>일련번호</th><th>생산 수량</th><th>매칭 지시</th></tr></thead><tbody id="edRows"></tbody></table></div>
     <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;align-items:center"><span id="edSum" class="hint" style="margin-right:auto;padding:0"></span>
       <button class="btn" id="edClose">닫기</button><button class="btn primary" id="edGo" disabled>생산 완료</button></div></div>`;
   document.body.appendChild(wrap);
   let plan = [];
   const prods = [...DB.products].sort((a,b)=>natCmp(codeOrd(a.code), codeOrd(b.code)) || natCmp(a.name,b.name));
   const strip = x=>{ const y = { ...x }; delete y.o; return y; };
+  const preview = rows=>{
+    plan = ecDonePlan(rows.map(r=>Number.isInteger(r.qty) ? r : {...r,qty:0}),day).map((r,i)=>
+      Number.isInteger(rows[i].qty) ? r : {...rows[i],act:"skip",why:"생산 수량은 정수로 입력하세요"});
+    draw();
+  };
   const draw = ()=>{
     const tb = $("edRows");
-    if (!plan.length) { tb.innerHTML = `<tr><td colspan="5" class="c hint">인식된 행이 없습니다</td></tr>`; $("edGo").disabled = true; $("edSum").textContent = ""; return; }
     tb.innerHTML = plan.map((r,i)=>`<tr style="${r.act==="skip"?"opacity:.6":""}">
       <td class="c"><input type="checkbox" class="edChk" data-i="${i}" ${r.act==="done"?"checked":"disabled"}></td>
-      <td><select class="edEd" data-i="${i}" data-k="pid" style="min-width:220px;max-width:300px"><option value="">— 품목 —</option>${prods.map(p=>`<option value="${p.id}" ${p.id===r.pid?"selected":""}>${esc(p.code?p.code+" ":"")}${esc(p.name)}</option>`).join("")}</select></td>
-      <td><input class="edEd" data-i="${i}" data-k="sn" value="${esc(r.sn)}" style="width:70px;text-align:center"></td>
-      <td><input type="number" class="edEd" data-i="${i}" data-k="qty" value="${r.qty||""}" style="width:80px;text-align:right"></td>
+      <td><select class="edEd" data-i="${i}" data-k="pid" style="min-width:220px;max-width:300px"><option value="">— 품목 —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===r.pid?"selected":""}>${esc(p.code?p.code+" ":"")}${esc(p.name)}</option>`).join("")}</select></td>
+      <td><input class="edEd" data-i="${i}" data-k="sn" value="${esc(r.sn)}" style="width:110px;text-align:center"></td>
+      <td><input type="number" class="edEd" data-i="${i}" data-k="qty" min="1" step="1" value="${r.qty||""}" style="width:80px;text-align:right"></td>
       <td style="white-space:normal;line-height:1.4"><span class="tag ${r.act==="done"?"ok":"bad"}">${r.act==="done"?"완료":"제외"}</span> <span class="hint" style="padding:0;font-size:11.5px">${esc(r.why)}</span></td></tr>`).join("");
     tb.querySelectorAll(".edEd").forEach(el=>el.onchange=()=>{ const i=+el.dataset.i, k=el.dataset.k; plan[i] = strip(plan[i]);
-      plan[i][k] = k==="qty" ? Math.round(numOf(el.value)) : String(el.value).trim(); plan = ecDonePlan(plan.map(strip), day); draw(); });
-    tb.querySelectorAll(".edChk").forEach(el=>el.onchange=sum); sum(); };
-  const sum = ()=>{ const ck = [...document.querySelectorAll(".edChk:checked")].map(c=>plan[+c.dataset.i]);
+      plan[i][k] = k==="qty" ? numOf(el.value) : String(el.value).trim(); preview(plan.map(strip)); });
+    ecSelectRows("ed", wrap, plan, sum);
+  };
+  const sum = ()=>{ const ck = [...wrap.querySelectorAll(".edChk:checked")].map(c=>plan[+c.dataset.i]);
     const sk = plan.filter(r=>r.act==="skip").length;
     $("edSum").innerHTML = `${plan.length}행 · 완료 대상 ${ck.length}행 · ${fmt(ck.reduce((t,r)=>t+r.qty,0))}개${sk?` · <b class="bad">제외 ${sk}</b>`:""}`;
     $("edGo").disabled = !ck.length; $("edGo").textContent = ck.length ? `${ck.length}건 생산 완료` : "생산 완료"; };
-  const read = ()=>{ plan = ecDonePlan(ecDoneParse($("edTxt").value, day), day); draw(); };
-  const doImg = async file=>{ const info = $("edOcr"); info.innerHTML = "<b>사진 문자 인식 중…</b> (최초 1회는 시간이 소요됩니다)";
-    try { const T = await loadOCR(); const img = await loadImg(URL.createObjectURL(file)); const cv = prepShot(img);
-      const w = await T.createWorker("kor+eng", 1); const { data } = await w.recognize(cv); await w.terminate();
-      $("edTxt").value = fixNums(ocrToTable(data)); read(); info.innerHTML = `사진에서 ${plan.length}행 인식 — <b>품목·수량을 반드시 확인</b>하십시오 (표 복사가 더 정확합니다)`;
-    } catch(e){ info.innerHTML = `<b class="bad">사진을 인식하지 못했습니다</b> — 표를 복사하여 붙여넣으십시오`; } };
-  $("edTxt").addEventListener("paste", e=>{ const f = [...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"))?.getAsFile();
-    if (f) { e.preventDefault(); doImg(f); } else setTimeout(read, 0); });
-  $("edImg").onchange = e=>{ const f = e.target.files[0]; if (f) doImg(f); };
-  $("edRead").onclick = read;
-  $("edAll").onchange = e=>{ document.querySelectorAll(".edChk:not(:disabled)").forEach(c=>c.checked = e.target.checked); sum(); };
+  const invalidate = ecImportBar("ed", wrap, text=>ecDoneParse(text, day), preview);
+  const addRow = ()=>{
+    invalidate();
+    preview([...plan.map(strip),{pid:"", d:day, sn:"", qty:0, raw:"", roast:"", badRoast:false}]);
+  };
+  $("edAdd").onclick = addRow;
+  addRow();
   $("edClose").onclick = ()=>wrap.remove();
   $("edGo").onclick = async ()=>{
-    const pick = [...document.querySelectorAll(".edChk:checked")].map(c=>plan[+c.dataset.i]).filter(r=>r && r.act==="done");
+    const pick = [...wrap.querySelectorAll(".edChk:checked")].map(c=>plan[+c.dataset.i]).filter(r=>r && r.act==="done");
     if (!pick.length) return;
-    wrap.style.display = "none";
+    invalidate(); wrap.style.display = "none";
     const ok = await ecDoneApply(pick);
     if (ok === null) { wrap.style.display = "flex"; return; }
     wrap.remove();
   };
-  setTimeout(()=>$("edTxt").focus(), 50);
+  wrap.querySelector(".edEd")?.focus();
 }
 async function ecDoneApply(pick){
   if (!(await ask(`${pick.length}건을 생산 완료 처리합니다 (검수 대기로 이관):\n\n${pick.slice(0,18).map(r=>`· ${prodById(r.pid)?.name||""} ${r.sn||""} — ${fmt(r.qty)}개 (${r.why.split(" · ")[0]})`).join("\n")}${pick.length>18?`\n… 외 ${pick.length-18}건`:""}\n\n원두는 지시 배치에서 차감되며 로스도 기록됩니다.`, { title:"이카운트 표 일괄 생산 완료", yes:`${pick.length}건 완료`, no:"뒤로" }))) return null;
@@ -33607,9 +34193,11 @@ async function finishWork(id, preset){
   /* ★ 2026-12-02 미실링(분쇄용) 수량 — 적었으면 남기고, 전에 적은 것이 있는데 이번에 0 이면 지운다 */
   if (!r.replayed) { const u = Math.max(0, Math.round(Number(F.uns)||0)), o2 = ordById(o.id) || o;
     const pv = unsRaw(o2) || {}, rq = Number(pv.req_qty) > 0 ? { req_qty:pv.req_qty, req_by:pv.req_by || "", req_at:pv.req_at || "" } : {};      // 분쇄의 요청 기록은 남긴다
-    if (u > 0) { await unsSave(o2, { ...rq, qty:u, pid:o.product_id, sn:r.serial || o.serial || "", date:o.work_date, by:who || "", at:nowISO() }); F._unsMsg = ` · 미실링 ${fmt(u)}개 → 분쇄`; }
-    else if (Number(pv.qty) > 0) await unsSave(o2, { ...rq, qty:0 });
-    if (!u && rq.req_qty) F._unsMsg = ` · 분쇄가 미실링 ${fmt(rq.req_qty)}개를 요청했는데 0 으로 완료했습니다`; }
+    const report=u>0 ? { ...rq, qty:u, pid:o.product_id, sn:r.serial || o.serial || "", date:o.work_date, by:who || "", at:nowISO() } : { ...rq, qty:0 };
+    if ((u>0 || Number(pv.qty)>0) && !(await unsSave(o2,report))?.ok)
+      F._unsMsg=" · 미실링 저장 미확인 — 생산은 완료됐습니다. 검수 전에 미실링 수량을 확인하세요.";
+    else if(u>0) F._unsMsg=` · 미실링 ${fmt(u)}개 → 분쇄`;
+    else if(rq.req_qty) F._unsMsg=` · 분쇄가 미실링 ${fmt(rq.req_qty)}개를 요청했는데 0 으로 완료했습니다`; }
   /* ★ 잔량 원두 → 다음 배치로 이월 (배치 kg 를 실제로 옮기고 이력 두 줄) */
   if (!r.replayed && F.carry && F.carry.to) {
     const cr = await carryBatchKg(F.carry.from, F.carry.to, F.carry.kg, r.serial || o.serial || "");
@@ -41387,7 +41975,7 @@ function renderClose(){
     const link = a ? (okScreen ? `<button class="btn primary" style="height:34px;padding:0 14px;flex:none" onclick="goTo('${a.s}','${a.tab||""}')">${a.go || "열기"} ›</button>` : `<span class="hint" style="padding:0;flex:none">관리자가 확인</span>`) : "";
     return `<div class="ck${ck?" done":""}">
       <input type="checkbox" ${ck?"checked":""} onchange="setCloseItem('${it.id}',this.checked)">
-      <div style="flex:1;min-width:0"><div class="t">${closeItemText(it)}${cnt}</div>
+      <div style="flex:1;min-width:0"><div class="t">${xh(closeItemText(it))}${cnt}</div>
         <div class="m">${ck ? `✓ ${ck.by||"—"} · ${fmtTime(ck.at)}` : (a && n > 0 ? "미완료 항목이 있습니다 — 완료 후 체크하십시오" : "")}</div></div>
       ${link}
     </div>`; }).join("");
@@ -41448,20 +42036,46 @@ function renderCloseYard(){
 }
 /* 관리자 — 항목 편집 (한 줄에 하나) */
 async function editCloseItems(){
+  const canEdit = ()=>isSystemAdmin() || loginRole()==="admin";
+  if (!canEdit()) return toast("관리자만 마감 항목을 편집할 수 있습니다.");
   const team = closeTeam(), T = closeTeams().find(t=>t.id === team), items = closeItems(team);
-  const txt = items.map(it=>it.auto ? `[${it.auto}]` : closeItemText(it)).join("\n");
-  const v = await ask(`한 행에 한 항목씩 입력합니다. 대괄호 항목은 MES가 자동으로 집계하는 항목입니다 (${Object.keys(CLOSE_AUTO).map(k=>`[${k}] ${CLOSE_AUTO[k].t}`).join(" · ")}). 삭제하면 목록에서 제외되고, 순서를 변경하면 그대로 반영됩니다.`,
-    { prompt:true, multi:true, value:txt, title:`${T.name} 항목 편집` });
-  if (v == null) return;
-  const out = []; let n = 0;
-  v.split("\n").map(x=>x.trim()).filter(Boolean).forEach(line=>{
-    const m = line.match(/^\[(\w+)\]$/);
-    if (m && CLOSE_AUTO[m[1]]) out.push({ id:m[1], auto:m[1] });
-    else { const old = items.find(it=>!it.auto && closeItemText(it)===line); out.push({ id: old?.id || ("m"+Date.now().toString(36)+(n++)), t:line }); }
+  const before = settingSig(SETTINGS[CLOSE_ITEMS2_KEY]);
+  const autos = new Map(Object.entries(CLOSE_AUTO).map(([id,v])=>[v.t,id]));
+  const rows = await mesRowsDialog({
+    title:`${T.name} 항목 편집`, submit:"항목 저장",
+    hint:"한 행에 자동 집계 항목을 선택하거나 직접 확인할 항목을 입력하세요. 위에서부터 순서대로 표시됩니다.",
+    columns:[
+      {label:"자동 집계", list:[...autos.keys()], placeholder:"목록에서 선택"},
+      {label:"직접 확인", list:items.filter(it=>!it.auto).map(closeItemText), placeholder:"확인할 내용"}
+    ],
+    rows:items.map(it=>it.auto ? [CLOSE_AUTO[it.auto]?.t || `[${it.auto}]`, ""] : ["",closeItemText(it)]),
+    mapPaste:grid=>grid.map(row=>{
+      if (row.length !== 1) return row;
+      const value = row[0].trim(), old = value.match(/^\[(\w+)\]$/);
+      if (old) return [CLOSE_AUTO[old[1]]?.t || value, ""];
+      return autos.has(value) ? [value, ""] : ["", value];
+    }),
+    validate:rows=>{
+      if (!rows.length) return "마감 항목을 하나 이상 등록하세요.";
+      const names = new Set();
+      for (const [i, [auto, text]] of rows.entries()) {
+        if (!!auto === !!text) return `${i+1}행의 두 칸 중 하나만 채워주세요.`;
+        if (auto && !autos.has(auto)) return `${i+1}행의 자동 집계 항목을 목록에서 선택하세요.`;
+        if (names.has(auto || text)) return `${i+1}행의 항목이 중복됐습니다.`;
+        names.add(auto || text);
+      }
+      return "";
+    }
   });
-  if (!out.length) return toast("항목이 비어 있습니다");
-  const all = { ...(SETTINGS[CLOSE_ITEMS2_KEY] && typeof SETTINGS[CLOSE_ITEMS2_KEY] === "object" ? SETTINGS[CLOSE_ITEMS2_KEY] : {}) }; all[team] = out;
-  SETTINGS[CLOSE_ITEMS2_KEY] = all; renderClose(); saveSetting(CLOSE_ITEMS2_KEY, all); toast(`${T.name} 항목 ${out.length}개로 저장했습니다`);
+  if (!rows || !canEdit()) return;
+  const out = rows.map(([auto, text], i)=>{
+    if (auto) { const id = autos.get(auto); return {id, auto:id}; }
+    const old = items.find(it=>!it.auto && closeItemText(it)===text);
+    return {id:old?.id || ("m"+Date.now().toString(36)+i), t:text};
+  });
+  const all = {...(SETTINGS[CLOSE_ITEMS2_KEY] || {}), [team]:out};
+  if (!await saveRowPref(CLOSE_ITEMS2_KEY, all, before)) return;
+  renderClose(); toast(`${T.name} 항목 ${out.length}개로 저장했습니다`);
 }
 
 /* ── 대시보드: 오늘 작업지시 + 설비 상태 ── */
