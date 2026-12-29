@@ -37368,6 +37368,43 @@ function fdReset(){ $("fdFrom").value = ""; $("fdTo").value = ""; $("fdQ").value
 function openFind(q){ if (q != null) $("fdQ").value = q; go("find"); setTimeout(()=>$("fdQ")?.focus(), 50); }
 function setFdTab(t){ fdTab = t; renderFind(); }
 const fdBatchOf = o => batchParts(o?.batch_plan).map(x=>x.text.split(" ")[0]).join(" ");
+// 통합 조회 전용. 수불 기록의 단위를 우선하고, 단위가 없는 부자재 이력만 품목 기준을 사용한다.
+function fdMoveUnit(m, M, useMaterial=false){
+  let u = String(m.unit||"").trim();
+  if (!u && M && useMaterial) u = String(M.unit||"").trim() || (Object.prototype.hasOwnProperty.call(MAT_UNIT,M.kind) ? MAT_UNIT[M.kind] : "");
+  if (/^ea$/i.test(u)) return stockPouch(M) ? "장" : "EA";
+  if (/^(kg|m)$/i.test(u)) return u.toLowerCase();
+  return u;
+}
+function fdMoveNum(value){
+  const n = Math.round(value*1000)/1000;
+  return (n || 0).toLocaleString("ko-KR", {maximumFractionDigits:3});
+}
+function fdMoveQty(r){
+  return (r.qty>0?"+":"")+fdMoveNum(r.qty)+" "+xh(r.unit||"단위 미확인");
+}
+// 조회 조건을 통과한 행만 집계한다. 단위가 없으면 건수만 인정하고 임의로 EA를 붙이지 않는다.
+function fdMoveSummary(rows){
+  const sums = new Map();
+  let unknown = 0;
+  for (const r of rows) {
+    if (!r.unit) { unknown++; continue; }
+    if (!sums.has(r.unit)) sums.set(r.unit,{n:0,inc:0,dec:0});
+    const a = sums.get(r.unit);
+    a.n++;
+    if (r.qty>0) a.inc+=r.qty;
+    if (r.qty<0) a.dec-=r.qty;
+  }
+  const body = [...sums.keys()].sort(natCmp).map(u=>{
+    const a = sums.get(u), delta = a.inc-a.dec;
+    return `<tr><td class="l"><b>${xh(u)}</b></td><td>${fmt(a.n)}</td><td>${fdMoveNum(a.inc)}</td><td>${fdMoveNum(a.dec)}</td><td><b>${Math.round(delta*1000)>0?"+":""}${fdMoveNum(delta)}</b></td></tr>`;
+  }).join("");
+  return `<div class="panel" style="grid-column:1/-1;min-width:0;margin:0">
+    <div class="panel-h">단위별 변동 · ${fmt(rows.length)}건</div>
+    ${body?`<div class="panel-b" style="overflow-x:auto"><table aria-label="조회 결과 단위별 변동"><thead><tr><th>단위</th><th style="text-align:right">건수</th><th>증가 (+)</th><th>감소 (−)</th><th>순변동</th></tr></thead><tbody>${body}</tbody></table></div>`:""}
+    ${unknown?`<div class="hint">단위 미확인 ${fmt(unknown)}건은 합계에서 제외했습니다. 아래 목록에서 확인하세요.</div>`:""}
+  </div>`;
+}
 /* 각 기록을 같은 모양으로 */
 function fdRows(){
   const out = [];
@@ -37395,11 +37432,11 @@ function fdRows(){
   }
   if (fdTab === "mat") {
     DB.material_moves.forEach(m=>{ const M = matById(m.material_id||m.label_id); const lg = lotRefLog(m);
-      push({ tab:"mat", date:m.date, at:m.at, product:lg?.product_name||"", spec:M?.spec||"", batch:"", lot:(()=>{ if (!M) return ""; const L = lotLedger(M).find(l=>l.moves.some(x=>x.id===m.id)); return L ? L.lot : (String(m.note||"").match(/LOT (\S+)/)||[])[1]||""; })(), machine:lg?.machine||"", worker:m.user||m.user_name||"", status:m.kind, movekind:m.kind, mat:M?.name||m.label_name||"", matkind:M?.kind||"", qty:Number(m.qty||0), unit:M?unitOf(M):"", serial:lg?.serial||(typeof m.ref==="string"&&m.ref.length<12?m.ref:""), note:m.note||"", q: lg?.serial || "" }); });
+      push({ tab:"mat", date:m.date, at:m.at, product:lg?.product_name||"", spec:M?.spec||"", batch:"", lot:(()=>{ if (!M) return ""; const L = lotLedger(M).find(l=>l.moves.some(x=>x.id===m.id)); return L ? L.lot : (String(m.note||"").match(/LOT (\S+)/)||[])[1]||""; })(), machine:lg?.machine||"", worker:m.user||m.user_name||"", status:m.kind, movekind:m.kind, mat:M?.name||m.label_name||"", matkind:M?.kind||"", qty:Number(m.qty||0), unit:fdMoveUnit(m,M,true), serial:lg?.serial||(typeof m.ref==="string"&&m.ref.length<12?m.ref:""), note:m.note||"", q: lg?.serial || "" }); });
   }
   if (fdTab === "adj") {
     DB.stock_moves.filter(m=>/재고확인|직접수정|조정|실측|이행/.test(String(m.reason||""))).forEach(m=>{ const p = m.product_id ? prodById(m.product_id) : null; const M = m.material_id ? matById(m.material_id) : null; const b = m.mms_id ? DB.mms.find(x=>x.id===m.mms_id) : null;
-      push({ tab:"adj", date:m.move_date, at:m.at||m.created_at, product:p?.name||"", mat:M?.name||m.bean||"", matkind:M?.kind||(m.kind||""), batch:b?batchLabel(b):"", movekind:m.reason, status:m.reason, qty:Number(m.qty||0), unit:m.unit||"", worker:m.user_name||m.user||"", note:m.note||"", q:p?.name||M?.name||m.bean||"" }); });
+      push({ tab:"adj", date:m.move_date, at:m.at||m.created_at, product:p?.name||"", mat:M?.name||m.bean||"", matkind:M?.kind||(m.kind||""), batch:b?batchLabel(b):"", movekind:m.reason, status:m.reason, qty:Number(m.qty||0), unit:fdMoveUnit(m,M), worker:m.user_name||m.user||"", note:m.note||"", q:p?.name||M?.name||m.bean||"" }); });
     DB.adjust.forEach(a=>push({ tab:"adj", date:a.adj_date, at:a.created_at, mat:a.bean||"", batch:a.batch_code||"", movekind:a.kind, status:a.kind, qty:Number(a.delta||0), unit:"kg", worker:a.user||"", note:a.note||"", q:a.batch_code||a.bean }));
   }
   if (fdTab === "ng") {
@@ -37460,7 +37497,7 @@ function renderFind(){
   if (fdTab === "loss") rows = rows.filter(r=>r.lossFlag || r.inKg).filter(r=>!FD.handling || LOSS_FLAG_T[r.lossFlag]===FD.handling);
   rows.sort((a,b)=>String(b.at||b.date).localeCompare(String(a.at||a.date)));
   /* 집계 */
-  const n = rows.length, qty = rows.reduce((s,r)=>s+Number(r.qty||0),0);
+  const n = rows.length;
   let cards = [["건수", fmt(n), ""]];
   { const old = $("fdBeanHint"); if (old) old.remove(); if (fdTab === "bean" && FD.batch && !FD.bean) { const bs = [...new Set(rows.map(r=>r.mat).filter(Boolean))].sort(natCmp); if (bs.length > 1 && $("fdTbl")) { const h = document.createElement("div"); h.id = "fdBeanHint"; h.className = "hint"; h.style.cssText = "padding:8px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;line-height:2";
         h.innerHTML = `배치 「${xh(FD.batch)}」 — 같은 번호의 배치가 원두 ${bs.length}종에 있습니다. 원두를 선택하십시오: ${bs.slice(0, 20).map(b=>`<button class="btn" style="height:28px;padding:0 10px;font-size:12px" data-b="${xh(b)}" onclick="FD.bean=this.dataset.b;renderFind()">${xh(b)}</button>`).join(" ")}`; $("fdTbl").parentNode.insertBefore(h, $("fdTbl")); } } }
@@ -37468,8 +37505,9 @@ function renderFind(){
     cards = [["생산 건수", fmt(n), ""], ["총 생산수량", fmt(S.qty), "EA"], ["총 생산중량", fmt(S.kg), "kg"], ["총 생산시간", fmtDur(S.active), `${S.nT}건 측정`], ["평균 EA/h", S.qph!=null?fmt(S.qph):"—", ""], ["평균 kg/h", S.kgph!=null?fmt(S.kgph):"—", ""], ["투입 인시", fmtDur(S.man), ""], ["총 로스", `${fmt(Math.round(lk*100)/100)} kg`, li?`평균 ${pct(lk,li)}`:""], ["부적합 수량", fmt(rows.reduce((s,r)=>s+r.ng,0)), "EA"], ["반려 수량", fmt(rows.reduce((s,r)=>s+r.rej,0)), "EA"]]; }
   else if (fdTab === "qc") cards = [["건수", fmt(n), ""], ["정상", fmt(rows.filter(r=>r.status==="정상").length), "건"], ["반려", fmt(rows.filter(r=>r.status!=="정상").length), `건 · ${fmt(rows.filter(r=>r.status!=="정상").reduce((s,r)=>s+r.qty,0))}EA`], ["조치 필요", fmt(rows.filter(r=>r.handling==="조치 필요").length), "건"]];
   else if (fdTab === "loss") { const lf = rows.filter(r=>r.lossFlag && r.lossFlag!=="open"); const lk = lf.reduce((s,r)=>s+r.loss,0), li = lf.reduce((s,r)=>s+r.inKg,0); cards = [["건수", fmt(n), ""], ["총 로스", `${fmt(Math.round(lk*100)/100)} kg`, ""], ["평균 로스율", li?pct(lk,li):"—", ""], ["이상", fmt(rows.filter(r=>r.lossFlag==="high"||r.lossFlag==="low").length), "건"]]; }
-  else cards = [["건수", fmt(n), ""], ["수량 합계", fmt(Math.round(qty*100)/100), rows[0]?.unit||"EA"], ["입고(+)", fmt(Math.round(rows.filter(r=>r.qty>0).reduce((s,r)=>s+r.qty,0)*100)/100), ""], ["사용·감소(−)", fmt(Math.round(rows.filter(r=>r.qty<0).reduce((s,r)=>s-r.qty,0)*100)/100), ""]];
-  $("fdCards").innerHTML = cards.map(([a,b,c])=>`<div class="card"><div class="lb">${a}</div><div class="vl">${b} <small>${c}</small></div></div>`).join("");
+  else if (["mat","adj","bean"].includes(fdTab)) cards = null;
+  else cards = [["건수",fmt(n),""],[fdTab==="ship"?"조회 수량 (대기 포함)":"부적합 수량",fmt(rows.reduce((s,r)=>s+r.qty,0)),"EA"]];
+  $("fdCards").innerHTML = cards===null ? fdMoveSummary(rows) : cards.map(([a,b,c])=>`<div class="card"><div class="lb">${a}</div><div class="vl">${b} <small>${c}</small></div></div>`).join("");
   $("fdTitle").innerHTML = `${FD_TABS.find(x=>x[0]===fdTab)[1]} ${fmt(n)}건 <span class="r hint">행을 누르면 이력추적</span>`;
   /* ★ 2026-12-10 원두 이력의 줄은 그 배치의 이력 창을 연다 — 일련번호(0801)로 이력추적을 열면 같은 번호를 쓰는 다른 원두까지 나왔다 (Lee "특정 원두를 선택한 뒤 0801 배치를 눌렀을 때도 다른 원두의 0801 이력이 함께 뜨는지") */
   const click = r => r.tab === "bean" && r.mid ? `style="cursor:pointer" title="이 배치의 입고 → 생산 사용 → 이월 · 로스 · 폐기 → 잔량" onclick="openBatchHist('${r.mid}')"` : r.q ? `style="cursor:pointer" onclick="openTraceQ('${String(r.q).replace(/'/g,"")}')"` : "";
@@ -37485,11 +37523,11 @@ function renderFind(){
   else if (fdTab === "ship") tbl("fdTbl", ["출고 일시","품목","규격","일련번호","배치","LOT","출고처","출고상태","수량","검수자","출고자","출고 반려"],
       rows.map(r=>`<tr ${click(r)}>${td(dtFull(r.at),"c")}${td(r.product,"l")}${td(r.spec,"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.batch,"l")}${td(r.lot,"c")}${td(r.note,"c")}<td class="c"><span class="tag ${r.status==="출고완료"?"ok":"warn"}">${r.status}</span></td>${td(fmt(r.qty))}${td(r.qcby,"c")}${td(r.worker,"c")}${td(r.extra,"c")}</tr>`));
   else if (fdTab === "bean") tbl("fdTbl", ["일시","원두","배치","구분","kg","관련 생산 (일련번호 · 품목)","설비","작업자","비고"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}<td class="l"><b>${r.batch||"—"}</b></td><td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${r.qty>0?"+":""}${fmt(r.qty)}</td>${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.machine,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}<td class="l"><b>${r.batch||"—"}</b></td><td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${r.qty>0?"+":""}${fdMoveNum(r.qty)}</td>${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.machine,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
   else if (fdTab === "mat") tbl("fdTbl", ["일시","자재","종류","규격","구분","수량","LOT","관련 생산 (일련번호 · 품목)","작업자","비고"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}${td(r.matkind,"c")}${td(r.spec,"c")}<td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${r.qty>0?"+":""}${fmt(r.qty)}${r.unit}</td>${td(r.lot,"c")}${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}${td(r.matkind,"c")}${td(r.spec,"c")}<td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${fdMoveQty(r)}</td>${td(r.lot,"c")}${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
   else if (fdTab === "adj") tbl("fdTbl", ["일시","대상","종류","배치","구분","변동","작업자","비고"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product||r.mat,"l")}${td(r.matkind,"c")}${td(r.batch,"l")}<td class="c"><span class="tag">${r.movekind}</span></td><td class="${r.qty<0?"bad":"ok"}">${r.qty>0?"+":""}${fmt(r.qty)}${r.unit||""}</td>${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product||r.mat,"l")}${td(r.matkind,"c")}${td(r.batch,"l")}<td class="c"><span class="tag">${r.movekind}</span></td><td class="${r.qty<0?"bad":"ok"}">${fdMoveQty(r)}</td>${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
   else if (fdTab === "loss") tbl("fdTbl", ["완료 일시","일련번호","품목","규격","설비","작업자","배치 차감(kg)","양품 생산(kg)","로스(kg)","로스율","판정","사유"],
       rows.map(r=>`<tr ${click(r)}>${td(dtFull(r.done),"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.product,"l")}${td(r.spec,"c")}${td(r.machine,"c")}${td(r.worker,"l")}${td(fmt(r.inKg))}${td(fmt(r.kg))}<td class="${r.loss>.005?"bad":"ok"}">${fmt(Math.round(r.loss*100)/100)}</td>${td(r.inKg?pct(r.loss, r.inKg):"")}<td class="c">${r.lossFlag?`<span class="tag ${LOSS_FLAG_C[r.lossFlag]||""}">${LOSS_FLAG_T[r.lossFlag]}</span>`:"—"}</td>${td(r.lossReason,"l")}</tr>`));
   else if (fdTab === "ng") tbl("fdTbl", ["일시","품목","규격","설비","유형","수량","조치","작업자","내용"],
