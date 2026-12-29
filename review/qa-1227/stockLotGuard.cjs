@@ -27,6 +27,13 @@ vm.runInContext(part("function curLotOf(M){","/* 이 품목이 쓰는 봉투"),c
 lots.film=[{lot:'A',qty:0.4,hold:true,date:'2026-12-26'},{lot:'B',qty:0.8,cur:true,date:'2026-12-27'}]; M.stock=1.2;
 assert.equal(c.curLotOf(M),'B');
 order.lot='A'; assert.equal((await c.ordLotPreReg(order,1,1)).ok,false);order.lot='B';assert.equal((await c.ordLotPreReg(order,3,3)).ok,false);assert.equal((await c.ordLotPreReg(order,3,2)).ok,true);delete order.lot;
+assert.deepEqual(plain(c.ordLotMap(M.id).plan),{B:0.8},'an order number alone must become a reservation before finish');
+const prevSave=c.saveSetting, prevToast=c.toast;
+let tries=0;
+c.saveSetting=async()=>{tries++;return {ok:false,message:'other reservation'};};c.toast=()=>{};
+assert.equal((await c.ordLotPreReg(order,3,2)).ok,false);
+assert.equal(tries,1);c.saveSetting=prevSave;c.toast=prevToast;
+delete SETTINGS['olot.o'];
 assert.deepEqual(plain(c.lotFifoSplit(M,2,'o')),[{lot:'B',qty:2}]);
 assert.equal((await c.ordLotPreReg(order,4,3)).ok,false);
 assert.equal(SETTINGS['olot.o'],undefined);

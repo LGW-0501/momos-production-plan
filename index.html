@@ -3002,7 +3002,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <div class="body">
     <h2 class="page">재고 실사<small id="asof-count"></small></h2>
     <div class="guide"><b>창고에서 실사한 수량을 입력하는 화면입니다.</b>
-      실제 수량 항목에 입력하면 차이가 즉시 표시되며, 입력값은 이 기기에 임시 저장되었다가 <b>[차이 전체 반영]</b>을 누르면 일괄로 장부에 반영됩니다 ·
+      실제 수량을 입력하면 이 기기에 임시 저장됩니다. 당일은 <b>[차이 전체 반영]</b>, 지난 부자재 실사는 <b>[마감 대조]</b>를 눌러 차이를 확인한 뒤 반영하세요.
       포장재는 <b>MES 실사</b> 시트 A1:D20을 복사하세요. 자동롤(CFP0105)은 m로 입력하고, 실측값 확인 후 [반영] 또는 [차이 전체 반영]을 누르면 장부에 저장됩니다.<br>
       라벨과 같이 묶음 단위가 있는 자재는 <b>묶음 수 + 낱장</b>으로 입력하면 장수가 자동 계산됩니다 ·
       장부 재고와 동일하면 <b>[=]</b>를 누르십시오 · MMS 원두는 배치(봉지) 단위로 실사해야 하므로 <b>로스팅 › 배치 재고</b>의 [배치별 실측]에서 입력합니다.</div>
@@ -19582,7 +19582,15 @@ async function ordLotPreReg(o, n, good=n){
     if (LC.src==="order" && LC.lots.length!==1) return {ok:false,why:"LOT 관리에서 자동롤 LOT별 수량을 지정하세요."};
     const rows=LC.src==="rows"?ordLotRows(o):[{lot:LC.lots[0],qty:good}];
     const why=lotEntryError(o,LC.M,rows,good);
-    return why ? {ok:false,why} : {ok:true};
+    if(why) return {ok:false,why};
+    // 지시의 LOT 칸에만 번호가 있었거나 양품이 바뀌어도 완료 전에 서버에서 다른 지시의 예약을 대조한다.
+    const prior=ordLotRec(o), before=ordLotRows(o), at=nowISO();
+    const finalRows=meterFinishRows(rows,good).map(r=>({...r,lot:String(r.lot).trim(),at:r.at||at,by:r.by||CURRENT_USER||""}));
+    const lines=ordLotDiff(before,finalRows);
+    const hist=lines.length ? [...(prior?.hist||[]),{at,by:CURRENT_USER||"",act:"완료 전 자동롤 예약 대조",
+      lines,before:lotRowsFull(before),after:lotRowsFull(finalRows)}].slice(-40) : prior?.hist||[];
+    const saved=await saveOrdLot(o,{...prior,mid:LC.M.id,rows:finalRows,at:prior?.at||at,hist});
+    return saved?.ok===true ? {ok:true,rows:finalRows} : {ok:false,why:saved?.message||"자동롤 LOT 예약을 확인하지 못했습니다."};
   }
   if (isMeterLot(LC.M)) n=good;
   const rows = lotFifoSplit(LC.M, Math.max(1, Math.round(n)), o.id).filter(x=>x.lot).map(x=>({ lot:String(x.lot).trim(), qty:Math.round(Number(x.qty)||0), at:nowISO(), by:CURRENT_USER||"" }));
@@ -21524,21 +21532,60 @@ let SETTINGS_SERVER = false;
 let sharedSettingsLoaded = false;
 const sharedLoginReady = () => !!sb && dbMode === "supabase" && !!LOGIN_USER && LOGIN_USER.active !== false && hasMesLoginVerified();
 const planSettingKeys = [SHELF_KEY, "cfe.shelf_days", "plan.safety_auto", "cfe_buffer_today"];
-function applySetting(k, v){ SETTINGS[k] = v; }
+function applySetting(k, v){
+  // 조회 도중 도착한 실시간 변경과 이 기기의 저장 결과가 늦은 페이지보다 우선한다.
+  loadSettings.pending?.add(k);
+  SETTINGS[k] = v;
+}
 async function loadSettings(){
+  const touched = loadSettings.pending = new Set();
+  const client=sb, viewer=LOGIN_USER;
   sharedSettingsLoaded = false;
-  try { const v = JSON.parse(localStorage.getItem("momos.settings") || "{}"); Object.assign(SETTINGS, v); } catch(_){ errQuiet(_); }
-  if (!sb) return;
+  SETTINGS_SERVER = false;
   try {
-    const { data, error } = await sb.from(tb("settings")).select("*");
-    if (error || !Array.isArray(data)) throw error || new Error("공용 설정 응답 확인 필요");
-    SETTINGS_SERVER = true;
-    // 서버에서 지운 공용 기준이 이 기기의 예전 값으로 되살아나지 않게 한다.
-    for (const k of planSettingKeys) delete SETTINGS[k];
-    (data||[]).forEach(r => applySetting(r.key, r.value));
-    sharedSettingsLoaded = true;
-    planUnverified.clear();
-  } catch(e){ SETTINGS_SERVER = false; console.info("[MES] 공용 설정 표 없음 — 031_settings.sql 실행 전", e?.message||e); }
+    let cached={};
+    try { const v=JSON.parse(localStorage.getItem("momos.settings")||"{}");
+      if(v && typeof v==="object" && !Array.isArray(v)) cached=v;
+    } catch(_){errQuiet(_);}
+    if(!client){ if(dbMode==="local") Object.assign(SETTINGS,cached); return; }
+    if(!hasMesLoginVerified()) return;
+    // key 다음부터 조회한다. 서버의 반환 상한이 작아도 남은 건수를 대조해 끝까지 읽는다.
+    const next=new Map();
+    let last=null, remaining=null;
+    for(;;){
+      let query=client.from(tb("settings")).select("key,value",{count:"exact"}).order("key",{ascending:true});
+      if(last!==null) query=query.gt("key",last);
+      const {data,error,count}=await query.limit(500);
+      if(loadSettings.pending!==touched || client!==sb || viewer!==LOGIN_USER || !hasMesLoginVerified()) return;
+      if(error || !Array.isArray(data) || !Number.isSafeInteger(count) || count<data.length ||
+         (!data.length && count!==0) || (remaining!==null && remaining!==count))
+        throw error || new Error("공용 설정 조회 건수가 달라졌습니다.");
+      for(const row of data){
+        if(typeof row?.key!=="string" || !row.key || next.has(row.key) || !("value" in row))
+          throw new Error("공용 설정 키 또는 값이 올바르지 않습니다.");
+        last=row.key;
+        next.set(last,row.value);
+      }
+      remaining=count-data.length;
+      if(!remaining) break;
+    }
+    // 전체 확인 전에는 기존 값을 건드리지 않는다. 삭제된 공용 기준·LOT를 캐시로 되살리지 않는다.
+    const shared=k=>planSettingKeys.includes(k) || k==="mat_lots" || k.startsWith("olot.");
+    for(const [k,v] of Object.entries(cached))
+      if(!shared(k) && !(k in SETTINGS) && !next.has(k) && !touched.has(k)) SETTINGS[k]=v;
+    for(const k of Object.keys(SETTINGS))
+      if(shared(k) && !next.has(k) && !touched.has(k)) delete SETTINGS[k];
+    for(const [k,v] of next) if(!touched.has(k)) SETTINGS[k]=v;
+    SETTINGS_SERVER=true;
+    sharedSettingsLoaded=true;
+    for(const k of planUnverified) if(!planSaving.has(k) && !touched.has(k)) planUnverified.delete(k);
+  }catch(e){
+    if(loadSettings.pending!==touched) return;
+    SETTINGS_SERVER=false;
+    console.info("[MES] 공용 설정 전체 조회 미확인 — 기존 값 유지",e?.message||e);
+  }finally{
+    if(loadSettings.pending===touched) loadSettings.pending=null;
+  }
 }
 async function saveSetting(k, v, {confirmFirst=false}={}){
   if (dbMode !== "local" && !sharedLoginReady()) return { ok:false, message:"로그인 확인 필요" };
@@ -23740,7 +23787,10 @@ async function apEdit(d, key){
   if (!(fsCanReview ? fsCanReview() : isManager())) return toast("수동 수정은 생산계획 수립 권한이 있는 담당자만 할 수 있습니다");
   const R = AP_LAST || apCalc(), D = R.days.find(x=>x.d === d), x = D && D.lines.find(l=>l.key === key); if (!x) return;
   const v = typeof prompt === "function" ? prompt(`${x.p ? x.p.name : x.pid} (${x.ch}) ${d} 포장 수량 — 자동 ${x.auto}개`, String(x.pack)) : null; if (v == null) return;
-  const ea = Math.round(Number(v)); if (!(ea >= 0)) return toast("수량을 숫자로 적으십시오");
+  const raw = String(v).trim();
+  if (!raw) return toast("기존 포장 수량을 유지했습니다. 0개로 변경하려면 0을 입력하세요.");
+  const ea = /^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(raw) ? Number(raw.replace(/,/g,"")) : NaN;
+  if (!Number.isSafeInteger(ea)) return toast("포장 수량은 0 이상의 정수로 입력하세요. 예) 1,200");
   const why = String((typeof prompt === "function" ? prompt("수정 사유 (필수)", "") : "") || "").trim().slice(0, 120); if (!why) return toast("사유를 적지 않아 고치지 않았습니다");
   AP_EDIT[d + "|" + key] = { ...(AP_EDIT[d + "|" + key] || {}), ea, why, base:x.auto, by:CURRENT_USER || "" }; apEditSave(); renderApPanel(true);
 }
@@ -38932,7 +38982,7 @@ function cntPut(type, id, v){ const all = cntAll(), k = cntDayOf(); const e = al
   e[type] = e[type] || {}; if (v == null || v === "") delete e[type][id]; else e[type][id] = v; cntSaveAll(all); }
 /* 장부에 반영한 값 — 그 날짜에 남겨 둔다 (입력 칸은 비우고 "반영함" 으로 보임) */
 function cntDone(type, id, act, app){ const all = cntAll(), k = cntDayOf(); const e = all[k] = all[k] || { mat:{}, cfe:{}, done:{ mat:{}, cfe:{} } };
-  e.done = e.done || { mat:{}, cfe:{} }; e.done[type] = e.done[type] || {}; e.done[type][id] = { act, app, at:nowISO(), by:CURRENT_USER||"" }; if (e[type]) delete e[type][id]; if(type==="mat"){if(e.matExpected) delete e.matExpected[id];if(e.meters) delete e.meters[id];if(e.rollExpected) delete e.rollExpected[id];} if (type === "cfe" && e.mfg) delete e.mfg[id]; cntSaveAll(all); }
+  e.done = e.done || { mat:{}, cfe:{} }; e.done[type] = e.done[type] || {}; e.done[type][id] = { act, app, at:nowISO(), by:CURRENT_USER||"" }; if (e[type]) delete e[type][id]; if(type==="mat"){if(e.matBatch) delete e.matBatch[id];if(e.matExpected) delete e.matExpected[id];if(e.meters) delete e.meters[id];if(e.rollExpected) delete e.rollExpected[id];} if (type === "cfe" && e.mfg) delete e.mfg[id]; cntSaveAll(all); }
 /* ★ 2026-11-01 — 재고 세기에 엑셀 넣기 (Lee "재고 세기에서 엑셀 넣기도 가능해? 여러 가지")
    붙여넣기 또는 파일(시트 여러 개면 전부) → 줄마다 코드·이름으로 CFE 품목이나 부자재를 찾아 "실제" 칸에 채운다.
    장부에는 아직 안 들어간다 — 화면에서 차이를 보고 [차이 전체 반영] (차이 사유는 그때 물음)
@@ -39569,7 +39619,10 @@ function renderCount(){
   const shipOnly = ROLE === "ship"; if (shipOnly && cntType !== "cfe") cntType = "cfe";              /* ★ 2026-11-30 출고팀 계정은 CFE 완제품만 센다 */
   for(const id of ["cntStockBtn","cntBulkBtn"]) if($(id)) $(id).style.display=cntType==="mat"?"none":"";
   if($("cntPasteBtn")) $("cntPasteBtn").className=cntType==="mat"?"btn primary":"btn";
-  const rows = cntRows(), ent = rows.filter(r=>r.act != null), diffs = ent.filter(r=>r.act !== r.app || r.mfgDiff);
+  const pastMat=cntType==="mat" && cntDayOf()<today();
+  const batch=cntType==="mat" ? cntBatchItems() : {};
+  const held=r=>batch[r.key]?.state==="hold";
+  const rows = cntRows(), ent = rows.filter(r=>r.act != null), eligible=ent.filter(r=>!held(r)), diffs = pastMat ? [] : eligible.filter(r=>r.act !== r.app || r.mfgDiff);
   const meter=rows.find(r=>r.meter), entered=ent.length+Number(!!meter && !meter.ledger && meter.measured!=null);
   const otherRows=rows.filter(r=>!r.meter), othersEntered=ent.filter(r=>!r.meter);
   const pieceDiffs=diffs.filter(r=>!r.meter),rollDiff=diffs.find(r=>r.meter);
@@ -39583,11 +39636,15 @@ function renderCount(){
   $("cntCards").innerHTML = `
     <div class="card"><div class="lb">항목</div><div class="vl">${rows.length}</div></div>
     <div class="card ${entered?"green":""}"><div class="lb">${cntDayOf()===today()?"오늘":cntDayOf().slice(5).replace("-","/")} 입력 완료</div><div class="vl">${entered} <small>/ ${rows.length}${rows.filter(r=>r.done).length?` · 반영 ${rows.filter(r=>r.done).length}`:""}</small></div></div>
-    <div class="card ${diffs.length?"red":"green"}"><div class="lb">차이 있음</div><div class="vl">${diffs.length} <small>${pieceDiffs.length?`부족 ${fmt(pieceDiffs.filter(r=>r.act<r.app).reduce((s,r)=>s+(r.act-r.app),0))} / 초과 +${fmt(pieceDiffs.filter(r=>r.act>r.app).reduce((s,r)=>s+(r.act-r.app),0))}`:""}</small></div></div>`;
+    <div class="card ${pastMat?"":diffs.length?"red":"green"}"><div class="lb">${pastMat?"마감 대조 대기":"차이 있음"}</div><div class="vl">${pastMat?ent.length:diffs.length} <small>${pieceDiffs.length?`부족 ${fmt(pieceDiffs.filter(r=>r.act<r.app).reduce((s,r)=>s+(r.act-r.app),0))} / 초과 +${fmt(pieceDiffs.filter(r=>r.act>r.app).reduce((s,r)=>s+(r.act-r.app),0))}`:""}</small></div></div>`;
   if(rollDiff) $("cntCards").innerHTML += '<div class="card"><div class="lb">자동롤 차이</div><div class="vl">'+(rollDiff.act>rollDiff.app?"+":"")+miFmt(matById(rollDiff.key),Math.round((rollDiff.act-rollDiff.app)*1000)/1000)+' m</div></div>';
   if (cntType === "mat") { const g = matDupGroups(); if (g.length) $("cntCards").innerHTML += `<div class="card red" style="cursor:pointer" onclick="goTo('base','label');setTimeout(mergeDupMaterials,300)" title="동일 자재가 여러 행 — 눌러서 하나로 통합"><div class="lb">동일 자재 중복 행</div><div class="vl">${g.length} <small>건 · 눌러서 정리</small></div></div>`; }
-  $("cntApplyBtn").style.display = diffs.length ? "" : "none";
-  $("cntApplyBtn").textContent = `차이 전체 반영${diffs.length?` ${diffs.length}건`:""}`;
+  const retry=cntType==="mat"?eligible.filter(r=>cntBatchRetry(r,batch[r.key])).length:0;
+  const holdCount=rows.filter(held).length;
+  if(retry || holdCount) $("cntCards").innerHTML += `<div class="card"><div class="lb">부자재 실사 재개</div>${retry?`<button class="btn" onclick="cntApplyAll(true)">실패만 재시도 ${retry}건</button>`:""}${holdCount?`<span class="tag warn">수불 확인 필요 ${holdCount}건 · 반영 제외</span>`:""}</div>`;
+  const reviewButton=r=>`<button class="btn" onclick="cntBatchReview('${r.key}')">수불 확인</button>`;
+  $("cntApplyBtn").style.display = (pastMat?eligible:diffs).length ? "" : "none";
+  $("cntApplyBtn").textContent = pastMat ? `마감 대조 ${eligible.length}건` : `차이 전체 반영${diffs.length?` ${diffs.length}건`:""}`;
   /* ★ 2026-11-02 CFE = 출고장 재고 — 그날 출고장 입고([출고 완료]) · 당일 출고 예정(생산계획 주문 − 이미 확정한 것) · 남을 재고 · 가장 오래된 제조일자 (Lee) */
   if (cntType === "cfe" && YARD_OK === null) { YARD_OK = false; loadYard().then(()=>renderCount()); }
   const CD = cntDayOf(), flow = cntType === "cfe" && CNT_FLOW;
@@ -39613,22 +39670,22 @@ function renderCount(){
   }
   const shortN = flow ? rows.filter(r=>F[r.key] && F[r.key].left < 0).length : 0;
   if (flow) $("cntCards").innerHTML += `<div class="card ${shortN?"red":"green"}"><div class="lb">${CD.slice(5).replace("-","/")} 출고 예정 차감 시 부족</div><div class="vl">${shortN} <small>품목</small></div></div>`;
-  const cntHead = flow ? ["No","품목", YARD_OK === true ? "출고장 재고" : "장부 재고",`출고장 입고 <span class="hint" style="padding:0;font-size:10.5px">${CD.slice(5).replace("-","/")}</span>`,`당일 출고 예정 <span class="hint" style="padding:0;font-size:10.5px">생산계획</span>`,"예상 잔여 재고","제조일자별 (왼쪽이 선입)","실제 (실사 수량)","차이","", ""] : ["No","품목","장부 재고","실제 (실사 수량)","차이","", ""];
+  const cntHead = flow ? ["No","품목", YARD_OK === true ? "출고장 재고" : "장부 재고",`출고장 입고 <span class="hint" style="padding:0;font-size:10.5px">${CD.slice(5).replace("-","/")}</span>`,`당일 출고 예정 <span class="hint" style="padding:0;font-size:10.5px">생산계획</span>`,"예상 잔여 재고","제조일자별 (왼쪽이 선입)","실제 (실사 수량)","차이","", ""] : ["No","품목",pastMat?"현재 재고":"장부 재고","실제 (실사 수량)",pastMat?"마감 대조":"차이","", ""];
   tbl("cntSheet", cntHead,
     rows.map((r,i)=>{
       if(r.meter){
         const m=r.measured;
         if(r.ledger){
-          const change=m==null ? null : Math.round((m-r.app)*1000)/1000;
+          const change=pastMat || m==null ? null : Math.round((m-r.app)*1000)/1000;
           const stale=m!=null && r.expected!==r.app;
-          return `<tr class="${change?"diff":m==null?"":"same"}"><td class="rowno">${i+1}</td>
+          return `<tr class="${change?"diff":pastMat || m==null?"":"same"}"><td class="rowno">${i+1}</td>
             <td class="l"><b>${xh(r.name)}</b><br><small>에스쇼콜라 사업자전용 1kg 한 개당 0.4 m</small></td>
             <td><b>${r.app} m</b></td>
             <td><span class="cwrap"><input type="text" inputmode="decimal" class="cin" aria-label="자동롤 실측 길이(m)" data-f="meter:${r.key}" data-meter="${r.key}" data-day="${CD}" value="${m??""}" placeholder="—" onchange="setCntMeter(this)"><small>m</small></span>
             ${m!=null?`<br><small>${cntMeterText(m)}</small>`:r.done?`<br><small>반영 완료 ${r.done.act} m</small>`:""}</td>
-            <td class="cntDiff ${change<0?"bad":change>0?"warn":"ok"}">${stale?"재고 변동 · 재실사":change==null?"—":change===0?"일치":(change>0?"+":"")+change+" m"}</td>
-            <td class="c"><button class="btn" ${r.app<0?"disabled":""} title="장부와 일치" onclick="setCntMeter({dataset:{meter:'${r.key}',day:'${CD}'},value:'${r.app}'})">=</button></td>
-            <td class="c">${change && !stale?`<button class="btn primary" onclick="cntApplyOne('${r.key}')">반영</button>`:""}</td></tr>`;
+            <td class="cntDiff ${change<0?"bad":change>0?"warn":"ok"}">${stale?"재고 변동 · 재실사":pastMat && m!=null?"대조 전":change==null?"—":change===0?"일치":(change>0?"+":"")+change+" m"}</td>
+            <td class="c"><button class="btn" ${pastMat || r.app<0?"disabled":""} title="장부와 일치" onclick="setCntMeter({dataset:{meter:'${r.key}',day:'${CD}'},value:'${r.app}'})">=</button></td>
+            <td class="c">${held(r)?reviewButton(r):(pastMat?m!=null:change) && !stale?`<button class="btn primary" onclick="cntApplyOne('${r.key}')">${pastMat?"마감 대조":"반영"}</button>`:""}</td></tr>`;
         }
         return `<tr><td class="rowno">${i+1}</td>
           <td class="l"><b>${xh(r.name)}</b><br><small>에스쇼콜라 사업자용 1개당 0.4 m</small></td>
@@ -39647,14 +39704,14 @@ function renderCount(){
              + <input type="text" inputmode="numeric" class="cin" id="cp-${r.key}" data-f="cp:${r.key}" placeholder="0" value="${has?r.act%r.pack:""}" oninput="setCntPiece('${r.key}',${r.pack})"><small>${r.unit}</small>
              ${has?`<b style="margin-left:6px">= ${fmt(r.act)}${r.unit}</b>`:""}</span>`
         : `<span class="cwrap"><input type="text" inputmode="numeric" class="cin" data-f="c:${r.key}" placeholder="—" value="${has?r.act:""}" oninput="setCntOne('${r.key}',this.value)"><small>${r.unit}</small></span>`;
-      return `<tr class="${has?(d?"diff":"same"):""}"><td class="rowno">${i+1}</td>
+      return `<tr class="${has&&!pastMat?(d?"diff":"same"):""}"><td class="rowno">${i+1}</td>
         <td class="l">${cntType === "cfe" && YARD_OK === true ? `<b class="cntProd" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="yardProdDlg('${r.key}')" title="눌러서 이 품목의 묶음(제조일자 · 일련번호)을 보고 출고됨 · 사용 완료로 처리합니다">${r.name}</b>` : `<b>${xh(r.name)}</b>`}${r.sub?`<br><span class="hint" style="padding:0;font-size:11px">${r.sub}</span>`:""}</td>
         <td><b>${fmt(r.app)}</b> <span class="hint" style="padding:0">${r.unit}</span>${r.pack>1 && r.app>=0?`<br><span class="hint" style="padding:0;font-size:11px">${stockPackText(r.app,r.pack,r.unit)}</span>`:""}${r.safety&&r.app<r.safety?` <span class="tag bad">안전재고 미달</span>`:""}</td>
         ${flowCells}
         <td>${inCell}${r.done && !has ? `<br><span class="tag ok" style="font-size:10.5px">반영 완료 ${fmt(r.done.act)}${r.done.act!==r.done.app?` (장부 ${fmt(r.done.app)} → ${fmt(r.done.act)})`:" · 일치"} · ${dtFull(r.done.at).slice(-5)} ${r.done.by||""}</span>` : ""}</td>
-        <td class="cntDiff ${stale?"warn":!has?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${stale ? "장부 재확인 · 재실사" : has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
-        <td class="c"><button class="btn" style="height:34px;min-width:40px;font-size:15px" title="장부 재고와 일치" onclick="setCntOne('${r.key}','${r.app}')">=</button></td>
-        <td class="c">${has && !stale && (d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">반영</button>` : ""}</td></tr>`; }),
+        <td class="cntDiff ${stale?"warn":!has||pastMat?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${stale ? "장부 재확인 · 재실사" : pastMat && has ? "대조 전" : has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
+        <td class="c"><button class="btn" style="height:34px;min-width:40px;font-size:15px" ${pastMat?"disabled":""} title="장부 재고와 일치" onclick="setCntOne('${r.key}','${r.app}')">=</button></td>
+        <td class="c">${held(r)?reviewButton(r):has && !stale && (pastMat || d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">${pastMat?"마감 대조":"반영"}</button>` : ""}</td></tr>`; }),
     rows.length ? `<td colspan="2" class="c">합 계 · ${rows.length}항목</td><td><b>${otherRows.length?fmt(otherRows.reduce((s,r)=>s+r.app,0))+quantitySuffix:"—"}</b>${meter?.ledger?`<div>자동롤 <b>${meter.app} m</b></div>`:""}</td>${flow?`<td>+${fmt(rows.reduce((t,r)=>t+F[r.key].inQ,0))}</td><td>${fmt(rows.reduce((t,r)=>t+F[r.key].plan,0))}</td><td class="${shortN?"bad":""}">부족 ${shortN}</td><td></td>`:""}<td>${othersEntered.length?`<b>${fmt(othersEntered.reduce((s,r)=>s+r.act,0))}${quantitySuffix}</b>`:""}${meter?.measured!=null?`<div>자동롤 <b>${meter.measured} m</b></div>`:""}</td><td colspan="3"></td>` : null);
 }
 /* 마이너스 CFE 재고 — 어떤 수불로 이렇게 됐는지 */
@@ -39824,6 +39881,7 @@ const cntPast = () => cntDayOf() < today();
 async function cntPastOk(){ if (!cntPast()) return true; const d = cntDayOf();
   return !!(await ask(`실사 일자가 ${d} 입니다 (오늘 아님).\n\n· ${d} 마감 기준 재고와 비교한 차이만큼만 지금 재고에 반영합니다\n· ${d} 이후의 생산 입고 · 출고는 그대로 둡니다\n· 줄어드는 수량은 ${d} 날짜의 「재고 실사」 차감으로 기록됩니다\n\n오늘 센 수량이면 [취소] 후 실사 일자를 오늘로 변경하십시오.`, { title:"지난 날짜 실사", yes:`${d.slice(5).replace("-","/")} 기준으로 반영`, no:"취소" })); }
 async function cntApplyRow(r, why){
+  if(cntType==="mat" && cntDayOf()!==today()) return {ok:false,message:"지난 부자재 실사는 마감 대조 후 반영하세요."};
   if(r.meter || (cntType==="mat" && cntMeterMaterial(matById(r.key)))){
     const M=matById(r.key);
     if(cntType!=="mat" || !r.meter || !r.ledger || !stockMeterLedger(M) || r.expected!==r.app ||
@@ -39886,25 +39944,166 @@ async function cntApplyRow(r, why){
   if (res && res.ok && M) logAudit(`${M.kind} 조정${why?` — ${why.reason}`:""}`, M.name, `${d>0?"+":""}${fmt(d)}${r.unit} → ${fmt(r.act)}${r.unit}${why?.note?` · ${why.note}`:""}`);
   return res;
 }
+// 지난 부자재 실사는 현재 재고를 실측값으로 교체하지 않는다. 서버에서 실사일의 마감을 대조한 뒤 차이만 반영한다.
+async function cntApplyPastMaterials(rows){
+  if(cntApplyPastMaterials.busy) return toast("지난 실사를 대조하고 있습니다. 잠시만 기다려 주세요.");
+  if(!rows.length) return toast("대조할 실사 수량을 먼저 입력하세요.");
+  if(!sb) return toast("지난 부자재 실사는 서버에서 마감 장부를 대조해야 합니다. 연결 후 다시 확인하세요.");
+  const day=cntDayOf(), user=CURRENT_USER, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
+  const valid=rows.map(cntReviewRow);
+  const same=()=>cntType==="mat" && day===cntDayOf() && day<today() && user===CURRENT_USER &&
+    account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  const unchanged=()=>same() && valid.every(fn=>fn && fn());
+  const changed="실사 날짜, 작업자, 수량 또는 장부가 바뀌었습니다. 새로고침 후 다시 대조하세요.";
+  const missing="마감 장부를 확인하지 못했습니다. 실사 입력은 유지했습니다. 새로고침 후 다시 대조하세요.";
+  if(!unchanged()) return toast(changed);
+  cntApplyPastMaterials.busy=true;
+  try {
+    const ids=rows.map(r=>r.key);
+    const result=await rpc("material_count_history",{p_date:day,p_material_ids:ids},null,{quiet:true,noRetry:true});
+    if(!unchanged()) return toast(changed);
+    if(result?.ok!==true || !Array.isArray(result.rows)) return toast(missing);
+    const book=new Map(result.rows.map(h=>[h?.id,h]));
+    if(book.size!==ids.length || result.rows.length!==ids.length || new Set(ids).size!==ids.length) return toast(missing);
+    const issues=[], lines=[], diffs=[];
+    for(const [i,r] of rows.entries()){
+      const h=book.get(r.key);
+      const amount=n=>Number.isFinite(n) && Number.isSafeInteger(Math.round(n*1000)) && n===Math.round(n*1000)/1000;
+      if(h?.ok!==true || h.meter!==!!r.meter || h.current!==r.expected || !amount(h.current) || !amount(h.closing) ||
+         !amount(r.act) || r.act<0 || (!r.meter && !Number.isSafeInteger(r.act))){
+        issues.push(r.name+" — "+(h?.message || "마감 또는 현재 장부를 대조할 수 없습니다.")); continue;
+      }
+      const delta=Math.round((r.act-h.closing)*1000)/1000;
+      const after=Math.round((h.current+delta)*1000)/1000;
+      if(!amount(after) || (delta && after<0)){
+        issues.push(r.name+" — 반영 후 재고가 음수이거나 수량 범위를 벗어납니다."); continue;
+      }
+      const label=n=>n.toLocaleString("ko-KR",{maximumFractionDigits:3})+" "+r.unit;
+      lines.push(`· ${r.name}\n  마감 ${label(h.closing)} · 실측 ${label(r.act)} · 차이 ${delta>0?"+":""}${label(delta)}\n  현재 ${label(h.current)} → 반영 후 ${label(after)}`);
+      if(delta) diffs.push({r,i,closing:h.closing,after});
+    }
+    if(issues.length) return await ask(["마감 대조가 끝나지 않아 반영을 보류했습니다. 새로고침 후 해당 품목을 다시 확인하세요.",...issues].join("\n"),{title:"지난 실사 보류",yes:"확인",only:true});
+    const text=`${day} 마감과 실측의 차이만 현재 장부에 반영합니다. 이후 입출고는 유지됩니다.\n\n`+lines.join("\n\n");
+    if(!diffs.length) return await ask(text+"\n\n마감과 일치하여 조정할 수량이 없습니다.",{title:"지난 실사 대조",yes:"확인",only:true});
+    if(!(await ask(text+`\n\n${user} 명의로 ${diffs.length}건을 조정합니다.`,{title:"지난 실사 대조",yes:"차이 사유 입력",no:"취소"}))) return;
+    if(!unchanged()) return toast(changed);
+    const why=await cntReasonDialog("mat",diffs.map(({r,closing})=>({...r,app:closing,name:xh(r.name)+" · "+day+" 마감"})));
+    if(!why) return;
+    if(!unchanged()) return toast(changed);
+    let done=0, error="";
+    for(const {r,i,closing,after} of diffs){
+      if(!same() || !valid[i]()){error=changed;break;}
+      let res;
+      try {
+        res=await cntBatchSend(r,async()=>{
+          const answer=await rpc("count_material_past_checked",{p_material_id:r.key,p_date:day,p_expected:r.expected,
+          p_closing:closing,p_counted:r.act,p_note:cntNoteOf(why[r.key],`${day} 실사 · 마감 ${closing}${r.unit} · 실측 ${r.act}${r.unit}`),
+          p_idempotency:uid()},null,{quiet:true,noRetry:true});
+          return answer?.ok===true && (answer.before!==r.expected || answer.after!==after) ? {ok:false,code:"verify"} : answer;
+        });
+      } catch(e){errQuiet(e);}
+      const checked=res?.ok===true && res.before===r.expected && res.after===after;
+      if(same()){
+        try {await pullMatAfter(r.key);} catch(e){errQuiet(e);}
+      }
+      if(!checked){
+        error=r.name+" — "+(res?.ok===false && res.code==="stale" ? "장부가 변경됐습니다." : "반영 결과를 확인할 수 없습니다.")+
+          " 새로고침 후 수불 이력을 확인하세요.";break;
+      }
+      done++;
+      if(!same() || !valid[i](false)){error=changed;break;}
+      cntDone("mat",r.key,r.act,closing);
+    }
+    renderAll();
+    if(error) return await ask(`${done}건 반영 확인 · ${diffs.length-done}건 미확인 또는 미처리\n${error}`,{title:"지난 실사 반영 결과",yes:"확인",only:true});
+    toast(`${day} 마감 기준 차이 ${done}건을 반영했습니다. 이후 입출고는 유지했습니다.`);
+  } catch(e){errQuiet(e);toast(missing);}
+  finally{cntApplyPastMaterials.busy=false;}
+}
+// 부자재 일괄 실사만 처리한다. 전송 직전에 기기에 보류 표시를 남겨 중단·응답 유실 때 자동 재전송하지 않는다.
+function cntBatchItems(day=cntDayOf()){ return cntAll()[day]?.matBatch||{}; }
+function cntBatchRetry(r,b){
+  return b?.state==="failed" && b.act===r.act && b.expected===r.expected && r.expected===r.app && !!b.meter===!!r.meter;
+}
+async function cntBatchSend(r,send){
+  const day=cntDayOf(), all=cntAll(), e=all[day], key=r.key;
+  const verify={ok:false,code:"verify",message:"수불 확인 전까지 재전송하지 않습니다."};
+  if(!e || e.matBatch?.[key]?.state==="hold") return verify;
+  const batch=e.matBatch ||= {};
+  batch[key]={state:"hold",act:r.act,expected:r.expected,meter:!!r.meter,at:nowISO()};
+  if(!Object.keys(all).sort().slice(-45).includes(day) || !cntSaveAll(all)) return {ok:false,message:"처리 상태를 저장할 수 없어 전송하지 않았습니다. 이 기기의 저장 공간을 확인하세요."};
+  let result;
+  const sending=cntBatchSend.sending ||= new Set();
+  sending.add(key);
+  try { result=await send(); } catch(err){errQuiet(err);return verify;}
+  finally { sending.delete(key); }
+  if(result?.ok===true) return result; // cntDone이 완료 기록과 함께 보류 표시를 해제한다.
+  if(result?.ok!==false || !["denied","invalid","rejected","changed","stale","no_material","no_roll","bad_qty","stock_short"].includes(result.code)) return verify;
+  const latest=cntAll(), marker=latest[day]?.matBatch?.[key];
+  if(!marker || marker.at!==batch[key].at) return verify;
+  marker.state="failed";
+  return cntSaveAll(latest)?result:verify;
+}
+async function cntBatchReview(key){
+  if(cntType!=="mat" || cntBatchSend.sending?.has(key) || cntApplyAll.busy || cntApplyPastMaterials.busy) return toast("진행 중인 실사가 끝나면 다시 확인하세요.");
+  const day=cntDayOf(), item=cntBatchItems(day)[key], M=matById(key);
+  if(!M || item?.state!=="hold") return;
+  if(!sb || !(await requireUser({ask:"부자재 수불 확인"}))) return toast("연결 및 작업자를 확인하세요.");
+  try {
+    if(!(await pullMatAfter(key))) return toast("수불을 조회하지 못했습니다. 보류를 유지합니다.");
+  } catch(e){errQuiet(e);return toast("수불을 조회하지 못했습니다. 보류를 유지합니다.");}
+  if(day!==cntDayOf() || cntType!=="mat") return;
+  const unit=stockUnit(M), moves=DB.material_moves.filter(x=>(x.material_id||x.label_id)===key && x.date===day && x.kind==="조정")
+    .sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,5);
+  const recent=moves.map(x=>dtFull(x.at)+" · "+x.before+" → "+x.after+" "+unit);
+  const text=stockTitle(M)+" · "+day+" 실측 "+item.act+" "+unit+"\n최근 조회된 해당 일자 조정 내역 (최대 5건)\n"+
+    (recent.join("\n")||"조회된 조정 내역 없음")+"\n\n수불 이력에서 이미 조정된 건인지 확인하세요. 내역이 없거나 불분명하면 보류를 유지하세요. 확인 후에는 기존 입력값을 남기고 다시 실측해야 합니다. 지금은 장부를 변경하지 않습니다.";
+  if(!(await ask(text,{title:"수불 이력 확인",yes:"이력 확인 완료 · 재실사",no:"보류 유지"}))) return;
+  const all=cntAll(), e=all[day];
+  if(cntType!=="mat" || day!==cntDayOf() || cntApplyAll.busy || cntApplyPastMaterials.busy ||
+     JSON.stringify(e?.matBatch?.[key])!==JSON.stringify(item)) return toast("실사 상태를 다시 확인하세요.");
+  delete e.matBatch[key];
+  if(e.matExpected) delete e.matExpected[key];
+  if(e.rollExpected) delete e.rollExpected[key];
+  if(!cntSaveAll(all)) return toast("확인 결과를 저장할 수 없어 보류를 유지합니다.");
+  renderCount();toast("재실사 후 수량을 다시 입력하세요. 장부는 변경되지 않았습니다.");
+}
 async function cntApplyOne(key){
+  if(cntType==="mat" && cntApplyAll.busy) return toast("실사 일괄 반영 중입니다. 완료 후 다시 확인하세요.");
+  if(cntType==="mat" && cntBatchItems()[key]?.state==="hold") return toast("수불 이력 확인 후 재실사하세요.");
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
   const r = cntRows().find(x=>x.key===key); if (!r || (r.meter && !r.ledger) || r.act == null) return;
   const valid=cntReviewRow(r);
   if(cntType==="mat" && !valid()) return toast("입력 당시 장부와 대조할 수 없습니다. 다시 실측해 입력하세요.");
+  if(cntType==="mat" && cntDayOf()<today()) return cntApplyPastMaterials([r]);
   if (cntType === "cfe" && !(await cntPastOk())) return;
   let why = null;
   if (r.act !== r.app) { const w = await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", [r]); if (!w) return; why = w[r.key]; }
   if (valid && !valid()) return toast("실사 날짜나 입력 또는 출고장 내역이 바뀌었습니다. 다시 확인하세요.");
-  const res = await cntApplyRow(r, why);
+  if(cntType==="mat" && cntApplyAll.busy) return toast("실사 일괄 반영 중입니다.");
+  const res = cntType==="mat" && cntBatchItems()[key] ? await cntBatchSend(r,()=>cntApplyRow(r,why)) : await cntApplyRow(r,why);
   if (!res || !res.ok) { renderAll(); return toast(res?.message || "반영하지 못했습니다"); }
   if (valid && !valid(false)) { renderAll(); return toast("확인한 실사는 반영했습니다. 이후 바뀐 입력은 유지했습니다."); }
   cntDone(cntType, key, r.act, r.app); renderAll(); toast(`${r.name} → ${r.meter?r.act:fmt(r.act)}${r.unit} 반영${why?` — ${why.reason}`:""}`);
 }
-async function cntApplyAll(){
+async function cntApplyAll(retryOnly=false){
+  const mat=cntType==="mat", day=cntDayOf(), client=mat?sb:null;
+  if(retryOnly && !mat) return;
+  if(mat && (cntApplyAll.busy || cntApplyPastMaterials.busy)) return toast("실사 일괄 반영 중입니다. 완료 후 다시 확인하세요.");
+  if(mat) cntApplyAll.busy=true;
+  try {
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
-  const entered=cntRows().filter(r=>(!r.meter || r.ledger) && r.act!=null);
+  if(mat!==(cntType==="mat") || day!==cntDayOf()) return toast("실사 대상과 일자를 다시 확인하세요.");
+  const worker=mat?CURRENT_USER:null, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
+  const changed=()=>mat && (client!==sb || day!==cntDayOf() || cntType!=="mat" || worker!==CURRENT_USER ||
+    account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER));
+  const batch=mat?cntBatchItems(day):{};
+  const entered=cntRows().filter(r=>(!r.meter || r.ledger) && r.act!=null && batch[r.key]?.state!=="hold" &&
+    (!retryOnly || cntBatchRetry(r,batch[r.key])));
+  if(mat && !entered.length) return toast("반영할 대상이 없습니다. 보류 항목은 수불 확인 후 재실사하세요.");
   if(entered.some(r=>r.meter && r.expected!==r.app)) return toast("자동롤 장부가 바뀌어 일괄 반영을 보류했습니다. 다시 실측해 입력하세요.");
   if(cntType==="mat" && entered.some(r=>r.expected!==r.app)) return toast("입력 당시 장부와 대조할 수 없는 부자재가 있어 일괄 반영을 보류했습니다. 다시 실측해 입력하세요.");
+  if(cntType==="mat" && cntDayOf()<today()) return await cntApplyPastMaterials(entered);
   const diffs=entered.filter(r=>r.act!==r.app || r.mfgDiff).sort((a,b)=>Number(!!b.meter)-Number(!!a.meter));
   const reviews=new Map(entered.map(r=>[r.key,cntReviewRow(r)]));
   if (!diffs.length) return toast("차이 나는 항목이 없습니다");
@@ -39913,23 +40112,27 @@ async function cntApplyAll(){
   const qDiffs = diffs.filter(r=>r.act !== r.app);            // 수량은 같고 제조일자만 다른 것은 사유를 묻지 않는다
   const why = qDiffs.length ? await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", qDiffs) : {}; if (!why) return;
   if(entered.some(r=>reviews.get(r.key) && !reviews.get(r.key)())) return toast("실사 날짜, 입력 또는 재고가 바뀌었습니다. 다시 확인하세요.");
-  let ok=0; const fail=[],pending=[],attempted=new Set(diffs.map(r=>r.key));
+  let ok=0, skipped=0; const fail=[],pending=[],attempted=new Set(diffs.map(r=>r.key));
   for (const r of diffs) {
+    if(changed()){ skipped=diffs.length-ok-fail.length-pending.length;break; }
     const valid=reviews.get(r.key);
     if (valid && !valid()) { fail.push(r.name+" — 실사 날짜나 입력 또는 출고장 내역이 바뀌었습니다. 다시 확인하세요."); continue; }
-    const res=await cntApplyRow(r,why[r.key]);
-    if (res?.ok) { ok++; if (!valid || valid(false)) cntDone(cntType,r.key,r.act,r.app); }
+    const res=mat && client ? await cntBatchSend(r,()=>cntApplyRow(r,why[r.key])) : await cntApplyRow(r,why[r.key]);
+    if (res?.ok) { ok++; if (!changed() && (!valid || valid(false))) cntDone(cntType,r.key,r.act,r.app); }
     else (res?.code==="verify"?pending:fail).push(r.name+" — "+(res?.message||"실사 반영 실패"));
+    if(mat && res?.code==="verify"){ skipped=diffs.length-ok-fail.length-pending.length;break; }
   }
   // 저장 응답이 불명확한 행은 재조회 후 수량이 같아졌더라도 완료로 표시하지 않는다.
-  if (!(cntType==="cfe" && sb && YARD_OK!==true))
-    cntRows().filter(r=>reviews.has(r.key) && !attempted.has(r.key) && r.act!=null && r.act===r.app && !r.mfgDiff &&
+  if (!changed() && !(cntType==="cfe" && sb && YARD_OK!==true))
+    cntRows().filter(r=>reviews.has(r.key) && !attempted.has(r.key) && (!mat || cntBatchItems(day)[r.key]?.state!=="hold") && r.act!=null && r.act===r.app && !r.mfgDiff &&
       (cntType!=="cfe" || !cntMissingHistory(r.key,cntDayOf())) &&
       (!reviews.get(r.key) || reviews.get(r.key)())).forEach(r=>cntDone(cntType,r.key,r.act,r.app));
   renderAll();
-  if (pending.length || fail.length) return ask([`${ok}건 반영 · 확인 필요 ${pending.length}건 · 실패 ${fail.length}건`,...pending,...fail].join("\n"),
+  if (pending.length || fail.length || skipped) return ask([`${ok}건 반영 · 확인 필요 ${pending.length}건 · 실패 ${fail.length}건`+
+    (skipped?` · 미전송 ${skipped}건 (장부와 작업자 확인 후 별도 반영)`:""),...pending,...fail].join("\n"),
     {title:"실사 반영 결과",yes:"확인",only:true});
   toast(`${ok}건 반영했습니다`);
+  } finally { if(mat) cntApplyAll.busy=false; }
 }
 
 /* ══════════════════════════════════════════════════════════════

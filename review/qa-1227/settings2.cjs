@@ -26,9 +26,10 @@ function fixture(){
     seed:60,cache:clone(db),localStorage:{getItem:()=>JSON.stringify(c.cache),setItem:(_,s)=>c.cache=JSON.parse(s)},hasMesLoginVerified:()=>true,
     requireUser:async()=>true,can:()=>true,keepFocus:f=>f(),renderAll:noop,renderPlan:noop,toast:x=>notes.push(x),logAudit:noop,
     dayAfter:()=>day,tallyDay:()=>day,numOf:Number,fmt:String,uid:()=>String(writes.length),setTimeout:()=>0,clearTimeout:noop,errQuiet:noop,console:{info:noop},
-    tb:x=>x,sb:{from:table=>({select:cols=>{
+    tb:x=>x,sb:{from:table=>({select:(cols,optsQuery)=>{
       if (table==='products')return{in:()=>({data:[{id:p.id}]})};
       const read=keys=>({data:c.empty?null:keys.filter(k=>k in db).map(key=>({key,value:clone(db[key])})),error:c.error});
+      if(optsQuery?.count==='exact')return {order:()=>({limit:n=>({count:Object.keys(db).length,...read(Object.keys(db).sort().slice(0,n))})})};
       return cols==='*'? read(Object.keys(db)):{in:(_,keys)=>read(keys)};
     }})},
     rpc:async(name,{p_key:k,p_value:v})=>{

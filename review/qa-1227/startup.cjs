@@ -26,8 +26,9 @@ function mock(opts={}){
   const nop=()=>{}, client={
     auth:{getSession:async()=>({data:{session:opts.session===false?null:{}}}),getUser:async()=>({data:{user:{id:'u'}}}),signOut:async()=>{}},
     rpc:async name=>{actions.push(name);return{data:{ok:true}};},
-    from:()=>({select:cols=>{
+    from:()=>({select:(cols,optsQuery)=>{
       const read=keys=>({data:keys.filter(k=>k in db).map(k=>({key:k,value:clone(db[k])})),error:opts.readError||null});
+      if(optsQuery?.count==='exact')return {order:()=>({limit:n=>({count:Object.keys(db).length,...read(Object.keys(db).sort().slice(0,n))})})};
       if(cols==='*')return read(Object.keys(db));
       return {in:(_,keys)=>read(keys)};
     }})
