@@ -3003,10 +3003,11 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <h2 class="page">재고 실사<small id="asof-count"></small></h2>
     <div class="guide"><b>창고에서 실사한 수량을 입력하는 화면입니다.</b>
       실제 수량을 입력하면 이 기기에 임시 저장됩니다. 당일은 <b>[차이 전체 반영]</b>, 지난 부자재 실사는 <b>[마감 대조]</b>를 눌러 차이를 확인한 뒤 반영하세요.
-      포장재는 <b>MES 실사</b> 시트 A1:D20을 복사하세요. 자동롤(CFP0105)은 m로 입력하고, 실측값 확인 후 [반영] 또는 [차이 전체 반영]을 누르면 장부에 저장됩니다.<br>
+      포장재는 <b>MES 실사</b> 시트 A1:D20을 복사하세요. 자동롤(CFP0105)은 m로 입력하세요. 실사로 반영한 기존 물량은 새로 입고하지 말고 실물 LOT만 연결하세요.<br>
       라벨과 같이 묶음 단위가 있는 자재는 <b>묶음 수 + 낱장</b>으로 입력하면 장수가 자동 계산됩니다 ·
       장부 재고와 동일하면 <b>[=]</b>를 누르십시오 · MMS 원두는 배치(봉지) 단위로 실사해야 하므로 <b>로스팅 › 배치 재고</b>의 [배치별 실측]에서 입력합니다.</div>
     <div class="cards" id="cntCards"></div>
+    <div id="cntBookState" style="display:none;padding:10px 14px;margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;line-height:1.65;font-size:13px"></div>
     <div class="panel">
       <div class="panel-h" id="cntTitle">부자재 · 라벨</div>
       <div class="panel-b"><table id="cntSheet"></table></div>
@@ -17175,7 +17176,7 @@ async function miIn(id){ if (!canMatIn()) return toast("부자재 입고는 재�
 async function miLotDo(kind, id){ try { if (kind === "lot") await miLot(id); else await miFix(id); } catch(e){ errQuiet(e); } if ($("miLotDlg") && matById(id)) miLotView(id); }
 async function miMenu(id, group){ const M = matById(id); if (!M) return; const ids = String(group || id).split(",").filter(Boolean), multi = ids.length > 1, ed = canMatIn(), u = unitOf(M);
   const ch = [ { v:"view", label:"LOT 현황 · 입고 내역", cls:ed ? "" : "primary" } ]; if (ed) ch.unshift({ v:"in", label:"입고", cls:"primary" });
-  if (ed && !multi && matHasLot(M)) ch.push({ v:"lot", label:"LOT 등록" }); if (ed && !multi) ch.push({ v:"fix", label:"실사 보정" }); ch.push({ v:null, label:"닫기" });
+  if (ed && !multi && matHasLot(M)) ch.push({ v:"lot", label:stockMeterLedger(M)?"기존 재고 LOT 연결":"LOT 등록" }); if (ed && !multi) ch.push({ v:"fix", label:"실사 보정" }); ch.push({ v:null, label:"닫기" });
   const v = await ask(`${M.name}\n보유 ${miFmt(M,M.stock)}${u}${multi ? `\n\n같은 자재가 ${ids.length}행으로 등록되어 있습니다 — 실사 보정 · LOT 등록은 [병합] 후에 할 수 있습니다` : ""}`, { title:"LOT 현황 및 입고", choices:ch });
   if (v === "in") return miIn(id); if (v === "lot") return miLot(id); if (v === "fix") return miFix(id); if (v === "view" || v === true) return miLotView(group || id); }
 async function miFix(id){ if (!canMatIn()) return toast("실사 보정은 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); await (fixLabel.__orig || fixLabel)(id); renderMatIn(); }
@@ -17196,7 +17197,9 @@ async function miMerge(id){ if (!can("base")) return toast("자재 병합은 기
   for (const d of drop) { const r = await mesMergeMaterial({ keep:keep.id, drop:d.id }); if (r && r.ok !== false) ok++; else msg = r?.message || ""; }
   busy(); if (sb) await reloadDB({ silent:true }); renderAll(); renderMatIn();
   toast(ok === drop.length ? `${keep.name} — ${g.length}행을 한 행으로 병합했습니다` : `일부만 병합했습니다 (${ok}/${drop.length}) — ${msg}`); }
-async function miLot(id){ if (!canMatIn()) return toast("LOT 등록은 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); if (!(await requireUser({ ask:"LOT 등록" }))) return;
+async function miLot(id){
+  if(matById(id)?.code==="CFP0105")return linkExistingRoll(id);
+  if (!canMatIn()) return toast("LOT 등록은 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); if (!(await requireUser({ ask:"LOT 등록" }))) return;
   const M = matById(id); if (!M || !matHasLot(M)) return; const u = stockUnit(M), led = lotLedger(M), left = led.reduce((t,l)=>t + l.left, 0), free = Math.max(0, Math.round(((Number(M.stock)||0) - left)*1000)/1000);
   const cur = led.filter(l=>l.left > 0).map(l=>`· LOT ${l.lot} — ${miFmt(M,l.left)}${u} 남음${l.st === "사용 중" ? " (사용 중)" : ""}`).join("\n");
   if (!(free > 0)) return ask(`${stockTitle(M)}\n보유 ${miFmt(M,M.stock)}${u}\n\n${cur || "기재된 LOT 이 없습니다"}\n\n${Number(M.stock)>0?"기존 재고에 모두 LOT가 등록되어 있습니다.":"LOT를 연결할 기존 재고가 없습니다."}\n새 입고분은 [입고 등록]에 수량과 실물 LOT를 함께 입력하세요.`, { title:"LOT 등록", yes:"확인", only:true });
@@ -17209,6 +17212,85 @@ async function miLot(id){ if (!canMatIn()) return toast("LOT 등록은 재고 ·
   SETTINGS[MAT_LOT_KEY] = all; const r = await saveSetting(MAT_LOT_KEY, all);
   if (r && r.ok === false) { toast("LOT 을 저장하지 못했습니다 — " + (r.message || "") + " (서버에 108_material_in_floor.sql 실행이 필요할 수 있습니다)"); return; }
   logAudit("부자재 LOT 등록", M.name, `LOT ${lot} · ${miFmt(M,qn)}${u}`); renderMatIn(); try { renderWork(); } catch(_){ errQuiet(_); } toast(`${stockTitle(M)} — LOT ${lot} ${miFmt(M,qn)}${u}`); }
+/* LOT 미연결 재고. 보류·예약 재고도 이미 연결됐으며 다시 배정하지 않는다. */
+function matLotGap(M){
+  const stock=Number(M?.stock), bad={stock,linked:0,free:0,invalid:true};
+  if(M?.stock==null || !Number.isFinite(stock) || stock<0 || !Number.isSafeInteger(Math.round(stock*1000)))return bad;
+  const bins=matLots()[M.id]??[];
+  if(!Array.isArray(bins)||bins.some(b=>!String(b?.lot||"").trim() || !(Number(b.qty)>0) || !Number.isFinite(Number(b.qty))))return bad;
+  const led=lotLedger(M);
+  if(led.some(l=>!Number.isFinite(l.left)||l.left<0))return bad;
+  const linked=led.reduce((s,l)=>s+Math.round(l.left*1000),0);
+  const remain=Math.round(stock*1000)-linked;
+  return remain<0?bad:{stock,linked:linked/1000,free:remain/1000,invalid:false};
+}
+let rollLinkBusy=false;
+async function linkExistingRoll(id){
+  if(rollLinkBusy || (typeof MI_NEW!=="undefined" && MI_NEW.busy))return toast("진행 중인 작업이 끝난 뒤 다시 확인하세요.");
+  rollLinkBusy=true;
+  const info=msg=>ask(msg,{title:"기존 재고 LOT 연결",only:true,yes:"확인"});
+  const retry="저장 결과를 확인하지 못했습니다. 새로고침 후 LOT 현황을 확인하세요. 같은 수량을 다시 입고하지 마세요.";
+  try{
+    const M=matById(id);
+    if(!M || !stockMeterLedger(M) || !canMatIn())return toast("자재와 LOT 연결 권한을 확인하세요.");
+    const gap=matLotGap(M);
+    if(gap.invalid)return info("자동롤 장부와 기존 LOT의 잔량을 확인하세요.");
+    if(gap.stock===0)return info("CFP0105 장부 재고가 0 m입니다. 아직 연결할 재고가 없습니다.\n실사 수량을 입력했다면 실사 일자의 장부 반영 상태를 먼저 확인하세요. 같은 물량을 신규 입고로 다시 등록하지 마세요.");
+    if(!gap.free)return info("기존 장부 재고 "+miFmt(M,gap.stock)+" m가 모두 LOT에 연결돼 있습니다. 작업 카드의 [LOT 관리]에서 배정 내역을 확인하세요.");
+    const client=sb, viewer=client?LOGIN_USER:null;
+    const online=()=>client===sb && (client ? sharedLoginReady() && sharedSettingsLoaded && LOGIN_USER===viewer : typeof dbMode==="undefined" || dbMode==="local");
+    if(!online())return info("로그인과 공용 LOT 조회 상태를 확인하고 새로고침하세요.");
+    const rows=JSON.parse(JSON.stringify(matLots()[id]||[]));
+    const check=()=>{
+      const cur=matById(id);
+      if(!online() || !canMatIn() || !stockMeterLedger(cur) || Number(cur.stock)!==gap.stock ||
+        JSON.stringify(matLots()[id]||[])!==JSON.stringify(rows))return false;
+      const now=matLotGap(cur);
+      return !now.invalid && now.free===gap.free;
+    };
+    if(!(await requireUser({ask:"기존 재고 LOT 연결"})))return;
+    const worker=CURRENT_USER;
+    const desc=`CFP0105 · 장부 ${miFmt(M,gap.stock)} m · LOT 연결 ${miFmt(M,gap.linked)} m · 미연결 ${miFmt(M,gap.free)} m`;
+    const v=await askText(desc+"\n\n기존 재고에 인쇄된 실물 LOT 한 개를 입력하세요.\n입고 내역과 재고 수량은 그대로 유지됩니다.","","기존 재고 LOT 연결");
+    if(v==null)return;
+    const lot=String(v).trim();
+    if(!lot || lot.length>100 || /[·<>\x00-\x1f\x7f]/.test(lot) || Object.prototype.hasOwnProperty.call(Object.prototype,lot))return info("실물 LOT 번호를 한 개씩 확인해 주세요.");
+    if(rows.some(b=>String(b.lot).trim().toLowerCase()===lot.toLowerCase()))return info("이미 등록된 LOT입니다. 같은 물량을 중복 연결할 수 없습니다.");
+    const value=await askText(`${desc}\n\nLOT ${lot}에 해당하는 실제 길이를 m로 입력하세요. 여러 LOT라면 각각의 길이만 연결합니다.`,"","연결할 길이(m)");
+    if(value==null)return;
+    const qty=miReadQty(M,value);
+    if(!(qty>0) || qty>gap.free)return info(`0 m보다 크고 미연결 잔량 ${miFmt(M,gap.free)} m 이하로 입력하세요. 소수 셋째 자리까지 가능합니다.`);
+    const after=(Math.round(gap.free*1000)-Math.round(qty*1000))/1000;
+    if(!(await ask(`${desc}\n\nLOT ${lot}에 ${miFmt(M,qty)} m를 연결합니다.\n남는 미연결 수량 ${miFmt(M,after)} m\n장부 재고 ${miFmt(M,gap.stock)} m 유지 · 신규 입고 없음`,{title:"기존 재고 LOT 연결 확인",yes:"LOT만 연결"})))return;
+    if(!check() || CURRENT_USER!==worker)return info("작업자, 장부 또는 LOT가 변경됐습니다. 새로고침 후 다시 확인하세요.");
+    const key=uid();
+    if(client){
+      const r=await rpc("link_existing_roll_lot_checked",{p_material_id:id,p_expected:gap.stock,p_rows:rows,p_lot:lot,
+        p_meters:qty,p_user_name:worker,p_idempotency:key},null,{quiet:true});
+      if(r?.ok!==true || r.linked?.link_id!==key){
+        return info(r?.ok===false && !["network","server"].includes(r.code) && r.message ? r.message : retry);
+      }
+      if(!online())return info(retry);
+      const {data,error}=await client.from(tb("settings")).select("value").eq("key",MAT_LOT_KEY).single();
+      const latest=data?.value?.[id];
+      if(error || !online() || !Array.isArray(latest) || !latest.some(b=>b.link_id===key && b.lot===lot && Number(b.qty)===qty))return info(retry);
+      const local=matLots()[id]||[];
+      if(settingSig(local)!==settingSig(rows) && settingSig(local)!==settingSig(latest))return info(retry);
+      // 다른 자재의 새 입고나 보류 정보를 이전 값으로 되돌리지 않는다.
+      applySetting(MAT_LOT_KEY,{...matLots(),[id]:latest});
+    }else{
+      const entry={lot,qty,date:today(),at:nowISO(),by:worker,note:"기존 재고 연결",link_id:key};
+      const r=await saveSetting(MAT_LOT_KEY,{...matLots(),[id]:[...rows,entry]},{confirmFirst:true});
+      if(r?.ok!==true)return info(retry);
+      logAudit("기존 재고 LOT 연결",M.name,`LOT ${lot} · ${qty} m · 장부 변동 없음`);
+    }
+    for(const fn of [renderMatIn,renderWork,typeof renderLots==="function"?renderLots:null,typeof renderCount==="function"?renderCount:null]){
+      try{ if(fn)fn(); }catch(e){errQuiet(e);}
+    }
+    toast(`LOT ${lot}에 ${miFmt(M,qty)} m 연결 완료 · 신규 입고 없음`);
+  }catch(e){errQuiet(e);return info(retry);}
+  finally{rollLinkBusy=false;}
+}
 async function mesAddMaterialSimple(a){
   return rpc("add_material_simple", { p_name:a.name, p_kind:a.kind, p_pack_qty:a.pack, p_user_name:CURRENT_USER }, () => {
     const dup = DB.materials.find(m=>m.active !== false && matSame(m, { name:a.name, kind:a.kind, code:"" })); if (dup) return { ok:false, code:"dup", id:dup.id, message:`이미 있는 자재입니다 — ${dup.name}` };
@@ -18415,13 +18497,16 @@ function miLotView(ids){
   const lotOn = (()=>{ try { return Ms.some(m=>matHasLot(m)); } catch(e){ return true; } })();
   let ov = $("miLotDlg"); if (ov) ov.remove(); ov = document.createElement("div"); ov.id = "miLotDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:14px";
   ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(1080px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:18px;font-weight:800" id="miLotT" title="${xh(M.name)}">${xh(stockName(M))}</div><span class="tag">${xh(M.kind || "")}</span>${stockCodes(Ms) ? `<span class="tag">${xh(stockCodes(Ms))}</span>` : ""}<span style="flex:1"></span>${fixOk && matHasLot(M) ? `<button class="btn" id="miLotReg" onclick="miLotDo('lot','${M.id}')" title="LOT 이 기재되지 않은 재고에 LOT 번호를 입력합니다">LOT 등록</button>` : ""}${fixOk ? `<button class="btn" id="miLotFix" onclick="miLotDo('fix','${M.id}')" title="세어 본 수량으로 재고를 맞춥니다">실사 보정</button>` : ""}<button class="btn primary" id="miLotX">닫기</button></div>
+    <div style="padding:16px 20px 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:18px;font-weight:800" id="miLotT" title="${xh(M.name)}">${xh(stockName(M))}</div><span class="tag">${xh(M.kind || "")}</span>${stockCodes(Ms) ? `<span class="tag">${xh(stockCodes(Ms))}</span>` : ""}<span style="flex:1"></span>${fixOk && matHasLot(M) ? `<button class="btn" id="miLotReg" onclick="miLotDo('lot','${M.id}')" title="기존 수량을 유지하고 LOT만 지정합니다">${stockMeterLedger(M)?"기존 재고 LOT 연결":"LOT 등록"}</button>` : ""}${fixOk ? `<button class="btn" id="miLotFix" onclick="miLotDo('fix','${M.id}')" title="세어 본 수량으로 재고를 맞춥니다">실사 보정</button>` : ""}<button class="btn primary" id="miLotX">닫기</button></div>
     <div style="overflow:auto;padding:4px 20px 18px;flex:1">
+      ${stockMeterLedger(M)?`<div style="margin:4px 0 12px;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px">
+        <b>${st<=0?"장부에 연결할 자동롤이 없습니다":noLot>0?"기존 재고 중 "+f(noLot)+" m에 LOT를 연결할 수 있습니다":"장부 재고 전량에 LOT가 연결돼 있습니다"}</b>
+        <div class="hint" style="padding:4px 0 0">${st<=0?"실사했다면 해당 일자의 장부 반영 여부부터 확인하세요.":noLot>0?"[기존 재고 LOT 연결]은 입고 내역을 만들거나 장부 수량을 바꾸지 않습니다.":"[LOT 관리]에서 사용할 LOT의 잔량과 보류 여부를 확인하세요."} 같은 물량을 신규 입고로 다시 등록하지 마세요.</div></div>`:""}
       <div class="aggK4" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><div class="aggMut">현재 재고</div><div class="aggKv" style="font-size:24px">${f(st)}<small> ${u}</small></div><div class="aggMut">${pk > 1 ? `${stockPackText(st,pk,u)}` : ""}</div></div>
         <div><div class="aggMut">잔여 LOT</div><div class="aggKv" style="font-size:24px">${live.length}<small> 개</small></div><div class="aggMut">LOT 등록 수량 ${f(inLot)}${u}</div></div>
         <div><div class="aggMut">사용 중 LOT</div><div class="aggKv" style="font-size:20px;word-break:break-all">${xh((live.find(l=>l.st === "사용 중") || live[0] || {}).lot || "—")}</div><div class="aggMut">선입선출 기준</div></div>
-        <div><div class="aggMut">LOT 미등록 재고</div><div class="aggKv" style="font-size:24px;${noLot > 0 ? "color:var(--warn,#b45309)" : ""}">${f(noLot)}<small> ${u}</small></div><div class="aggMut">${noLot > 0 ? "위쪽 [LOT 등록] 후 이 목록에 표시됩니다" : st>0?"전량 LOT 등록 완료":"기존 재고 없음"}</div></div></div>
-      <table class="aggT" id="miLotTbl"><thead><tr><th class="c">상태</th><th class="l">LOT</th><th class="c">입고일</th><th>입고 수량</th><th>사용 수량</th><th>잔량</th><th>사용 예정</th><th class="l">${canAct ? "처리" : ""}</th></tr></thead>
+        <div><div class="aggMut">LOT 미등록 재고</div><div class="aggKv" style="font-size:24px;${noLot > 0 ? "color:var(--warn,#b45309)" : ""}">${f(noLot)}<small> ${u}</small></div><div class="aggMut">${noLot > 0 ? "미연결 재고에 LOT를 지정하세요" : st>0?"전량 LOT 등록 완료":"기존 재고 없음"}</div></div></div>
+      <table class="aggT" id="miLotTbl"><thead><tr><th class="c">상태</th><th class="l">LOT</th><th class="c">${stockMeterLedger(M)?"등록일":"입고일"}</th><th>${stockMeterLedger(M)?"등록 길이":"입고 수량"}</th><th>사용 수량</th><th>잔량</th><th>사용 예정</th><th class="l">${canAct ? "처리" : ""}</th></tr></thead>
         <tbody>${live.length ? live.map(row).join("") : `<tr><td colspan="8" class="c hint" style="padding:16px">${!lotOn && !all.length ? "LOT 을 관리하지 않는 자재입니다 — 입고한 날짜와 수량은 아래 「입고 내역」에 표시됩니다" : `잔여 LOT 이 없습니다${st > 0 ? " — 재고는 있으나 LOT 이 등록되지 않았습니다" : ""}`}</td></tr>`}${done.length ? `<tr><td colspan="8" class="l" style="padding:10px 8px 4px;font-weight:800;font-size:12.5px">소진 LOT (최근 ${done.length}건)</td></tr>` + done.map(row).join("") : ""}</tbody></table>
       ${canAct ? `<div id="miNewBox" data-mid="${M.id}" style="margin-top:12px;border:1px solid var(--line-2);border-radius:12px;padding:10px 12px"></div>` : ""}
       ${insHTML}
@@ -18457,7 +18542,7 @@ function miNewTotal(M){
 function miNewDraw(focus){
   const box = $("miNewBox"); if (!box) return; const M = matById(MI_NEW.mid); if (!M) return; const u = stockUnit(M), hasLot = matHasLot(M), pk = stockPackSize(M);
   const summary=miNewTotal(M);
-  box.innerHTML = `${MI_NEW.note ? `<div id="miNewNote" class="tag ${MI_NEW.noteBad ? "warn" : "ok"}" style="display:block;white-space:normal;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.5">${xh(MI_NEW.note)}${MI_NEW.noteBad ? ` <button class="btn" style="height:30px;margin-left:6px" onclick="miNoteRetry()">내역 다시 받기</button>` : ""}</div>` : ""}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>입고 등록</b><span class="hint" style="padding:0">${miIsMeter(M) ? "자동롤은 실제 입고 길이(m, 소수 셋째 자리까지)와 실물 LOT를 입력하세요. 입고 LOT가 없으면 생산을 완료할 수 없습니다." : hasLot ? "박스 · 봉투에 인쇄된 LOT 번호와 수량을 행마다 입력하십시오 — LOT 이 불명확하면 비워 둘 수 있습니다" : "이 자재는 LOT 을 관리하지 않습니다 — 수량만 입력하십시오"}${pk > 1 ? ` · 1묶음 ${fmt(pk)}${u}` : ""}</span></div>
+  box.innerHTML = `${MI_NEW.note ? `<div id="miNewNote" class="tag ${MI_NEW.noteBad ? "warn" : "ok"}" style="display:block;white-space:normal;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.5">${xh(MI_NEW.note)}${MI_NEW.noteBad ? ` <button class="btn" style="height:30px;margin-left:6px" onclick="miNoteRetry()">내역 다시 받기</button>` : ""}</div>` : ""}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>${miIsMeter(M)?"신규 입고 · 장부 증가":"입고 등록"}</b><span class="hint" style="padding:0">${miIsMeter(M) ? "새로 들어온 물량만 입력하세요. 실사한 기존 물량은 위의 [기존 재고 LOT 연결]을 사용하세요." : hasLot ? "박스 · 봉투에 인쇄된 LOT 번호와 수량을 행마다 입력하십시오 — LOT 이 불명확하면 비워 둘 수 있습니다" : "이 자재는 LOT 을 관리하지 않습니다 — 수량만 입력하십시오"}${pk > 1 ? ` · 1묶음 ${fmt(pk)}${u}` : ""}</span></div>
     <table style="width:100%" id="miNewTbl"><thead><tr>${hasLot ? `<th class="l">LOT 번호</th>` : ""}<th class="l" style="width:170px">입고일</th><th class="l" style="width:${pk>1?240:170}px">${pk>1?"묶음 + 낱장":"입고 수량"} (${u})</th><th style="width:60px"></th></tr></thead><tbody>
     ${MI_NEW.rows.map((r, i)=>`<tr data-i="${i}">${hasLot ? `<td class="miNcLot"><input type="text" class="miNewLot" value="${xh(r.lot)}" placeholder="예: B270" style="width:100%;height:40px;font-size:15px;font-weight:800" autocomplete="off"></td>` : ""}
       <td class="miNcDate"><input type="date" class="miNewDate" value="${xh(r.date)}" style="width:100%;height:40px"></td><td class="miNcQty"><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
@@ -18466,7 +18551,7 @@ function miNewDraw(focus){
       </div></td>
       <td class="c miNcDel">${MI_NEW.rows.length > 1 ? `<button class="btn miNewDel" style="height:34px;padding:0 10px" title="이 행 삭제">×</button>` : ""}</td></tr>`).join("")}</tbody></table>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn" id="miNewAdd" style="height:38px">＋ 행 추가</button><span style="flex:1"></span>
-      <b id="miNewTot">${xh(summary.label)}</b><button class="btn primary" id="miNewSave" style="height:42px;min-width:120px;font-size:15px" ${summary.disabled ? "disabled" : ""}>${MI_NEW.busy ? "저장 중…" : "입고 저장"}</button></div>`;
+      <b id="miNewTot">${xh(summary.label)}</b><button class="btn primary" id="miNewSave" style="height:42px;min-width:120px;font-size:15px" ${summary.disabled ? "disabled" : ""}>${MI_NEW.busy ? "저장 중…" : miIsMeter(M) ? "신규 입고 저장" : "입고 저장"}</button></div>`;
   box.querySelectorAll("tbody tr").forEach(tr=>{ const r = MI_NEW.rows[Number(tr.dataset.i)], sync = () => { const L = tr.querySelector(".miNewLot"), D = tr.querySelector(".miNewDate"), Q = tr.querySelector(".miNewQty"); if (L) r.lot = L.value; r.date = D.value || today();
       const B=tr.querySelector(".miNewBund");
       r.bund=B?.validity?.badInput ? "?" : B?.value || ""; r.qty=Q.validity?.badInput ? "?" : Q.value;
@@ -18480,6 +18565,7 @@ function miNewDraw(focus){
 }
 async function miNoteRetry(){ const mid = MI_NEW.mid; if (!mid) return; MI_NEW.note = "입고 저장 완료 · 내역 갱신 중…"; MI_NEW.noteBad = false; miNewDraw(); const got = await pullMatAfter(mid); MI_NEW.note = got ? "" : "입고 저장 완료 — 내역을 아직 받지 못했습니다. 저장은 되었으니 같은 입고를 다시 등록하지 마십시오"; MI_NEW.noteBad = !got; try { renderMatIn(); } catch(e){ errQuiet(e); } if ($("miLotDlg")) miLotView(mid); }
 async function miNewSave(){
+  if(typeof rollLinkBusy!=="undefined" && rollLinkBusy)return toast("LOT 연결 중에는 입고를 저장할 수 없습니다.");
   const M = matById(MI_NEW.mid); if (!M || MI_NEW.busy) return; if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
   const summary=miNewTotal(M);
   if (summary.invalid) return toast(summary.label);
@@ -18487,10 +18573,10 @@ async function miNewSave(){
   if (!rows.length) return toast("입고 수량을 입력하십시오"); if (rows.some(r=>r.date > today())) return toast("입고일이 오늘보다 뒤입니다 — 날짜를 확인하십시오");
   if (!(await requireUser({ ask:"부자재 입고" }))) return;
   const tot = rows.reduce((t, r)=>t + r.qty, 0), dupL = hasLot ? rows.filter(r=>r.lot && lotLedger(M).some(l=>l.lot === r.lot && l.left > 0)).map(r=>r.lot) : [];
-  if (!(await ask(`${stockTitle(M)}\n\n${rows.map(r=>`· ${hasLot ? (r.lot ? `LOT ${r.lot}` : "LOT 없음") + " · " : ""}${r.date.slice(5)} · ${miFmt(M,r.qty)}${u}${stockPackSize(M)>1 ? " ("+stockPackText(r.qty,stockPackSize(M),u)+")" : ""}`).join("\n")}\n\n합계 ${miFmt(M,tot)}${u} · 재고 ${miFmt(M,M.stock)} → ${miFmt(M,(Number(M.stock)||0)+tot)}${u}${dupL.length ? `\n\n이미 잔량이 있는 LOT 번호입니다: ${[...new Set(dupL)].join(" · ")} — 같은 번호로 한 행이 더 등록됩니다` : ""}\n\n저장하시겠습니까?`, { title:"입고 저장", yes:"저장" }))) return;
+  if (!(await ask(`${stockTitle(M)}\n\n${miIsMeter(M)?"신규 입고로 장부가 증가합니다. 이미 실사에 반영한 물량은 취소 후 [기존 재고 LOT 연결]을 사용하세요.\\n\\n":""}${rows.map(r=>`· ${hasLot ? (r.lot ? `LOT ${r.lot}` : "LOT 없음") + " · " : ""}${r.date.slice(5)} · ${miFmt(M,r.qty)}${u}${stockPackSize(M)>1 ? " ("+stockPackText(r.qty,stockPackSize(M),u)+")" : ""}`).join("\n")}\n\n합계 ${miFmt(M,tot)}${u} · 재고 ${miFmt(M,M.stock)} → ${miFmt(M,(Number(M.stock)||0)+tot)}${u}${dupL.length ? `\n\n이미 잔량이 있는 LOT 번호입니다: ${[...new Set(dupL)].join(" · ")} — 같은 번호로 한 행이 더 등록됩니다` : ""}\n\n저장하시겠습니까?`, { title:miIsMeter(M)?"자동롤 신규 입고 확인":"입고 저장", yes:miIsMeter(M)?"신규 입고":"저장" }))) return;
   MI_NEW.busy = true; miNewDraw(); let done = 0; const fail = [];
   for (const r of rows) { let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${miFmt(M,r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}`, noPull:true }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
-    if (res && res.ok) { done++; if (r.lot) { const all = matLots(), list = [...(all[M.id] || [])]; list.push({ lot:r.lot, qty:r.qty, date:r.date, at:nowISO(), by:CURRENT_USER || "" }); all[M.id] = list.slice(-60); SETTINGS[MAT_LOT_KEY] = all; const sv = await saveSetting(MAT_LOT_KEY, all); if (sv && sv.ok === false) fail.push(`LOT ${r.lot} — 재고는 입고되었지만 LOT 기록을 저장하지 못했습니다 (${sv.message || "서버"})`); logAudit("부자재 LOT 입고", M.name, `LOT ${r.lot} · ${miFmt(M,r.qty)}${u} · ${r.date}`); } }
+    if (res && res.ok) { done++; if (r.lot) { const all = matLots(), list = [...(all[M.id] || [])]; list.push({ lot:r.lot, qty:r.qty, date:r.date, at:nowISO(), by:CURRENT_USER || "" }); all[M.id] = miIsMeter(M) ? list : list.slice(-60); SETTINGS[MAT_LOT_KEY] = all; const sv = await saveSetting(MAT_LOT_KEY, all); if (sv && sv.ok === false) fail.push(`LOT ${r.lot} — 재고는 입고되었지만 LOT 기록을 저장하지 못했습니다 (${sv.message || "서버"})`); logAudit("부자재 LOT 입고", M.name, `LOT ${r.lot} · ${miFmt(M,r.qty)}${u} · ${r.date}`); } }
     else fail.push(`${r.lot ? `LOT ${r.lot}` : "LOT 없음"} ${miFmt(M,r.qty)}${u} — ${res?.message || "입고하지 못했습니다"}`); }
   MI_NEW.busy = false; MI_NEW.rows = [miNewRow()];
   /* ★ 2026-12-11 저장은 끝났고 내역만 다시 받는 중임을 알린다 — 내역이 늦게 보여 같은 입고를 다시 등록하지 않도록 (Lee "입고 저장 완료 · 내역 갱신 중") */
@@ -18555,7 +18641,7 @@ function renderMatIn(){
           `}</td>
         <td class="r">${nd ? `${miFmt(m,nd)}${u}${st < nd ? ` <span class="tag bad">${miFmt(m,nd - st)} 부족</span>` : ""}` : "—"}</td>
         <td class="c">${li ? li.slice(5) : "—"}</td>
-        <td class="c" style="white-space:nowrap"><button class="btn primary miOneB" ${ed && !multi ? "data-fix=\"1\"" : ""} ${ed && !multi && matHasLot(m) ? "data-lot=\"1\"" : ""} style="height:36px" onclick="miLotView(this.closest('tr').dataset.mig)" title="LOT 현황 · 입고 등록 · 입고 내역 · LOT 등록 · 실사 보정을 한 창에서 처리합니다">LOT 현황 및 입고</button>${ed && multi && can("base") ? ` <button class="btn miMergeB" style="height:36px" onclick="miMerge('${m.id}')" title="같은 자재 ${g.length}행을 실제로 한 행으로 병합합니다">병합</button>` : ""}</td></tr>`; }));
+        <td class="c" style="white-space:nowrap"><button class="btn primary miOneB" ${ed && !multi ? "data-fix=\"1\"" : ""} ${ed && !multi && matHasLot(m) ? "data-lot=\"1\"" : ""} style="height:36px" onclick="miLotView(this.closest('tr').dataset.mig)" title="LOT 현황 · 입고 등록 · 입고 내역 · LOT 등록 · 실사 보정을 한 창에서 처리합니다">LOT 현황 및 입고</button>${ed && !multi && stockMeterLedger(m) ? ` <button class="btn" style="height:36px" onclick="miLot('${m.id}')">기존 재고 LOT 연결</button>`:""}${ed && multi && can("base") ? ` <button class="btn miMergeB" style="height:36px" onclick="miMerge('${m.id}')" title="같은 자재 ${g.length}행을 실제로 한 행으로 병합합니다">병합</button>` : ""}</td></tr>`; }));
   const mv = DB.material_moves.filter(v=>String(v.date || "").slice(0,10) === T && ["입고","조정"].includes(v.kind)).sort((a,b)=>String(b.at || "").localeCompare(String(a.at || "")));
   if ($("miTodaySum")) $("miTodaySum").textContent = mv.length ? `입고 ${mv.filter(v=>v.kind === "입고").length}건 · 실사 보정 ${mv.filter(v=>v.kind === "조정").length}건` : "";
   tbl("miLog", ["시각", "자재", "구분", "수량", "내용", "입력자"],
@@ -19143,6 +19229,7 @@ const autoLotOf = o => { const p = prodById(o?.product_id); return curLotOf(bagM
 async function saveLots(all){ SETTINGS[MAT_LOT_KEY] = all; renderBase(); renderWork(); const r = await saveSetting(MAT_LOT_KEY, all); if (r && r.ok === false) toast("LOT 저장 실패 — " + (r.message || "서버 연결 확인")); }
 /* 이미 재고로 잡힌 봉투에 LOT 만 붙인다 — 재고는 그대로 */
 async function attachLot(mid){
+  if(matById(mid)?.code==="CFP0105")return miLot(mid);
   if (!(await requireUser())) return;
   const M = matById(mid); if (!M) return;
   const lv = await askText(`${M.name}\n현재 재고 ${miFmt(M,M.stock)}${unitOf(M)}\n\n현재 사용 중인 박스의 LOT 번호`, "", "기존 재고에 LOT 지정");
@@ -19226,7 +19313,7 @@ function renderLots(){
     rows.map(r=>{
       if (r.none) return `<tr><td class="l"><b>${r.M.name}</b> <span class="hint" style="padding:0">재고 ${miFmt(r.M,r.M.stock)}${unitOf(r.M)}</span></td><td class="c"><span class="tag">${r.M.kind}</span></td>
         <td class="l"><span class="bad">—</span></td><td class="c">—</td><td>—</td><td>—</td><td>—</td><td>${miFmt(r.M,r.M.stock)}</td><td class="c"><span class="tag bad">LOT 없음</span></td><td class="c">—</td>
-        <td class="c fix">${edit?`<button class="btn primary" style="height:28px" onclick="attachLot('${r.M.id}')">기존 재고에 LOT 지정</button>`:""}</td></tr>`;
+        <td class="c fix">${edit?`<button class="btn primary" style="height:28px" onclick="attachLot('${r.M.id}')">${stockMeterLedger(r.M)?"기존 재고 LOT 연결":"기존 재고에 LOT 지정"}</button>`:""}</td></tr>`;
       const l = r.l, u = unitOf(r.M);
       return `<tr class="${l.st==="사용 중"?"":l.st==="소진"?"offrow":""}"><td class="l"><b>${r.M.name}</b> <span class="hint" style="padding:0">재고 ${miFmt(r.M,r.M.stock)}${u}</span></td><td class="c"><span class="tag">${r.M.kind}</span></td>
         <td class="l"><b>${l.lot}</b>${l.note?` <span class="hint" style="padding:0;font-size:11px">${l.note}</span>`:""}</td><td class="c" style="white-space:nowrap">${l.at?dtFull(l.at):(l.date||"—")}</td>
@@ -19415,9 +19502,11 @@ const ordLotUsed = o => !!o && (!!o.log_id || ["생산완료","검수완료","�
 function isMeterLot(M){ return M?.code==="CFP0105" && M.kind==="풀패키지" && M.unit==="m"; }
 function ordLotLabel(o){ return o?.product_id && isMeterLot(ordLotMat(o)) ? "자동롤 LOT" : "봉투 LOT"; }
 function meterLotHelp(M){
-  return "부자재 입고에서 CFP0105를 선택하세요. " +
-    (Number(M.stock)>0 ? "장부에 이미 있는 미지정 잔량은 [LOT 등록]에서 실물 LOT와 연결하세요. " : "") +
-    "아직 기록하지 않은 실제 입고분만 [입고 등록]에서 길이(m)와 실물 LOT를 함께 입력하세요.";
+  if(!(Number(M.stock)>0))return "CFP0105에 연결할 장부 재고가 없습니다. 실사 수량을 입력했다면 해당 일자의 반영 여부를 확인하세요. 같은 물량을 중복 입고 등록하지 마세요.";
+  const gap=typeof matLotGap==="function"?matLotGap(M):null;
+  if(gap?.invalid)return "CFP0105 장부와 LOT 잔량을 확인하세요.";
+  if(gap && !gap.free)return "CFP0105 기존 LOT의 잔량과 보류·예약 상태를 확인하세요.";
+  return "부자재 입고 → CFP0105 → [기존 재고 LOT 연결]에서 실물 LOT별 길이를 지정하세요. 이미 있는 물량은 재입고하지 마세요.";
 }
 function meterLotWarning(o,LC){
   const M=LC.M, n=Math.max(0,Math.round(ordPlan(o)));
@@ -31442,13 +31531,58 @@ function machineBusy(o, skip){
   const run = runningOn(o.machine, o.work_date).filter(x=>x.id!==o.id && qcFlow(x) !== "조치 필요" && !(skip && skip.has(x.id)));
   return run.length >= maxRunOf(o.machine) ? run : null;
 }
+/* 생산 시작 전에는 수량과 실제 사용 가능 LOT만 대조한다. 예약과 차감은 기존 처리에 맡긴다. */
+function meterStartInfo(o,lc){
+  const M=lc.M;
+  if(!isMeterLot(M)) return null;
+  const good=Math.max(0,Math.round(ordPlan(o))), need=lotMaterialQty(M,good), stock=Number(M.stock);
+  const available=[...lotAvailability(M,o).values()];
+  const capacity=available.reduce((t,a)=>t+a.free,0);
+  const mm=x=>Math.round(x*1000)/1000;
+  const gap=typeof matLotGap==="function" ? matLotGap(M) : { free:mm(Math.max(0,stock-available.reduce((t,a)=>t+a.left,0))) };
+  const shortage=mm(Math.max(0,need-Math.max(0,stock)));
+  const invalid=gap.invalid || !Number.isFinite(stock) || stock<0;
+  let issue="";
+  if(!lc.ok){
+    if(lc.code==="lot_required") issue=lc.known?.size ? "사용할 LOT 미지정" : "LOT 미등록";
+    else if(lc.code==="lot_wrong_mat") issue="다른 자재의 LOT가 지정됨";
+    else if(lc.code==="lot_unknown") issue="등록 내역에 없는 LOT";
+    else if(lc.code==="lot_hold") issue="지정 LOT 보류 중";
+    else issue="LOT 확인 필요";
+  }else if(lc.src==="order" && lc.lots.length!==1) issue="LOT별 양품 수량 미지정";
+  else if(lc.src==="auto"){
+    if(capacity<good) issue="사용 가능 LOT 부족";
+  }else if(good>0){
+    const rows=lc.src==="rows" ? ordLotRows(o) : [{lot:lc.lots[0],qty:good}];
+    if(lotEntryError(o,M,rows,good)) issue="지정 LOT의 잔량·배정 수량 확인 필요";
+  }
+  if(!issue && !shortage && !invalid) return null;
+  const m=v=>miFmt(M,v)+" m";
+  const flags=[];
+  if(available.some(a=>a.hold && a.left>0)) flags.push("보류");
+  if(available.some(a=>a.plan>a.mine)) flags.push("다른 지시 예약");
+  const summary="자동롤 "+[issue,invalid?"장부 확인 필요":"",flags.length?flags.join("·")+" 제외":"",`LOT 가용 ${fmt(capacity)}개분`].filter(Boolean).join(" · ");
+  const details=[
+    `CFP0105 · 양품 목표 ${fmt(good)}개 × 0.4 m = ${m(need)} 필요`,
+    `장부 재고 ${Number.isFinite(stock)?m(stock):"확인 필요"}${shortage>0?" · 부족 "+m(shortage):""}`,
+    summary,
+    !invalid && stock>0 && gap.free>0 ? `장부 중 미연결 ${m(gap.free)} · 부자재 입고 → 기존 재고 LOT 연결에서 실물 LOT를 지정하세요. 같은 물량을 다시 입고하지 마세요.` : "",
+    invalid || stock<=0 ? "재고 실사에서 실측값과 장부 반영 여부를 먼저 확인하세요. 같은 수량을 중복 입력하지 마세요." : "",
+    "작업 카드의 [LOT 관리]에서 실물 LOT와 양품 개수를 확인하세요."
+  ].filter(Boolean).join("\n");
+  return {summary,details};
+}
 async function startWork(id, opt){
   if (INFLIGHT.has(id)) return;
   if (!(opt && opt.noAsk) && !(await requireUser({ ask:"생산 시작" }))) return;
   const o = ordById(id); if(!o || o.status !== "대기") return;
   if (await labelBlocked(o)) return;                               // ★ 2026-11-15 컬러·품목보고번호·원산지 없으면 시작 못 함
   if (!(opt && opt.lotAsked)) { const LC = ordLotCheck(o);          // ★ IN2 봉투 LOT — 시작 전 확인 · 경고 (시작은 됨 · 완료는 LOT 등록 뒤)
-    if (!LC.ok) { const go = await ask(`${prodById(o.product_id)?.name||""}\n\n${isMeterLot(LC.M)?meterLotWarning(o,LC):LC.why+"\n카드의 [LOT 관리]에서 입고 LOT를 고르세요."}\n\n생산은 시작할 수 있지만, LOT가 확인되지 않으면 [생산 완료]를 할 수 없습니다.`, { title:`⚠ ${ordLotLabel(o)} 확인 필요`, choices:[ { v:"go", label:"확인 — 생산 시작", cls:"primary" }, { v:null, label:"취소" } ] });
+    const roll=typeof meterStartInfo==="function" ? meterStartInfo(o,LC) : null;
+    if (!LC.ok || roll) {
+      const reason=roll ? roll.details : isMeterLot(LC.M) ? meterLotWarning(o,LC) : LC.why+"\n카드의 [LOT 관리]에서 입고 LOT를 고르세요.";
+      const go=await ask(`${prodById(o.product_id)?.name||""}\n\n${reason}\n\n생산은 시작할 수 있지만, 사용 가능한 LOT가 확인되지 않으면 [생산 완료]를 할 수 없습니다.`,
+        {title:`⚠ ${ordLotLabel(o)} 확인 필요`,choices:[{v:"go",label:"확인 후 생산 시작",cls:"primary"},{v:null,label:"취소"}]});
       if (go !== "go") return; } }
   { const rd = ordReady(o);                                        // ★ 2026-11-16 원두가 없으면 시작 못 함 (라벨·봉투 부족은 경고만)
     if (rd.lotReason) return ask(rd.lotReason, { title:rd.batchDateCheck ? "배치 날짜 확인 필요" : "지정 배치 확인 필요", yes:"확인", only:true });
@@ -36040,8 +36174,8 @@ async function wkgMove(key, onlyId, list){
 async function wkgStart(key, handAll){      // ★ 2026-12-07 수동 묶음도 시작할 때 이전 작업 잔량을 확인한다 (첫 중량에서 한 번) · handAll = 카드의 [잔량 인수 · 처리]
   if (!(await requireUser({ ask:"생산 시작" }))) return;
   const ms = wkgMembers(key).filter(o=>o.status === "대기" && wkgOk(o)).sort((a,b)=>specOf(b) - specOf(a)); if (!ms.length) return;
-  { const bad = ms.map(o=>({ o, c:ordLotCheck(o) })).filter(x=>!x.c.ok);          // ★ IN2 중량별 봉투 LOT — 시작 전 한 번 확인 · 경고
-    if (bad.length) { const go = await ask(`${prodById(ms[0].product_id)?.bean||""} ${ms[0].serial||""}\n\n봉투 LOT 확인 필요 (중량 ${bad.length}개)\n${bad.map(x=>`· ${specLabel(specOf(x.o))} — ${x.c.why}`).join("\n")}\n\n생산은 시작할 수 있지만, LOT 이 없는 중량은 [완료] 체크를 할 수 없습니다.`, { title:"⚠ 봉투 LOT 확인 필요", choices:[ { v:"go", label:"확인 — 생산 시작", cls:"primary" }, { v:null, label:"취소" } ] });
+  { const bad = ms.map(o=>{const c=ordLotCheck(o);return {o,c,roll:meterStartInfo(o,c)};}).filter(x=>!x.c.ok || x.roll);          // ★ IN2 중량별 봉투 LOT — 시작 전 한 번 확인 · 경고
+    if (bad.length) { const label=bad.some(x=>x.roll)?"포장재 LOT":"봉투 LOT"; const go = await ask(`${prodById(ms[0].product_id)?.bean||""} ${ms[0].serial||""}\n\n${label} 확인 필요 (중량 ${bad.length}개)\n${bad.map(x=>`· ${specLabel(specOf(x.o))} — ${x.roll?.details || x.c.why}`).join("\n")}\n\n생산은 시작할 수 있지만, 사용할 LOT가 확인되지 않으면 [완료] 체크를 할 수 없습니다.`, { title:`⚠ ${label} 확인 필요`, choices:[ { v:"go", label:"확인 — 생산 시작", cls:"primary" }, { v:null, label:"취소" } ] });
       if (go !== "go") return; } }
   const skip = new Set(wkgMembers(key).map(o=>o.id)); let n = 0;
   /* ★ 2026-11-27 첫 중량이 시작되면(막히는 것이 없으면) 나머지는 한꺼번에 보낸다 — 하나씩 기다리며 화면을 여러 번 그리지 않게 */
@@ -36307,8 +36441,16 @@ function renderWork(){
   if (phone) groups.forEach(g=>{ if (!g.items.some(o=>o.status==="생산중")) { const f = g.items.find(o=>o.status==="대기"); if (f) autoOpen.add(f.id); } });
   let wkHeldByLot;
   const bundleWeightFor = (o,p,ps,mini=false) => wkBundleHTML(o,p,ps,wkHeldByLot||(wkHeldByLot=batchHolds()),mini);
+  const wkReadyWithRoll = o => {
+    const rd=ordReady(o);
+    if(stIdx(o)<2 && ordIca(o) && isMeterLot(ordLotMat(o))){
+      const info=meterStartInfo(o,ordLotCheck(o));
+      if(info) rd.msgs.push(xh(info.summary));
+    }
+    return rd;
+  };
   const cardMini = (o, p) => {
-    const rd = ordReady(o), ps = batchParts(o.batch_plan), m = ps.length>1 ? null : ordBatchMms(o), b = beanInfo(p?.bean);
+    const rd = wkReadyWithRoll(o), ps = batchParts(o.batch_plan), m = ps.length>1 ? null : ordBatchMms(o), b = beanInfo(p?.bean);
     const left = m ? Number(m.stock_kg||0) : null, tot = m ? (Number(m.in_kg ?? 0) || null) : null;
     const per = p ? needKg(p, 1) : 0, canEa = m && per > 0 ? Math.floor((left + 0.0005) / per) : null;
     const todo = Math.max(0, Math.round(ordPlan(o) - Number(o.qty_done||0)));
@@ -36361,7 +36503,7 @@ function renderWork(){
           ${n ? `<div class="r3">${n.note}</div>` : ""}
           <div class="r3" style="font-size:11.5px">눌러서 이력 보기 (생산 → 반려 → 재작업 → 재검수)</div>
         </div>`; })()}
-      ${(()=>{ if (rjd || stIdx(o) >= 2) return ""; const rd = ordReady(o); if (!rd.msgs.length) return "";
+      ${(()=>{ if (rjd || stIdx(o) >= 2) return ""; const rd = wkReadyWithRoll(o); if (!rd.msgs.length) return "";
         return `<div class="rdy ${rd.noStart?"none":""}">${rd.msgs.map((t,i)=>`<span class="${(rd.beanNone && i===0) || /미입고/.test(t) ? "b" : "w"}">⚠ ${t}</span>`).join("")}${rd.noStart?`<span class="t">생산 시작 불가</span>`:""}</div>`; })()}
       ${kInfoHTML(p?.bean, o)}
       ${unsReqTagHTML(o)}
@@ -39836,8 +39978,8 @@ async function cntImportApply(rows, opt){ opt = opt || {};
   }
   renderCount();
   logAudit("재고 실사 엑셀 업로드", `CFE ${nC} · 부자재 ${nM}`, miss.length ? `미매칭 ${miss.length}행` : "");
-  if(meter) toast(`${list.length}건 실사 입력 완료 · 자동롤 ${meter.q} m · 장부 반영 전입니다.`);
-  else toast(`실제 항목에 입력했습니다 — CFE ${nC} · 부자재 ${nM}${nC&&nM?" (위에서 CFE/부자재를 전환하여 각각 확인)":""} · 확인 후 [차이 전체 반영]`);
+  if(meter) toast(`${list.length}건 이 기기에 임시 저장 · 자동롤 ${meter.q} m · 장부 반영 전입니다.`);
+  else toast(`이 기기에 임시 저장 · CFE ${nC} · 부자재 ${nM}${nC&&nM?" (위에서 CFE/부자재를 전환하여 각각 확인)":""} · 장부 반영 전입니다.`);
   return true;
 }
 async function cntDraftClear(){
@@ -39905,6 +40047,58 @@ function renderCount(){
   const otherRows=rows.filter(r=>!r.meter), othersEntered=ent.filter(r=>!r.meter);
   const pieceDiffs=diffs.filter(r=>!r.meter),rollDiff=diffs.find(r=>r.meter);
   const quantitySuffix=cntKind===STOCK_PACK_KIND?"장":"";
+  // 실사일의 이 기기 입력과 현시점의 LOT 잔량은 서로 별개다. 임시값은 LOT 연결 한도에 넣지 않는다.
+  const isMat=cntType==="mat";
+  const inDraft=r=>(r.meter?r.measured:r.act)!=null;
+  const posted=rows.filter(r=>r.done && !inDraft(r) && !held(r) && (!isMat || r.done.act!==r.done.app)).length;
+  const staleDraft=r=>r.act!=null && r.expected!==r.app;
+  const countStatus=r=>{
+    if(!isMat)return "";
+    const badge=(tone,t)=>`<br><span class="tag ${tone}" style="font-size:11.5px;white-space:normal">${t}</span>`;
+    if(held(r)) return badge("bad","반영 여부 미확인 · 수불 확인");
+    if(inDraft(r)){
+      if(staleDraft(r))return badge("warn","임시 저장 · 장부 재확인");
+      if(cntBatchRetry(r,batch[r.key]))return badge("bad","임시 저장 · 반영 실패");
+      if(pastMat)return badge("warn","임시 저장 · 마감 대조 전");
+      return r.act===r.app ? badge("","임시 저장 · 장부와 일치") : badge("warn","임시 저장 · 미반영");
+    }
+    if(!r.done)return "";
+    const match=r.done.act===r.done.app, qty=r.meter?r.done.act:fmt(r.done.act);
+    const when=r.done.at ? " · "+xh(dtFull(r.done.at).slice(-5)) : "";
+    const who=r.done.by ? " "+xh(r.done.by) : "";
+    return badge(match?"":"ok",`${match?"장부와 일치":"장부 반영 완료"} · 실측 ${xh(String(qty))} ${xh(r.unit)}${when}${who}`);
+  };
+  const gaps=new Map();
+  if(isMat && typeof matLotGap==="function"){
+    for(const r of rows){
+      const M=matById(r.key);
+      if(!matHasLot(M) || (r.meter&&!r.ledger) || !(r.app>0))continue;
+      const gap=matLotGap(M);
+      if(gap.invalid || gap.free>0)gaps.set(r.key,gap);
+    }
+  }
+  const gapText=(r,g)=>g.invalid ? "LOT 잔량 확인 필요" :
+    `${g.linked>0?"LOT 일부 미연결":"LOT 미등록"} · ${miFmt(matById(r.key),g.free)} ${xh(r.unit)}`;
+  const lotHint=r=>{
+    const g=gaps.get(r.key);
+    if(!g){
+      if(r.meter && r.ledger && r.app>0 && typeof matLotGap==="function")
+        return '<br><small class="ok">장부 전량 LOT 연결</small>';
+      return r.meter && r.ledger && r.app===0 && r.measured>0 && !held(r) && !staleDraft(r) ?
+        `<br><small class="warn">장부 0 m · 실측값을 먼저 ${pastMat?"마감 대조":"확인"}하세요. 같은 물량은 신규 입고하지 마세요.</small>` : "";
+    }
+    const review=held(r) || staleDraft(r) || (inDraft(r)&&(pastMat || r.act!==r.app));
+    const link=r.meter && !g.invalid && g.free>0 && !review && canMatIn() && /^[A-Za-z0-9_-]+$/.test(r.key);
+    return `<div style="margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="tag warn">${gapText(r,g)}</span>${link?
+      `<button type="button" class="btn" style="height:32px;padding:0 10px" title="기존 장부 잔량에 실물 LOT만 연결합니다. 재고 수량은 바뀌지 않습니다." onclick="miLot('${r.key}')">기존 재고 LOT 연결</button>`:
+      r.meter && review ? '<small>실사 상태를 먼저 확인하세요.</small>' : ""}</div>`;
+  };
+  const panel=$("cntBookState");
+  if(panel){
+    panel.style.display=isMat?"":"none";
+    panel.innerHTML=isMat?`<div><b>${cntDayOf()} · 이 기기</b>　실측 입력은 임시 저장됩니다. ${pastMat?"[마감 대조]에서 해당 일자 마감 재고와의 차이만 확인 후 반영하세요.":"차이가 있으면 행의 [반영] 또는 [차이 전체 반영]을 눌러야 장부가 바뀝니다."}</div>`+
+      (gaps.size?`<details><summary style="cursor:pointer"><b class="warn">현재 장부 · LOT 확인 필요 ${gaps.size}건</b>　조회 중인 품목 기준 · 보유분은 재입고 없이 LOT만 연결하세요.</summary><ul style="margin:6px 0;padding-left:22px">${rows.filter(r=>gaps.has(r.key)).map(r=>`<li>${xh(r.name)} · ${gapText(r,gaps.get(r.key))}</li>`).join("")}</ul></details>`:""):"";
+  }
   $("cntTypeBtn").innerHTML = (shipOnly ? [["cfe","CFE 완제품"]] : [["mat","부자재 · 라벨"],["cfe","CFE 완제품"]]).map(([v,t])=>`<button class="btn ${cntType===v?"primary":""}" onclick="setCntType('${v}')">${t}</button>`).join(" ")
     + (shipOnly ? "" : ` <button class="btn" onclick="beanCountGo()" title="원두는 봉지(배치)마다 세어 입력합니다 — 로스팅 › 수불 표에서 원두를 골라 [배치별 실측]">원두 (MMS) →</button>`);
   const kinds = {}; DB.materials.filter(stockVisible).forEach(M=>{ kinds[M.kind]=(kinds[M.kind]||0)+1;
@@ -39913,8 +40107,9 @@ function renderCount(){
   $("cntTitle").innerHTML = cntType === "cfe" ? `CFE 완제품 (EA) — 출고장 재고 <span class="r"><button class="btn ${CNT_FLOW?"primary":""}" style="height:30px" onclick="CNT_FLOW=!CNT_FLOW;renderCount()" title="실사 일자의 출고장 입고 · 당일 출고 예정(생산계획)을 기준으로, 출고 예정을 차감한 예상 잔여 재고를 계산">${CNT_FLOW?"✓ ":""}잔여 재고 계산 (출고 예정 차감)</button></span>` : `부자재 · 라벨${cntKind?` — ${cntKind}`:""}`;
   $("cntCards").innerHTML = `
     <div class="card"><div class="lb">항목</div><div class="vl">${rows.length}</div></div>
-    <div class="card ${entered?"green":""}"><div class="lb">${cntDayOf()===today()?"오늘":cntDayOf().slice(5).replace("-","/")} 입력 완료</div><div class="vl">${entered} <small>/ ${rows.length}${rows.filter(r=>r.done).length?` · 반영 ${rows.filter(r=>r.done).length}`:""}</small></div></div>
-    <div class="card ${pastMat?"":diffs.length?"red":"green"}"><div class="lb">${pastMat?"마감 대조 대기":"차이 있음"}</div><div class="vl">${pastMat?ent.length:diffs.length} <small>${pieceDiffs.length?`부족 ${fmt(pieceDiffs.filter(r=>r.act<r.app).reduce((s,r)=>s+(r.act-r.app),0))} / 초과 +${fmt(pieceDiffs.filter(r=>r.act>r.app).reduce((s,r)=>s+(r.act-r.app),0))}`:""}</small></div></div>`;
+    <div class="card"><div class="lb">${cntDayOf()===today()?"오늘":cntDayOf().slice(5).replace("-","/")} · 이 기기 임시 저장</div><div class="vl">${entered} <small>/ ${rows.length}</small></div></div>
+    <div class="card ${posted?"green":""}"><div class="lb">장부 반영 완료 · 이 기기</div><div class="vl">${posted} <small>건</small></div></div>
+    <div class="card ${pastMat?"":diffs.length?"red":isMat?"":"green"}"><div class="lb">${pastMat?"마감 대조 대기":"차이 있음"}</div><div class="vl">${pastMat?ent.length:diffs.length} <small>${pieceDiffs.length?`부족 ${fmt(pieceDiffs.filter(r=>r.act<r.app).reduce((s,r)=>s+(r.act-r.app),0))} / 초과 +${fmt(pieceDiffs.filter(r=>r.act>r.app).reduce((s,r)=>s+(r.act-r.app),0))}`:""}</small></div></div>`;
   if(rollDiff) $("cntCards").innerHTML += '<div class="card"><div class="lb">자동롤 차이</div><div class="vl">'+(rollDiff.act>rollDiff.app?"+":"")+miFmt(matById(rollDiff.key),Math.round((rollDiff.act-rollDiff.app)*1000)/1000)+' m</div></div>';
   if (cntType === "mat") { const g = matDupGroups(); if (g.length) $("cntCards").innerHTML += `<div class="card red" style="cursor:pointer" onclick="goTo('base','label');setTimeout(mergeDupMaterials,300)" title="동일 자재가 여러 행 — 눌러서 하나로 통합"><div class="lb">동일 자재 중복 행</div><div class="vl">${g.length} <small>건 · 눌러서 정리</small></div></div>`; }
   const retry=cntType==="mat"?eligible.filter(r=>cntBatchRetry(r,batch[r.key])).length:0;
@@ -39956,12 +40151,12 @@ function renderCount(){
         if(r.ledger){
           const change=pastMat || m==null ? null : Math.round((m-r.app)*1000)/1000;
           const stale=m!=null && r.expected!==r.app;
-          return `<tr class="${change?"diff":pastMat || m==null?"":"same"}"><td class="rowno">${i+1}</td>
-            <td class="l"><b>${xh(r.name)}</b><br><small>에스쇼콜라 사업자전용 1kg 한 개당 0.4 m</small></td>
+          return `<tr class="${stale || held(r) || change?"diff":pastMat || m==null?"":"same"}"><td class="rowno">${i+1}</td>
+            <td class="l"><b>${xh(r.name)}</b><br><small>에스쇼콜라 사업자전용 1kg 한 개당 0.4 m</small>${lotHint(r)}</td>
             <td><b>${r.app} m</b></td>
             <td><span class="cwrap"><input type="text" inputmode="decimal" class="cin" aria-label="자동롤 실측 길이(m)" data-f="meter:${r.key}" data-meter="${r.key}" data-day="${CD}" value="${m??""}" placeholder="—" onchange="setCntMeter(this)"><small>m</small></span>
-            ${m!=null?`<br><small>${cntMeterText(m)}</small>`:r.done?`<br><small>반영 완료 ${r.done.act} m</small>`:""}</td>
-            <td class="cntDiff ${change<0?"bad":change>0?"warn":"ok"}">${stale?"재고 변동 · 재실사":pastMat && m!=null?"대조 전":change==null?"—":change===0?"일치":(change>0?"+":"")+change+" m"}</td>
+            ${m!=null?`<br><small>실측 기준 ${cntMeterText(m)}</small>`:""}${countStatus(r)}</td>
+            <td class="cntDiff ${held(r) || stale?"warn":change<0?"bad":change>0?"warn":change==null?"":"ok"}">${held(r)?"확인 필요":stale?"재고 변동 · 재실사":pastMat && m!=null?"대조 전":change==null?"—":change===0?"일치":(change>0?"+":"")+change+" m"}</td>
             <td class="c"><button class="btn" ${pastMat || r.app<0?"disabled":""} title="장부와 일치" onclick="setCntMeter({dataset:{meter:'${r.key}',day:'${CD}'},value:'${r.app}'})">=</button></td>
             <td class="c">${held(r)?reviewButton(r):(pastMat?m!=null:change) && !stale?`<button class="btn primary" onclick="cntApplyOne('${r.key}')">${pastMat?"마감 대조":"반영"}</button>`:""}</td></tr>`;
         }
@@ -39982,12 +40177,12 @@ function renderCount(){
              + <input type="text" inputmode="numeric" class="cin" id="cp-${r.key}" data-f="cp:${r.key}" placeholder="0" value="${has?r.act%r.pack:""}" oninput="setCntPiece('${r.key}',${r.pack})"><small>${r.unit}</small>
              ${has?`<b style="margin-left:6px">= ${fmt(r.act)}${r.unit}</b>`:""}</span>`
         : `<span class="cwrap"><input type="text" inputmode="numeric" class="cin" data-f="c:${r.key}" placeholder="—" value="${has?r.act:""}" oninput="setCntOne('${r.key}',this.value)"><small>${r.unit}</small></span>`;
-      return `<tr class="${has&&!pastMat?(d?"diff":"same"):""}"><td class="rowno">${i+1}</td>
-        <td class="l">${cntType === "cfe" && YARD_OK === true ? `<b class="cntProd" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="yardProdDlg('${r.key}')" title="눌러서 이 품목의 묶음(제조일자 · 일련번호)을 보고 출고됨 · 사용 완료로 처리합니다">${r.name}</b>` : `<b>${xh(r.name)}</b>`}${r.sub?`<br><span class="hint" style="padding:0;font-size:11px">${r.sub}</span>`:""}</td>
+      return `<tr class="${held(r)||stale?"diff":has&&!pastMat?(d?"diff":"same"):""}"><td class="rowno">${i+1}</td>
+        <td class="l">${cntType === "cfe" && YARD_OK === true ? `<b class="cntProd" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="yardProdDlg('${r.key}')" title="눌러서 이 품목의 묶음(제조일자 · 일련번호)을 보고 출고됨 · 사용 완료로 처리합니다">${r.name}</b>` : `<b>${xh(r.name)}</b>`}${r.sub?`<br><span class="hint" style="padding:0;font-size:11px">${r.sub}</span>`:""}${isMat?lotHint(r):""}</td>
         <td><b>${fmt(r.app)}</b> <span class="hint" style="padding:0">${r.unit}</span>${r.pack>1 && r.app>=0?`<br><span class="hint" style="padding:0;font-size:11px">${stockPackText(r.app,r.pack,r.unit)}</span>`:""}${r.safety&&r.app<r.safety?` <span class="tag bad">안전재고 미달</span>`:""}</td>
         ${flowCells}
-        <td>${inCell}${r.done && !has ? `<br><span class="tag ok" style="font-size:10.5px">반영 완료 ${fmt(r.done.act)}${r.done.act!==r.done.app?` (장부 ${fmt(r.done.app)} → ${fmt(r.done.act)})`:" · 일치"} · ${dtFull(r.done.at).slice(-5)} ${r.done.by||""}</span>` : ""}</td>
-        <td class="cntDiff ${stale?"warn":!has||pastMat?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${stale ? "장부 재확인 · 재실사" : pastMat && has ? "대조 전" : has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
+        <td>${inCell}${isMat?countStatus(r):r.done && !has ? `<br><span class="tag ok" style="font-size:10.5px">반영 완료 ${fmt(r.done.act)}${r.done.act!==r.done.app?` (장부 ${fmt(r.done.app)} → ${fmt(r.done.act)})`:" · 일치"} · ${dtFull(r.done.at).slice(-5)} ${r.done.by||""}</span>` : ""}</td>
+        <td class="cntDiff ${held(r)||stale?"warn":!has||pastMat?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${held(r) ? "확인 필요" : stale ? "장부 재확인 · 재실사" : pastMat && has ? "대조 전" : has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
         <td class="c"><button class="btn" style="height:34px;min-width:40px;font-size:15px" ${pastMat?"disabled":""} title="장부 재고와 일치" onclick="setCntOne('${r.key}','${r.app}')">=</button></td>
         <td class="c">${held(r)?reviewButton(r):has && !stale && (pastMat || d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">${pastMat?"마감 대조":"반영"}</button>` : ""}</td></tr>`; }),
     rows.length ? `<td colspan="2" class="c">합 계 · ${rows.length}항목</td><td><b>${otherRows.length?fmt(otherRows.reduce((s,r)=>s+r.app,0))+quantitySuffix:"—"}</b>${meter?.ledger?`<div>자동롤 <b>${meter.app} m</b></div>`:""}</td>${flow?`<td>+${fmt(rows.reduce((t,r)=>t+F[r.key].inQ,0))}</td><td>${fmt(rows.reduce((t,r)=>t+F[r.key].plan,0))}</td><td class="${shortN?"bad":""}">부족 ${shortN}</td><td></td>`:""}<td>${othersEntered.length?`<b>${fmt(othersEntered.reduce((s,r)=>s+r.act,0))}${quantitySuffix}</b>`:""}${meter?.measured!=null?`<div>자동롤 <b>${meter.measured} m</b></div>`:""}</td><td colspan="3"></td>` : null);
