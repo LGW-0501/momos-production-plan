@@ -133,6 +133,8 @@ def main():
             scenarios(*connections)
             from count_race import count_races
             count_races(*connections)
+            from mat_race import mat_races
+            mat_races(*connections)
         finally:
             try:
                 for conn in connections:
