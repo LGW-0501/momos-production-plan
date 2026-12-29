@@ -31,7 +31,7 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const archive={'2025-07-08':{mat:{old:17},meters:{m4:120},cfe:{}}};
 let saves=0;
 const c={DB:{materials,products,material_moves:[]},cntKind:'포장재',cntType:'mat',MI_KIND:'포장재',MAT_KINDS_OFF:[],
-  matKindsUse:()=>['봉투','풀패키지','라벨','기타'],matHistN:()=>0,lotLedger:()=>[],mtOf:()=>[],canMatIn:()=>true,
+  matKindsUse:()=>['봉투','풀패키지','라벨','기타'],matHistN:()=>0,lotLedger:()=>[],lotLedgerRows:()=>[],mtOf:()=>[],canMatIn:()=>true,
   cntAll:()=>copy({...archive,[today()]:D}),cntDraft:()=>copy(D),cntPut:(type,id,n)=>{D[type][id]=n;},cntDayOf:today,today,YARD_OK:false,
   cntSaveAll(all){
     assert.deepEqual(copy(all['2025-07-08']),archive['2025-07-08'],'other dates must be left alone');
