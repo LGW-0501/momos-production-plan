@@ -22086,9 +22086,56 @@ const finOrder = () => { const o = finCfg().order, def = ["코스트코","컬리
 const finSnapAll = () => (SETTINGS[FIN_SNAP_KEY] && typeof SETTINGS[FIN_SNAP_KEY] === "object") ? SETTINGS[FIN_SNAP_KEY] : {};
 const finSnap = d => finSnapAll()[d] || null;
 const finLotIn = l => String(l.in_date || l.at || "").slice(0, 10);
+// 잔량과 차감을 따로 읽으므로 원수량보다 많이 남아 보이는 묶음은 이월에서 보류한다.
+function finLagLots(d){
+  const lag=new Set();
+  if (YARD_OK!==true || !(d>today())) return lag;
+  const active=[], links=new Set(), lots=new Map();
+  for (const l of YARD_LOTS) if (l.left_qty>0 && l.id && finLotIn(l)<d) {
+    active.push(l); lots.set(l.id,l);
+    if (l.src==="ship" && l.shipment_id) links.add(l.shipment_id);
+  }
+  if (!active.length) return lag;
+  // 과거 여유분 분리 건은 이미 소진된 형제 묶음도 같은 원표의 차감 대조에 필요하다.
+  if (links.size) for (const l of YARD_LOTS)
+    if (l.id && l.src==="ship" && links.has(l.shipment_id)) lots.set(l.id,l);
+  const removed=new Map();
+  for (const h of YARD_OUTS) {
+    const l=lots.get(h.lot_id);
+    if (!l || h.product_id!==l.product_id || h.cancelled_at || !h.out_date || h.out_date>=d ||
+        !["dispatch","use","count"].includes(h.kind) || !(Number(h.qty)>0)) continue;
+    removed.set(l.id,(removed.get(l.id)||0)+Number(h.qty));
+  }
+  if (!removed.size) return lag;
+  for (const l of active) {
+    const q=removed.get(l.id);
+    if (q && Number(l.left_qty)+q>Number(l.qty)) lag.add(l.id);
+  }
+  if (!links.size) return lag;
+  const receipts=new Map(), groups=new Map();
+  for (const s of DB.shipments||[]) {
+    if (!links.has(s.id) || s.cancelled_at || !s.order_id || !Number.isSafeInteger(Number(s.qty)) || !(Number(s.qty)>0)) continue;
+    receipts.set(s.id,receipts.has(s.id)?null:s);
+  }
+  for (const l of lots.values()) {
+    const s=receipts.get(l.shipment_id);
+    if (!s || l.src!=="ship" || !l.in_date || l.in_date!==s.ship_date || l.order_id!==s.order_id || l.product_id!==s.product_id) continue;
+    const g=groups.get(s.id)||{qty:Number(s.qty),lots:[],left:0,removed:0,original:0};
+    g.lots.push(l); g.left+=Number(l.left_qty)||0; g.removed+=removed.get(l.id)||0; g.original+=Number(l.qty);
+    groups.set(s.id,g);
+  }
+  for (const g of groups.values()) {
+    if (g.lots.length<2 || !(g.original>g.qty) || !g.removed || g.left+g.removed<=g.qty) continue;
+    const untouched=g.lots.filter(l=>!removed.has(l.id)).reduce((n,l)=>n+Number(l.left_qty||0),0);
+    for (const l of g.lots) if (l.left_qty>0 && (removed.has(l.id) || untouched+g.removed>g.qty)) lag.add(l.id);
+  }
+  return lag;
+}
 /* 지금 출고장 재고에서 계획일 전날까지 입고된 묶음 — 품목별 */
-function finLotsLive(d){ const M = {}; if (YARD_OK !== true) return M;
-  YARD_LOTS.forEach(l=>{ const q = Number(l.left_qty) || 0, i = finLotIn(l); if (!(q > 0) || !l.product_id || !i || i >= d) return; (M[l.product_id] = M[l.product_id] || []).push({ id:l.id, mfg:l.mfg_date || "", in:i, left:q, order_id:l.order_id||null, src:l.src||"", shipment_id:l.shipment_id||null }); });
+function finLotsLive(d, held, lag=finLagLots(d)){ const M = {}; if (YARD_OK !== true) return M;
+  YARD_LOTS.forEach(l=>{ const q = Number(l.left_qty) || 0, i = finLotIn(l); if (!(q > 0) || !l.product_id || !i || i >= d) return;
+    if (lag.has(l.id)) { held?.add(l.product_id); return; }
+    (M[l.product_id] = M[l.product_id] || []).push({ id:l.id, mfg:l.mfg_date || "", in:i, left:q, order_id:l.order_id||null, src:l.src||"", shipment_id:l.shipment_id||null }); });
   Object.values(M).forEach(a=>a.sort((x, y)=>String(x.mfg || "9").localeCompare(String(y.mfg || "9")) || String(x.in).localeCompare(String(y.in)))); return M; }
 /* 다른 출고 건에 배정된 수량 — 오늘 ~ 계획일 전날의 집계 중 아직 출고 확정되지 않은 수량 */
 // 네이버·컬리 별도 주문에는 공용 완제품을 배정하지 않는다. 원두 배치의 잔량 규칙은 유지한다.
@@ -22192,12 +22239,13 @@ function finDay(d){
     const pending = new Set([...prepared.values()].filter(w=>w.remaining>0).map(w=>w.pid));
     for (const l of unknown) if (pending.has(l.product_id)) earlyLots.add(l.id);
   }
+  const lag=snap?new Set():finLagLots(d);
   const sig = JSON.stringify([d, start, YARD_OK, shelfLife(), finCfg(), swState(), beanCfg().ch_order, [...earlyLots], [...moved],
     ts.map(t=>[t.product_id, t.qty, tallyChOf(t)]),
     DB.products.filter(p=>ids.has(p.id)).map(p=>[p.id,p.channel,p.name,p.code,p.spec_g,p.off,p.grind]),
     snap ? [snap.at,snap.on,snap.lots,snap.res] : [
       YARD_LOTS.filter(l=>ids.has(l.product_id) && Number(l.left_qty)>0)
-        .map(l=>[l.id,l.product_id,l.mfg_date,finLotIn(l),l.left_qty]),
+        .map(l=>[l.id,l.product_id,l.mfg_date,finLotIn(l),l.left_qty,lag.has(l.id)]),
       d>start ? DB.tallies.filter(t=>ids.has(t.product_id) && t.date>=start && t.date<d)
         .map(t=>[t.product_id,t.date,t.qty,tallyChOf(t)]) : [],
       d>start ? Object.entries(finSnapAll()).filter(([day])=>day>=start && day<d)
@@ -22206,7 +22254,7 @@ function finDay(d){
         .map(o=>[o.product_id,o.out_date,o.qty]) : []
     ]]);
   if (FIN_MEMO.sig === sig) return FIN_MEMO.v;
-  const live = snap ? null : finLotsLive(d), ord = finOrder(), rank = c => { const i = ord.indexOf(chBucket(c)); return i < 0 ? 9 : i; }, items = {};
+  const held = new Set(), live = snap ? null : finLotsLive(d,held,lag), ord = finOrder(), rank = c => { const i = ord.indexOf(chBucket(c)); return i < 0 ? 9 : i; }, items = {};
   tallyProds(d).forEach(p=>{ const T0 = tallyByCh(p.id, d), T = {}; Object.keys(T0).forEach(c=>{ if (!swChOff(c) && T0[c] > 0) T[c] = T0[c]; });
     const free0 = isCostcoProd(p), src = ((snap ? (snap.lots || {})[p.id] : live[p.id]) || []).filter(l=>!earlyLots.has(l.id)), res = snap ? Number((snap.res || {})[p.id]) || 0 : finReservedLive(p.id, d, src, p);
     let r = res; const lots = src.map(l=>{ const left = Number(l.left) || 0, dl = l.mfg ? yardLeftOf(l.mfg, d) : null, o = { id:l.id, mfg:l.mfg, in:l.in, left, res:0, free:left, dl, uses:[], why:"" };
@@ -22221,7 +22269,7 @@ function finDay(d){
       lots.forEach(l=>{ if (need <= 0 || l.free <= 0) return; if (!free0 && l.dl < min) { l.low = l.low || []; if (!l.low.includes(c)) l.low.push(c); return; } const k = Math.min(l.free, need); l.free -= k; need -= k; x.use += k; l.uses.push({ ch:c, qty:k }); });
       x.short = x.need - x.use; use += x.use;  /* 비교표의 출고 부족분은 기생산 차감 전 수량 */ });
     items[p.id] = { p, tally:Object.values(T).reduce((a, b)=>a + b, 0), use, byCh, lots, res, stock:lots.reduce((t, l)=>t + l.left, 0) }; });
-  const v = { d, snap, items, earlyLots, ok:!!snap || YARD_OK === true }; FIN_MEMO = { sig, v }; return v;
+  const v = { d, snap, items, earlyLots, held, ok:!!snap || YARD_OK === true }; FIN_MEMO = { sig, v }; return v;
 }
 /* 켜져 있을 때 계획에서 빼는 수량 — 품목 전체 · 채널별 */
 const finUse = (pid, d) => { if (!finOn()) return 0; try { const x = finDay(d).items[pid]; return x ? x.use : 0; } catch(e){ errQuiet(e); return 0; } };
@@ -22249,7 +22297,8 @@ function finOpenRow(pid){ FIN_OPEN[pid] = !FIN_OPEN[pid]; finCompare(); }
 /* 생산계획 위쪽 한 줄 */
 function finBarHTML(d){ try { if (!can("plan") && !isManager()) return ""; const on = finOn(); if (YARD_OK !== true && !finSnap(d)) return on ? ` <span class="tag warn" id="finBar">완제품 재고 차감 — 출고장 재고를 불러오지 못하여 반영되지 않았습니다</span>` : "";
     const R = finRows(d); if (!R.length) return ""; const was = R.reduce((t, r)=>t + r.was, 0), est = R.reduce((t, r)=>t + r.est, 0), use = R.reduce((t, r)=>t + r.use, 0);
-    return ` <span id="finBar" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:6px"><span class="tag ${on ? "ok" : ""}" style="font-size:12px">완제품 재고 차감 ${on ? "사용 중" : "꺼짐"}</span><span class="hint" style="padding:0">${on ? `반영된 재고 <b>${fmt(use)}</b>개 · 계획 <b>${fmt(est)}</b>개 (미반영 시 ${fmt(was)}개)` : `기존 <b>${fmt(was)}</b>개 · 재고 반영 시 예상 <b>${fmt(est)}</b>개 (재고 ${fmt(use)}개)`}</span><button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="finCompare()">재고 반영 비교</button></span>`; } catch(e){ errQuiet(e); return ""; } }
+    const held=finDay(d).held, warn=R.some(r=>held.has(r.p.id)) ? '<span class="tag warn">실출고와 잔량, 사용·실사 차감이 맞지 않는 묶음은 이월에서 제외했습니다. 새로고침 후 확인하세요.</span>' : "";
+    return ` ${warn}<span id="finBar" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:6px"><span class="tag ${on ? "ok" : ""}" style="font-size:12px">완제품 재고 차감 ${on ? "사용 중" : "꺼짐"}</span><span class="hint" style="padding:0">${on ? `반영된 재고 <b>${fmt(use)}</b>개 · 계획 <b>${fmt(est)}</b>개 (미반영 시 ${fmt(was)}개)` : `기존 <b>${fmt(was)}</b>개 · 재고 반영 시 예상 <b>${fmt(est)}</b>개 (재고 ${fmt(use)}개)`}</span><button class="btn" style="height:28px;padding:0 9px;font-size:12px" onclick="finCompare()">재고 반영 비교</button></span>`; } catch(e){ errQuiet(e); return ""; } }
 function finCompare(){
   let ov = $("finDlg"); const sc = ov ? (ov.querySelector("#finScroll") || {}).scrollTop || 0 : 0; if (ov) ov.remove(); const d = tallyDay(), F = finDay(d), R = finRows(d), on = finOn(), ed = finCanEdit(), md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "—", snap = F.snap;
   const sum = k => R.reduce((t, r)=>t + r[k], 0), chTag = c => `<span style="${CH_STYLE[chBucket(c)] || "background:var(--line);color:var(--ink)"};font-weight:700;font-size:11px;padding:1px 6px;border-radius:6px">${xh(c)}</span>`;
@@ -23739,10 +23788,15 @@ function apInputFromAppInner(dT, dN){
     }
     return map;
   };
+  const lag=yardReady && dT===today() && dN>dT ? finLagLots(dN) : new Set();
+  for (const f of fin) if (lag.has(f.lotId)) f.nextMax=0;
   const moved = group((DB.shipments || []).filter(h=>!h.cancelled_at && h.ship_date === dT));
   const produced = group(made.filter(m=>m.date === dT));
   const ins = group(yardReady ? YARD_LOTS.filter(l=>l.in_date === dT && l.src === "ship") : []);
   const outs = group(yardReady ? YARD_OUTS.filter(h=>h.out_date === dT && !h.cancelled_at && h.kind === "dispatch") : []);
+  // 사용 완료와 실사 감소는 묶음에서 차감되지만 주문을 채운 실출고가 아니다.
+  const reductions = group(yardReady ? YARD_OUTS.filter(h=>h.out_date===dT && !h.cancelled_at &&
+    h.lot_id && (h.kind==="use" || h.kind==="count")) : []);
   const channels = group(tallies.filter(t=>t.date === dT || t.date === dN));
   const prev = new Set(fin.filter(f=>f.qty > 0).map(f=>f.product_id));
   const total = rows => rows.reduce((n,r)=>n + Number(r.qty),0);
@@ -23752,7 +23806,7 @@ function apInputFromAppInner(dT, dN){
   const recountNext=[];
   if (yardReady && dT===today() && closed[dT]) {
     const available=new Map(), source=new Map(), paid=new Map(), undone=new Map();
-    const earlier=new Map(), seen=new Map(), restored=new Map(), freeze=finSnap(dT), at=Date.parse(freeze?.at);
+    const earlier=new Map(), reduced=new Map(), seen=new Map(), restored=new Map(), freeze=finSnap(dT), at=Date.parse(freeze?.at);
     for (const f of fin) available.set(f.lotId,available.has(f.lotId)?null:f);
     for (const l of YARD_LOTS) source.set(l.id,source.has(l.id)?null:l);
     for (const h of YARD_OUTS) {
@@ -23766,6 +23820,10 @@ function apInputFromAppInner(dT, dN){
       // 전날까지 차감된 수량은 최초량 대조에만 쓰고 오늘 주문에는 배정하지 않는다.
       if (h.out_date<dT && !h.cancelled_at && ["dispatch","use","count"].includes(h.kind))
         earlier.set(l.id,(earlier.get(l.id)||0)+Number(h.qty));
+      if (h.out_date===dT && !h.cancelled_at && (h.kind==="use" || h.kind==="count")) {
+        if (!h.id || (h.mfg_date && h.mfg_date!==l.mfg_date)) source.set(l.id,null);
+        else reduced.set(l.id,(reduced.get(l.id)||0)+Number(h.qty));
+      }
       if (h.out_date!==dT || h.kind!=="dispatch") continue;
       const rows=h.cancelled_at?undone:paid;
       rows.set(l.id,(rows.get(l.id)||0)+Number(h.qty));
@@ -23773,11 +23831,14 @@ function apInputFromAppInner(dT, dN){
         restored.set(l.id,(restored.get(l.id)||0)+Number(h.qty));
     }
     for (const id of new Set([...paid.keys(),...undone.keys()])) {
+      if (lag.has(id)) continue;
       const l=source.get(id), f=available.get(id), sent=paid.get(id)||0;
       if (!l || !l.product_id || !l.in_date || l.in_date>=dT || !ea(l.qty) || !ea(l.left_qty) ||
           excludedPrior?.has(id) || (!f && available.has(id))) continue;
       const pid=l.product_id, left=Number(l.left_qty), opening=left+sent;
-      if (opening+(earlier.get(id)||0)!==Number(l.qty) ||
+      // 소진된 전량 실사 교체 건은 아래 실사 대조 절차에서만 처리한다.
+      if (reduced.has(id) && !left) continue;
+      if (opening+(earlier.get(id)||0)+(reduced.get(id)||0)!==Number(l.qty) ||
           produced.has(pid) || moved.has(pid) || ins.has(pid) ||
           // 내일의 네이버·컬리는 공용 재고를 쓰지 않는다. 오늘의 단일 일반 주문 실출고 대조는 유지한다.
           (channels.get(pid)||[]).some(t=>t.channel && t.channel!=="일반" &&
@@ -23892,6 +23953,7 @@ function apInputFromAppInner(dT, dN){
         shippedWork.some(m=>!m.order_id || movedByOrder.get(m.order_id) !== m.qty)) {
       hold("작업지시별 출고장 이동 수량 대조 필요"); continue;
     }
+    if (incoming.some(l=>lag.has(l.id))) { hold("출고장 차감과 잔량 재확인 필요"); continue; }
     const byLot = new Map(incoming.map(l=>[l.id,l]));
     const used = new Map();
     // 별도 작업지시의 검수 대기·생산 중 수량은 주문 충당 상태에만 남긴다. 출고장에 들어온 지시만 LOT와 대조한다.
@@ -23900,6 +23962,15 @@ function apInputFromAppInner(dT, dN){
     for (const h of sent) {
       if (!byLot.has(h.lot_id) || !ea(h.qty)) { valid = false; break; }
       used.set(h.lot_id,(used.get(h.lot_id)||0) + Number(h.qty));
+    }
+    const seenCuts=new Set(sent.map(h=>h.id));
+    for (const h of reductions.get(id)||[]) {
+      const l=byLot.get(h.lot_id);
+      if (!l) continue;
+      if (!h.id || seenCuts.has(h.id) || !ea(h.qty) || !(+h.qty>0) ||
+          (h.mfg_date && h.mfg_date!==l.mfg_date)) { valid=false; break; }
+      seenCuts.add(h.id);
+      used.set(l.id,(used.get(l.id)||0)+Number(h.qty));
     }
     let eligible = 0;
     for (const l of incoming) {

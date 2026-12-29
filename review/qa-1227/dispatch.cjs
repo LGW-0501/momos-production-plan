@@ -3,7 +3,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
 const pick=(a,b)=>{let i=html.indexOf(a),j=html.indexOf(b,i);assert(i>0&&j>i);return html.slice(i,j)};
-const source=pick('function planEnded(', 'function planTallyView(')+pick('const AP_DEFAULTS =','\n})();')+'\n})();\n'+pick('function apInputFromAppInner(', 'function apCalc()')
+const source=pick('function planEnded(', 'function planTallyView(')+pick('const AP_DEFAULTS =','\n})();')+'\n})();\n'+pick('const finLotIn =','function finLotsLive(')+
+  pick('function apInputFromAppInner(', 'function apCalc()')
   +pick('const yardOutQty =','const yardInQty =')+pick('const yardLeftOf =','function setYardShelf(')
   +'\nconst input=apInputFromAppInner(dT,dN), result=AP.plan(input,{}), x=result.days[0].lines.find(x=>x.ch==="일반");'
   +'[x.shipped,yardOutQty("sku",dT),x.carryOut,result.days[1].sum.pack,x.carryQc,result.warn.some(w=>w.t.includes("차감 보류")),result.days[1].lines[0].carryQc]';
@@ -71,5 +72,14 @@ verify('이동 60, 검수대기 10, 실출고 60',{change:mixed(10)},[60,60,0,12
 verify('이동 68, 생산중 2, 실출고 60',{change:mixed(2,'생산중')},[60,60,8,4]);
 verify('동일 작업지시 상태 중복은 자동 차감 보류',{change:c=>{mixed(2)(c);c.DB.orders[1].id='qa';}},[null,60,0,12],true);
 verify('검수 대기 작업지시가 섞여도 상미 종료 잔량은 제외',{change:c=>{mixed(2)(c);c.YARD_LOTS[0].mfg_date='2026-12-24';}},[60,60,0,12]);
+for (const kind of ['use','count']) {
+  const cut=(qty,left,cancelled_at=null)=>c=>{
+    c.YARD_LOTS[0].left_qty=left;
+    c.YARD_OUTS.push({...c.YARD_OUTS[0],id:'debit',kind,qty,cancelled_at});
+  };
+  verify(kind+' 전량 차감 후 잔량 갱신 지연',{change:cut(10,10)},[null,60,0,12],true);
+  verify(kind+' 부분 차감은 실출고에서 제외',{change:cut(4,6)},[60,60,6,6]);
+  verify(kind+' 차감 취소',{change:cut(10,10,'취소')},[60,60,10,2]);
+}
 console.log('QA-1227-06',JSON.stringify({ok,bad}));
 if(bad)process.exitCode=1;
