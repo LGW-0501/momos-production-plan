@@ -1,0 +1,57 @@
+-- The dual runner only installs this in its newly created, isolated database.
+DO $tests$
+BEGIN
+  PERFORM public.qa_roll_stock(0.8);
+  ASSERT public.qa_roll_one(1,2) = 'saved', '2 good on 0.8 m';
+  ASSERT public.qa_roll_one(1,2) = 'saved', 'own upsert is not double counted';
+  ASSERT public.qa_roll_one(2,1) = 'blocked', 'different order cannot take another pack';
+  ASSERT public.qa_roll_one(1,1) = 'saved', 'decrease frees a pack';
+  ASSERT public.qa_roll_one(2,1) = 'saved', 'second order gets freed pack';
+  ASSERT public.qa_roll_one(2,2) = 'blocked', 'conflicted update is not applied';
+  ASSERT public.qa_roll_use() = 2, 'old reservation retained';
+  ASSERT (SELECT stock=0.8 FROM public.momos_materials WHERE id=public.qa_id(73001)), 'no stock write';
+  DELETE FROM public.momos_settings WHERE key='olot.'||public.qa_id(73101)::text;
+  ASSERT public.qa_roll_one(2,2) = 'saved', 'deletion releases';
+  ASSERT public.qa_roll_save(2,'[]') = 'saved', 'empty list releases';
+  ASSERT public.qa_roll_one(1,2) = 'saved', 'cleared other reservation';
+  UPDATE public.momos_orders SET status='폐기' WHERE id=public.qa_id(73101);
+  ASSERT public.qa_roll_one(2,2) = 'saved', 'discarded orders do not reserve';
+  ASSERT public.qa_roll_use() = 2, 'only the active reservation remains';
+  ASSERT public.qa_roll_save(3,'[{"lot":"other","qty":800}]',73002)='saved', 'ordinary pouch stock policy unchanged';
+  ASSERT public.qa_roll_one(3,1,'X')='blocked', 'unregistered lot';
+  ASSERT public.qa_roll_one(3,-1)='blocked', 'negative units';
+  ASSERT public.qa_roll_one(3,1.2)='blocked', 'fractional units';
+  PERFORM public.qa_roll_stock(0.799,'[{"lot":"A","qty":1.2}]');
+  ASSERT public.qa_roll_one(1,2)='blocked', 'rounding up disallowed';
+  ASSERT public.qa_roll_one(1,1)='saved', '0.4 m required';
+  PERFORM public.qa_roll_stock(1.2,'[{"lot":"A","qty":0.4,"hold":true},{"lot":"B","qty":0.8}]');
+  ASSERT public.qa_roll_one(1,1,'A')='blocked', 'held roll';
+  ASSERT public.qa_roll_one(1,2,'B')='saved', 'non-held roll';
+  PERFORM public.qa_roll_stock(0.8,'[{"lot":"A","qty":0.4},{"lot":"A","qty":0.4}]');
+  ASSERT public.qa_roll_save(1,'[{"lot":"A","qty":1},{"lot":" A ","qty":2}]')='blocked', 'repeated row overbooking';
+  ASSERT public.qa_roll_save(1,'[{"lot":"A","qty":1},{"lot":" A ","qty":1}]')='saved', 'repeated receipts can share number';
+  ASSERT public.qa_roll_one(2,1)='blocked', 'other order sees total requested';
+  PERFORM public.qa_roll_stock(0.8,'[{"lot":"A","qty":0.4},{"lot":"A","qty":0.4,"hold":true}]');
+  ASSERT public.qa_roll_one(1,1)='blocked', 'ambiguous partly held number';
+  PERFORM public.qa_roll_stock(0.8,'[{"lot":"A","qty":0.8},{"lot":"B","qty":0.8,"cur":true}]');
+  ASSERT public.qa_roll_one(1,1,'B')='blocked', 'unattributed use charged to current roll first';
+  ASSERT public.qa_roll_one(1,2,'A')='saved', 'unaffected lot';
+  PERFORM public.qa_roll_stock(1.2,'[{"lot":"A","qty":1.2,"u0":0.4,"m0":0.4},{"lot":"B","qty":0.4}]');
+  UPDATE public.momos_orders SET status='생산완료' WHERE id=public.qa_id(73101);
+  ASSERT public.qa_roll_one(1,2)='saved', 'completed order history allowed';
+  ASSERT public.qa_roll_one(1,2)='saved', 'completed correction allowed';
+  ASSERT EXISTS(SELECT 1 FROM public.qa_roll_audit WHERE code='done'), 'original check called';
+  ASSERT public.qa_roll_one(2,2)='blocked', 'explicit use and opening stock reduce available';
+  ASSERT public.qa_roll_one(2,1)='saved', 'opening snapshot excludes prior explicit use';
+  DELETE FROM public.momos_settings WHERE key='olot.'||public.qa_id(73101)::text;
+  ASSERT EXISTS(SELECT 1 FROM public.qa_roll_audit WHERE code='delete'), 'completed deletion still checked';
+  ASSERT public.qa_roll_one(2,2)='saved', 'only opening use left';
+  PERFORM public.qa_roll_stock(0.8);
+  ASSERT public.qa_roll_one(1,2)='saved', 'initial';
+  UPDATE public.momos_orders SET log_id=public.qa_id(74001) WHERE id=public.qa_id(73101);
+  ASSERT public.qa_roll_one(2,1)='blocked', 'linked log is already used';
+  UPDATE public.momos_orders SET status='폐기' WHERE id=public.qa_id(73101);
+  ASSERT public.qa_roll_one(2,2)='saved', 'cancelled record is not reserved';
+  ASSERT (SELECT stock=0.8 FROM public.momos_materials WHERE id=public.qa_id(73001)), 'ledger remains untouched';
+END
+$tests$;

@@ -135,6 +135,10 @@ def main():
             count_races(*connections)
             from mat_race import mat_races
             mat_races(*connections)
+            from past_race import past_races
+            past_races(*connections)
+            from roll_race import roll_races
+            roll_races(*connections)
         finally:
             try:
                 for conn in connections:
