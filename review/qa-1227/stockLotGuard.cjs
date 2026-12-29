@@ -1,0 +1,100 @@
+// Offline test: no DB, saved data or browser sessions.
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const source=fs.readFileSync(process.argv[2]||'index.html','utf8');
+function part(a,b){
+  const x=source.indexOf(a), y=source.indexOf(b,x+a.length);
+  assert(x>=0 && y>x, a); return source.slice(x,y);
+}
+const js=part('function lotLedger(M){','let lotKindFilter =')+part('const OLOT_PFX =','/* 부자재 폐기 — 손실로 따로 남긴다');
+const plain=x=>JSON.parse(JSON.stringify(x));
+const M={id:'film',code:'CFP0105',kind:'풀패키지',unit:'m',name:'에스쇼콜라 1kg 자동롤',stock:480};
+const L={id:'old',code:'CFE0004F',kind:'풀패키지',unit:'EA',name:'과거',stock:8};
+const B={id:'bag',code:'CEP0093',kind:'봉투',unit:'EA',name:'일반',stock:20};
+const lots={old:[{lot:'Y',qty:10}],bag:[{lot:'Z',qty:20}]};
+const order={id:'o',product_id:'p',status:'대기'};
+const old={id:'legacy',product_id:'p',status:'생산완료',qty_done:2};
+const bag={id:'b',product_id:'b',status:'생산중'};
+const DB={orders:[order,old,bag],materials:[M,L,B],material_moves:[]};
+const SETTINGS={'olot.legacy':{mid:'old',rows:[{lot:'Y',qty:2}]}};
+const oldSaved=JSON.stringify(SETTINGS['olot.legacy']);
+const c=vm.createContext({DB,SETTINGS,matLots:()=>lots,matById:id=>DB.materials.find(m=>m.id===id),ordById:id=>DB.orders.find(o=>o.id===id),
+  prodById:id=>({id,ica:id==='p',code:id==='p'?'CFE0004F':'bag',name:id}),matActive:()=>true,isFullBag:m=>m.kind==='풀패키지',
+  BOM_BASE:'기본',bomOf:id=>[{material_id:id==='p'?M.id:B.id}],bagMatOf:p=>p.id==='p'?M:B,curLotOf:m=>lots[m.id]?.[0]?.lot,
+  can:()=>false,saveSetting:async(k,v)=>{SETTINGS[k]=v;return {ok:true}},CURRENT_USER:'QA',nowISO:()=>'2026-12-28T00:00:00Z',fmt:String,toast:assert.fail});
+vm.runInContext(js,c);
+vm.runInContext(part("function curLotOf(M){","/* 이 품목이 쓰는 봉투"),c);
+(async()=>{
+lots.film=[{lot:'A',qty:0.4,hold:true,date:'2026-12-26'},{lot:'B',qty:0.8,cur:true,date:'2026-12-27'}]; M.stock=1.2;
+assert.equal(c.curLotOf(M),'B');
+order.lot='A'; assert.equal((await c.ordLotPreReg(order,1,1)).ok,false);order.lot='B';assert.equal((await c.ordLotPreReg(order,3,3)).ok,false);assert.equal((await c.ordLotPreReg(order,3,2)).ok,true);delete order.lot;
+assert.deepEqual(plain(c.lotFifoSplit(M,2,'o')),[{lot:'B',qty:2}]);
+assert.equal((await c.ordLotPreReg(order,4,3)).ok,false);
+assert.equal(SETTINGS['olot.o'],undefined);
+assert.equal((await c.ordLotPreReg(order,3,2)).ok,true);
+assert.deepEqual(plain(c.ordLotMap(M.id).plan),{B:0.8});
+assert.deepEqual(plain(c.lotFifoSplit(M,1,'other')),[]);
+assert.deepEqual(plain(c.lotFifoSplit(M,2,'o')),[{lot:'B',qty:2}]);
+delete SETTINGS['olot.o'];lots.film[0].hold=false;
+assert.deepEqual(plain(c.lotFifoSplit(M,3,'o')),[{lot:'B',qty:2},{lot:'A',qty:1}]);
+order.lot='Y';
+assert.equal((await c.ordLotPreReg(order,3,2)).ok,false);
+SETTINGS['olot.o']={mid:'old',rows:[{lot:'Y',qty:2}]};
+assert.equal((await c.ordLotPreReg(order,3,2)).ok,false);
+assert.equal(c.ordLotMat(order).id,'film');
+assert.equal(c.ordLotMat(old).id,'old');
+assert.equal(JSON.stringify(SETTINGS['olot.legacy']),oldSaved);
+lots.bag=[{lot:'Z',qty:1,hold:true},{lot:'V',qty:19}];
+assert.deepEqual(plain(c.lotFifoSplit(B,3,'b')),[{lot:'V',qty:3}]);
+const rec=(...pairs)=>({mid:'film',rows:pairs.map(([lot,qty])=>({lot,qty}))});
+delete order.lot;
+lots.film[0].hold=true;
+SETTINGS['olot.o']=rec(['A',1]);
+assert.equal(c.ordLotCheck(order,{server:true}).code,'lot_hold');
+assert.equal((await c.ordLotPreReg(order,1,1)).ok,false);
+assert.equal((await c.saveOrdLot(order,rec(['A',1]))).ok,false);
+assert.equal((await c.saveOrdLot(order,rec(['B',1],['B',2]))).ok,false);
+assert.equal((await c.saveOrdLot(order,rec(['B',1.25]))).ok,false);
+SETTINGS['olot.b']={mid:B.id,rows:[{lot:'Z',qty:1}]};
+assert.equal((await c.ordLotPreReg(bag,3,2)).ok,false);
+assert.equal((await c.saveOrdLot(bag,SETTINGS['olot.b'])).ok,false);
+lots.old[0].hold=true;
+assert.equal(c.ordLotCheck(old).ok,true);
+assert.equal(JSON.stringify(SETTINGS['olot.legacy']),oldSaved);
+lots.film[0].hold=false;
+SETTINGS['olot.o']=rec(['B',2],['A',1]);
+assert.equal((await c.ordLotPreReg(order,10,3)).ok,true);
+assert.equal((await c.ordLotPreReg(order,10,4)).ok,false);
+assert.equal((await c.ordLotPreReg(order,10,1)).ok,true);
+assert.equal((await c.ordLotPreReg(order,10,1.8)).ok,false);
+const second={id:'s',product_id:'p',status:'대기'};
+DB.orders.push(second);
+SETTINGS['olot.s']=rec(['B',1]);
+assert.equal((await c.ordLotPreReg(order,3,3)).ok,false);
+assert.equal((await c.ordLotPreReg(order,3,1)).ok,true);
+assert.equal((await c.saveOrdLot(order,rec(['B',2]))).ok,false);
+assert.equal((await c.saveOrdLot(order,rec(['B',1]))).ok,true);
+lots.film=[{lot:'B',qty:0.4},{lot:'B',qty:0.8}];
+assert.deepEqual(plain(c.lotFifoSplit(M,3,order.id)),[{lot:'B',qty:2}]);
+lots.film[1].hold=true;
+assert.equal((await c.ordLotPreReg(order,2,1)).ok,false);
+assert.deepEqual(plain(c.lotFifoSplit(M,3,order.id)),[]);
+// The dialog must recheck recent changes before saving an existing assignment.
+const els={};
+const $=id=>els[id] ||= {querySelectorAll:()=>[],value:''};
+Object.assign(c,{$,requireUser:async()=>true,unitOf:m=>m.unit,
+  document:{createElement:()=>({style:{},remove(){}}),body:{appendChild(){}}}});
+lots.film[1].hold=false;
+const before=JSON.stringify(SETTINGS);
+const dialog=c.openOrderLots(order.id);
+await new Promise(r=>setImmediate(r));
+lots.film[1].hold=true;
+await $('olOk').onclick();
+assert.match($('olWarn').textContent,/보류/);
+$('olCancel').onclick();
+await dialog;
+assert.equal(JSON.stringify(SETTINGS),before);
+assert.equal(M.stock,1.2);
+assert.equal(L.stock,8);
+assert.equal(B.stock,20);
+console.log('PASS held LOT, manual save, held change during dialog, automatic assignment, reservation, pending legacy EA, completed history, good/NG, duplicate LOT, existing stocks unchanged');
+})().catch(e=>{console.error(e);process.exitCode=1});

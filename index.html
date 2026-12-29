@@ -19229,7 +19229,7 @@ function renderLots(){
       return `<tr class="${l.st==="사용 중"?"":l.st==="소진"?"offrow":""}"><td class="l"><b>${r.M.name}</b> <span class="hint" style="padding:0">재고 ${miFmt(r.M,r.M.stock)}${u}</span></td><td class="c"><span class="tag">${r.M.kind}</span></td>
         <td class="l"><b>${l.lot}</b>${l.note?` <span class="hint" style="padding:0;font-size:11px">${l.note}</span>`:""}</td><td class="c" style="white-space:nowrap">${l.at?dtFull(l.at):(l.date||"—")}</td>
         <td>${miFmt(r.M,l.qty)}</td><td>${l.used?miFmt(r.M,l.used):"—"}</td><td title="대기·생산중 지시에 이 LOT 로 배정된 수량 (재고 미차감)">${l.plan?miFmt(r.M,l.plan):"—"}</td><td><b>${miFmt(r.M,l.left)}</b></td>
-        <td class="c">${l.st==="사용 중"?'<span class="tag ok">사용 중</span>':l.st==="대기"?'<span class="tag">대기</span>':'<span class="tag warn">소진</span>'}</td>
+        <td class="c">${l.hold?'<span class="tag warn">보류</span>':l.st==="사용 중"?'<span class="tag ok">사용 중</span>':l.st==="대기"?'<span class="tag">대기</span>':'<span class="tag warn">소진</span>'}</td>
         <td class="c">${l.by||"—"}</td>
         <td class="c fix"><button class="btn" style="height:28px" onclick="lotHistory('${r.M.id}',${l.i})">이력 ${l.moves.length?`<b>${l.moves.length}</b>`:""}</button>
           ${edit?`<button class="btn" style="height:28px" onclick="editLot('${r.M.id}',${l.i})">수정</button> <button class="btn danger" style="height:28px" onclick="delLot('${r.M.id}',${l.i})">삭제</button>`:""}</td></tr>`; }),
@@ -19409,14 +19409,14 @@ async function unsRecvUndo(id){
 }
 const OLOT_PFX = "olot.";
 const ordLotRec = o => { const v = o && SETTINGS[OLOT_PFX + o.id]; return (v && typeof v === "object" && Array.isArray(v.rows)) ? v : null; };
-const ordLotRows = o => (ordLotRec(o)?.rows || []).filter(r=>r && String(r.lot||"").trim());
 const ordLotUsed = o => !!o && (!!o.log_id || ["생산완료","검수완료","출고완료"].includes(o.status));
+function isMeterLot(M){ return M?.code==="CFP0105" && M.kind==="풀패키지" && M.unit==="m"; }
+const ordLotRows = o => (ordLotRec(o)?.rows || []).filter(r=>r && String(r.lot||"").trim());
 /* LOT 하나면 번호만 (B295) · 여러 개면 LOT별 수량 (A100 150개 · B200 250개) — 숫자가 LOT 번호에 붙어 보이지 않게 */
 const lotRowsText = rows => rows.length === 1 ? String(rows[0].lot) : rows.map(r=>`${r.lot}${Number(r.qty)>0?` ${fmt(r.qty)}개`:""}`).join(" · ");
 const lotRowsFull = rows => rows.map(r=>`${r.lot}${Number(r.qty)>0?` ${fmt(r.qty)}개`:""}`).join(" · ");
 /* 이 자재를 쓰는 지시들의 LOT 행 — used: 이미 쓴 것 / plan: 예정 */
 // 작업지시별 LOT 행은 제품 개수 그대로 유지한다. CFP0105 자재 LOT의 입고·사용·예정·잔량만 m이다.
-function isMeterLot(M){ return M?.code==="CFP0105" && M.kind==="풀패키지" && M.unit==="m"; }
 function lotMaterialQty(M,n){ return isMeterLot(M) ? n*400/1000 : n; }
 function lotProductQty(M,n){ return isMeterLot(M) ? Math.floor(Math.round(n*1000)/400) : n; }
 function ordLotMap(mid){
@@ -19431,9 +19431,18 @@ function ordLotMap(mid){
   return { used, plan, uses };
 }
 async function saveOrdLot(o, rec){
+  if(!ordLotUsed(o)){
+    const M=ordLotMat(o);
+    if(!M || M.id!==rec.mid) return {ok:false,message:"현재 지시의 봉투 자재를 다시 확인하세요."};
+    const problem=lotEntryError(o,M,rec.rows);
+    if(problem) return {ok:false,message:problem};
+  }
   const k = OLOT_PFX + o.id;
   const r = await saveSetting(k, rec);
-  if (r && r.ok === false) toast("LOT 저장 실패 — " + (r.message || "서버 연결 확인 (067 SQL 실행 여부 확인)"));
+  if(!r?.ok){
+    const message=r?.message || "서버 연결 확인 (067 SQL 실행 여부 확인)";
+    toast("LOT 저장 실패 — "+message); return {ok:false,message};
+  }
   /* 작업지시의 LOT 칸에도 같이 적어 둔다 (관리자 권한일 때만 — 현장은 설정에만 남고 화면은 설정을 본다) */
   const txt = rec.rows.map(x=>x.lot).filter(Boolean).join("·");
   if (can("plan") && txt !== (o.lot||"")) {
@@ -19451,14 +19460,69 @@ function ordLotDiff(before, after){
   return out;
 }
 /* 선입선출로 지금 쓸 LOT 들에 n 개를 나눠 담는다 (다른 지시가 잡아 둔 예정분은 빼고) */
+// 같은 LOT를 여러 번 입고해도 다른 지시의 예약을 한 번만 뺀다. 보류 번호는 자동 배정에서 제외한다.
+function lotAvailability(M,o){
+  const map = new Map();
+  for (const l of lotLedger(M)) {
+    const k=String(l.lot||"").trim(); if (!k) continue;
+    const a=map.get(k)||{lot:k,left:0,plan:0,mine:0,hold:false,cur:false};
+    a.left+=l.left; a.plan+=l.plan||0; a.hold ||= !!l.hold; a.cur ||= !!l.cur;
+    map.set(k,a);
+  }
+  if (o && !ordLotUsed(o) && ordLotRec(o)?.mid===M.id) {
+    for(const r of ordLotRows(o)){
+      const a=map.get(String(r.lot).trim());
+      if(a) a.mine+=lotMaterialQty(M,Math.max(0,Number(r.qty)||0));
+    }
+  }
+  for(const a of map.values()) a.free=a.hold?0:lotProductQty(M,Math.max(0,a.left-Math.max(0,a.plan-a.mine)));
+  return map;
+}
 function lotFifoSplit(M, n, selfId){
-  const lots = lotLedger(M); const res = []; let need = Math.max(0, Math.round(n));
-  const mine = {}; if (selfId) { const o = ordById(selfId); if (o && !ordLotUsed(o)) ordLotRows(o).forEach(r=>mine[r.lot] = (mine[r.lot]||0) + lotMaterialQty(M,Number(r.qty||0))); }
-  for (const l of lots) { if (need <= 0) break;
-    const free = Math.max(0, l.left - Math.max(0, (l.plan||0) - (mine[l.lot]||0)));
-    const take = Math.min(lotProductQty(M,free), need); if (take > 0) { res.push({ lot:l.lot, qty:take }); need -= take; } }
-  if (need > 0) { if (res.length) res[res.length-1].qty += need; else { const c = curLotOf(M); if (c) res.push({ lot:c, qty:need }); } }
+  const lots=[...lotAvailability(M,selfId && ordById(selfId)).values()].filter(l=>!l.hold).sort((a,b)=>Number(b.cur)-Number(a.cur));
+  const res=[]; let need=Math.max(0,Math.round(n));
+  for(const l of lots){
+    if(need<=0) break;
+    const take=Math.min(l.free,need);
+    if(take>0){ res.push({lot:l.lot,qty:take}); need-=take; }
+  }
+  // 일반 봉투의 생산 중 부족 경고는 유지한다. 자동롤은 부족분을 마지막 LOT에 억지로 더하지 않는다.
+  if(need>0 && !isMeterLot(M)){
+    if(res.length) res[res.length-1].qty+=need;
+    else {
+      const k=String(curLotOf(M)||"").trim();
+      if(lots.some(l=>l.lot===k)) res.push({lot:k,qty:need});
+    }
+  }
   return res;
+}
+// 완료 시 마지막 LOT를 양품에 맞추는 계산을 완료 전 검증과 공유한다.
+function meterFinishRows(rows,n){
+  let left=n;
+  return rows.map((r,i)=>{
+    const qty=i===rows.length-1 ? left : Math.min(left,Number(r.qty));
+    left-=qty;
+    return {...r,qty};
+  }).filter(r=>r.qty>0);
+}
+function lotEntryError(o,M,rows,good=null){
+  if(ordLotUsed(o)) return "";
+  const avail=lotAvailability(M,o), meter=isMeterLot(M);
+  for(const r of rows){
+    const k=String(r.lot||"").trim(), a=avail.get(k);
+    if(!a) return "입고 기록이 없는 LOT입니다. 입고 LOT를 다시 선택하세요.";
+    if(a.hold) return "보류 중인 LOT입니다. 다른 LOT를 선택하세요.";
+    if(meter && (!Number.isSafeInteger(Number(r.qty)) || Number(r.qty)<=0)) return "자동롤 사용수량은 양품 개수로 1 이상의 정수를 입력하세요.";
+  }
+  if(!meter) return "";
+  if(good!=null && (!Number.isSafeInteger(good) || good<=0)) return "양품 수량을 확인하세요.";
+  const used=new Map();
+  for(const r of good==null?rows:meterFinishRows(rows,good)){
+    const k=String(r.lot).trim(), qty=(used.get(k)||0)+Number(r.qty);
+    if(!(qty<=avail.get(k).free)) return "자동롤 LOT 잔량이 부족합니다. 다른 지시의 예약과 보류 상태를 확인하고 LOT를 다시 지정하세요.";
+    used.set(k,qty);
+  }
+  return "";
 }
 /* 이 지시가 쓰는 봉투 자재 — 기존 기록이 있으면 그 자재 */
 /* ★ IN3 2026-12-21 이 품목에 허용된 봉투 자재 — 서버 _lot_allowed_mats 와 같은 규칙
@@ -19477,14 +19541,18 @@ function bagMatsAllowed(p){
 }
 const bagMatAllowed = (p, mid) => bagMatsAllowed(p).some(M=>M.id === mid);
 /* 기록된 mid 가 이 품목의 허용 봉투일 때만 그 자재 · 아니면 품목 기준 봉투 (IN2 반례: 200g 지시에 1kg 봉투 mid 를 그대로 믿음) */
-function ordLotMat(o){ const rec = ordLotRec(o), p = prodById(o?.product_id); if (rec && matById(rec.mid) && bagMatAllowed(p, rec.mid)) return matById(rec.mid); return bagMatOf(p); }
+function ordLotMat(o){
+  const rec=ordLotRec(o), p=prodById(o?.product_id), base=bagMatOf(p);
+  if(!ordLotUsed(o) && isMeterLot(base)) return base;
+  return rec && matById(rec.mid) && bagMatAllowed(p,rec.mid) ? matById(rec.mid) : base;
+}
 /* ★ IN2 2026-12-21 봉투 LOT 확인 (매니저 「생산 시작 전 확인 · 경고 · LOT 미등록 시 생산 완료 제한 · 실제 입고 LOT / 중량별 LOT 기준 · 임의 값 · 우회 금지」)
    이 지시의 LOT = LOT 관리 행 → 지시 LOT 칸 → (화면에서만) 봉투 입고 선입선출 사용 중 LOT. 모두 그 봉투 자재의 입고 LOT 장부(lotLedger)에 있어야 한다.
    opt.server = 서버(로컬 흉내 포함)는 기록된 LOT(행 · LOT 칸)만 본다 — 자동 LOT 은 완료 직전에 화면이 행으로 먼저 남긴다 (ordLotPreReg) */
 function ordLotCheck(o, opt){ opt = opt || {};
   const M = o ? ordLotMat(o) : null;
   const rec = o ? ordLotRec(o) : null;              // ★ IN3 기록된 LOT 행이 있으면 그 기록의 봉투(mid)가 이 품목의 허용 봉투여야 한다
-  if (o && rec && ordLotRows(o).length && !bagMatAllowed(prodById(o.product_id), rec.mid)) {
+  if (o && rec && ordLotRows(o).length && ((!ordLotUsed(o) && isMeterLot(M) && M.id!==rec.mid) || !bagMatAllowed(prodById(o.product_id), rec.mid))) {
     const W = matById(rec.mid);
     return { ok:false, code:"lot_wrong_mat", M, known:new Set(), lots:ordLotRows(o).map(r=>String(r.lot).trim()), src:"rows",
       why:`LOT 기록의 봉투 「${W ? W.name : (rec.mid || "자재 없음")}」 는 이 품목의 봉투가 아닙니다${M ? ` — 「${M.name}」 입고 LOT 으로 다시 고르십시오` : ""}` };
@@ -19497,7 +19565,11 @@ function ordLotCheck(o, opt){ opt = opt || {};
   else if (String(o.lot||"").trim()) { lots = String(o.lot).split(/\s*·\s*/).map(x=>x.trim()).filter(Boolean); src = "order"; }
   else if (!opt.server) { const a = curLotOf(M); if (a) { lots = [String(a).trim()]; src = "auto"; } }
   if (!lots.length) return { ok:false, code:"lot_required", M, known, why: known.size ? `「${M.name}」 봉투 LOT 이 이 지시에 등록되지 않았습니다` : `「${M.name}」 입고 LOT 기록이 없습니다 — 부자재 입고에서 LOT 을 먼저 등록하십시오` };
-  const pool = src === "order" ? new Set(bagMatsAllowed(prodById(o.product_id)).flatMap(X=>lotLedger(X).map(l=>String(l.lot||"").trim())).filter(Boolean)) : known;   // ★ IN3 LOT 칸 = 이 품목의 허용 봉투들 장부에서만 (전체 장부 아님)
+  const candidates=src==="order" && !isMeterLot(M) ? bagMatsAllowed(prodById(o.product_id)) : [M];
+  const entries=candidates.flatMap(X=>lotLedger(X));
+  const pool=new Set(entries.map(l=>String(l.lot||"").trim()).filter(Boolean));
+  if(!ordLotUsed(o) && entries.some(l=>l.hold && lots.includes(String(l.lot||"").trim())))
+    return {ok:false,code:"lot_hold",M,known,lots,src,why:"보류 중인 LOT가 포함되어 있습니다. LOT 관리에서 다시 지정하세요."};
   const unk = [...new Set(lots.filter(l=>!pool.has(l)))];
   if (unk.length) return { ok:false, code:"lot_unknown", M, known, lots, src, why:`「${M.name}」 입고 기록에 없는 LOT — ${unk.join(" · ")} (이 품목 봉투의 입고 LOT 장부에 있는 LOT 만 쓸 수 있습니다)` };
   return { ok:true, M, known, lots, src };
@@ -19505,10 +19577,17 @@ function ordLotCheck(o, opt){ opt = opt || {};
 /* 자동(선입선출) LOT 이면 완료 직전에 LOT 행으로 먼저 남긴다 — 서버가 기록된 LOT 을 확인할 수 있게 (완료 뒤 ordLotOnFinish 가 수량을 맞춤) · 못 남기면 완료하지 않음 */
 async function ordLotPreReg(o, n, good=n){
   const LC = ordLotCheck(o); if (!LC.ok) return { ok:false, why:LC.why };
-  if (LC.src !== "auto") return { ok:true };
+  if (LC.src !== "auto") {
+    if (!isMeterLot(LC.M)) return {ok:true};
+    if (LC.src==="order" && LC.lots.length!==1) return {ok:false,why:"LOT 관리에서 자동롤 LOT별 수량을 지정하세요."};
+    const rows=LC.src==="rows"?ordLotRows(o):[{lot:LC.lots[0],qty:good}];
+    const why=lotEntryError(o,LC.M,rows,good);
+    return why ? {ok:false,why} : {ok:true};
+  }
   if (isMeterLot(LC.M)) n=good;
   const rows = lotFifoSplit(LC.M, Math.max(1, Math.round(n)), o.id).filter(x=>x.lot).map(x=>({ lot:String(x.lot).trim(), qty:Math.round(Number(x.qty)||0), at:nowISO(), by:CURRENT_USER||"" }));
   if (!rows.length || rows.some(x=>!LC.known.has(x.lot))) return { ok:false, why:"입고 LOT 을 선입선출로 나누지 못했습니다 — LOT 관리에서 직접 고르십시오" };
+  if(isMeterLot(LC.M) && rows.reduce((t,r)=>t+r.qty,0)!==n) return {ok:false,why:"자동롤 LOT 잔량이 부족합니다. 보류 및 예약 수량을 확인하세요."};
   const r = await saveOrdLot(o, { mid:LC.M.id, rows, at:nowISO(), hist:[{ at:nowISO(), by:CURRENT_USER||"", act:"생산 완료 전 — 입고 LOT 확인 (선입선출)", lines:[], before:"", after:lotRowsFull(rows) }] });
   if (r && r.ok === false) return { ok:false, why:"LOT 기록을 저장하지 못했습니다 — " + (r.message || "") };
   return { ok:true, rows };
@@ -19524,7 +19603,7 @@ async function openOrderLots(id, opt={}){
   const rec0 = ordLotRec(o);
   const meter=isMeterLot(M), eaUnit=meter?"개":unitOf(M);
   const target = Math.round(meter && opt.good!=null ? opt.good : opt.target != null ? opt.target : (Number(o.qty_done)||0) > 0 ? Number(o.qty_done) : Number(o.qty_plan)||0);
-  let rows = rec0 ? ordLotRows(o).map(r=>({ ...r, old:true })) : lotFifoSplit(M, target, o.id).map(r=>({ ...r, auto:true }));
+  let rows = rec0 && rec0.mid===M.id ? ordLotRows(o).map(r=>({ ...r, old:true })) : lotFifoSplit(M, target, o.id).map(r=>({ ...r, auto:true }));
   if (!rows.length) rows = [{ lot:"", qty:target }];
   const esc = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const u = unitOf(M), fmtLot=meter ? n=>Number(n||0).toLocaleString("ko-KR",{maximumFractionDigits:3}) : fmt;
@@ -19555,7 +19634,7 @@ async function openOrderLots(id, opt={}){
     const done = v => { wrap.remove(); res(v); };
     let ledger = lotLedger(M);
     const mineUsedLot = {}; if (ordLotUsed(o)) ordLotRows(o).forEach(r=>mineUsedLot[r.lot] = (mineUsedLot[r.lot]||0) + lotMaterialQty(M,Number(r.qty||0)));
-    const minePlanLot = {}; if (!ordLotUsed(o)) ordLotRows(o).forEach(r=>minePlanLot[r.lot] = (minePlanLot[r.lot]||0) + lotMaterialQty(M,Number(r.qty||0)));
+    const minePlanLot = {}; if (!ordLotUsed(o) && rec0?.mid===M.id) ordLotRows(o).forEach(r=>minePlanLot[r.lot] = (minePlanLot[r.lot]||0) + lotMaterialQty(M,Number(r.qty||0)));
     /* 이 지시가 쓸 수 있는 양 = 잔량 − 다른 지시 예정 (+ 이 지시가 이미 쓴 것) */
     const avail = lot => { const l = ledger.find(x=>x.lot===lot); if (!l) return null;
       return lotProductQty(M, Math.max(0, l.left - Math.max(0, (l.plan||0) - (minePlanLot[lot]||0))) + (mineUsedLot[lot]||0)); };
@@ -19565,17 +19644,18 @@ async function openOrderLots(id, opt={}){
       $("olLots").innerHTML = list.length ? list.map(l=>`<tr data-lot="${esc(l.lot)}" style="cursor:pointer;${rows.some(r=>r.lot===l.lot)?"background:var(--d-blue-soft,#EAF0FF);":""}">
         <td class="l"><b>${esc(l.lot)}</b>${l.note?` <span class="hint" style="padding:0;font-size:11px">${esc(l.note)}</span>`:""}</td><td class="c">${esc(l.date||"")}</td>
         <td>${fmtLot(l.qty)}</td><td>${l.used?fmtLot(l.used):"—"}</td><td>${l.plan?fmtLot(l.plan):"—"}</td><td><b>${fmtLot(l.left)}</b></td>
-        <td class="c">${l.st==="사용 중"?'<span class="tag ok">사용 중</span>':l.st==="대기"?'<span class="tag">대기</span>':'<span class="tag warn">소진</span>'}</td></tr>`).join("")
+        <td class="c">${l.hold?'<span class="tag warn">보류</span>':l.st==="사용 중"?'<span class="tag ok">사용 중</span>':l.st==="대기"?'<span class="tag">대기</span>':'<span class="tag warn">소진</span>'}</td></tr>`).join("")
         : `<tr><td colspan="7" class="c hint" style="padding:14px">${ledger.length?"해당 LOT 가 없습니다":"이 봉투에 입고 LOT 가 없습니다 — 부자재 › LOT 에서 입고 시 LOT 를 입력하거나, 아래에 직접 입력하십시오"}</td></tr>`;
       $("olLots").querySelectorAll("tr[data-lot]").forEach(tr=>tr.onclick = () => {
         const lot = tr.dataset.lot; if (rows.some(r=>r.lot===lot)) return;
+        if(!ordLotUsed(o) && ledger.some(l=>l.hold && l.lot===lot)){ $("olWarn").textContent="보류 중인 LOT입니다."; return; }
         const blank = rows.find(r=>!r.lot);
         const rest = Math.max(0, target - rows.reduce((s,r)=>s+(Number(r.qty)||0),0));
         if (blank) blank.lot = lot; else rows.push({ lot, qty: Math.min(rest || 0, avail(lot) ?? rest) });
         drawRows(); drawLots(); });
     };
     const opts = cur => { const ls = ledger.filter(l=>l.left > 0 || l.lot===cur || mineUsedLot[l.lot]);
-      return `<option value="">— LOT 선택 —</option>` + ls.map(l=>`<option value="${esc(l.lot)}" ${l.lot===cur?"selected":""}>${esc(l.lot)} · 잔량 ${fmtLot(l.left)}${l.plan?` (예정 ${fmtLot(l.plan)})`:""}</option>`).join("")
+      return `<option value="">— LOT 선택 —</option>` + ls.map(l=>`<option value="${esc(l.lot)}" ${l.lot===cur?"selected":""} ${l.hold&&!ordLotUsed(o)?"disabled":""}>${esc(l.lot)}${l.hold?" (보류)":""} · 잔량 ${fmtLot(l.left)}${l.plan?` (예정 ${fmtLot(l.plan)})`:""}</option>`).join("")
         + (cur && !ls.some(l=>l.lot===cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (입고 기록 없음)</option>` : "") + `<option value="__typed">직접 입력…</option>`; };
     const drawRows = () => {
       $("olRows").innerHTML = rows.map((r,i)=>`<tr><td><select data-i="${i}" class="olLot" style="width:100%;height:40px;font-size:14px;font-weight:700">${opts(r.lot)}</select></td>
@@ -19586,7 +19666,9 @@ async function openOrderLots(id, opt={}){
         if (s.value === "__typed") { const v = await askText("LOT 번호를 입력하십시오 (봉투 박스에 인쇄된 번호)", rows[i].lot||"", "LOT 직접 입력"); if (v != null && String(v).trim()) rows[i].lot = String(v).trim(); }
         else rows[i].lot = s.value;
         drawRows(); drawLots(); });
-      $("olRows").querySelectorAll(".olQty").forEach(inp=>inp.oninput = () => { rows[+inp.dataset.i].qty = String(inp.value).trim()==="" ? "" : Math.max(0, Math.round(numOf(inp.value))); sum(); });
+      $("olRows").querySelectorAll(".olQty").forEach(inp=>inp.oninput = () => { const v=String(inp.value).trim();
+        rows[+inp.dataset.i].qty = v==="" ? "" : meter ? (/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(v)?Number(v.replace(/,/g,"")):NaN) : Math.max(0, Math.round(numOf(v)));
+        sum(); });
       $("olRows").querySelectorAll("[data-del]").forEach(b=>b.onclick = () => { rows.splice(+b.dataset.del, 1); if (!rows.length) rows.push({ lot:"", qty:target }); drawRows(); drawLots(); });
       sum();
     };
@@ -19596,7 +19678,7 @@ async function openOrderLots(id, opt={}){
       const w = [];
       const dup = rows.map(r=>r.lot).filter((x,i,a)=>x && a.indexOf(x)!==i); if (dup.length) w.push(`동일 LOT 가 2행입니다: ${[...new Set(dup)].join(", ")} — 저장 시 병합됩니다`);
       rows.forEach(r=>{ if (!r.lot) return; const a = avail(r.lot); if (a != null && Number(r.qty) > a) w.push(`${r.lot} — 사용 가능 잔량 ${fmt(a)}${eaUnit} 보다 많습니다`); });
-      $("olWarn").innerHTML = w.join("<br>");
+      $("olWarn").textContent = w.join(" · ");
     };
     const H = rec0?.hist || [];
     $("olHist").innerHTML = H.length ? `<table style="width:100%"><thead><tr><th>일시</th><th>담당자</th><th class="l">변경 내용</th></tr></thead><tbody>${H.slice().reverse().map(h=>`<tr><td class="c" style="white-space:nowrap">${dtFull(h.at)}</td><td class="c">${esc(h.by||"—")}</td>
@@ -19608,20 +19690,26 @@ async function openOrderLots(id, opt={}){
     $("olCancel").onclick = () => done(null);
     wrap.onclick = e => { if (e.target === wrap) done(null); };
     $("olOk").onclick = async () => {
+      if(meter && !ordLotUsed(o) && rows.some(r=>String(r.lot||"").trim() && (!Number.isSafeInteger(Number(r.qty)) || Number(r.qty)<=0))){
+        $("olWarn").textContent="자동롤 사용수량은 양품 개수로 1 이상의 정수를 입력하세요."; return;
+      }
       /* 같은 LOT 는 합치고, LOT 없는 줄은 버린다 */
       const m = new Map(); rows.forEach(r=>{ const k = String(r.lot||"").trim(); if (!k) return; const q = Math.max(0, Math.round(Number(r.qty)||0));
         const prev = m.get(k); if (prev) prev.qty += q; else m.set(k, { lot:k, qty:q, at:r.at || nowISO(), by:r.by || CURRENT_USER || "" }); });
       const after = [...m.values()];
       if (!after.length) { $("olWarn").textContent = "LOT 를 1개 이상 선택하십시오"; return; }
+      const problem=lotEntryError(o,M,after);
+      if(problem){ $("olWarn").textContent=problem; return; }
       const before = rec0 ? ordLotRows(o) : [];
       const lines = ordLotDiff(before, after);
-      if (rec0 && !lines.length) return done({ rows:before, same:true });
+      if (rec0 && rec0.mid===M.id && !lines.length) return done({ rows:before, same:true });
       const note = String($("olNote").value||"").trim();
       const hist = [...(rec0?.hist || []), { at:nowISO(), by:CURRENT_USER||"", act: rec0 ? (ordLotUsed(o) ? "생산 후 LOT 수정" : o.status==="생산중" ? "생산 중 LOT 변경" : "LOT 수정") : "LOT 지정",
         lines, before: lotRowsFull(before), after: lotRowsFull(after), note }].slice(-40);
       const rec = { mid:M.id, rows:after, at: rec0?.at || nowISO(), hist };
       $("olOk").disabled = true;
-      await saveOrdLot(o, rec);
+      const saved=await saveOrdLot(o,rec);
+      if(!saved?.ok){ $("olWarn").textContent=saved?.message || "LOT 저장에 실패했습니다. 다시 확인하세요."; $("olOk").disabled=false; return; }
       logAudit("봉투 LOT 변경", M.name, `${o.serial||o.order_no||""} ${p?.name||""} · ${lotRowsFull(before)||"(없음)"} → ${lotRowsFull(after)}${lines.length?` (${lines.join(", ")})`:""}${note?` · ${note}`:""}`);
       renderWork(); try { renderLots(); } catch(_){ errQuiet(_); }
       toast(`봉투 LOT — ${lotRowsText(after)}`);
@@ -19645,13 +19733,9 @@ async function ordLotOnFinish(o, n, good=n){
     const s = after.reduce((t,r)=>t+(Number(r.qty)||0),0);
     if (s === n) return;
     const others = after.slice(0,-1).reduce((t,r)=>t+(Number(r.qty)||0),0);
-    if (n > others || (n === others && !isMeterLot(M))) after[after.length-1].qty = n - others;
-    else if (isMeterLot(M)) {
-      // 최종 양품이 앞선 LOT 계획보다 작으면 남는 계획 수량을 실제 사용으로 잡지 않는다.
-      let remaining=n;
-      for (const row of after) { row.qty=Math.min(remaining,Number(row.qty)||0); remaining-=row.qty; }
-      after=after.filter(row=>row.qty>0);
-    } else return;
+    if(isMeterLot(M)) after=meterFinishRows(after,n);
+    else if(n>=others) after[after.length-1].qty=n-others;
+    else return;
     act = "생산 완료 — 마지막 LOT 수량을 완료 수량에 맞춰 조정";
   }
   after = after.filter(r=>r.lot).map(r=>({ lot:r.lot, qty:Math.round(Number(r.qty)||0), at:r.at||nowISO(), by:r.by||CURRENT_USER||"" }));
@@ -36342,16 +36426,25 @@ function renderQc(){
    [출고 완료] → 제조일자별 묶음(cfe_lots, 서버 073 트리거) · [오늘 출고 확정] → 그날 주문 수량을 오래된 제조일자부터 뺌(cfe_outs) */
 var YARD_LOTS = [], YARD_OUTS = [], YARD_OK = null;
 async function loadYard(){
+  // 조회가 겹치면 마지막 조회만 화면에 반영하고, 이전 호출도 최신 조회가 끝날 때까지 대기한다.
+  const request = loadYard.latest = {};
   if (!sb) { YARD_OK = true; return; }
-  try {
-    const since = (()=>{ const d = new Date(); d.setDate(d.getDate()-120); return ymdLocal(d); })();
-    /* ★ 2026-12-18 1,000행씩 끝까지 받는다 (Lee "실사를 넣어도 다 사라지네" · "아직도 안되는데")
-         서버는 한 번에 1,000행까지만 준다 — 묶음 · 차감 기록이 1,000행을 넘으면 뒤의 것(방금 실사로 넣은 묶음 포함)이 화면에 오지 않아, 재고가 없는 것처럼 보이고 마지막 차감만 표시됐다 */
-    const pageAll = async build => { const out = []; for (let from = 0; from < 100000; from += 1000) { const { data, error } = await build().order("id").range(from, from + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
-    const [a, b] = await Promise.all([ pageAll(()=>sb.from(tb("cfe_lots")).select("*").or(`left_qty.gt.0,in_date.gte.${since}`)),
-                                       pageAll(()=>sb.from(tb("cfe_outs")).select("*").gte("out_date", since)) ]);
-    YARD_LOTS = a; YARD_OUTS = b; YARD_OK = true;
-  } catch(e){ YARD_OK = "missing"; }
+  request.done = (async()=>{
+    try {
+      const since = (()=>{ const d = new Date(); d.setDate(d.getDate()-120); return ymdLocal(d); })();
+      /* ★ 2026-12-18 1,000행씩 끝까지 받는다 (Lee "실사를 넣어도 다 사라지네" · "아직도 안되는데")
+           서버는 한 번에 1,000행까지만 준다 — 묶음 · 차감 기록이 1,000행을 넘으면 뒤의 것(방금 실사로 넣은 묶음 포함)이 화면에 오지 않아, 재고가 없는 것처럼 보이고 마지막 차감만 표시됐다 */
+      const pageAll = async build => { const out = []; for (let from = 0; from < 100000; from += 1000) { const { data, error } = await build().order("id").range(from, from + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
+      const [a, b] = await Promise.all([ pageAll(()=>sb.from(tb("cfe_lots")).select("*").or(`left_qty.gt.0,in_date.gte.${since}`)),
+                                         pageAll(()=>sb.from(tb("cfe_outs")).select("*").gte("out_date", since)) ]);
+      if (request !== loadYard.latest) return loadYard.latest.done;
+      YARD_LOTS = a; YARD_OUTS = b; YARD_OK = true;
+    } catch(e){
+      if (request !== loadYard.latest) return loadYard.latest.done;
+      YARD_OK = "missing";
+    }
+  })();
+  return request.done;
 }
 const yardQty = pid => YARD_LOTS.filter(l=>l.product_id===pid).reduce((t,l)=>t+Number(l.left_qty||0),0);
 const yardLotsOf = pid => YARD_LOTS.filter(l=>l.product_id===pid && Number(l.left_qty) > 0).sort((a,b)=>String(a.mfg_date||"9").localeCompare(String(b.mfg_date||"9")) || String(a.at).localeCompare(String(b.at)));
@@ -38816,12 +38909,17 @@ function cntAll(){ try { const v = JSON.parse(localStorage.getItem(CNT_BYDATE_KE
   return all; }
 function cntSaveAll(all){ const keys = Object.keys(all).sort(); while (keys.length > 45) delete all[keys.shift()]; try { localStorage.setItem(CNT_BYDATE_KEY, JSON.stringify(all)); return true; } catch(_){ errQuiet(_); return false; } }
 function cntDraft(d){ const k = d || (typeof cntDayOf === "function" ? cntDayOf() : today()); const e = cntAll()[k] || {};
-  return { date:k, mat:e.mat||{}, meters:e.meters||{}, rollExpected:e.rollExpected||{}, cfe:e.cfe||{}, mfg:e.mfg||{}, done:{ mat:(e.done||{}).mat||{}, cfe:(e.done||{}).cfe||{} } }; }
+  return { date:k, mat:e.mat||{}, matExpected:e.matExpected||{}, meters:e.meters||{}, rollExpected:e.rollExpected||{}, cfe:e.cfe||{}, mfg:e.mfg||{}, done:{ mat:(e.done||{}).mat||{}, cfe:(e.done||{}).cfe||{} } }; }
 function cntPut(type, id, v){ const all = cntAll(), k = cntDayOf(); const e = all[k] = all[k] || { mat:{}, cfe:{}, done:{ mat:{}, cfe:{} } };
+  if(type==="mat"){
+    e.matExpected ||= {};
+    if(v==null || v==="") delete e.matExpected[id];
+    else e.matExpected[id]=Number(matById(id)?.stock??0);
+  }
   e[type] = e[type] || {}; if (v == null || v === "") delete e[type][id]; else e[type][id] = v; cntSaveAll(all); }
 /* 장부에 반영한 값 — 그 날짜에 남겨 둔다 (입력 칸은 비우고 "반영함" 으로 보임) */
 function cntDone(type, id, act, app){ const all = cntAll(), k = cntDayOf(); const e = all[k] = all[k] || { mat:{}, cfe:{}, done:{ mat:{}, cfe:{} } };
-  e.done = e.done || { mat:{}, cfe:{} }; e.done[type] = e.done[type] || {}; e.done[type][id] = { act, app, at:nowISO(), by:CURRENT_USER||"" }; if (e[type]) delete e[type][id]; if(type==="mat"){if(e.meters) delete e.meters[id];if(e.rollExpected) delete e.rollExpected[id];} if (type === "cfe" && e.mfg) delete e.mfg[id]; cntSaveAll(all); }
+  e.done = e.done || { mat:{}, cfe:{} }; e.done[type] = e.done[type] || {}; e.done[type][id] = { act, app, at:nowISO(), by:CURRENT_USER||"" }; if (e[type]) delete e[type][id]; if(type==="mat"){if(e.matExpected) delete e.matExpected[id];if(e.meters) delete e.meters[id];if(e.rollExpected) delete e.rollExpected[id];} if (type === "cfe" && e.mfg) delete e.mfg[id]; cntSaveAll(all); }
 /* ★ 2026-11-01 — 재고 세기에 엑셀 넣기 (Lee "재고 세기에서 엑셀 넣기도 가능해? 여러 가지")
    붙여넣기 또는 파일(시트 여러 개면 전부) → 줄마다 코드·이름으로 CFE 품목이나 부자재를 찾아 "실제" 칸에 채운다.
    장부에는 아직 안 들어간다 — 화면에서 차이를 보고 [차이 전체 반영] (차이 사유는 그때 물음)
@@ -38854,6 +38952,11 @@ function cntMeterStore(day,list){
   const e=all[day] ||= {};
   for(const x of list){
     const dest=x.meter ? "meters" : x.type;
+    if(dest==="mat"){
+      e.matExpected ||= {};
+      if(x.q==null) delete e.matExpected[x.id];
+      else e.matExpected[x.id]=Number(matById(x.id)?.stock??0);
+    }
     if(x.meter){
       e.rollExpected ||= {};
       if(x.q==null) delete e.rollExpected[x.id];
@@ -39369,7 +39472,7 @@ async function cntImportApply(rows, opt){ opt = opt || {};
   }
   const reviewDay=cntDayOf(), draft=cntDraft();
   const meter=list.find(x=>x.meter);
-  const countedSnapshot=d=>JSON.stringify(list.filter(x=>x.type==="mat").map(x=>(x.meter?d.meters:d.mat)?.[x.id]));
+  const countedSnapshot=d=>JSON.stringify(list.filter(x=>x.type==="mat").map(x=>[(x.meter?d.meters:d.mat)?.[x.id],(x.meter?d.rollExpected:d.matExpected)?.[x.id],matById(x.id)?.stock]));
   const checked=countedSnapshot(draft);
   const cntReviewEntry=(pid,d)=>JSON.stringify([d.cfe[pid],d.mfg[pid]]);
   const beforeImport=list.filter(x=>x.type==="cfe").map(x=>[x.id,cntLotReview(x.id,reviewDay),cntReviewEntry(x.id,draft)]);
@@ -39401,7 +39504,7 @@ async function cntDraftClear(){
   const n = e ? Object.keys(e.mat||{}).length + Object.keys(e.meters||{}).length + Object.keys(e.cfe||{}).length : 0;
   if (!n) return toast(`${k} 에 입력한 내용이 없습니다`);
   if (!(await ask(`${k} 에 입력한 내용 ${n}개를 삭제합니다.\n(장부와 이미 반영한 기록은 유지 · 다른 일자의 입력도 유지)`, { title:"이 일자 입력 초기화", yes:"초기화" }))) return;
-  e.mat = {}; e.meters = {}; e.rollExpected = {}; e.cfe = {}; e.mfg = {}; if(!cntSaveAll(all)) return toast("입력을 초기화하지 못했습니다."); try { localStorage.removeItem(CNT_DRAFT_KEY); } catch(_){ errQuiet(_); }
+  e.mat = {}; e.matExpected = {}; e.meters = {}; e.rollExpected = {}; e.cfe = {}; e.mfg = {}; if(!cntSaveAll(all)) return toast("입력을 초기화하지 못했습니다."); try { localStorage.removeItem(CNT_DRAFT_KEY); } catch(_){ errQuiet(_); }
   renderCount(); toast(`${k} 입력을 초기화했습니다 (장부는 변동 없음)`); }
 function setCntType(t){ cntType = ROLE === "ship" ? "cfe" : t; renderCount(); }
 function setCntKind(k){ cntKind = k; renderCount(); }
@@ -39421,7 +39524,7 @@ function cntRows(){
          expected:D.rollExpected?.[M.id],ledger:stockMeterLedger(M),app:stockMeterLedger(M)?Number(M.stock):null,
          act:stockMeterLedger(M)?D.meters?.[M.id]??null:null,done:D.done.mat[M.id]||null}
       : ({ key:M.id, name:stockTitle(M), sub:[M.kind, M.spec, stockPouch(M)?"1묶음 25장":""].filter(Boolean).map(xh).join(" · "), pack:stockPackSize(M),
-               unit:stockUnit(M), app:Number(M.stock||0), act:D.mat[M.id] ?? null, safety:Number(M.safety||0), done:D.done.mat[M.id] || null }));
+               unit:stockUnit(M), expected:D.matExpected?.[M.id], app:Number(M.stock||0), act:D.mat[M.id] ?? null, safety:Number(M.safety||0), done:D.done.mat[M.id] || null }));
 }
 function setCntMeter(el){
   const id=el.dataset.meter, day=el.dataset.day;
@@ -39520,7 +39623,7 @@ function renderCount(){
           <td><span class="cwrap"><input type="text" inputmode="decimal" class="cin" aria-label="자동롤 실측 길이(m)" data-f="meter:${r.key}" data-meter="${r.key}" data-day="${cntDayOf()}" value="${m??""}" placeholder="—" onchange="setCntMeter(this)"><small>m</small></span></td>
           <td colspan="3" class="c">${m==null?"실측 길이 입력":`<b>${cntMeterText(m)}</b><br><small>이 기기에 저장 · 장부 조정 제외</small>`}</td></tr>`;
       }
-      const has = r.act != null, d = has ? r.act - r.app : 0;
+      const has = r.act != null, d = has ? r.act - r.app : 0, stale = cntType==="mat" && has && r.expected!==r.app;
       const f = F[r.key];
       const flowCells = !flow ? "" : `<td>${f.inQ?`<b style="color:var(--ok)">+${fmt(f.inQ)}</b>`:"—"}</td>
         <td>${f.plan?`<b>${fmt(f.plan)}</b>${f.outQ?`<br><span class="hint" style="padding:0;font-size:10.5px">주문 ${fmt(f.tally)} − 확정 ${fmt(f.outQ)}</span>`:""}`:(f.tally?`<span class="hint" style="padding:0">전량 출고</span>`:"—")}</td>
@@ -39536,9 +39639,9 @@ function renderCount(){
         <td><b>${fmt(r.app)}</b> <span class="hint" style="padding:0">${r.unit}</span>${r.pack>1 && r.app>=0?`<br><span class="hint" style="padding:0;font-size:11px">${stockPackText(r.app,r.pack,r.unit)}</span>`:""}${r.safety&&r.app<r.safety?` <span class="tag bad">안전재고 미달</span>`:""}</td>
         ${flowCells}
         <td>${inCell}${r.done && !has ? `<br><span class="tag ok" style="font-size:10.5px">반영 완료 ${fmt(r.done.act)}${r.done.act!==r.done.app?` (장부 ${fmt(r.done.app)} → ${fmt(r.done.act)})`:" · 일치"} · ${dtFull(r.done.at).slice(-5)} ${r.done.by||""}</span>` : ""}</td>
-        <td class="cntDiff ${!has?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
+        <td class="cntDiff ${stale?"warn":!has?"":d===0?"ok":d<0?"bad":"warn"}" title="차이 = 실제(센 수량) − ${cntType === "cfe" && YARD_OK === true ? "출고장 재고" : "장부 재고"} · 당일 출고 예정은 계산에 넣지 않습니다">${stale ? "장부 재확인 · 재실사" : has ? (d===0 ? `<b style="font-size:14px">일치</b>` : `<b style="font-size:16px">${d>0?"+":"−"}${fmt(Math.abs(d))}</b><br><span class="tag ${d<0?"bad":"warn"}" style="font-size:10.5px">${fmt(Math.abs(d))}${r.unit==="EA"?"개":r.unit} ${d<0?"부족":"많음"}</span><br><span class="hint cntCalc" style="padding:0;font-size:10.5px;white-space:nowrap">실제 ${fmt(r.act)} − ${cntType === "cfe" ? "재고" : "장부"} ${fmt(r.app)}</span>`) : ""}</td>
         <td class="c"><button class="btn" style="height:34px;min-width:40px;font-size:15px" title="장부 재고와 일치" onclick="setCntOne('${r.key}','${r.app}')">=</button></td>
-        <td class="c">${has && (d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">반영</button>` : ""}</td></tr>`; }),
+        <td class="c">${has && !stale && (d || r.mfgDiff) ? `<button class="btn primary" style="height:34px" onclick="cntApplyOne('${r.key}')">반영</button>` : ""}</td></tr>`; }),
     rows.length ? `<td colspan="2" class="c">합 계 · ${rows.length}항목</td><td><b>${otherRows.length?fmt(otherRows.reduce((s,r)=>s+r.app,0))+quantitySuffix:"—"}</b>${meter?.ledger?`<div>자동롤 <b>${meter.app} m</b></div>`:""}</td>${flow?`<td>+${fmt(rows.reduce((t,r)=>t+F[r.key].inQ,0))}</td><td>${fmt(rows.reduce((t,r)=>t+F[r.key].plan,0))}</td><td class="${shortN?"bad":""}">부족 ${shortN}</td><td></td>`:""}<td>${othersEntered.length?`<b>${fmt(othersEntered.reduce((s,r)=>s+r.act,0))}${quantitySuffix}</b>`:""}${meter?.measured!=null?`<div>자동롤 <b>${meter.measured} m</b></div>`:""}</td><td colspan="3"></td>` : null);
 }
 /* 마이너스 CFE 재고 — 어떤 수불로 이렇게 됐는지 */
@@ -39593,6 +39696,15 @@ function cntReviewRow(r){
       return cntType==="mat" && day===cntDayOf() && stockMeterLedger(M) &&
         draft.meters?.[r.key]===r.act && draft.rollExpected?.[r.key]===r.expected &&
         (!checkStock || (r.app===r.expected && Number(M.stock)===r.app));
+    };
+  }
+  if(cntType==="mat"){
+    const day=cntDayOf();
+    return (checkStock=true)=>{
+      const draft=cntDraft(),M=matById(r.key);
+      return cntType==="mat" && day===cntDayOf() && M && stockVisible(M) && !cntMeterMaterial(M) &&
+        draft.mat?.[r.key]===r.act && draft.matExpected?.[r.key]===r.expected &&
+        (!checkStock || (r.app===r.expected && Number(M.stock??0)===r.app));
     };
   }
   if (cntType!=="cfe") return null;
@@ -39707,7 +39819,7 @@ async function cntApplyRow(r, why){
     const res=await rpc("count_ica_roll_m",{p_material_id:r.key,p_expected:r.app,p_counted:r.act,p_date:cntDayOf(),
       p_note:cntNoteOf(why,`자동롤 재고 실사 ${r.app} m → ${r.act} m`),p_idempotency:uid()},null);
     if(res?.ok || res?.code==="stale") await pullMatAfter(r.key);
-    if(res?.ok && (Number(res.before)!==r.app || Number(res.after)!==r.act))
+    if(res?.ok && (res.before==null || res.after==null || Number(res.before)!==r.app || Number(res.after)!==r.act))
       return {ok:false,code:"verify",message:"자동롤 장부 응답을 확인하세요."};
     return res;
   }
@@ -39743,7 +39855,21 @@ async function cntApplyRow(r, why){
   }
   if (!d) return { ok:true };
   const M = matById(r.key);
-  const res = await mesMoveMaterial({ material_id:r.key, kind:"조정", qty:d, date:cntDayOf(), note:cntNoteOf(why, `재고 실사 ${fmt(r.act)}${r.unit} (장부 ${fmt(r.app)}${r.unit})${cntDayOf()!==today()?` · ${cntDayOf()} 실사`:""}`), idem:`cnt-${r.key}-${uid()}` });
+  if(cntType!=="mat" || !M || !stockVisible(M) || r.expected!==r.app || Number(M.stock??0)!==r.app ||
+     !Number.isSafeInteger(r.act) || r.act<0)
+    return {ok:false,message:"부자재 장부와 실사 수량을 다시 확인하세요."};
+  const date=cntDayOf(), idem=`cnt-${r.key}-${uid()}`;
+  const note=cntNoteOf(why, `재고 실사 ${fmt(r.act)}${r.unit} (장부 ${fmt(r.app)}${r.unit})${date!==today()?` · ${date} 실사`:""}`);
+  let res;
+  if(sb){
+    res=await rpc("count_material_stock_checked",{p_material_id:r.key,p_expected:r.app,p_counted:r.act,
+      p_date:date,p_note:note,p_idempotency:idem},null);
+    if(res?.ok || res?.code==="stale") await pullMatAfter(r.key);
+    if(res?.ok && (res.before==null || res.after==null || Number(res.before)!==r.app || Number(res.after)!==r.act))
+      return {ok:false,code:"verify",message:"부자재 장부 응답을 확인하세요. 실사 입력을 유지했습니다."};
+  }else{
+    res=await mesMoveMaterial({material_id:r.key,kind:"조정",qty:d,date,note,idem});
+  }
   if (res && res.ok && M) logAudit(`${M.kind} 조정${why?` — ${why.reason}`:""}`, M.name, `${d>0?"+":""}${fmt(d)}${r.unit} → ${fmt(r.act)}${r.unit}${why?.note?` · ${why.note}`:""}`);
   return res;
 }
@@ -39751,6 +39877,7 @@ async function cntApplyOne(key){
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
   const r = cntRows().find(x=>x.key===key); if (!r || (r.meter && !r.ledger) || r.act == null) return;
   const valid=cntReviewRow(r);
+  if(cntType==="mat" && !valid()) return toast("입력 당시 장부와 대조할 수 없습니다. 다시 실측해 입력하세요.");
   if (cntType === "cfe" && !(await cntPastOk())) return;
   let why = null;
   if (r.act !== r.app) { const w = await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", [r]); if (!w) return; why = w[r.key]; }
@@ -39764,6 +39891,7 @@ async function cntApplyAll(){
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
   const entered=cntRows().filter(r=>(!r.meter || r.ledger) && r.act!=null);
   if(entered.some(r=>r.meter && r.expected!==r.app)) return toast("자동롤 장부가 바뀌어 일괄 반영을 보류했습니다. 다시 실측해 입력하세요.");
+  if(cntType==="mat" && entered.some(r=>r.expected!==r.app)) return toast("입력 당시 장부와 대조할 수 없는 부자재가 있어 일괄 반영을 보류했습니다. 다시 실측해 입력하세요.");
   const diffs=entered.filter(r=>r.act!==r.app || r.mfgDiff).sort((a,b)=>Number(!!b.meter)-Number(!!a.meter));
   const reviews=new Map(entered.map(r=>[r.key,cntReviewRow(r)]));
   if (!diffs.length) return toast("차이 나는 항목이 없습니다");
@@ -39771,6 +39899,7 @@ async function cntApplyAll(){
   if (!(await ask(`${diffs.length}건의 장부를 실사 수량으로 조정합니다:\n` + diffs.slice(0,8).map(r=>`· ${r.name}  ${r.meter?r.app+" m":fmt(r.app)} → ${r.meter?r.act+" m":fmt(r.act)} (${r.act-r.app>0?"+":""}${r.meter?Math.round((r.act-r.app)*1000)/1000+" m":fmt(r.act-r.app)})${r.mfg ? ` · 제조 ${cntMfgText(r.mfg)}` : ""}`).join("\n") + (diffs.length>8?`\n… 외 ${diffs.length-8}건`:"") + `\n\n조정 이력에 ${CURRENT_USER} 명의로 기록됩니다.`, { title:"차이 전체 반영", yes:`${diffs.length}건 반영` }))) return;
   const qDiffs = diffs.filter(r=>r.act !== r.app);            // 수량은 같고 제조일자만 다른 것은 사유를 묻지 않는다
   const why = qDiffs.length ? await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", qDiffs) : {}; if (!why) return;
+  if(entered.some(r=>reviews.get(r.key) && !reviews.get(r.key)())) return toast("실사 날짜, 입력 또는 재고가 바뀌었습니다. 다시 확인하세요.");
   let ok=0; const fail=[],pending=[],attempted=new Set(diffs.map(r=>r.key));
   for (const r of diffs) {
     const valid=reviews.get(r.key);

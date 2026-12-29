@@ -6,9 +6,15 @@ const {c,part,day,roll,stored,calls,notes,sheet,viewOf}=new Function('require','
 const past=c.DB.materials.find(x=>x.id==='m4'),saved=JSON.stringify(past);
 const film={...past,id:'new',code:'CFP0105',unit:'m',kind:'풀패키지',name:'에스쇼콜라 1kg 자동롤',stock:0,spec:'1kg'};
 c.DB.materials.push(film);
-const adjustments=[];let confirm=true,alter=false;
+const adjustments=[],checked=[];let confirm=true,alter=false;
 Object.assign(c,{sb:{},pullMatAfter:async()=>{},ask:async()=>confirm,uid:()=>String(adjustments.length),
- rpc:async (n,r)=>{
+ rpc:async (n,r,fallback)=>{
+  if(n==='count_material_stock_checked'){
+   assert.equal(fallback,null);assert.equal(r.p_date,day);assert(r.p_idempotency);
+   const mat=c.DB.materials.find(x=>x.id===r.p_material_id);
+   assert(mat && !['new','m4'].includes(mat.id));assert.equal(r.p_expected,mat.stock);assert.equal(r.p_counted,100);
+   checked.push(r);const before=mat.stock;mat.stock=r.p_counted;return {ok:true,before,after:mat.stock};
+  }
   assert.equal(n,'count_ica_roll_m');assert.equal(r.p_material_id,'new');assert.equal(r.p_date,day);
   adjustments.push(r);if(alter)return {ok:false,code:'stale'};
   assert.equal(r.p_expected,film.stock);
@@ -33,7 +39,7 @@ const fields=['코드','이름','수량','단위'];
  assert.match(c.$('cntCards').innerHTML,/19 <small>\/ 19/);
  confirm=false;await c.cntApplyAll();assert.equal(adjustments.length,0);
  confirm=true;await c.cntApplyAll();assert.equal(adjustments.length,1);assert.equal(film.stock,480);
- assert.equal(calls.length,18);assert(calls.every(x=>!['new','m4'].includes(x.material_id)));
+ assert.equal(calls.length,0);assert.equal(checked.length,18);assert.equal(new Set(checked.map(x=>x.p_material_id)).size,18);
  assert.equal(stored()[day].meters.new,undefined);assert.equal(stored()[day].done.mat.new.act,480);
  assert.equal(stored()[day].mat.m4,7);assert.equal(JSON.stringify(past),saved);
  await c.cntApplyAll();assert.equal(adjustments.length,1);

@@ -10,7 +10,7 @@ const prior={meters:{m4:124.2},mat:{other:7}};
 data[key]=JSON.stringify({[day]:legacy,[older]:prior});
 let view,block=false,current=day;
 Object.assign(c,{
-  ROLE:'admin',CNT_FLOW:false,matDupGroups:()=>[],cntDayFix:()=>{},cntDayOf:()=>current,
+  ROLE:'admin',sb:null,CNT_FLOW:false,matDupGroups:()=>[],cntDayFix:()=>{},cntDayOf:()=>current,
   CURRENT_USER:'test',uid:()=>1,nowISO:()=>day,dtFull:String,renderAll:()=>{},
   errQuiet:()=>{},toast:x=>notes.push(x),requireUser:async()=>true,
   cntReasonDialog:async()=>({}),cntNoteOf:()=>'',mesMoveMaterial:async p=>{calls.push(p);return {ok:true};},
