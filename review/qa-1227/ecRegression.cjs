@@ -12,14 +12,14 @@ const DB={beans:[{name:bean,mms_code:'MMS1111'}],roast_lines:[],mms:[],products:
 const logs=[];
 const c={DB, today:()=>day,fmt:String, matchBean:t=>t.includes(bean)?bean:"", matchProduct:t=>t.includes(sku)?DB.products[0]:null,
   bulkPlanDate:v=>"2026-"+v.replace('/','-'),batchUntouched:()=>false,uid:()=>'fake',
-  ask:async()=>true,sb:true,autoSnap:async()=>{},setBusy:()=>()=>{},toast:()=>{},renderAll:()=>{},reloadDB:()=>{},
+  ask:async()=>true,sb:true,receiptSync:async()=>[],autoSnap:async()=>{},setBusy:()=>()=>{},toast:()=>{},renderAll:()=>{},reloadDB:()=>{},
   mesReceiveLine:async a=>{logs.push(['receive',a.line_id]);return {ok:true};},
   mesUpsertRoast:async()=>({ok:true,plan_id:'expected'}),mesEditRoastLine:async a=>{logs.push(['edit',a.line_id]);return {ok:true};},
   pullWhere:async(t,col,id)=>{
     assert.deepEqual([t,col,id],['roast_lines','plan_id','expected']);
     DB.roast_lines.push({...line,id:'unrelated',plan_id:'other'}, {...line,id:'correct',plan_id:id});
   }};
-vm.runInNewContext(['rcvInputIssue','ecBeanOf','ecParse','ecPlan','ecDoneParse','roastDateValid'].map(fn).join('\n')+'\nasync '+fn('ecApply'),c);
+vm.runInNewContext('const receiptEdits=new WeakMap(),receiptChecks=new Map();'+fn('receiptExpected')+'\n'+fn('receiptTicket')+'\n'+['rcvInputIssue','ecBeanOf','ecParse','ecPlan','ecDoneParse','roastDateValid'].map(fn).join('\n')+'\nasync '+fn('ecApply'),c);
 const line={id:'l',plan_id:'p',roast_date:day,bean,batch_no:5,kg:9,done:false};
 function incoming(text){const rows=c.ecParse(text,day);assert.equal(rows.length,1,text);return rows[0];}
 for(const txt of [
@@ -53,16 +53,16 @@ for (const [txt,sn,qty] of [
   const one=incoming('가상\t2026-12-30\t5\t12.45');
   const state=JSON.stringify(DB);
   assert.equal(await c.ecApply(c.ecPlan([one])),1);
-  assert.deepEqual(logs,[['edit','correct'],['receive','correct']]);
+  assert.deepEqual(logs,[['receive','correct']]);
   for(const mode of ['stale','duplicate','failed','unknown','cancel']){
     logs.length=0; DB.mms=[];DB.roast_lines=[{...line}];const pick=c.ecPlan([one]);
     if(mode==='stale')DB.roast_lines[0].kg=55;
     if(mode==='duplicate')DB.mms.push({bean,roast_date:day,batch:5});
     const unchanged=JSON.stringify(DB);
-    c.mesEditRoastLine=async()=>{logs.push('edit');return mode==='failed'?{ok:false}:undefined;};
+    c.mesReceiveLine=async arg=>{logs.push([arg.line_id,arg.expected.kg,arg.kg]);return mode==='failed'?{ok:false,code:'review'}:undefined;};
     c.ask=async()=>mode!=='cancel';
     assert.equal(await c.ecApply(pick),mode==='cancel'?null:0);
-    assert.deepEqual(logs, ['failed','unknown'].includes(mode)?['edit']:[]);
+    assert.deepEqual(logs, ['failed','unknown'].includes(mode)?[['l',9,12.45]]:[]);
     assert.equal(JSON.stringify(DB),unchanged);
   }
   DB.roast_lines=[];assert.equal(JSON.stringify(DB),state);
