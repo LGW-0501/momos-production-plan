@@ -15,7 +15,7 @@ const run=async(file,fixed)=>{
  let day=d,raw='3',reply;
  const c=vm.createContext({DB,SETTINGS,LOGIN_USER:{id:'test'},CURRENT_USER:'A',can:yes,canGrind:yes,requireUser:yes,ask:yes,
     ordById:id=>DB.orders.find(o=>o.id===id),prodById:id=>({name:id}),grindDay:()=>day,
-    settingSig:JSON.stringify,saveSetting:async(k,v)=>{SETTINGS[k]=v;return {ok:true}},gsnSave:t=>writes.push(t.note),
+    settingSig:JSON.stringify,saveSetting:async(k,v)=>{SETTINGS[k]=v;return {ok:true}},gsnSave:async(t,note)=>{t.note=note;writes.push(note);return true},
     $:()=>({value:raw}),renderAll:noop,renderGrind:noop,toast:m=>msgs.push(m),logAudit:noop,nowISO:()=>d+'T02:00:00Z',
     fmt:String,xh:String,errQuiet:assert.fail,MISSING_TABLES:[],sb:true,GRIND_ROUND:'',grindWho:async()=>'A',grindTimeRec:yes,
     grindItems:()=>[{pid:'p',grind:'커피',qty:12,round:'1차',name:'p',rows:[row],state:row.done_at?'done':'todo'}],
@@ -32,6 +32,10 @@ const run=async(file,fixed)=>{
     assert.equal(writes.length,1);assert.match(msgs.at(-1),/변경/);
     await c.unsRecvUndo('o');row.note='sn=SN0:1';await c.unsRecv('o');assert.equal(row.note,'sn=SN0:1,SN1:2');
     await c.unsRecvUndo('o');raw='0';await c.unsRecv('o');assert.doesNotMatch(c.gsnLine({rows:[row],pid:'p',qty:12}),/미실링/);
+    await c.unsRecvUndo('o');raw='3';row.note='sn=SN0:1';c.gsnSave=async()=>false;
+    await c.unsRecv('o');assert.equal(SETTINGS['uns.o'].recv_qty,3);assert.equal(row.note,'sn=SN0:1');
+    assert.match(msgs.at(-1),/수령 저장.*배정 확인 0개/);
+
  }
  row.note='sn=SN1:12';const done=()=>c.grindMark('커피','p',true,'1차');
  reply=a=>'p_round' in a?{ok:false,code:'PGRST202'}:{ok:true};await done();

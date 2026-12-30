@@ -31,7 +31,7 @@ const c=vm.createContext({
  $:k=>data[k],prodById:id=>({name:id}),ordById:id=>DB.orders.find(o=>o.id===id),fmt,xh:fmt,dtFull:fmt,
  ask:async msg=>{dialogs.push(msg);return confirm;},requireUser:yes,can:yes,isManager:yes,deny:assert.fail,
  workBadge:nop,qcBadge:nop,pqcBadge:nop,mtBadge:nop,paneApply:()=>tab=badge?.textContent,grindItems:()=>[],bladeState:()=>({}),
- gsnOf:t=>JSON.parse(t.note||'[]'),gsnText:JSON.stringify,gsnSave:t=>serials.push(t.date),gsnSum:()=>[{sn:'2801',qty:1}],
+ gsnOf:t=>JSON.parse(t.note||'[]'),gsnText:JSON.stringify,gsnSave:async(t,note)=>{t.note=note;serials.push(t.date);return true},gsnSum:()=>[{sn:'2801',qty:1}],
  renderGrind:()=>draws++,renderAll:nop,errQuiet:assert.fail,toast:m=>toasts.push(m),
  logAudit:(...a)=>audits.push(a),nowISO:()=>D+'T00:00:00Z'
 });

@@ -14343,24 +14343,58 @@ const gsnText = list => list.length ? "sn=" + list.map(x=>`${encodeURIComponent(
 const gsnOf = r => gsnParse(r?.note);
 function gsnSum(rows){ const m = new Map(); (rows||[]).forEach(r=>gsnOf(r).forEach(x=>m.set(x.sn, (m.get(x.sn)||0) + x.qty))); return [...m].map(([sn, qty])=>({ sn, qty })); }
 /* 고른 일련번호 목록을 그 줄(들)에 나눠 적는다 — 줄의 수량만큼 앞에서부터 */
-function gsnPut(rows, list){ const pool = list.map(x=>({ ...x })); let n = 0;
-  rows.forEach(r=>{ let need = Math.round(Number(r.qty)||0); const mine = [];
-    for (const x of pool) { if (need <= 0) break; if (x.qty <= 0) continue; const t = Math.min(need, x.qty); mine.push({ sn:x.sn, qty:t }); x.qty -= t; need -= t; }
-    const txt = gsnText(mine); if (String(r.note||"") !== txt) { r.note = txt; gsnSave(r); n++; } });
-  return n; }
-/* ★ 2026-12-01 현장 계정이 일련번호를 지정하면 저장이 안 되던 것 (Lee "일련번호 지정하면 다시 지정안됨으로 변함 · 새로고침하면 삭제됨" — new row violates row-level security policy "momos_grind_tallies")
-   분쇄 집계 표는 관리자만 쓸 수 있는데 일련번호를 줄 전체 덮어쓰기로 보내고 있었다 → 일련번호 칸만 적는 서버 함수(103_grind_serial_floor.sql)로 보낸다
-   함수가 아직 없으면(103 실행 전) 전처럼 줄을 보낸다 — 관리자는 되고, 현장 계정은 103 을 실행해야 된다 */
-function gsnSave(r){
-  if (!sb) return save("grind_tallies", r);
-  const fail = m => noteSaveFail("저장", "grind_tallies", r && r.id, m);
-  try { sb.rpc("grind_set_serial", { p_id:r.id, p_note:r.note || null }).then(({ data, error }) => {
-      if (error) { const m = error.message || String(error);
-        if (/grind_set_serial|schema cache|does not exist|PGRST202/i.test(m)) { if (IS_ADMIN_SESSION) save("grind_tallies", r); else fail("분쇄 일련번호를 현장 계정으로 저장하려면 서버에 103_grind_serial_floor.sql 을 실행해야 합니다"); }
-        else fail(m); }
-      else if (data && data.ok === false) fail(data.message || "일련번호를 저장하지 못했습니다");
-    }, e => fail(e && e.message || String(e)));
-  } catch(e){ fail(e && e.message || String(e)); } }
+async function gsnPut(rows,list){
+  const pool=list.map(x=>({...x})), changes=[];
+  for(const r of rows){
+    let need=Math.round(Number(r.qty)||0);const mine=[];
+    for(const x of pool){
+      if(need<=0)break;if(x.qty<=0)continue;
+      const t=Math.min(need,x.qty); mine.push({sn:x.sn,qty:t}); x.qty-=t;need-=t;
+    }
+    const note=gsnText(mine);
+    if(String(r.note||"")!==note)changes.push({r,note,stamp:gsnStamp(r)});
+  }
+  const results=await poolRun(changes,4,x=>gsnStamp(x.r)===x.stamp && gsnSave(x.r,x.note));
+  return results.every(ok=>ok===true);
+}
+const gsnPending=new Set();
+const gsnStamp=r=>JSON.stringify([r?.id,r?.date,r?.product_id,r?.grind,r?.round||"",Number(r?.qty),r?.note||"",r?.done_at,r?.done_by]);
+function gsnReview(d,pid){
+  const viewer=LOGIN_USER, client=sb, round=GRIND_ROUND;
+  const snap=()=>JSON.stringify((DB.grind_tallies||[]).filter(r=>r.date===d && (!pid || r.product_id===pid)).map(gsnStamp).sort());
+  const stamp=snap();
+  return ()=>grindDay()===d && viewer===LOGIN_USER && client===sb && round===GRIND_ROUND && stamp===snap();
+}
+// 일련번호 전용 저장만 사용한다. 실패 시 완료 상태·수량까지 포함한 행 전체를 다시 쓰지 않는다.
+async function gsnSave(r,note){
+  const id=r.id,day=r.date,viewer=LOGIN_USER,client=sb,round=GRIND_ROUND,expected=gsnStamp(r),saved=gsnStamp({...r,note});
+  const current=()=>(DB.grind_tallies||[]).find(x=>x.id===id);
+  const ready=()=>client===sb && viewer===LOGIN_USER && day===grindDay() && round===GRIND_ROUND &&
+    gsnStamp(current())===expected && (client?sharedLoginReady():dbMode==="local" && !SB_URL);
+  if(!id || gsnPending.has(id) || !ready() || (r.note && !/^sn=/.test(r.note)))return false;
+  gsnPending.add(id);
+  try{
+    if(client){
+      const q=await client.from(tb("grind_tallies")).select("id,date,product_id,grind,round,qty,note,done_at,done_by").eq("id",id).single();
+      if(q?.error || gsnStamp(q?.data)!==expected || !ready())return false;
+      const res=await client.rpc("grind_set_serial",{p_id:id,p_note:note||null});
+      if(res?.error || res?.data?.ok!==true){
+        noteSaveFail("일련번호 저장","grind_tallies",id,res?.error?.message||res?.data?.message||"저장 결과를 확인하지 못했습니다");
+        return false;
+      }
+    }
+    const row=current();
+    if(!row || viewer!==LOGIN_USER || client!==sb)return false;
+    if(gsnStamp(row)===expected)row.note=note;
+    return gsnStamp(row)===saved;
+  }catch(e){
+    noteSaveFail("일련번호 저장","grind_tallies",id,e?.message||String(e));return false;
+  }finally{gsnPending.delete(id);}
+}
+function gsnStopped(){
+  renderGrind();
+  toast("분쇄 내역이 변경됐거나 일련번호 저장을 확인하지 못했습니다. 일부만 저장됐을 수 있어 새로고침 후 확인하세요.");
+}
 /* 그 품목의 출고장 묶음을 일련번호별로 — left = 출고장 남은 수량 · used = 같은 날 다른 분쇄 줄이 잡은 수량 · free = 남는 수량 */
 function gsnCands(pid, d, skipRows){
   const skip = new Set((skipRows||[]).map(r=>r.id)), used = {};
@@ -14404,27 +14438,82 @@ function gsnLine(x, rdAttr){
 /* [분쇄 집계 비우기] — 그 날짜(차수를 골라 보고 있으면 그 차수)의 분쇄 집계 줄을 지운다. 주문 집계 · 재고는 건드리지 않는다 */
 /* ★ 2026-11-24 분쇄 줄 삭제 (Lee "분쇄도 삭제 기능 넣어줘야지") — 카드의 줄마다 [삭제], 분쇄도 카드 머리에 [분쇄도 삭제]
    pid 가 비면 그 분쇄도 전체 · 차수를 나눠 보는 중이면 그 차수만 · 주문 집계와 재고는 건드리지 않는다 */
+// 삭제 확인 시 본 행과 같은 상태일 때만 삭제한다. 일부 실패하면 나머지는 보존한다.
+let grindDeleteBusy=false;
+function grindDeletePlan(d,filter){
+  const viewer=LOGIN_USER, client=sb, selected=GRIND_ROUND;
+  const cols=["id","date","product_id","round","grind","qty","done_at","done_by","note","at","sku_code"];
+  const stamp=t=>JSON.stringify(cols.map(k=>t[k]));
+  const get=()=>(DB.grind_tallies||[]).filter(t=>t.date===d && filter(t));
+  const rows=get().map(t=>({...t})), seen=new Map(rows.map(t=>[t.id,stamp(t)]));
+  const ready=()=>d===grindDay() && selected===GRIND_ROUND && viewer===LOGIN_USER && client===sb &&
+    can("plan") && (client ? sharedLoginReady() : dbMode==="local" && !SB_URL);
+  const valid=()=>{
+    const live=get();
+    return ready() && seen.size===rows.length && live.length===rows.length && live.every(t=>t.id && seen.get(t.id)===stamp(t));
+  };
+  const changed=()=>{ renderGrind();toast("작업일, 차수, 분쇄 기록 또는 연결이 변경됐습니다. 최신 상태를 확인하세요."); };
+  async function remove(action,subject,message){
+    if(grindDeleteBusy)return toast("분쇄 삭제를 처리 중입니다.");
+    if(!valid())return changed();
+    grindDeleteBusy=true;
+    const removed=new Set();
+    try{
+      for(const row of rows){
+        const current=DB.grind_tallies.find(t=>t.id===row.id);
+        if(!ready() || !current || stamp(current)!==seen.get(row.id))break;
+        if(client){
+          let query=client.from(tb("grind_tallies")).delete();
+          for(const k of cols)query=row[k]==null ? query.is(k,null) : query.eq(k,row[k]);
+          const r=await query.select("id");
+          if(r?.error || !Array.isArray(r?.data) || r.data.length!==1 || r.data[0]?.id!==row.id)break;
+        }
+        removed.add(row.id);
+      }
+    }catch(e){errQuiet(e);}
+    finally{grindDeleteBusy=false;}
+    if(viewer!==LOGIN_USER || client!==sb)return toast("연결 또는 계정이 변경됐습니다. 분쇄 삭제 결과를 다시 조회하세요.");
+    let changedRow=false;
+    if(removed.size){
+      DB.grind_tallies=DB.grind_tallies.filter(t=>{
+        if(!removed.has(t.id))return true;
+        if(seen.get(t.id)!==stamp(t)){changedRow=true;return true;}
+        return false;
+      });
+      const qty=rows.reduce((n,t)=>n+(removed.has(t.id)?Number(t.qty||0):0),0);
+      logAudit(action,subject,`삭제 확인 ${removed.size}/${rows.length}줄 · ${fmt(qty)}개`);
+    }
+    renderGrind();
+    if(changedRow || removed.size!==rows.length)return toast(`분쇄 삭제 확인 ${removed.size}/${rows.length}줄 · 변경 또는 미확인 건이 있습니다. 다시 조회한 뒤 확인하세요.`);
+    toast(message);
+  }
+  return {rows,valid,changed,remove};
+}
 async function grindDelItem(grind, pid, round){
   if (!can("plan")) return deny("plan");
-  if (round === undefined || round === "*") round = null;
-  const d = grindDay(), rows = (DB.grind_tallies||[]).filter(t=>t.date === d && t.grind === grind && (!pid || t.product_id === pid) && (round == null || (t.round||"") === round)); if (!rows.length) return;
+  if (!grind)return;
+  if (round === undefined || round === "*") round = GRIND_ROUND || null;
+  if(GRIND_ROUND && round!==GRIND_ROUND)return toast("선택한 차수가 바뀌었습니다. 다시 확인하세요.");
+  const d=grindDay(), op=grindDeletePlan(d,t=>t.grind===grind && (!pid || t.product_id===pid) && (round==null || (t.round||"")===round));
+  const rows=op.rows;if(!rows.length)return;
   if (!(await requireUser({ ask:"분쇄 줄 삭제" }))) return;
+  if(!op.valid())return op.changed();
   const dn = rows.filter(t=>t.done_at).length, qty = rows.reduce((s,t)=>s+Number(t.qty||0),0), nm = pid ? (prodById(pid)?.name || rows[0].product_name || "") : `${grind} 전체 (${new Set(rows.map(t=>t.product_id)).size}품목)`;
   if (!(await ask(`${d} · ${grind}${round != null ? ` · ${round || "차수 없음"}` : ""}\n${nm} — ${fmt(qty)}개\n\n이 분쇄 행을 삭제합니다.${dn ? `\n분쇄 완료로 체크한 ${dn}줄이 들어 있습니다 — 완료 기록과 일련번호도 삭제됩니다.` : ""}\n주문 집계와 재고는 그대로입니다.`, { title: pid ? "분쇄 줄 삭제" : "분쇄도 삭제", yes:"삭제", danger:true }))) return;
-  const ids = new Set(rows.map(t=>t.id)); rows.forEach(t=>del("grind_tallies", t.id)); DB.grind_tallies = DB.grind_tallies.filter(t=>!ids.has(t.id));
-  logAudit(pid ? "분쇄 줄 삭제" : "분쇄도 삭제", `${d} ${grind}${round != null ? ` ${round}` : ""}`, `${nm} · ${fmt(qty)}개`); renderGrind(); toast(`${nm} — 분쇄 ${fmt(qty)}개를 삭제했습니다`);
+  await op.remove(pid?"분쇄 줄 삭제":"분쇄도 삭제",`${d} ${grind}${round!=null?` ${round}`:""} · ${nm}`,`${nm} — 분쇄 ${fmt(qty)}개를 삭제했습니다`);
 }
 async function grindClearDay(){
   if (!can("plan")) return deny("plan");
-  const d = grindDay(), rd = grindRounds(d).length > 1 && GRIND_ROUND ? GRIND_ROUND : null;
-  const rows = (DB.grind_tallies||[]).filter(t=>t.date === d && (rd === null || (t.round||"") === rd)); if (!rows.length) return toast("지울 분쇄 집계가 없습니다");
+  const d=grindDay(),rd=GRIND_ROUND || null;
+  const op=grindDeletePlan(d,t=>rd===null || (t.round||"")===rd);
+  const rows=op.rows;if(!rows.length)return toast("지울 분쇄 집계가 없습니다");
   if (!(await requireUser({ ask:"분쇄 집계 비우기" }))) return;
+  if(!op.valid())return op.changed();
   const dn = rows.filter(t=>t.done_at).length, by = {}; rows.forEach(t=>{ const k = t.round || "차수 없음"; by[k] = (by[k]||0) + Number(t.qty||0); });
   if (!(await ask(`${d}${rd !== null ? ` · ${rd}` : ""} 분쇄 집계 ${rows.length}줄 · ${fmt(rows.reduce((s,t)=>s+Number(t.qty||0),0))}개를 삭제합니다.\n\n${Object.entries(by).map(([k, q])=>`· ${k} ${fmt(q)}개`).join("\n")}\n\n` +
       (dn ? `분쇄 완료로 체크한 ${dn}줄이 들어 있습니다 — 완료 기록과 일련번호도 삭제됩니다.\n` : "") + `주문 집계와 재고는 그대로입니다. 지운 뒤 엑셀을 다시 올리면 분쇄 수량이 새로 들어갑니다 (집계가 이미 들어 있으면 집계 수량은 다시 더해지니, 집계도 지우고 올리십시오).`,
       { title:"분쇄 집계 비우기", yes:"삭제", danger:true }))) return;
-  const ids = new Set(rows.map(t=>t.id)); rows.forEach(t=>del("grind_tallies", t.id)); DB.grind_tallies = DB.grind_tallies.filter(t=>!ids.has(t.id));
-  logAudit("분쇄 집계 비우기", `${d}${rd !== null ? ` ${rd}` : ""}`, `${rows.length}줄`); renderGrind(); toast(`분쇄 집계 ${rows.length}행을 삭제했습니다`);
+  await op.remove("분쇄 집계 비우기",`${d}${rd!==null?` ${rd}`:""}`,`분쇄 집계 ${rows.length}행을 삭제했습니다`);
 }
 async function grindSnAuto(){
   if (!can("plan")) return deny("plan");
@@ -14434,12 +14523,17 @@ async function grindSnAuto(){
   const d = grindDay(), keep = GRIND_ROUND; GRIND_ROUND = ""; let its; try { its = grindItems(d, true); } finally { GRIND_ROUND = keep; }
   const todo = its.filter(x=>x.state !== "done" && !gsnSum(x.rows).length);
   if (!todo.length) return toast("일련번호가 비어 있는 분쇄 전 줄이 없습니다");
+  const fresh=gsnReview(d);
   if (!(await requireUser({ ask:"분쇄 일련번호 자동 지정" }))) return;
+  if(!fresh())return gsnStopped();
   let full = 0, part = 0; const none = [];
   let byLog = 0;
-  todo.forEach(x=>{ const s = gsnSuggest(x.pid, d, x.qty, x.rows); if (!s.list.length) { none.push(x); return; }
+  for(const x of todo){
+    const s = gsnSuggest(x.pid, d, x.qty, x.rows); if (!s.list.length) { none.push(x); continue; }
     { const C = gsnCands(x.pid, d, x.rows); if (s.list.some(y=>C.find(c=>c.sn === y.sn)?.log)) byLog++; }
-    gsnPut(x.rows, s.list); s.lack > 0 ? part++ : full++; });
+    if(!await gsnPut(x.rows,s.list))return gsnStopped();
+    s.lack > 0 ? part++ : full++;
+  }
   logAudit("분쇄 일련번호 자동 지정", d, `지정 ${full} · 일부 ${part} · 재고 없음 ${none.length}`);
   renderGrind();
   if (none.length || part || byLog) return ask(`일련번호를 자동으로 지정했습니다 — 전부 지정 ${full}줄${part ? ` · 일부만 지정 ${part}줄` : ""}${none.length ? ` · 지정 못함 ${none.length}줄` : ""}\n\n` +
@@ -14453,6 +14547,7 @@ async function grindSnEdit(grind, pid, round){
   if (!can("plan")) return deny("plan");
   if (round === undefined || round === "*") round = null;
   const d = grindDay(), rows0 = gsnRowsOf(d, grind, pid, round); if (!rows0.length) return;
+  const fresh=gsnReview(d,pid);
   if (YARD_OK !== true) { try { await loadYard(); } catch(_){ errQuiet(_); } }
   /* ★ 2026-12-07 같은 품목의 다른 분쇄 줄에도 한 번에 지정 (Lee "분쇄 일련번호 다중으로 선택 … 200g 은 이 일련번호!")
      같은 날 · 같은 품목의 다른 분쇄도 · 차수 줄(분쇄 완료 전)을 표시해 두고, 선택한 줄까지 합친 수량에 일련번호를 지정하면 줄마다 순서대로 나눠 기록한다 */
@@ -14502,14 +14597,18 @@ async function grindSnEdit(grind, pid, round){
       ov.querySelectorAll(".gsnMk").forEach(el=>el.onchange = () => { el.checked ? pickG.add(el.dataset.k) : pickG.delete(el.dataset.k); recalc(); draw(); });
       { const A = ov.querySelector("#gsnMultiAll"); if (A) A.onclick = () => { const all = others.every(g=>pickG.has(g.k)); others.forEach(g=>all ? pickG.delete(g.k) : pickG.add(g.k)); recalc(); draw(); }; }
       ov.querySelectorAll(".gsnAl").forEach(el=>el.oninput = () => { const v = String(el.value||"").trim(); if (v) alias[el.dataset.sn] = v; else delete alias[el.dataset.sn]; });
-      ov.querySelector("#gsnAdd").onclick = () => { const sn = String(ov.querySelector("#gsnNew").value||"").trim(), n = Math.max(0, Math.round(numOf(ov.querySelector("#gsnNewQ").value)||0));
+      ov.querySelector("#gsnAdd").onclick = () => { const sn = String(ov.querySelector("#gsnNew").value||"").trim(), n = Number(ov.querySelector("#gsnNewQ").value);
+        if(!Number.isSafeInteger(n) || n<1)return toast("수량은 1 이상의 정수로 입력하세요.");
         if (!sn) return toast("일련번호를 입력하십시오"); if (!(n > 0)) return toast("수량을 입력하십시오");
         if (!cands.some(c=>c.sn === sn) && !extra.includes(sn)) extra.push(sn); val[sn] = n; draw(); };      // ★ 2026-11-27 이미 있는 번호면 더하지 않고 그 수량으로 변경한다
       ov.querySelector("#gsnAutoBtn").onclick = () => { Object.keys(val).forEach(k=>delete val[k]); const s2 = gsnSuggest(pid, d, need, rows); s2.list.forEach(x=>{ val[x.sn] = x.qty; }); draw();
         toast(s2.list.length ? (s2.lack > 0 ? `출고장 재고가 모자라 ${fmt(s2.lack)}개는 지정하지 못했습니다` : "오래된 일련번호부터 채웠습니다") : "출고장에 사용할 수 있는 재고가 없습니다 — 직접 입력하십시오"); };
       ov.querySelector("#gsnClr").onclick = () => { Object.keys(val).forEach(k=>delete val[k]); draw(); };
       ov.querySelector("#gsnNo").onclick = () => done(null);
-      ov.querySelector("#gsnOk").onclick = () => { const mm = new Map(); [...cands.map(c=>c.sn), ...extra].filter(sn=>val[sn] > 0).forEach(sn=>{ const k = String(alias[sn] || "").trim() || sn; mm.set(k, (mm.get(k)||0) + Math.round(val[sn])); });      // 적은 실물 번호가 있으면 그 번호로 (같은 번호끼리는 합친다)
+      ov.querySelector("#gsnOk").onclick = () => {
+        if([...ov.querySelectorAll(".gsnQ")].some(el=>el.validity.badInput || !Number.isSafeInteger(Number(el.value)) || Number(el.value)<0))
+          return toast("분쇄 수량은 0 이상의 정수로 입력하세요.");
+        const mm = new Map(); [...cands.map(c=>c.sn), ...extra].filter(sn=>val[sn] > 0).forEach(sn=>{ const k = String(alias[sn] || "").trim() || sn; mm.set(k, (mm.get(k)||0) + Math.round(val[sn])); });      // 적은 실물 번호가 있으면 그 번호로 (같은 번호끼리는 합친다)
         const list = [...mm].map(([sn, qty])=>({ sn, qty })), tot2 = list.reduce((t,x)=>t+x.qty, 0);
         if (tot2 > need) return toast(`분쇄 수량 ${fmt(need)}개보다 ${fmt(tot2 - need)}개 많습니다 — 수량을 줄이십시오`);
         done(list); };
@@ -14519,7 +14618,7 @@ async function grindSnEdit(grind, pid, round){
   });
   if (!got) return;
   if (!(await requireUser({ ask:"분쇄 일련번호" }))) return;
-  gsnPut(rows, got);
+  if(!fresh() || !await gsnPut(rows,got))return gsnStopped();
   const gs = [grind, ...others.filter(g=>pickG.has(g.k)).map(g=>g.grind)].filter((v, i, a)=>a.indexOf(v) === i);
   logAudit("분쇄 일련번호", `${p?.name || rows[0].product_name || ""} · ${gs.join(" · ")}`, got.map(x=>`${x.sn}×${x.qty}`).join(" · ") || "비움");
   renderGrind(); toast(got.length ? `일련번호 ${got.map(x=>`${x.sn} ×${fmt(x.qty)}`).join(" · ")} 로 지정했습니다${pickG.size ? ` (분쇄 줄 ${pickG.size + 1}개)` : ""}` : "일련번호를 비웠습니다");
@@ -20767,18 +20866,25 @@ async function unsAction(id,undo){
     if(d!==grindDay() || viewer!==LOGIN_USER || unsStamp(ordById(id))!==target){
       renderGrind();return toast(`${d} 수령 저장 후 화면 또는 지시가 바뀌어 일련번호를 배정하지 않았습니다. 해당 일자를 확인하세요.`);
     }
-    let put=0, retained=false;
+    let put=0, retained=false, unconfirmed=false;
     try {
     const same=(DB.grind_tallies||[]).filter(t=>t.date===d && t.product_id===pid);
     // 하나의 일련번호를 여러 지시가 공유할 수 있어 미리 배정된 행은 덮어쓰지 않는다.
     retained=!!rec.recv_undo_sn && same.some(t=>gsnOf(t).some(x=>x.sn===rec.recv_undo_sn || x.sn===sn));
     let left=retained?0:q;
-    if (sn && left > 0) same.filter(t=>!t.done_at).forEach(t=>{ if (left <= 0) return;
-      const cur = gsnOf(t), room = Math.round(Number(t.qty)||0) - cur.reduce((a,x)=>a + x.qty, 0); if (room <= 0) return;
+    if (sn && left > 0) for(const t of same.filter(t=>!t.done_at)){
+      if(left<=0)break;
+      if(d!==grindDay() || viewer!==LOGIN_USER || unsStamp(ordById(id))!==target){unconfirmed=true;break;}
+      const cur = gsnOf(t), room = Math.round(Number(t.qty)||0) - cur.reduce((a,x)=>a + x.qty, 0); if (room <= 0) continue;
       const take = Math.min(room, left), hit = cur.find(x=>x.sn === sn); if (hit) hit.qty += take; else cur.push({ sn, qty:take });
-      t.note = gsnText(cur); gsnSave(t); left -= take; put += take; }); } catch(e){ errQuiet(e); }
+      if(!await gsnSave(t,gsnText(cur))){unconfirmed=true;break;}
+      left-=take;put+=take;
+    }
+    }catch(e){unconfirmed=true;errQuiet(e);}
     logAudit("미실링 받음", o.order_no || id, `${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn || "—"} · 보냄 ${fmt(sent)} → 받음 ${fmt(q)}`);
     renderAll();renderGrind();
+    if(unconfirmed || (!retained && put>0 && put<q))
+      return toast(`${d} 미실링 ${fmt(q)}개 수령 저장 · 일련번호 배정 확인 ${fmt(put)}개. 다시 받지 말고 새로고침 후 [변경]에서 확인하세요.`);
     toast(`${d} 미실링 ${fmt(q)}개 받음` + (retained ? " — 취소 전 배정이 남아 일련번호를 추가하지 않았습니다. [변경]에서 수량을 확인하세요." : put ? ` — 일련번호 ${sn}을 분쇄 행에 ${fmt(put)}개 배정` : " — 일련번호는 분쇄 행의 [지정]에서 확인하세요."));
   }finally{unsInFlight.delete(id);}
 }
