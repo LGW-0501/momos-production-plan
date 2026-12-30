@@ -7953,19 +7953,47 @@ async function mesRejectShip(a){
 }
 const SHIP_REJ = ["수량 차이","품목 오류","배치·LOT 오류","포장 상태","라벨·표시 오류","제조일자·일련번호","기타 직접 입력"];
 async function shipReject(id){
+  // 출고 확인과 반려가 같은 작업지시에서 겹치지 않게 한다.
+  if(shipConfirmBusy.has(id))return toast("이미 이 지시의 출고 또는 반려를 처리하고 있습니다.");
+  shipConfirmBusy.add(id);
+  try { return await shipRejectOnce(id); }
+  finally { shipConfirmBusy.delete(id); }
+}
+async function shipRejectOnce(id){
+  const client=sb, account=LOGIN_USER, role=ROLE;
+  const stamp=x=>x && x.id===id && x.status==="검수완료" && x.product_id &&
+    Number.isSafeInteger(Number(x.qty_done)) && Number(x.qty_done)>0 &&
+    JSON.stringify([x.id,x.product_id,x.log_id,x.work_date,x.serial,x.serial_full,x.lot,x.batch_plan,x.qc_at,
+      x.channel,x.ship_note,x.ship_split,Number(x.qty_done)]);
+  const o=ordById(id), initial=stamp(o);
+  const stale=()=>toast("작업자, 출고 대기 수량 또는 지시 정보가 달라졌습니다. 최신 내역을 확인한 뒤 다시 반려하세요.");
+  if(!initial || !can("ship"))return stale();
+  const lot=lotOf(o), tot=Number(o.qty_done);
   if (!(await requireUser({ ask:"반려", station:"ship" }))) return;
-  const o = ordById(id); if (!o) return;
+  const worker=CURRENT_USER;
+  const unchanged=()=>client===sb && LOGIN_USER===account && ROLE===role && can("ship") &&
+    CURRENT_USER===worker && stamp(ordById(id))===initial && lotOf(ordById(id))===lot;
+  if(!unchanged())return stale();
   const nm = o.product_name||prodById(o.product_id)?.name||"";
   const pick = await ask(`${nm} ${fmt(o.qty_done)}개 · 일련번호 ${o.serial||"—"} · LOT ${lotOf(o)||"—"}\n\n출고 단계의 문제 사유를 선택하십시오.`, { title:"출고 반려 — 사유", choices:[ ...SHIP_REJ.map(x=>({ v:x, label:x })), { v:null, label:"취소" } ] });
   if (!pick) return;
   let why = pick;
   if (pick === "기타 직접 입력") { const t = await askText("사유를 입력하십시오", "", "출고 반려"); if (t === null) return; why = String(t).trim(); if (!why) return toast("사유를 입력하십시오"); }
   else { const t = await askText(`${pick} — 추가 내용이 있으면 입력하십시오 (없으면 그대로 확인)`, "", "출고 반려"); if (t === null) return; if (String(t).trim()) why = `${pick} — ${String(t).trim()}`; }
-  const tot = Number(o.qty_done)||0;
+  if(!unchanged())return stale();
   const q = await askNum("출고 반려 수량", `${nm} · 출고 대기 ${fmt(tot)}개<br>반려할 수량을 입력하십시오.`, tot, { unit:"개", max:tot, quick:[ {t:`모두 ${fmt(tot)}`, set:tot}, {t:"1", set:1}, {t:"+1", add:1}, {t:"+5", add:5} ] });
   if (q === null) return;
-  const n = Math.max(1, Math.min(tot, Math.round(Number(q)||0)));
+  const n=Number(q);
+  if(!Number.isSafeInteger(n) || n<1 || n>tot)return toast("출고 대기 수량 이내에서 1개 이상 정수로 입력하세요.");
+  if(!unchanged())return stale();
   if (!(await ask(`${nm} ${fmt(n)}개${n<tot?` (${fmt(tot)}개 중)`:""} 출고 반려\n사유: ${why}\n\n현장 작업의 반려 영역으로 반송되며, 조치 → 재검수 → 출고 순으로 다시 진행됩니다.${n<tot?`\n나머지 ${fmt(tot-n)}개는 출고 대기 상태로 유지됩니다.`:""}`, { title:"출고 반려", yes:"반려", danger:true }))) return;
+  if(!unchanged())return stale();
+  if(client){
+    try{
+      const {data,error}=await client.from(tb("orders")).select("*").eq("id",id);
+      if(error || data?.length!==1 || stamp(data[0])!==initial || !unchanged())return stale();
+    }catch(e){errQuiet(e);return toast("최신 지시를 확인하지 못해 반려하지 않았습니다. 연결 상태를 확인하세요.");}
+  }
   const r = await mesRejectShip({ order_id:id, qty:n, reason:why, idem:`shr-${id}-${uid()}` });
   if (r && r.ok && sb) { await Promise.all([ pullOrder(id), pullWhere("orders", "split_from", id), pullWhere("qc_rejections", "order_id", r.target_id), pullWhere("order_events", "order_id", r.target_id) ]); }
   await mesTell(r, `출고 반려 — 현장 반려 영역으로 반송했습니다`);
@@ -23511,27 +23539,43 @@ function setCnt(mmsId, v){
 }
 async function cntFillBook(){
   if (!(await requireUser())) return;
-  const D = cntDate(), bags = cntBags(D);
+  const D=cntDate(), bags=cntBags(D), valid=beanDraftGuard(D);
   if (!bags.length) return toast("실사할 재고가 없습니다");
   if (!(await ask(`${cntBean} · 배치 ${bags.length}개를 장부 잔량으로 입력합니다.\n\n` +
     `실사 수량이 장부와 일치하는 경우에만 사용하십시오 — 다른 배치는 실사값으로 수정하면 됩니다.`,
     {title:"장부값으로 채우기", yes:"입력"}))) return;
-  if(cntDate()!==D || bags.some(x=>x.m.bean!==cntBean || Math.round(Number(DB.mms.find(m=>m.id===x.m.id)?.stock_kg)*100)/100!==x.kg))
+  if(!valid() || bags.some(x=>x.m.bean!==cntBean || Math.round(Number(DB.mms.find(m=>m.id===x.m.id)?.stock_kg)*100)/100!==x.kg))
     return toast(stockCountStale().message);
   bags.forEach(x=>putCnt(D, x.m, Math.round(x.kg*100)/100));
   logAudit("실측입력", cntBean, `${D} · 배치 ${bags.length}개 장부값으로 입력`);
   renderRoast(); toast(`${cntBean} 배치 ${bags.length}개를 입력했습니다 — 차이가 있는 항목만 수정하십시오`);
 }
+// 장부로 채우기·초기화 확인 중 변경된 원두, 배치와 새 실측 기록을 보호한다.
+function beanDraftGuard(D){
+  const bean=cntBean,worker=CURRENT_USER,client=sb,account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  const stamp=()=>JSON.stringify([
+    DB.counts.filter(c=>c.count_date===D && c.bean===bean).map(c=>[c.id,c.mms_id,c.kg,c.user,c.at]),
+    DB.mms.filter(m=>m.bean===bean).map(m=>[m.id,m.stock_kg,m.batch,m.roast_date])
+  ]);
+  const rows=stamp();
+  return ()=>cntDate()===D && bean===cntBean && worker===CURRENT_USER && client===sb &&
+    account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && stamp()===rows;
+}
 async function cntClear(){
+  if(cntClear.busy)return toast("실측 입력 초기화 중입니다.");
+  cntClear.busy=true;
+  try{
   if (!(await requireUser())) return;
-  const D = cntDate();
-  const rows = DB.counts.filter(c=>c.count_date===D && c.bean===cntBean && c.mms_id);
+  const D=cntDate(), bean=cntBean, valid=beanDraftGuard(D);
+  const rows = DB.counts.filter(c=>c.count_date===D && c.bean===bean && c.mms_id);
   if (!rows.length) return toast("삭제할 입력값이 없습니다");
   if (!(await ask(`${cntBean} · ${D} 배치 실측 ${rows.length}건을 삭제합니다.`,
     {title:"입력 초기화", yes:"삭제", danger:true}))) return;
-  const r = await mesClearCounts({ date:D, bean:cntBean, idem:`cntc-${D}-${cntBean}-${uid()}` });
+  if(!valid())return toast(stockCountStale().message);
+  const r = await mesClearCounts({ date:D, bean, idem:`cntc-${D}-${bean}-${uid()}` });
   if (!r || !r.ok) return toast(r?.message || "삭제하지 못했습니다");
   renderRoast(); toast(`${r.removed}건을 삭제했습니다`);
+  }finally{cntClear.busy=false;}
 }
 /* ══ 재고 세기 차이 — 이유를 적는다 (Lee 2026-10-30) ══
    "차이 나면 이유 — 로스면 로스로 빠지고, CFE 오출고면 이력이 있어야"
@@ -23576,7 +23620,9 @@ const cntNoteOf = (why, base) => why ? `[${why.reason}]${why.note?` ${why.note}`
 function beanCountReview(D,m,c){
   const id=m.id, worker=CURRENT_USER, client=sb, key=D+"|"+id, entry=beanCountInputs.get(key);
   const kg=Number(c.kg), expected=Number(m.stock_kg);
-  return {kg,expected,valid:()=>D===today() && D===cntDate() && client===sb && worker===CURRENT_USER &&
+  const account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  const sameActor=()=>client===sb && worker===CURRENT_USER && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  return {kg,expected,entry,sameActor,valid:()=>sameActor() && D===today() && D===cntDate() &&
     cntBean===m.bean && entry && entry===beanCountInputs.get(key) && entry.kg===kg && entry.expected===expected &&
     Number(cntRowOf(D,id)?.kg)===kg && Number(DB.mms.find(x=>x.id===id)?.stock_kg)===expected};
 }
@@ -23585,16 +23631,16 @@ async function cntApply(D, m, kg, note, why, review){
   const r = await mesCountStock({ mms_id:m.id, expected:review.expected, counted:Number(kg), date:D,
     note: cntNoteOf(why, note || `배치 ${batchFull(m)} 실측 ${fmt(kg)}kg`),
     idem:`cnt-${m.id}-${D}-${uid()}` });
-  if (r && r.ok && why) logAudit(`원두 실측 차이 — ${why.reason}`, `${m.bean} ${batchFull(m)}`, `${fmt(r.diff)}kg (실측 ${fmt(kg)}kg)${why.note?` · ${why.note}`:""}`);
+  if (r && r.ok && why && review.sameActor()) logAudit(`원두 실측 차이 — ${why.reason}`, `${m.bean} ${batchFull(m)}`, `${fmt(r.diff)}kg (실측 ${fmt(kg)}kg)${why.note?` · ${why.note}`:""}`);
   if (!r || !r.ok) { toast(r?.message || "조정하지 못했습니다"); return 0; }
-  if(beanCountInputs.get(D+"|"+m.id)?.expected===review.expected) beanCountInputs.delete(D+"|"+m.id);
+  if(beanCountInputs.get(D+"|"+m.id)===review.entry) beanCountInputs.delete(D+"|"+m.id);
   return Number(r.diff) || 0;
 }
 /* ── 배치 잔량 바로 수정 — 마감자가 센 값으로 장부를 맞춘다 (count_stock · 조정 이력에 남음) ── */
 async function fixBatchQty(mmsId){
   if (!(await requireUser({ ask:"배치 잔량 수정" }))) return;
   const m = DB.mms.find(x=>x.id===mmsId); if (!m) return;
-  const cur = Number(m.stock_kg)||0, day=today(), worker=CURRENT_USER, client=sb;
+  const cur = Number(m.stock_kg)||0, day=today(), worker=CURRENT_USER, client=sb, account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
   const v = await askText(`${m.bean} · 배치 ${batchShort(m)} (${batchNo(m)})\n장부 잔량 ${fmt(cur)}kg\n\n실사 잔량(kg)을 입력하십시오.`, String(cur), "배치 잔량 수정");
   if (v == null) return;
   const kg = stockCountNumber(v,true);
@@ -23608,7 +23654,7 @@ async function fixBatchQty(mmsId){
   if (!pick) return;
   let reason = pick, memo = "";
   if (pick === "기타 직접 입력") { const t = await askText("사유를 입력하십시오", "", "원두 차이 사유"); if (t === null) return; memo = String(t).trim(); if (!memo) return toast("사유를 입력하십시오"); reason = "기타"; }
-  if(day!==today() || worker!==CURRENT_USER || client!==sb) return toast(stockCountStale().message);
+  if(day!==today() || worker!==CURRENT_USER || client!==sb || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER)) return toast(stockCountStale().message);
   const r = await mesCountStock({ mms_id:m.id, expected:cur, counted:kg, date:day, note:cntNoteOf({ reason, note:memo }, "잔량 수정"), idem:`fix-${m.id}-${uid()}` });
   if (!r || !r.ok) return toast(r?.message || "수정하지 못했습니다");
   logAudit(`원두 실측 차이 — ${reason}`, `${m.bean} ${batchFull(m)}`, `${d>0?"+":""}${fmt(d)}kg (잔량 수정 ${fmt(cur)} → ${fmt(kg)}kg)${memo ? ` · ${memo}` : ""}`);
@@ -29080,15 +29126,15 @@ function stockProductCurrent(row){
   return review && review===actual.expected?.[row.key] && review.day===today() && row.act===review.act &&
     review.app===row.app && actual.cfe[row.key]===row.act && $("stType").value==="cfe";
 }
-async function applyOne(key, why,row){
+async function applyOne(key, why,row, same=()=>true){
   if ($("stType").value === "cfe") {
-    if(!stockProductCurrent(row)) return stockCountStale();
+    if(!same() || !stockProductCurrent(row)) return stockCountStale();
     const a = row.act;
     if (a == null) return null;
     const p = prodById(key), d = Math.round((Number(a) - Number(p?.cfe||0))*1000)/1000;
     const r = await mesCountProductStock({ product_id:key, expected:row.app, counted:Number(a),
       date:today(), note:cntNoteOf(why, "재고 실사 반영"), idem:`cp-${key}-${uid()}` });
-    if (r && r.ok) { if(stockProductCurrent(row)){delete actual.cfe[key];delete actual.expected[key];} if (why && d) logAudit(/오출고/.test(why.reason) ? "완제품 오출고 (재고 현황)" : `완제품 실측 차이 — ${why.reason}`, p?.name||key, `${d>0?"+":""}${fmt(d)}EA → ${fmt(a)}EA${why.note?` · ${why.note}`:""}`); }
+    if (r && r.ok && same()) { if(stockProductCurrent(row)){delete actual.cfe[key];delete actual.expected[key];} if (why && d) logAudit(/오출고/.test(why.reason) ? "완제품 오출고 (재고 현황)" : `완제품 실측 차이 — ${why.reason}`, p?.name||key, `${d>0?"+":""}${fmt(d)}EA → ${fmt(a)}EA${why.note?` · ${why.note}`:""}`); }
     return r;
   }
   return MES_ERR("bean_total_not_allowed",
@@ -29110,7 +29156,8 @@ async function applyStock(key){
       `[로스팅] 화면의 [배치별 실측] 에서 배치별로 입력하십시오.`,
       { title:"원두는 배치별로 조정합니다", yes:"확인" });
   }
-  const r = await applyOne(key,null,row);
+  const worker=CURRENT_USER,client=sb,account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  const r = await applyOne(key,null,row,()=>worker===CURRENT_USER && client===sb && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER));
   if (!r || !r.ok) { renderAll(); return toast(r?.message || "반영하지 못했습니다"); }
   renderAll();
   toast(r.diff ? `${row?.name||""} ${fmt(r.before)} → ${fmt(r.after)} (${r.diff>0?"+":""}${fmt(r.diff)})`
@@ -29121,6 +29168,8 @@ async function applyAllStock(){
   if (!(await requireUser())) return;
   if ($("stType").value !== "cfe")
     return toast("원두는 [배치별 실측] 에서 배치별로 조정하십시오");
+  const worker=CURRENT_USER,client=sb,account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  const same=()=>worker===CURRENT_USER && client===sb && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
   const diffs = stockRows().filter(r=>r.act!=null && Math.abs(r.act-r.app)>.005);
   if (!diffs.length) return toast("차이 나는 항목이 없습니다");
   if (!(await ask(
@@ -29129,11 +29178,15 @@ async function applyAllStock(){
       (diffs.length>8?`\n… 외 ${diffs.length-8}건`:"") +
       `\n\n수량을 덮어쓰지 않고 차이만큼 조정 수불이 기록됩니다.`,
       {title:"재고 실측 반영", yes:"모두 반영"}))) return;
-  if(diffs.some(r=>!stockProductCurrent(r))) return toast(stockCountStale().message);
+  if(!same() || diffs.some(r=>!stockProductCurrent(r))) return toast(stockCountStale().message);
   const why = await cntReasonDialog("cfe", diffs.map(r=>({ key:r.key, name:r.name, app:r.app, act:r.act, unit:"EA" }))); if (!why) return;
   let done = 0, fail = [];
   for (const r of diffs) {
-    const res = await applyOne(r.key, why[r.key],r);
+    if(!same()){
+      renderAll();
+      return toast(`${done}건 반영 · ${fail.length}건 실패 · 작업자 또는 연결 변경으로 ${diffs.length-done-fail.length}건을 전송하지 않았습니다.`);
+    }
+    const res = await applyOne(r.key, why[r.key],r,same);
     if (res && res.ok) done++; else fail.push(`${r.name} — ${res?.message||"실패"}`);
   }
   renderAll();
@@ -40932,8 +40985,11 @@ async function yardUndo(batch,redraw){
     p.qty+=q;products.set(x.product_id,p);total+=q;
     returns.set(x.lot_id,(returns.get(x.lot_id)||0)+q);
   }
+  const client=sb, account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  let worker;
+  const same=()=>client===sb && worker===CURRENT_USER && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
   const matches=async()=>{
-    if(YARD_OK!==true || stamp(entries())!==approved)return false;
+    if(!same() || YARD_OK!==true || stamp(entries())!==approved)return false;
     if(sb){
       try{
         const {data,error,count}=await sb.from(tb("cfe_outs"))
@@ -40946,11 +41002,12 @@ async function yardUndo(batch,redraw){
   yardUndo.busy=true;
   try{
     if (!(await requireUser())) return;
-    if (!(await matches()))return changed();
+    worker=CURRENT_USER;
+    if (!(await matches()) || !same())return changed();
     const detail=[...products.values()].map(p=>`· ${p.name} ${fmt(p.qty)}개`).join("\n");
     if (!(await ask(`${day} ${kind==="use"?"사용 완료":"출고 확정"} 기록 전체를 취소합니다.\n함께 처리한 ${products.size}품목 ${rows.length}줄, 총 ${fmt(total)}개가 출고장 재고로 돌아갑니다.\n\n${detail}`,
       {title:"전체 복원 확인",yes:"전체 복원",no:"닫기",danger:true}))) return;
-    if (!(await matches()))return changed();
+    if (!(await matches()) || !same())return changed();
     let r;
     try{
       r=await rpc("cfe_dispatch_undo_safe",{p_batch:batch,p_user_name:CURRENT_USER},()=>{
@@ -44176,7 +44233,7 @@ async function negFix(pid){
   if (!(await requireUser())) return;
   if (!can("stock")) return deny("stock");
   const p = prodById(pid); if (!p) return;
-  const expected=Number(p.cfe), day=today(), worker=CURRENT_USER, client=sb;
+  const expected=Number(p.cfe), day=today(), worker=CURRENT_USER, client=sb, account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
   if(!(expected<0)) return toast(stockCountStale().message);
   const result=await mesRowsDialog({
     title:"마이너스 재고 정정",maxRows:1,submit:"정정 내용 확인",hint:`${p.name} · 장부 ${fmt(expected)} EA\n실제로 확인한 수량과 사유를 입력하세요.`,
@@ -44187,7 +44244,7 @@ async function negFix(pid){
   const [[v,why]]=result,n=stockCountNumber(v);
   if(n==null || !why)return toast("수량과 사유를 확인하세요.");
   if(!await ask(`${p.name}\n장부 ${fmt(expected)} → 실사 ${fmt(n)} EA\n${why}`,{title:"재고 정정 확인",yes:"정정"}))return;
-  if(day!==today() || worker!==CURRENT_USER || client!==sb) return toast(stockCountStale().message);
+  if(day!==today() || worker!==CURRENT_USER || client!==sb || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER)) return toast(stockCountStale().message);
   const res = await mesCountProductStock({ product_id:pid, expected, counted:n, date:day, note:`마이너스 재고 바로잡기 · ${String(why).trim()||"-"}`, idem:`negfix-${pid}-${uid()}` });
   if (!res || !res.ok) return ask(`조정하지 못했습니다 — ${res?.message||""}`, { title:"정정", yes:"확인", only:true });
   logAudit("완제품 마이너스 재고 정정", p.name, `${fmt(expected)} → ${fmt(n)}EA · ${String(why).trim()}`);
@@ -44529,17 +44586,17 @@ async function cntBatchReview(key){
   renderCount();toast("재실사 후 수량을 다시 입력하세요. 장부는 변경되지 않았습니다.");
 }
 async function cntApplyOne(key){
-  const mat=cntType==="mat", day=cntDayOf(), client=mat?sb:null;
-  if(mat && (cntApplyOne.busy || cntApplyAll.busy || cntApplyPastMaterials.busy))
+  const type=cntType, mat=type==="mat", day=cntDayOf(), client=sb, account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
+  if(cntApplyOne.busy || cntApplyAll.busy || (mat && cntApplyPastMaterials.busy))
     return toast("실사를 반영 중입니다. 완료 후 다시 확인하세요.");
-  if(mat) cntApplyOne.busy=true;
+  cntApplyOne.busy=true;
   try {
   if(mat && cntBatchItems()[key]?.state==="hold") return toast("수불 이력 확인 후 재실사하세요.");
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
-  if(mat!==(cntType==="mat") || day!==cntDayOf() || (mat && client!==sb))
+  if(type!==cntType || day!==cntDayOf() || client!==sb || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER))
     return toast("실사 대상, 일자와 연결 상태를 다시 확인하세요.");
-  const worker=mat?CURRENT_USER:null, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
-  const changed=()=>mat && (client!==sb || cntType!=="mat" || day!==cntDayOf() ||
+  const worker=CURRENT_USER;
+  const changed=()=>(client!==sb || cntType!==type || day!==cntDayOf() ||
     worker!==CURRENT_USER || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER));
   const r = cntRows().find(x=>x.key===key); if (!r || (r.meter && !r.ledger) || r.act == null) return;
   if(r.yardStale) return toast("입력 후 출고장 장부를 확인할 수 없거나 재고가 바뀌었습니다. 다시 실측해 입력하세요.");
@@ -44555,18 +44612,18 @@ async function cntApplyOne(key){
   if (!res || !res.ok) { renderAll(); return toast(res?.message || "반영하지 못했습니다"); }
   if (changed() || (valid && !valid(false))) { renderAll(); return toast("확인한 실사는 반영했습니다. 입력은 유지했으니 다시 반영하기 전에 수불을 확인하세요."); }
   cntDone(cntType, key, r.act, r.app); renderAll(); toast(`${r.name} → ${r.meter?r.act:fmt(r.act)}${r.unit} 반영${why?` — ${why.reason}`:""}`);
-  } finally { if(mat) cntApplyOne.busy=false; }
+  } finally { cntApplyOne.busy=false; }
 }
 async function cntApplyAll(retryOnly=false){
-  const mat=cntType==="mat", day=cntDayOf(), client=mat?sb:null;
+  const type=cntType, mat=type==="mat", day=cntDayOf(), client=sb, account=(typeof LOGIN_USER==="undefined"?null:LOGIN_USER);
   if(retryOnly && !mat) return;
-  if(mat && (cntApplyOne.busy || cntApplyAll.busy || cntApplyPastMaterials.busy)) return toast("실사를 반영 중입니다. 완료 후 다시 확인하세요.");
-  if(mat) cntApplyAll.busy=true;
+  if(cntApplyOne.busy || cntApplyAll.busy || (mat && cntApplyPastMaterials.busy)) return toast("실사를 반영 중입니다. 완료 후 다시 확인하세요.");
+  cntApplyAll.busy=true;
   try {
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
-  if(mat!==(cntType==="mat") || day!==cntDayOf()) return toast("실사 대상과 일자를 다시 확인하세요.");
-  const worker=mat?CURRENT_USER:null, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
-  const changed=()=>mat && (client!==sb || day!==cntDayOf() || cntType!=="mat" || worker!==CURRENT_USER ||
+  if(type!==cntType || day!==cntDayOf() || client!==sb || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER)) return toast("실사 대상과 일자를 다시 확인하세요.");
+  const worker=CURRENT_USER;
+  const changed=()=>(client!==sb || day!==cntDayOf() || cntType!==type || worker!==CURRENT_USER ||
     account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER));
   const batch=mat?cntBatchItems(day):{};
   const entered=cntRows().filter(r=>(!r.meter || r.ledger) && r.act!=null && batch[r.key]?.state!=="hold" &&
@@ -44604,7 +44661,7 @@ async function cntApplyAll(retryOnly=false){
     (skipped?` · 미전송 ${skipped}건 (장부와 작업자 확인 후 별도 반영)`:""),...pending,...fail].join("\n"),
     {title:"실사 반영 결과",yes:"확인",only:true});
   toast(`${ok}건 반영했습니다`);
-  } finally { if(mat) cntApplyAll.busy=false; }
+  } finally { cntApplyAll.busy=false; }
 }
 
 /* ══════════════════════════════════════════════════════════════
