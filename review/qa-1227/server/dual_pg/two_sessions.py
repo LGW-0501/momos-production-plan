@@ -139,6 +139,8 @@ def main():
             past_races(*connections)
             from roll_race import roll_races
             roll_races(*connections)
+            from rework_race import rework_races
+            rework_races(*connections)
         finally:
             try:
                 for conn in connections:
