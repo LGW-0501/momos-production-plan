@@ -105,7 +105,7 @@ BEGIN
     IF NOT (coalesce(public.may('work'),false) OR coalesce(public.may('plan'),false)) THEN
       RETURN public.deny_err('work');
     END IF;
-    IF jsonb_typeof(p_value)='object' AND p_value->>'op'='move_v1' THEN
+    IF jsonb_typeof(p_value)='object' AND p_value->>'op' in ('move_v1','edit_v1') THEN
       movement:=p_value;
       p_value:=movement->'rows';
     END IF;
@@ -140,6 +140,100 @@ BEGIN
   END IF;
   IF prior IS DISTINCT FROM p_expected THEN
     RETURN jsonb_build_object('ok',false,'code','stale_lot','message','다른 작업으로 LOT가 변경됐습니다. 다시 조회하고 확인하세요.');
+  END IF;
+  -- One receipt edit may require both a new date and a reversal of the old date.
+  -- All original movement rows remain in place, including the first receipt.
+  IF movement->>'op'='edit_v1' THEN
+    DECLARE
+      src record; effective numeric; target numeric; fixes integer; before_day date; new_day date;
+      lot_name text; reason text; idem text; step_before numeric; step_after numeric; old_line jsonb;
+      target_id uuid; revised boolean; memo text; expected_change jsonb;
+      stale_edit jsonb:=jsonb_build_object('ok',false,'code','stale_receipt','message','입고 원본 또는 정정 내역이 바뀌었습니다. 다시 조회하세요.');
+    BEGIN
+      IF jsonb_typeof(movement->'qty') IS DISTINCT FROM 'number' OR jsonb_typeof(movement->'prior_qty') IS DISTINCT FROM 'number'
+         OR jsonb_typeof(movement->'idx') IS DISTINCT FROM 'number'
+         OR jsonb_typeof(movement->'fix_count') IS DISTINCT FROM 'number'
+         OR jsonb_typeof(movement->'token') IS DISTINCT FROM 'string'
+         OR length(btrim(movement->>'token')) NOT BETWEEN 1 AND 128
+         OR coalesce(movement->>'idx','') !~ '^(-1|[0-9]+)$'
+         OR coalesce(movement->>'day','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+         OR nullif(btrim(movement->>'why'),'') IS NULL THEN RETURN bad; END IF;
+      target_id:=(movement->>'id')::uuid;
+      reason:=btrim(movement->>'why');
+      target:=(movement->>'qty')::numeric;
+      pos:=(movement->>'idx')::integer;
+      new_day:=(movement->>'day')::date;
+      IF target<0 OR target<>round(target,3) OR (units IS DISTINCT FROM 'm' AND target<>trunc(target))
+         OR new_day>(now() at time zone 'Asia/Seoul')::date THEN RETURN bad; END IF;
+      SELECT t.* INTO src FROM public.momos_material_moves t WHERE t.id=target_id
+        AND t.material_id=p_material_id AND t.kind='입고' AND coalesce(t.ref,'') NOT LIKE 'infix:%' FOR UPDATE;
+      IF NOT FOUND OR src.qty IS NULL OR src.qty<=0 THEN RETURN stale_edit; END IF;
+      SELECT round(src.qty+coalesce(sum(t.qty),0),3),count(*) INTO effective,fixes
+        FROM public.momos_material_moves t WHERE t.material_id=p_material_id AND t.kind='입고' AND t.ref='infix:'||src.id::text;
+      lot_name:=coalesce(btrim(substring(src.note from '(?:^|·\s*)LOT\s+([^·]+)')),'');
+      before_day:=coalesce(substring(src.note from '입고일\s*([0-9]{4}-[0-9]{2}-[0-9]{2})')::date,src.date);
+      IF before_day IS NULL OR src.date IS NULL OR effective<=0 OR effective IS DISTINCT FROM (movement->>'prior_qty')::numeric
+         OR before_day::text IS DISTINCT FROM movement->>'prior_day' OR lot_name IS DISTINCT FROM movement->>'lot'
+         OR to_jsonb(fixes) IS DISTINCT FROM movement->'fix_count'
+         OR EXISTS (SELECT 1 FROM public.momos_material_moves t WHERE t.material_id=p_material_id AND t.ref='inredate:'||src.id::text) THEN
+        RETURN stale_edit;
+      END IF;
+      revised:=new_day<>before_day;
+      delta:=target-effective;
+      IF (delta=0 AND NOT revised) OR (target=0 AND revised) OR book+delta<0 THEN RETURN bad; END IF;
+      IF pos=-1 THEN
+        IF lot_name<>'' OR p_value IS DISTINCT FROM prior THEN RETURN bad; END IF;
+      ELSE
+        old_line:=prior->pos;
+        IF lot_name='' OR old_line->>'lot' IS DISTINCT FROM lot_name OR (old_line->>'qty')::numeric IS DISTINCT FROM effective
+           OR nullif(left(old_line->>'date',10),'')<>before_day::text
+           OR old_line->>'link_id' IS NOT NULL OR old_line->>'note' LIKE '기존 재고%' OR old_line->>'end' IS NOT NULL
+           OR greatest(coalesce((old_line->>'u0')::numeric,0),coalesce((old_line->>'loss')::numeric,0))>target
+           OR (SELECT count(*) FROM jsonb_array_elements(prior) g(x)
+               WHERE g.x->>'lot'=lot_name AND (g.x->>'qty')::numeric=effective
+               AND coalesce(nullif(left(g.x->>'date',10),''),before_day::text)=before_day::text
+               AND g.x->>'link_id' IS NULL AND coalesce(g.x->>'note','') NOT LIKE '기존 재고%')<>1 THEN RETURN stale_edit; END IF;
+        expected_change:=CASE WHEN target=0 THEN prior-pos ELSE jsonb_set(prior,ARRAY[pos::text],
+          old_line || jsonb_build_object('qty',target,'date',new_day::text),false) END;
+        IF expected_change IS DISTINCT FROM p_value THEN RETURN bad; END IF;
+      END IF;
+      -- Share the original edit key with older clients. A stale repeat cannot write the second leg.
+      idem:='infix-'||src.id::text||'-v'||fixes::text;
+      step_before:=book;
+      step_after:=book+delta;
+      IF revised THEN
+        memo:='발주 입고 '||target||coalesce(units,'')||CASE WHEN lot_name='' THEN '' ELSE ' · LOT '||lot_name END
+               ||' · 입고일 '||new_day::text||' · 입고일 정정 (원 입고 '||before_day::text||') · '||reason;
+        moved:=public.move_material_stock(p_material_id,'입고',target,memo,'inredate:'||src.id::text,new_day,idem);
+        IF moved->'ok' IS DISTINCT FROM 'true'::jsonb OR moved->'replayed'='true'::jsonb
+           OR moved->'before' IS DISTINCT FROM to_jsonb(book) OR moved->'after' IS DISTINCT FROM to_jsonb(book+target) THEN
+          RAISE EXCEPTION USING ERRCODE='P3191';
+        END IF;
+        step_before:=book+target;
+        idem:=idem||'-close';
+        memo:='입고일 정정 '||before_day::text||' → '||new_day::text||' · '||reason;
+      ELSE
+        memo:=CASE WHEN target=0 THEN '입고 취소 '||effective||coalesce(units,'')
+          ELSE '입고 수량 정정 '||effective||' → '||target||coalesce(units,'') END||' · '||reason;
+      END IF;
+      moved:=public.move_material_stock(p_material_id,'입고',step_after-step_before,memo,'infix:'||src.id::text,src.date,idem);
+      IF moved->'ok' IS DISTINCT FROM 'true'::jsonb OR moved->'replayed'='true'::jsonb
+         OR moved->'before' IS DISTINCT FROM to_jsonb(step_before) OR moved->'after' IS DISTINCT FROM to_jsonb(step_after) THEN
+        RAISE EXCEPTION USING ERRCODE='P3191';
+      END IF;
+      IF pos<>-1 THEN
+        result:=public.set_setting(p_key,edit,p_user_name);
+        IF result->'ok' IS DISTINCT FROM 'true'::jsonb OR NOT EXISTS(SELECT 1 FROM public.momos_settings WHERE key=p_key AND value=edit) THEN
+          RAISE EXCEPTION USING ERRCODE='P3191';
+        END IF;
+      END IF;
+      IF NOT EXISTS(SELECT 1 FROM public.momos_materials WHERE id=p_material_id AND stock=step_after) THEN
+        RAISE EXCEPTION USING ERRCODE='P3191';
+      END IF;
+      RETURN jsonb_build_object('ok',true,'before',book,'after',step_after,'lot_rows',p_value);
+    EXCEPTION WHEN data_exception THEN RETURN bad;
+              WHEN SQLSTATE 'P3191' THEN RETURN jsonb_build_object('ok',false,'code','review','message','입고와 LOT 정정이 함께 취소되었습니다. 최신 내역을 확인하세요.');
+    END;
   END IF;
   -- The existing material and LOT locks and both optimistic checks precede either write.
   IF movement IS NOT NULL THEN
