@@ -4722,7 +4722,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 #finDlg #finWarn:empty { display:none; }
 
 /* ★ UX4 (시안) 관리자 PC 넓은 메뉴 — body.uxw 일 때만 */
-body.uxw .gnb{width:216px; padding:14px 0 12px;}
+body.uxw .gnb{width:202px; padding:14px 0 12px;}
 body.uxw .gnb #menu{gap:1px;}
 body.uxw .gnb #menu > .grp{display:none !important;}
 body.uxw .gnb #menu button.gshut{display:flex !important;}
@@ -4740,7 +4740,7 @@ body.uxw .gnb #menu .uxh[data-g="day"]{margin-top:2px;}
 
 body.uxw .gnb .gnbOut{margin-top:12px;}
 .gnb #menu .uxh{display:none;}
-body.uxw #tabBar{left:216px;}
+body.uxw #tabBar{left:202px;}
 
 body.uxw .gnb #menu .uxh[data-g="day"]{order:100;}
 body.uxw .gnb #menu button[data-s="atoday"]{order:101;}
@@ -10800,6 +10800,7 @@ renderFavs();
 
 /* ══ 업데이트 내역 — 어디에 뭘 바꿨는지 (최근 것이 위) ══ */
 const CHANGELOG = [
+  ["2026-12-30","메뉴와 본문 위치 고정","메뉴를 눌러도 통합 메뉴와 전체 메뉴가 자동으로 바뀌지 않습니다. 전체 메뉴 위쪽의 [통합 메뉴]로 돌아올 수 있습니다. 다시 열면 한 화면에서 시작하고 [나란히]와 [작은 창]은 직접 선택할 때만 열립니다."],
   ["2026-12-30","재고·로스팅과 조회·분석 화면 개편","재고 현황에서 관리자·현장·일자별 배치표를 전환하세요. 주간 로스팅 계획 › 로스팅 기준에서 원두별 기기 투입량과 배출량을 편집하고 예상 합계를 확인할 수 있습니다. 배치 조정은 미입고 계획에만 적용됩니다. 전체 메뉴로 이전 화면도 열 수 있습니다."],
   ["2026-12-30","로스팅 입고 · 배치별 실측량 반영","로스팅 › 입고 · 계획에서 원두를 펼쳐 [투입·배출 조정]으로 해당 배치의 실측값을 저장하세요. 기기 기준은 그대로 유지됩니다. 입고할 때 서버 중량을 다시 확인하고, 입고한 원두와 남은 예정 배치를 나누어 생산계획에 반영합니다."],
   ["2026-12-30","생산계획 · 원두와 기기별 투입·배출 기준","로스팅 또는 로스팅 요청서에서 [원두·기기별 투입·배출 기준]을 설정하면 일별·주간 요청의 배치 수, 생두 투입량과 예상 배출량에 적용됩니다. 기기 미지정 계획은 [투입·배출 조정]에서 기준을 불러올 수 있습니다."],
@@ -11518,7 +11519,8 @@ const paneScreens = () => [...document.querySelectorAll("#menu button[data-s]")]
 function paneInit(){
   const k = paneKey(); if (PANE && PANE_KEY === k) return;
   PANE_KEY = k; let v = null; try { v = JSON.parse(localStorage.getItem(k) || "null"); } catch(_){ errQuiet(_); }
-  PANE = { ...PANE_DEF, ...((v && typeof v === "object") ? v : {}) };
+  // 탭과 배치는 복원하고, 보조 창은 이 세션에서 직접 선택했을 때만 연다.
+  PANE = { ...PANE_DEF, ...((v && typeof v === "object") ? v : {}), mode:"full", min:false };
   if (!Array.isArray(PANE.tabs)) PANE.tabs = [];
 }
 /* ★ 2026-11-18 탭 줄을 기본 화면으로 (Lee "기본창이 저렇게 되었으면 좋겠는데")
@@ -11529,7 +11531,7 @@ const PANE_MAX_TABS = 8;                 // 메뉴로 열어 자동으로 쌓이
 function paneToggle(){
   if (EMBED) return; paneInit();
   if (!paneOk()) return toast("탭 행은 PC · 태블릿에서 사용할 수 있습니다 (화면 폭이 좁습니다)");
-  PANE.on = !PANE.on; PANE.min = false; paneSave(); paneApply();
+  PANE.on = !PANE.on; PANE.mode = "full"; PANE.min = false; PANE_ADD=false; paneSave(); paneApply();
   toast(PANE.on ? "탭 행을 켰습니다 — 메뉴로 연 화면이 탭으로 쌓입니다 · [나란히]를 누르면 두 화면을 같이 봅니다" : "탭 행을 껐습니다 — 위쪽 바의 [▯▯]를 누르면 다시 켭니다");
 }
 /* 화면을 열 때 자동으로 올리는 탭 — 계속 쌓이지 않게 가장 오래된 탭부터 정리한다 */
@@ -11642,7 +11644,7 @@ function paneApply(){
     el.querySelector(".prs").addEventListener("pointerdown", paneDragStart);
     el.querySelector(".ph").addEventListener("pointerdown", e=>{ if (PANE.mode === "float" && !e.target.closest("button")) paneDragStart(e, true); else if (PANE.mode === "split") paneSwapDrag(e); }); }
   el.className = PANE.mode === "float" ? "float" + (PANE.min ? " min" : "") : "split" + (PANE.side === "left" ? " left" : "");
-  const tb = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0, g = document.querySelector(".gnb"), gr = g && getComputedStyle(g).display !== "none" && getComputedStyle(g).position !== "fixed" ? g.getBoundingClientRect().right : 0;
+  const tb = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0, g = $("uxRail")?.offsetWidth ? $("uxRail") : document.querySelector(".gnb"), gr = g && getComputedStyle(g).display !== "none" && getComputedStyle(g).position !== "fixed" ? g.getBoundingClientRect().right : 0;
   /* 글자 크기 배율(body zoom)이 칸 안의 화면에 이중으로 걸리지 않게 — 칸(#pane)에는 배율의 역수를 걸어 1 로 되돌리고, 자리 · 크기는 실제 화면 px 로 잡는다 (탭 줄만 바깥 글자 크기에 맞춘다) */
   const Z = bodyZoom(); el.style.zoom = Z === 1 ? "" : String(1 / Z); st.setProperty("--pz", String(Z));
   st.setProperty("--ptb", Math.max(0, Math.round(tb)) + "px"); st.setProperty("--pgl", Math.max(0, Math.round(gr)) + "px");
@@ -12158,7 +12160,7 @@ try { document.addEventListener("touchmove", e=>{
   if (g.scrollHeight <= g.clientHeight + 1 && e.cancelable) e.preventDefault();   // 메뉴가 짧아 스크롤할 것이 없을 때
 }, { passive:false }); } catch(_){ errQuiet(_); }
 $("menu").addEventListener("click", e=>{
-  const b=e.target.closest("button"); if(b){ document.body.classList.remove("uxAll");go(b.dataset.s); closeNav(); } });
+  const b=e.target.closest("button"); if(b){ go(b.dataset.s); closeNav(); } });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeNav(); });
 $("planTabs").addEventListener("click", e=>{
   const b = e.target.closest(".subtab"); if(!b) return;
@@ -45508,7 +45510,7 @@ const uxSections={
   inbound:["입고 관리","Truck",["roast","matin"]],
   week:["주간 로스팅 계획","CalendarDays",["rplan","req"]],
   count:["재고 실사","ClipboardCheck",["count"]],
-  report:["생산·출고 현황","ChartNoAxesCombined",["dash","agg"]],
+  report:["생산·출고 현황","ChartNoAxesCombined",["dash","agg","log"]],
   lookup:["통합 조회·이력","ScanLine",["find","trace"]],
   loss:["생산성·로스","Gauge",["capa","loss","matuse"]]
 };
@@ -45536,7 +45538,9 @@ function uxMenuToggle(){
   window.scrollTo(0,0);
   if(full){const side=document.querySelector(".gnb");if(side)side.scrollTop=0;}
   $("uxMenuSwitch").setAttribute("aria-expanded",String(full));
-  $("uxMenuSwitch").title=full?"통합 메뉴로 돌아가기":"전체 메뉴 보기";
+  const target=$(full?"uxMenuBack":"uxMenuSwitch");
+  if(target)target.focus({preventScroll:true});
+  if(typeof paneApply==="function")paneApply();
 }
 function uxFocus(id){
   const panel=$(id)?.closest(".panel")||$(id);
@@ -45605,7 +45609,8 @@ function uxSync(){
   const batch=s==="roast"&&["adjust","batch"].includes(roastTab);
   const k=batch?"week":Object.keys(uxSections).find(key=>uxSections[key][2].includes(s));
   const active=batch?roastTab:s==="count"?cntType:s==="find"&&["bean","mat"].includes(fdTab)?fdTab:s==="capa"&&capaPick===8?"retro":s;
-  const studio=!!k&&["admin","lead"].includes(ROLE)&&!EMBED;
+  // 현재 업무는 활성 표시만 바꾼다. 메뉴 종류는 사용자가 전환할 때만 바꾼다.
+  const studio=["admin","lead"].includes(ROLE)&&!EMBED;
   document.body.classList.toggle("uxStudio",studio);
   if(!studio)document.body.classList.remove("uxAll");
   $("uxMenuSwitch").setAttribute("aria-expanded",String(document.body.classList.contains("uxAll")));
@@ -45649,12 +45654,17 @@ function uxBuildShell(){
       const sec=$("s-"+s);
       const h=document.createElement("header");
       h.className="uxTitle noprint";
-      h.innerHTML=`<div><h1>${name}</h1><small></small><button type="button" class="btn uxAllButton" onclick="uxMenuToggle()">${uxIcon("PanelLeft")}통합 메뉴</button></div><nav aria-label="${name} 세부 메뉴"></nav>`;
+      h.innerHTML=`<div><h1>${name}</h1><small></small></div><nav aria-label="${name} 세부 메뉴"></nav>`;
       sec.prepend(h);sec.classList.add("uxScreen");
     }
     return `<button type="button" data-section="${key}" onclick="uxNavigate(this.dataset.target)">${uxIcon(ic,19)}<span>${name}</span></button>`;
   }).join("")+`<button type="button" id="uxMenuSwitch" onclick="uxMenuToggle()" aria-expanded="false">${uxIcon("ListChecks",19)}<span>전체 메뉴</span></button>`;
   document.querySelector(".shell").prepend(rail);
+  // 일반 작업 화면에도 돌아가기 버튼이 있어야 한다. 화면 헤더와 무관하게 왼쪽에 둔다.
+  const back=document.createElement("button");
+  back.type="button";back.id="uxMenuBack";back.onclick=uxMenuToggle;
+  back.innerHTML=uxIcon("PanelLeft",19)+"<span>통합 메뉴</span>";
+  document.querySelector(".gnb").prepend(back);
   const shortcut=document.createElement("button");
   shortcut.type="button";shortcut.id="uxBatchLink";shortcut.className="noprint";shortcut.dataset.rwt="master";shortcut.hidden=true;
   shortcut.innerHTML=uxIcon("Settings2")+"로스팅 기준";
@@ -45672,7 +45682,7 @@ function uxBuildShell(){
 uxBuildShell();
 
 const UX4_MAP = {"atoday": "day", "plan": "day", "order": "day", "log": "day", "qc": "day", "ship": "day", "work": "floor", "wboard": "floor", "wseq": "floor", "grind": "floor", "mt": "floor", "roast": "roast", "rplan": "roast", "stock": "roast", "count": "roast", "dash": "look", "agg": "look", "find": "look", "trace": "look", "capa": "look", "base": "mng", "matin": "more", "rw": "more", "pqc": "more", "loss": "more", "matuse": "more", "cal": "more", "ready": "more", "help": "more", "approve": "more"};
-function uxWide(){ try { const on = (typeof ROLE !== "undefined" && ROLE === "admin") && !document.body.classList.contains("mobile") && window.innerWidth >= 1100;
+function uxWide(){ try { const on = (typeof ROLE !== "undefined" && ["admin","lead"].includes(ROLE)) && !document.body.classList.contains("mobile") && window.innerWidth >= 1281;
   document.body.classList.toggle("uxw", on); } catch(e){} }
 (function(){ const m = document.getElementById("menu"); if (!m) return;
   m.querySelectorAll("button[data-s]").forEach(b=>{ const g = UX4_MAP[b.dataset.s]; if (g) b.dataset.ux = g; });
@@ -47531,7 +47541,7 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
 .uxTitle>div,.uxUnder{display:flex;align-items:center;gap:14px}
 .uxTitle h1{font-size:23px;letter-spacing:-.8px;line-height:1.5;margin:0;font-weight:760}
 .uxTitle small,.uxUnder{font-size:13px;color:var(--ux-sub);font-weight:450}
-.uxScreen .uxTitle .uxAllButton{display:none;margin-left:auto}
+ #uxMenuBack{display:none}
 .uxTitle nav,.uxScreen #uxStockNav,.uxScreen #roastTabs{display:flex;align-items:stretch;gap:22px;position:relative;border:0;border-bottom:1px solid var(--ux-rule);padding:0;background:transparent;flex:none;overflow-x:auto;scrollbar-width:thin}
 .uxTitle nav:empty{display:none}
 .uxScreen #uxStockNav,.uxScreen #roastTabs{margin-inline:var(--ux-pad)}
@@ -47607,10 +47617,14 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
 }
 @media screen and (min-width:761px){
  body:not(.mobile) #uxBatchLink:not([hidden]){display:inline-flex;flex:none}
- body.uxStudio:not(.mobile,.uxAll,.paneon,.navhide) #uxRail{display:flex;flex-direction:column;width:202px;padding:16px 10px;gap:5px;border-right:1px solid var(--ux-line);flex-shrink:0;background:var(--ux-bg);overflow:auto;scrollbar-width:thin}
- body.uxStudio:not(.mobile,.uxAll,.paneon,.navhide) .gnb{display:none!important}
- body.uxStudio:not(.mobile,.uxAll,.paneon,.navhide) #tabBar{left:202px}
- body.uxStudio.uxAll:not(.mobile,.paneon,.navhide) .uxAllButton{display:inline-flex;align-items:center;gap:7px}
+ body.uxStudio:not(.mobile,.uxAll,.navhide) #uxRail{display:flex;flex-direction:column;width:202px;padding:16px 10px;gap:5px;border-right:1px solid var(--ux-line);flex-shrink:0;background:var(--ux-bg);overflow:auto;scrollbar-width:thin}
+ body.uxStudio:not(.mobile,.uxAll,.navhide) .gnb{display:none!important}
+ body.uxStudio:not(.mobile,.uxAll,.navhide) #tabBar{left:202px}
+ body.uxStudio.uxAll:not(.mobile,.navhide) #uxMenuBack{display:flex;flex:none;align-items:center;gap:12px;margin:0 10px 12px;padding:12px;border:0;border-radius:9px;background:var(--ux-tint);color:var(--ux-blue);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+ body.uxStudio.uxAll:not(.mobile,.navhide) #uxMenuBack:focus-visible{outline:2px solid var(--ux-blue)}
+ body.uxStudio:not(.mobile,.navhide) .gnb,body.uxStudio:not(.mobile,.navhide) #uxRail{flex-shrink:0}
+ body.uxStudio.uxAll:not(.mobile,.navhide) .gnb{width:202px}
+ body.uxStudio.uxAll:not(.mobile,.navhide) #tabBar{left:202px}
  body.uxStudio.navhide:not(.mobile) #tabBar{left:0}
  #uxRail button{width:100%;justify-content:flex-start;gap:12px;padding:12px;font-size:14px;color:var(--ux-sub);border-radius:9px;flex-shrink:0}
  #uxRail button:is(:hover,[aria-current=page]){background:var(--ux-tint);color:var(--ux-blue)}
@@ -47620,8 +47634,11 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
  .uxScreen>.cond:has(details[open]){overflow:visible}
 }
 @media screen and (min-width:761px) and (max-width:1280px){
- body.uxStudio:not(.mobile,.uxAll,.paneon,.navhide) #uxRail{width:94px;padding:14px 7px}
- body.uxStudio:not(.mobile,.uxAll,.paneon,.navhide) #tabBar{left:94px}
+ body.uxStudio.uxAll:not(.mobile,.navhide) .gnb{width:94px}
+ body.uxStudio.uxAll:not(.mobile,.navhide) #tabBar{left:94px}
+ body.uxStudio.uxAll:not(.mobile,.navhide) #uxMenuBack{flex-direction:column;gap:6px;font-size:12px;padding:11px 3px;margin:6px 7px 10px}
+ body.uxStudio:not(.mobile,.uxAll,.navhide) #uxRail{width:94px;padding:14px 7px}
+ body.uxStudio:not(.mobile,.uxAll,.navhide) #tabBar{left:94px}
  #uxRail button{flex-direction:column;text-align:center;gap:6px;font-size:12px;white-space:normal;word-break:keep-all;padding:10px 3px}
 }
 @media screen and (max-width:1440px){
