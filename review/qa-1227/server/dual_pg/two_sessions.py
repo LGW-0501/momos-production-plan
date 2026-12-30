@@ -145,6 +145,8 @@ def main():
             roast_races(*connections)
             from material_pair_race import material_pair_races
             material_pair_races(*connections)
+            from material_edit_race import material_edit_races
+            material_edit_races(*connections)
         finally:
             try:
                 for conn in connections:
