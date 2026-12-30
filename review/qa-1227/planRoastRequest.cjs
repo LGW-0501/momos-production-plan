@@ -294,7 +294,71 @@ async function carry(){
   assert.equal(partial.calls.length,1,'do not rely on a plan absent from readback');
   console.log('PASS selected-day surplus carry, expiry and use restrictions');
 }
+async function demandChanged(){
+  for(const during of [false,true]){
+    const c=setup();
+    c.loadNeed(d);
+    const row=c.requests()[0];
+    assert.equal(row.need_kg,55);
+    const changed=()=>{ c.beanNeeds=()=>({[bean]:18.5}); };
+    if(during)c.reviewRoastSubmission=async()=>{changed();return true;};
+    else changed();
+    await c.sendToPlan();
+    assert.equal(c.calls.length,0,'cancelled demand must not create a roast plan');
+    assert.equal(c.requests()[0],row,'preserve the editable draft');
+    assert.equal(c.reqDraftCalc(d).kg,0);
+    c.report();
+  }
+  for(const change of [
+    c=>{c.beanNeeds=()=>({[bean]:126.5});},
+    c=>{c.tallyDay=()=>dates[1];},
+    c=>{c.bwBeanLack=()=>({[bean]:62});}
+  ]){
+    const c=setup();
+    c.loadNeed(d);
+    c.ask=async()=>true;
+    c.rwFreshSettings=async()=>{change(c);return true;};
+    await c.sendToPlan();
+    assert.equal(c.calls.length,0,'changed day, demand or batch shortage during last confirmation');
+    assert.equal(c.requests().length,1);
+    c.report();
+  }
+  const lost=setup();
+  lost.loadNeed(d);
+  lost.loseReply=true;
+  await lost.sendToPlan();
+  assert.equal(lost.calls.length,1);
+  lost.loseReply=false;
+  lost.beanNeeds=()=>({[bean]:18.5});
+  await lost.sendToPlan();
+  assert.equal(lost.calls.length,1,'unknown result must never allow a stale request after cancellation');
+  assert.ok(lost.messages.at(-1).includes('새로고침'));
+  lost.report();
+  const manual=setup();
+  manual.loadNeed(d);
+  manual.setReq(manual.requests()[0].id,'need_kg',52);
+  await manual.sendToPlan();
+  checkPayload(manual,0,'S70',60,54,1);
+  manual.report();
+  const multi=setup(),other='시험원두';
+  multi.DB.beans.push({name:other,id:'b2',machine:'S35_블렌드'});
+  multi.SETTINGS[M].b2={[small]:{green:34,out:26}};
+  multi.beanNeeds=()=>({[bean]:73.5,[other]:44.5});
+  multi.loadNeed(d);
+  const rpc=multi.rpc;
+  multi.rpc=async(...args)=>{
+    const res=await rpc(...args);
+    multi.beanNeeds=()=>({[bean]:73.5});
+    return res;
+  };
+  await multi.sendToPlan();
+  assert.equal(multi.calls.length,1,'do not send cancelled second line');
+  checkPayload(multi,0,'S70',60,54,2);
+  assert.equal(multi.requests()[0].bean,other);
+  multi.report();
+  console.log('PASS stale daily demand, batch shortage, day change, editable request and in-flight cancellation');
+}
 (async()=>{
-  await ordinary();await fallback();await weekly();await daily();await guards();await carry();await readback();
+  await demandChanged();await ordinary();await fallback();await weekly();await daily();await guards();await carry();await readback();
   console.log('PASS immutable synthetic stock and connected LOT');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -70,6 +70,19 @@ test('same product net output',()=>{const c=create({output:'P',rows:[4,3],qty:5}
 test('two valid source lots stay distinct',async()=>{const c=create({rows:[{product_id:'P',qty:4,log_id:'L1'},{product_id:'P',qty:6,log_id:'L2'}]});await c.submit();assert.equal(c.calls.length,1);assert.equal(c.calls[0].p.p_details.inputs.map(i=>i.log_id).join(','),'L1,L2')});
 test('cancelled origin hidden',()=>{const c=create();c.DB.logs.push({...c.DB.logs[0],id:'V1',void_of:'L1',status:'void'});assert.equal(c.ctx.origins('P').map(l=>l.id).join(','),'L2')});
 test('cancelled origin cannot be submitted',async()=>{const c=create({rows:[{product_id:'P',qty:2,log_id:'L1'}]});c.DB.logs[0].voided_at='now';await c.submit();assert.equal(c.calls.length,0)});
+for(const kind of [1,2]){
+ test('origin reversed while confirming kind '+kind,async()=>{
+   const c=create({kind,rows:[{product_id:'P',qty:2,log_id:'L1'}]});
+   c.ctx.ask=async()=>{c.DB.logs.push({id:'v',void_of:'L1',status:'void'});return true;};
+   await c.submit();assert.equal(c.calls.length,0);assert.match(c.tips.join(' '),/원 생산분/);
+ });
+ test('origin changed after lost response kind '+kind,async()=>{
+   const c=create({kind,mode:'lost',rows:[{product_id:'P',qty:2,log_id:'L1'}]});
+   await c.submit();c.DB.logs.push({id:'v',void_of:'L1',status:'void'});
+   await c.submit();assert.equal(c.calls.length,4);
+   assert.equal(new Set(c.calls.map(x=>x.p.p_idempotency)).size,1);
+ });
+}
 test('stale origin from another product',async()=>{const c=create({rows:[{product_id:'Q',qty:2,log_id:'L2'}]});await c.submit();assert.equal(c.calls.length,0)});
 test('stock conflict refreshes both products',async()=>{const c=create({mode:'short'});await c.submit();for(const p of ['P','Q'])assert(c.pulls.includes('products:id:'+p));assert.equal(c.fields.rwQty.value,'3')});
 test('task receipt refresh',async()=>{const c=create();await c.submit();for(const key of ['products:id:P','products:id:Q','logs:id:Z','rework:id:R','rework_in:rework_id:R'])assert(c.pulls.includes(key),key)});

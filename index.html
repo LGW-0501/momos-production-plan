@@ -7759,6 +7759,9 @@ async function resubmitPack(o,a,isPack,expected){
 async function resubmitQcFloor(id){
   const o = ordById(id); if (!o) return;
   const q = qcState(o), nm = o.product_name||prodById(o.product_id)?.name||"", n = Number(o.qty_done)||0;
+  const openedBy=CURRENT_USER, client=sb;
+  const stamp=x=>x && JSON.stringify([x.id,x.product_id,x.log_id,x.serial,x.qty_done,x.status,qcState(x)]);
+  const initial=stamp(o);
   const pick = await ask(`${nm} ${fmt(n)}개 (일련번호 ${o.serial||"—"})\n검수 반려 사유: ${q.reason||"—"}\n\n처리 결과를 선택하십시오.`, { title:"반려품 처리", choices:[
     { v:"ok",   label:"재포장 완료 → 재검수 요청", cls:"primary" },
     { v:"help", label:"조치 불가 — 관리자 확인 요청" },
@@ -7775,6 +7778,8 @@ async function resubmitQcFloor(id){
     renderWork(); return toast("관리자에게 확인을 요청했습니다 — 이 카드에 '관리자 확인 요청함'으로 표시됩니다");
   }
   if (!(await ask(`${nm} ${fmt(n)}개를 재검수 대기로 전환합니다.\n\n맞으면 [재검수 요청]을 누르십시오.`, { title:"재검수 요청", yes:"재검수 요청" }))) return;
+  if(client!==sb || openedBy!==CURRENT_USER || !isFloor() || stamp(ordById(id))!==initial)
+    return toast("작업자 또는 반려 기록이 변경되었습니다. 다시 확인하세요.");
   const r = await resubmitPack(o,{ order_id:id, note:"재포장 (현장)", qty:n, rest_action:null, merged_batch:null, idem:`rsq-${id}-${uid()}` },true,n);
   if (!r || !r.ok) { quickRender(); return ask(r?.message||"재검수 요청에 실패했습니다", { title:"재검수 요청에 실패했습니다", yes:"확인", only:true }); }
   const bl = r.bag || 0;      // 다시 포장한 수만큼 새 봉투
@@ -7862,8 +7867,10 @@ async function resubmitQc(id){
   const q = qcState(o);
   const nm = o.product_name||prodById(o.product_id)?.name||"";
   const batchWorker=CURRENT_USER, batchClient=sb;
-  const orderStamp=x=>x && JSON.stringify([x.id,x.product_id,x.serial,x.qty_done,x.status,qcState(x)]);
+  const orderStamp=x=>x && JSON.stringify([x.id,x.product_id,x.log_id,x.serial,x.qty_done,x.status,qcState(x)]);
   const initialOrder=orderStamp(o);
+  const orderCurrent=()=>batchClient===sb && batchWorker===CURRENT_USER && !isFloor() &&
+    initialOrder===orderStamp(ordById(id));
   const pick = await ask(`${nm} ${fmt(o.qty_done)}EA\n반려 사유: ${q.reason||"—"}\n\n조치 내용을 선택하십시오.`, { title:"조치 내용", choices:[ ...FIX_ACTIONS.map(x=>({ v:x, label:x, cls:/폐기|합침/.test(x)?"":"" })), { v:null, label:"취소" } ] });
   if (!pick) return;
   let memo = "";
@@ -7882,8 +7889,7 @@ async function resubmitQc(id){
     });
     if(!choice)return null;
     const chosen=choice.item;
-    batchCurrent=()=>batchClient===sb && batchWorker===CURRENT_USER && !isFloor() &&
-      initialOrder===orderStamp(ordById(id)) && prodById(o.product_id)?.bean===bean &&
+    batchCurrent=()=>orderCurrent() && prodById(o.product_id)?.bean===bean &&
       (!chosen || freeBatches(bean).some(m=>m.id===chosen.id && batchLabel(m)===chosen.name && Number(m.stock_kg)===chosen.stock));
     if(!batchCurrent()){staleBatch();return null;}
     return choice.direct || chosen.name;
@@ -7892,7 +7898,7 @@ async function resubmitQc(id){
     const action = pick === "폐기" ? "scrap" : "bean";
     let merged = ""; if (action === "bean") { merged = await pickBatch(); if (merged === null) return; }
     if (!(await ask(`${nm} ${fmt(o.qty_done)}개 — ${pick}${merged?` → ${merged}`:""}\n\n재검수 요청 없이 종결합니다. 완제품 재고에서 ${fmt(o.qty_done)}개가 차감되고 품질관리(부적합)에 기록됩니다.${action==="bean"?"\n병합한 배치의 kg 는 별도로 가산하지 않습니다 (로스로 기록) — 배치 연결만 기록합니다":""}`, { title:pick, yes:"처리", danger:true }))) return;
-    if(action==="bean" && !batchCurrent())return staleBatch();
+    if(!(action==="bean" ? batchCurrent() : orderCurrent()))return staleBatch();
     const r = await mesCloseRejected({ order_id:id, action, note:memo, merged_batch:merged||null, idem:`cls-${id}-${uid()}` });
     if (!r || !r.ok) { quickRender(); return ask(`${r?.message||"처리하지 못했습니다"}${/close_rejected|schema cache/i.test(r?.message||"") ? "\n\n서버에 044_close_rejected.sql 이 실행되지 않았습니다." : ""}`, { title:"처리하지 못했습니다", yes:"확인" }); }
     if (sb) await pullWhere("products", "id", o.product_id);
@@ -7915,7 +7921,7 @@ async function resubmitQc(id){
     if(!(await ask(`${nm} · 재검수 ${fmt(qty)}개\n나머지 ${fmt(rest)}개는 완제품 재고에서 차감하고 ${merged}에 연결합니다. 배치 중량은 늘어나지 않습니다.`,
       {title:"나머지 원두 취합 확인",yes:"처리",danger:true})))return;
     if(!batchCurrent())return staleBatch();
-  }
+  } else if(!orderCurrent())return staleBatch();
   const r = await resubmitPack(o,{ order_id:id, note:String(note).trim(), qty, rest_action, merged_batch:merged, idem:`rsq-${id}-${uid()}` },/재포장/.test(pick),tot);
   if (!r || !r.ok) { quickRender(); return ask(`${r?.message||"재검수 요청에 실패했습니다"}${/resubmit_qc|schema cache/i.test(r?.message||"") ? "\n\n서버에 038_qc_resubmit.sql 이 실행되지 않았습니다." : ""}`, { title:"재검수 요청에 실패했습니다", yes:"확인" }); }
   if (sb && rest > 0) await pullWhere("products", "id", o.product_id);
@@ -9462,6 +9468,11 @@ function reversalCheck(logId){
   if (!log) return fail("생산실적을 불러온 뒤 다시 시도하세요.");
   if (log.void_of || log.voided_at || log.status === "void" || DB.logs.some(row=>row.void_of === logId))
     return fail("이미 취소된 실적이거나 취소 기록입니다. 새로고침 후 이력을 확인하세요.");
+  // 재작업은 완제품 투입과 산출을 함께 돌려야 한다. 일반 취소·수량 정정에서는 원재료만 복원한다.
+  if (log.rework || ["rework","rework_undo"].includes(log.source) || (DB.rework||[]).some(w=>w.log_id===logId))
+    return fail("재작업으로 만든 실적입니다. [재작업] 내역에서 취소해 투입 완제품도 함께 복원하세요. 수량을 바꾸려면 취소 후 다시 등록하세요.");
+  if ((DB.rework_in||[]).some(x=>x.log_id===logId && (DB.rework||[]).some(w=>w.id===x.rework_id && !w.cancelled_at)))
+    return fail("재작업에 이미 투입된 실적입니다. [재작업]에서 해당 건을 먼저 취소한 뒤 다시 확인하세요.");
   const related = DB.orders.filter(o=>o.log_id === logId || (log.order_id && o.id === log.order_id));
   if (!log.order_id && !related.length) return null;  // 작업지시 없는 수기 실적
   const order = related.find(o=>o.id === log.order_id);
@@ -9632,6 +9643,14 @@ async function mesReceivePlan(a){
 
 /* ── 재작업 되돌리기 — ★ 지우지 않고 반대로 넣는다 ──────────── */
 async function mesUndoRework(a){
+  // 기존에 일반 취소가 먼저 처리된 건은 산출을 다시 차감하지 않는다.
+  const row = (DB.rework||[]).find(w=>w.id===a.rework_id);
+  if (row?.log_id && !row.cancelled_at && (DB.logs||[]).some(l=>
+      l.void_of===row.log_id || (l.id===row.log_id && (l.voided_at || l.status==="void"))))
+    return MES_ERR("reversal_conflict","산출 실적의 취소 이력이 있어 중단했습니다. 새로고침 후 재작업과 실적 이력을 대조하세요.");
+  if (row?.log_id && !row.cancelled_at && (DB.rework_in||[]).some(x=>
+      x.log_id===row.log_id && x.rework_id!==row.id && (DB.rework||[]).some(w=>w.id===x.rework_id && !w.cancelled_at)))
+    return MES_ERR("reversal_conflict","이 재작업의 산출물이 다음 재작업에 사용되었습니다. 나중에 진행한 재작업부터 취소하세요.");
   return rpc("undo_rework",
     { p_rework_id:a.rework_id, p_reason:a.reason||null, p_idempotency:a.idem },
     () => {
@@ -18357,9 +18376,10 @@ async function doRework(){
   const key = packRequestKey("rework",null,op.id,rwBag?.id||null,oq,details);
   const pending = sb && packWaiting.get(key);
   const totals=rwInputTotals(ins);
+  const invalidOrigin=()=>ins.some(r=>r.log_id && !logsOf(r.product_id).some(l=>l.id===r.log_id));
+  const staleOrigin=()=>toast("취소되었거나 확인할 수 없는 원 생산분입니다. 일련번호를 다시 선택하세요.");
   if(!pending){
-    if(ins.some(r=>r.log_id && !logsOf(r.product_id).some(l=>l.id===r.log_id)))
-      return toast("취소되었거나 확인할 수 없는 원 생산분입니다. 일련번호를 다시 선택하세요.");
+    if(invalidOrigin())return staleOrigin();
     const lacking=()=>[...totals].filter(([pid,n])=>n>Number(prodById(pid)?.cfe||0));
     if(sb && lacking().length) await Promise.all(lacking().map(([pid])=>pullWhere("products","id",pid)));
     const short=lacking();
@@ -18378,6 +18398,8 @@ async function doRework(){
     `${pending ? "기존 요청 재확인" : "새 일련번호"} ${serial}${codes?`\n원두 배치 ${codes} 가 그대로 승계됩니다.`:"\n(원두 배치는 승계되지 않습니다)"}`,
     {title:"재작업 등록", yes:"등록"}))) return;
 
+  // 확인창이 열린 동안 원 실적이 취소될 수 있다. 응답이 끊긴 요청은 기존 키로 결과를 재확인한다.
+  if(!pending && invalidOrigin())return staleOrigin();
   /* ★ 완제품도 수불로 움직입니다 (전에는 cfe 만 직접 고쳐 수불에 안 남았습니다).
        원두(MMS)는 여기서 다시 빼지 않습니다 — 이미 처음 생산에서 빠졌습니다. */
   let r;
@@ -26335,7 +26357,8 @@ const AP = (() => {
       const {x,kgEa} = targets[0];
       const un = Dd.jobs.find(j => j.key === x.key)?.un || 0;
       let firm = Math.max(0, Math.max(x.auto, x.pack) - x.newTgt);
-      let goal = Math.max(0, x.pack - firm - un - (out[x.key] || 0)), eligible = 0;
+      // 같은 포장 수량에서 설비와 자재가 각각 제한하는 수량은 중복 차감하지 않는다.
+      let goal = Math.max(0, x.pack - firm - Math.max(un, out[x.key] || 0)), eligible = 0;
       for (const lot of lots) {
         if (!allowed(lot,x)) continue;
         // 배치별 자투리를 합쳐 한 봉으로 계산하지 않는다.
@@ -26643,7 +26666,8 @@ const AP = (() => {
       // v2 · AP-01 — 오늘 목표 여유가 다음 가동일로 넘어간다고 보는 예상 이월 (오늘 덜 만들면 그만큼 줄어듦 · 실제 재고와 따로)
       if (di === 0 && C.carryOn !== false && C.targetOn !== false) { carry = {}; const TS = todayShortEA(I, C, Dd, W);
         Dd.lines.forEach(x => { if (!(x.target > 0)) return; const J = (Dd.jobs || []).find(j => j.key === x.key), man = Math.max(0, x.auto - x.pack), un = J ? J.un : 0, mat = TS.ea[x.key] || 0;
-          const possible = Math.max(0, x.newTgt - man - un - mat);
+          // 수동 감량은 먼저 적용하고 남은 생산량에서 설비·자재 중 더 큰 제약을 적용한다.
+          const possible = Math.max(0, x.newTgt - man - Math.max(un, mat));
           const fresh = Math.min(possible, TS.fresh.get(x.key) ?? possible);
           const cut = x.newTgt - fresh; let left = fresh + x.madeTgtOk; const parts = [];
           const yard = I.yardCarry?.[x.pid];
@@ -27102,7 +27126,12 @@ function loadNeed(planDay){
       rpPendLate(b) > 0 ? `입고 일정 확인 필요 ${fmt(rpPendLate(b))}kg (미차감)` : ""].filter(Boolean).join(" · ") }); });
   if(typeof roastBeanState==="function"&&typeof incomingNow==="function"){
     const ledger=incomingNow();
-    for(const row of rows)row.planSource={bean:row.bean,state:roastBeanState(row.bean,ledger)};
+    const quotes=new Map(R.map(x=>[x.b,x]));
+    for(const row of rows){
+      const source=quotes.get(row.bean);
+      row.planSource={bean:row.bean,state:roastBeanState(row.bean,ledger),
+        day:planDay||tallyDay(),need:source.need,lack0:source.lack0,lack:source.lack};
+    }
   }
   reqRows = rows;
   if (reqMode()==="auto") fillAssign(true);
@@ -27653,6 +27682,26 @@ async function sendRoastRows(){
     if(choice!=="other")return;
     if(reqRows.length!==original.length||!original.every(same))return changed();
   }
+  // 직접 조정한 요청량은 유지한다. 원래 생산일의 필요량 또는 부족분이 달라진 초안은 다시 검토한다.
+  const demandChanged=rows=>{
+    const drafted=rows.filter(r=>r.planSource?.bean===r.bean&&r.planSource?.day);
+    if(!drafted.length)return false;
+    const day=tallyDay(), quotes=new Map(reqNeedRows().map(x=>[x.b,x]));
+    return drafted.some(r=>{
+      const src=r.planSource, now=quotes.get(r.bean);
+      if(src.day!==day||!now||src.need!==now.need||src.lack0!==now.lack0)return true;
+      if(src.lack===now.lack)return false;
+      // 응답 유실 후 동일 키로 재시도할 때는 이미 등록된 요청이 부족분을 줄일 수 있다.
+      const prior=roastRequestRetry.get(r.id);
+      return !(prior?.unknown&&prior.stamp===stamps.get(r.id));
+    });
+  };
+  const reviewDemand=(count=0)=>{
+    if(count)renderAll();
+    const hint=typeof rwPendingRetry==="function"&&rwPendingRetry()?"이전 요청의 등록 여부를 확인하고 새로고침하세요.":"부족량을 다시 불러오세요.";
+    return toast((count?count+"건 등록 · ":"")+"생산일 또는 생산계획의 원두 필요량·부족량이 변경됐습니다. "+hint);
+  };
+  if(demandChanged(sendRows))return reviewDemand();
   const no  = sendRows.filter(r=>!roasterById(r.roaster_id));
   const bad = sendRows.filter(r=>roasterById(r.roaster_id) && capFor(r.bean, r.roaster_id)<=0);
   if (no.length)  return toast(`로스터기 미지정 ${no.length}건 — ${no.slice(0,3).map(r=>r.bean).join(", ")} 먼저 지정하십시오`);
@@ -27698,6 +27747,7 @@ async function sendRoastRows(){
   if(reqRows.length!==sendRows.length+blocked.length||!sendRows.every(same))return changed();
   let made = 0;
   for (const row of sendRows) {
+    if(demandChanged(made?[row]:sendRows))return reviewDemand(made);
     if(!same(row)||checked.get(row.bean)!==roastBeanState(row.bean)||planSettingPending()||
        (typeof can==="function"&&(!can("roast")||VIEW_AS)))return changed();
     const stamp=stamps.get(row.id), prior=roastRequestRetry.get(row.id);
@@ -44479,28 +44529,38 @@ async function cntBatchReview(key){
   renderCount();toast("재실사 후 수량을 다시 입력하세요. 장부는 변경되지 않았습니다.");
 }
 async function cntApplyOne(key){
-  if(cntType==="mat" && cntApplyAll.busy) return toast("실사 일괄 반영 중입니다. 완료 후 다시 확인하세요.");
-  if(cntType==="mat" && cntBatchItems()[key]?.state==="hold") return toast("수불 이력 확인 후 재실사하세요.");
+  const mat=cntType==="mat", day=cntDayOf(), client=mat?sb:null;
+  if(mat && (cntApplyOne.busy || cntApplyAll.busy || cntApplyPastMaterials.busy))
+    return toast("실사를 반영 중입니다. 완료 후 다시 확인하세요.");
+  if(mat) cntApplyOne.busy=true;
+  try {
+  if(mat && cntBatchItems()[key]?.state==="hold") return toast("수불 이력 확인 후 재실사하세요.");
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
+  if(mat!==(cntType==="mat") || day!==cntDayOf() || (mat && client!==sb))
+    return toast("실사 대상, 일자와 연결 상태를 다시 확인하세요.");
+  const worker=mat?CURRENT_USER:null, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
+  const changed=()=>mat && (client!==sb || cntType!=="mat" || day!==cntDayOf() ||
+    worker!==CURRENT_USER || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER));
   const r = cntRows().find(x=>x.key===key); if (!r || (r.meter && !r.ledger) || r.act == null) return;
   if(r.yardStale) return toast("입력 후 출고장 장부를 확인할 수 없거나 재고가 바뀌었습니다. 다시 실측해 입력하세요.");
   const valid=cntReviewRow(r);
   if(cntType==="mat" && !valid()) return toast("입력 당시 장부와 대조할 수 없습니다. 다시 실측해 입력하세요.");
-  if(cntType==="mat" && cntDayOf()<today()) return cntApplyPastMaterials([r]);
+  if(mat && cntDayOf()<today()) return await cntApplyPastMaterials([r]);
   if (cntType === "cfe" && !(await cntPastOk())) return;
   let why = null;
   if (r.act !== r.app) { const w = await cntReasonDialog(cntType === "cfe" ? "cfe" : "mat", [r]); if (!w) return; why = w[r.key]; }
   if (valid && !valid()) return toast("실사 날짜나 입력 또는 출고장 내역이 바뀌었습니다. 다시 확인하세요.");
-  if(cntType==="mat" && cntApplyAll.busy) return toast("실사 일괄 반영 중입니다.");
+  if(changed()) return toast("작업자 또는 연결 상태가 바뀌었습니다. 실사 내용을 다시 확인하세요.");
   const res = cntType==="mat" && cntBatchItems()[key] ? await cntBatchSend(r,()=>cntApplyRow(r,why)) : await cntApplyRow(r,why);
   if (!res || !res.ok) { renderAll(); return toast(res?.message || "반영하지 못했습니다"); }
-  if (valid && !valid(false)) { renderAll(); return toast("확인한 실사는 반영했습니다. 이후 바뀐 입력은 유지했습니다."); }
+  if (changed() || (valid && !valid(false))) { renderAll(); return toast("확인한 실사는 반영했습니다. 입력은 유지했으니 다시 반영하기 전에 수불을 확인하세요."); }
   cntDone(cntType, key, r.act, r.app); renderAll(); toast(`${r.name} → ${r.meter?r.act:fmt(r.act)}${r.unit} 반영${why?` — ${why.reason}`:""}`);
+  } finally { if(mat) cntApplyOne.busy=false; }
 }
 async function cntApplyAll(retryOnly=false){
   const mat=cntType==="mat", day=cntDayOf(), client=mat?sb:null;
   if(retryOnly && !mat) return;
-  if(mat && (cntApplyAll.busy || cntApplyPastMaterials.busy)) return toast("실사 일괄 반영 중입니다. 완료 후 다시 확인하세요.");
+  if(mat && (cntApplyOne.busy || cntApplyAll.busy || cntApplyPastMaterials.busy)) return toast("실사를 반영 중입니다. 완료 후 다시 확인하세요.");
   if(mat) cntApplyAll.busy=true;
   try {
   if (!(await requireUser({ ask:"실사 적용", station: cntType === "cfe" ? "ship" : undefined }))) return;      // ★ 2026-12-01 CFE 완제품 실사는 출고 업무 — 작업자는 출고 파트에서 선택한다 (Lee)
