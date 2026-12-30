@@ -43714,6 +43714,11 @@ function uxMore(){ document.body.classList.toggle("uxmore"); }
 #decOps .jan-detail{font-size:12px;color:var(--soft);white-space:normal;max-width:430px;overflow-wrap:anywhere}
 #janReport .dec-table td:last-child{white-space:normal;min-width:180px;max-width:360px}
 #janReport .dec-table td:first-child{white-space:normal;min-width:155px;max-width:230px;overflow-wrap:anywhere}
+#decOps .eta-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+#decOps .eta-summary{border-left:3px solid var(--ember);padding:6px 12px;background:var(--ember-soft);margin:.65em 0}
+#decOps .eta-main{font-size:19px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+#decOps .eta-note{max-width:31em;white-space:normal;line-height:1.55}
+#decOps .eta-jobs{max-width:440px;white-space:normal;overflow-wrap:anywhere;margin-top:8px}
 #decOps h3{margin:20px 0 6px;font-size:16px}
 #decOps .dec-note{margin:7px 0 12px}
 .dec-open[hidden]{display:none!important}
@@ -44050,11 +44055,12 @@ function decQualityHTML(day){
 }
 
 // 마감 예상치는 지시나 배정 정보를 바꾸지 않고 계산한다.
-const decCloseCfg={change:30,rest:0,view:0};
+const decCloseCfg={change:30,rest:0,view:0,leftRest:0,learn:1};
+const decReadyTimes=new Map();
 function decCloseSet(el){
   const k=el.dataset.key,v=Number(el.value);
   if(!Object.hasOwn(decCloseCfg,k))return;
-  if(!el.value||!Number.isInteger(v)||v<0||v>(k==="view"?1:720)){
+  if(!el.value||!Number.isInteger(v)||v<0||v>(k==="view"||k==="learn"?1:720)){
     el.value=String(decCloseCfg[k]);return decMsg("분 단위로 0~720 사이의 정수를 입력하세요.",true);
   }
   decCloseCfg[k]=v;decRefresh();
@@ -44071,8 +44077,21 @@ function decCloseClock(t){
 function decCloseModel(day,cfg){
   const day0=Date.parse(day+"T00:00:00+09:00"),warnings=[];
   const selected=DB.orders.filter(o=>o.work_date===day);
-  let orders=selected.filter(o=>!["폐기","취소"].includes(o.status)&&(!/^\[반려 삭제/.test(String(o.note||""))||(String(o.note).startsWith("[반려 삭제 → 다시 생산]")&&planMadeValid(o)))),draft=false;
+  let orders=selected.filter(o=>!["폐기","취소"].includes(o.status)&&(!/^\[반려 삭제/.test(String(o.note||""))||(String(o.note).startsWith("[반려 삭제 → 다시 생산]")&&(["대기","생산중"].includes(o.status)||planMadeValid(o))))),draft=false;
   if(selected.length!==orders.length)warnings.push("폐기·취소 지시 "+(selected.length-orders.length)+"건 제외");
+  // 부분 반려로 분리된 행은 같은 원생산 시간과 수량을 다시 배정하지 않는다.
+  const roots=new Map(orders.filter(o=>o.id).map(o=>[o.id,o])),splitLogs=new Set(),unresolvedSplit=new Set();
+  let linked=0,pending=0;
+  orders=orders.filter(o=>{
+    const parent=roots.get(o.split_from);
+    if(!parent||!o.log_id||parent.log_id!==o.log_id||parent.product_id!==o.product_id||
+        parent.machine!==o.machine||!["생산완료","검수완료","출고완료"].includes(parent.status)||
+        !["생산중","생산완료","검수완료","출고완료"].includes(o.status))return true;
+    splitLogs.add(o.log_id);linked++;
+    if(o.status==="생산중"){pending++;unresolvedSplit.add(o.machine||"");}
+    return false;
+  });
+  if(linked)warnings.push("부분 반려 "+linked+"건은 원생산에 한 번만 계산"+(pending?" · 조치 중 "+pending+"건":""));
   const held=orders.filter(o=>o.status==="대기"&&swHide(o));
   if(held.length){
     warnings.push("현장 표시가 꺼진 대기 지시 "+held.length+"건 제외");
@@ -44131,46 +44150,291 @@ function decCloseModel(day,cfg){
         }
         lane.t=end;lane.prev=spec;
       }
-      const log=logs.get(o.log_id),done=Date.parse(o.done_at),beg=Date.parse(o.first_started_at||o.started_at);
+      const retry=String(o.note||"").startsWith("[반려 삭제 → 다시 생산]");
+      const log=logs.get(o.log_id),done=Date.parse(o.done_at),beg=Date.parse(retry?o.started_at:o.first_started_at||o.started_at);
       const complete=!draft&&["생산완료","검수완료","출고완료"].includes(o.status)&&
-        done>=day0&&done<=Date.now()&&(!o.log_id||(log&&!log.voided_at&&logLive(log)&&(!log.product_id||log.product_id===o.product_id)&&
+        done>=day0&&done<=Date.now()&&(!o.log_id||(log&&!log.voided_at&&!log.cancelled_at&&logLive(log)&&(!log.product_id||log.product_id===o.product_id)&&
           (!log.order_id||log.order_id===o.id||log.order_id===o.split_from)))&&
         (!Number.isFinite(beg)||done>=beg);
       if(complete){last=Math.max(last,done);finished++;}
-      const net=complete&&Number.isFinite(beg)?(done-beg)/60000-Number(o.pause_sec||0)/60:null;
+      const pause=Number(o.pause_sec??0);
+      const net=complete&&!splitLogs.has(o.log_id)&&!o.paused_at&&Number.isFinite(beg)&&pause>=0&&!(retry&&pause>0)?(done-beg)/60000-pause/60:null;
       const actual=net!=null&&Number.isFinite(net)&&net>=0?net:null;
       tasks.push({title:[o.order_no,o.product_name||p?.name||"품목 확인",spec>0?specLabel(spec):"",qty+"개"].filter(Boolean).join(" · "),
-        mins,actual,changed,delta:actual==null||mins==null?null:Math.round(actual-mins)});
+        o,spec,qty,speed,complete,done,split:splitLogs.has(o.log_id),mins,actual,changed,delta:actual==null||mins==null?null:Math.round(actual-mins)});
     }
     const predicted=reasons.size?null:Math.round(Math.max(...lanes.map(l=>l.t))+cfg.rest);
-    const actual=finished===rows.length?Math.round((last-day0)/60000):null;
+    const actual=finished===rows.length&&!unresolvedSplit.has(name)?Math.round((last-day0)/60000):null;
     const delta=actual==null||predicted==null?null:actual-predicted;
-    list.push({name:name||"미배정",tasks,start,fallback:!m.start,n,finished,changes,predicted,actual,delta,reasons:[...reasons]});
+    list.push({name:name||"미배정",machine:m,down,pendingSplit:unresolvedSplit.has(name),tasks,start,fallback:!m.start,n,finished,changes,predicted,actual,delta,reasons:[...reasons]});
   }
   list.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
   return {draft,list,warnings};
 }
+// 동일 설비와 실제 규격의 최근 28일 자료만 사용한다. 기준일 이후의 실적은 소요시간 추정에 사용하지 않는다.
+function decRates(day,now){
+  const stop=Math.min(Date.parse(day+"T00:00:00+09:00"),Math.floor((now+32400000)/86400000)*86400000-32400000);
+  const begin=stop-28*86400000,groups=new Map(),logs=new Map(),used=new Set(),dup=new Set(),times=new Map();
+  if(!Number.isFinite(stop))return groups;
+  const from=new Date(begin+32400000).toISOString().slice(0,10),until=new Date(stop+32400000).toISOString().slice(0,10);
+  const candidates=DB.orders.filter(o=>o.work_date>=from&&o.work_date<until&&o.log_id);
+  for(const o of candidates){
+    if(used.has(o.log_id))dup.add(o.log_id);
+    used.add(o.log_id);
+  }
+  for(const l of DB.logs){
+    if(l.void_of)dup.add(l.void_of);
+    if(!used.has(l.id))continue;
+    if(logs.has(l.id))dup.add(l.id);
+    logs.set(l.id,l);
+  }
+  const machine=new Map();
+  for(const m of DB.machines)machine.set(m.name,machine.has(m.name)?null:m);
+  for(const o of candidates){
+    const m=machine.get(o.machine),l=logs.get(o.log_id);
+    if(!m||m.active===false||!o.id||!o.product_id||!l||dup.has(l.id)||l.order_id!==o.id||l.product_id!==o.product_id||
+      (l.work_date&&l.work_date!==o.work_date)||(l.machine&&l.machine!==o.machine)||(o.machine_id&&m.id&&o.machine_id!==m.id)||
+      o.split_from||o.paused_at||o.cancelled_at||o.qty_ng>0||/^\[반려 삭제/.test(o.note||"")||
+      !["생산완료","검수완료","출고완료"].includes(o.status)||l.rework||l.cancelled_at||l.voided_at||l.void_of||
+      ["rework","rework_undo"].includes(l.source)||["void","revision"].includes(l.status)||Number(l.qty_diff)||
+      l.received_qty!=null&&Number(l.received_qty)!==Number(l.qty_ea))continue;
+    const spec=Number(o.product_spec??l.product_spec),q=Number(o.qty_done),speed=effSpeed(m,{spec_g:spec});
+    const start=Date.parse(o.first_started_at||o.started_at),end=Date.parse(o.done_at),pause=Number(o.pause_sec??0);
+    const sec=(end-start)/1000-pause,dayStart=Date.parse(o.work_date+"T00:00:00+09:00");
+    if(!(start>=dayStart&&start>=begin&&end<stop&&end>start&&end<=now&&pause>=0&&sec>=60&&end-start<=86400000)||
+      !Number.isSafeInteger(q)||q<=0||q!==Number(l.qty_ea)||!Number.isSafeInteger(spec)||spec<=0||!(speed>0&&Number.isFinite(speed))||
+      (l.product_spec!=null&&Number(l.product_spec)!==spec))continue;
+    const key=JSON.stringify([o.machine,spec]),unit=sec/q,standard=3600/speed;
+    const pair=JSON.stringify([o.machine,start,end]);
+    if(times.has(pair)){times.get(pair).duplicate=true;continue;}
+    const rec={date:o.work_date,q,unit,sec,standard,key};
+    times.set(pair,rec);
+  }
+  for(const r of times.values()){
+    // 너무 짧게 연속 입력한 기록 및 장시간 방치된 기록의 영향 제한
+    if(r.duplicate||r.unit<r.standard/4||r.unit>r.standard*4)continue;
+    if(!groups.has(r.key))groups.set(r.key,[]);
+    groups.get(r.key).push(r);
+  }
+  const median=rows=>{
+    const v=rows.map(x=>x.unit).sort((a,b)=>a-b);
+    return (v[Math.floor((v.length-1)/2)]+v[Math.floor(v.length/2)])/2;
+  };
+  for(const [k,rows] of groups){
+    rows.sort((a,b)=>a.date.localeCompare(b.date));
+    const days=[...new Set(rows.map(x=>x.date))],n=rows.length;
+    const report={n,days:days.length,unit:null,why:"표본 부족"};
+    groups.set(k,report);
+    if(n<8||days.length<4)continue;
+    const boundary=days[Math.floor(days.length*2/3)];
+    const train=rows.filter(r=>r.date<boundary),check=rows.filter(r=>r.date>=boundary);
+    if(train.length<4||check.length<3)continue;
+    const std=rows[0].standard;
+    const calibrated=sample=>Math.min(std*1.5,Math.max(std*.5,median(sample)));
+    const unit=calibrated(train);
+    const error=u=>check.reduce((sum,r)=>sum+Math.abs(u*r.q-r.sec),0)/check.length;
+    report.test=check.length;report.standardErr=error(std);report.fitErr=error(unit);
+    const refit=calibrated(rows);
+    if(report.standardErr<=0||report.fitErr>=report.standardErr*.95||(unit-std)*(refit-std)<=0){
+      report.why="표준 유지";continue;
+    }
+    report.unit=refit;report.why="실적 보정";
+  }
+  return groups;
+}
+function decAdvance(t,duration,down){
+  if(!(duration>0))return t;
+  let end=t+duration,cursor=t;
+  for(const [a,b] of down){
+    const from=Math.max(cursor,a);
+    if(b>from&&end>from+1e-8){end+=b-from;cursor=b;}
+  }
+  return end;
+}
+function decFinishForecast(day,model,cfg,now=Date.now()){
+  const start=Date.parse(day+"T00:00:00+09:00"),at=(now-start)/60000;
+  const live=at>=0&&at<1440&&!model.draft;
+  model.live=live;model.at=at;model.now=now;
+  const rates=cfg.learn?decRates(day,now):new Map();
+  for(const g of model.list){
+    const seen=new Map(),flags=new Set(),tasks=g.tasks;
+    const key=JSON.stringify([day,g.name]),override=decReadyTimes.get(key);
+    const ready=decCloseHM(override);
+    Object.assign(g,{eta:null,remaining:0,liveChanges:0,caution:[],revised:null,rateInfo:[],ready:override||"",openCount:0});
+    const known=[],active=[],waiting=[];
+    if(g.pendingSplit)flags.add("부분 반려 조치 중 · 추가 작업시간 미포함");
+    let unknown=false;
+    for(const t of tasks){
+      const o=t.o,rate=rates.get(JSON.stringify([g.name,t.spec]));
+      t.rate=rate?.unit||null;
+      t.adjusted=t.mins==null?null:t.rate?t.qty*t.rate/60:t.mins;
+      if(t.mins!=null&&cfg.learn&&!seen.has(t.spec)){
+        const use={spec:t.spec,standard:t.speed,...(rate||{n:0,days:0,why:"표본 부족"})};
+        seen.set(t.spec,use);g.rateInfo.push(use);
+      }
+      if(t.complete){known.push(t);continue;}
+      if(model.draft){waiting.push(t);t.left=t.qty;g.remaining+=t.qty;continue;}
+      if(o.status!=="대기"&&o.status!=="생산중"){
+        unknown=true;flags.add("완료 시각·실적 연결 확인");continue;
+      }
+      if(o.status==="생산중"&&(o.log_id&&o.done_at||typeof qcFlow==="function"&&qcFlow(o)==="조치 필요")){
+        unknown=true;flags.add("반려 조치 후 확인");continue;
+      }
+      const done=Number(o.qty_done??o.progress_qty??0);
+      if(!Number.isSafeInteger(done)||done<0||done>t.qty||!Number.isSafeInteger(t.qty)||t.qty<=0){
+        unknown=true;flags.add("진행 수량 확인");continue;
+      }
+      t.left=t.qty-done;
+      g.remaining+=t.left;
+      if(o.paused_at)flags.add(ready!=null?"정지 중 · 입력 시각 재개 가정":"정지 중 · 지금 재개 가정");
+      if(!t.left)flags.add("완료 처리 대기");
+      if(o.status==="생산중"||done>0)active.push(t);else waiting.push(t);
+    }
+    g.openCount=active.length+waiting.length;
+    if(unknown)g.remaining=null;
+    const lanesAt=t=>Array.from({length:Math.max(1,Math.min(tasks.length,Number.isSafeInteger(g.n)?g.n:1))},
+      ()=>({time:t,spec:Number(g.machine.cur_spec)||0}));
+    const earliest=ls=>ls.reduce((a,b)=>a.time<=b.time?a:b);
+    if(!g.reasons.length){
+      const all=lanesAt(g.start);
+      for(const t of tasks){
+        const lane=earliest(all);
+        const change=lane.spec&&lane.spec!==t.spec?cfg.change:0;
+        lane.time=decAdvance(lane.time,t.adjusted+change,g.down);
+        lane.spec=t.spec;
+      }
+      g.revised=Math.round(Math.max(...all.map(l=>l.time))+cfg.rest);
+    }
+    if(live&&g.openCount&&!unknown&&!g.reasons.length&&g.remaining>0){
+      const earliestTime=Math.max(at,ready??0,active.length||known.length?0:g.start);
+      const lanes=lanesAt(earliestTime);
+      if(ready!=null&&ready<at)flags.add("가동 가능 시각 경과 · 현재부터 계산");
+      if(!ready&&g.machine.state&&/정지|중단|고장|점검|비가동/.test(g.machine.state))flags.add("설비 상태 확인 · 즉시 가동 가정");
+      if(active.length>lanes.length)flags.add("동시 작업 수가 인원 초과 · 순차 계산");
+      known.sort((a,b)=>b.done-a.done);
+      for(let i=0;i<lanes.length;i++){
+        const last=known[i-active.length];
+        if(last)lanes[i].spec=last.spec;
+      }
+      let index=0;
+      for(const t of [...active,...waiting]){
+        const running=index<active.length;
+        const lane=running&&index<lanes.length?lanes[index]:earliest(lanes);index++;
+        const transition=!running&&lane.spec&&lane.spec!==t.spec;
+        if(transition)g.liveChanges++;
+        const mins=t.rate?t.left*t.rate/60:t.left*60/t.speed;
+        lane.time=decAdvance(lane.time,mins+(transition?cfg.change:0),g.down);
+        lane.spec=t.spec;t.projected=Math.ceil(lane.time-1e-8);
+      }
+      g.eta=Math.ceil(Math.max(...lanes.map(l=>l.time))+(cfg.leftRest||0)-1e-8);
+    }
+    g.caution=[...flags];
+  }
+  return model;
+}
+
+function decReadyChange(input){
+  const key=JSON.stringify([decState.day,input.dataset.line]);
+  if(!input.value)decReadyTimes.delete(key);
+  else if(decCloseHM(input.value)!=null)decReadyTimes.set(key,input.value);
+  else return decMsg("가동 가능 시각을 확인하세요.",true);
+  decRefresh();
+}
+function decForecastRows(model){
+  return model.list.filter(g=>g.eta!=null).map(g=>({name:g.name,eta:g.eta,left:g.remaining,changes:g.liveChanges,
+    count:g.tasks.length,ready:g.ready,conditional:g.caution.join(" · ")})).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function decForecastItem(model,cfg){
+  const forecast=decForecastRows(model);
+  const rows=forecast.map(x=>x.name+" "+decCloseClock(x.eta)+" 예상 · 잔여 "+x.left+"개 · 전환 "+x.changes+"회"+
+    (x.ready?" · 가동 가능 "+x.ready:"")+(x.conditional?" · "+x.conditional:""));
+  const options=(cfg.view?"화면 순서":"작업 순번")+" · "+(cfg.learn?"실적 보정 허용":"표준 속도")+" · 전환 "+cfg.change+"분 · 남은 휴식 "+cfg.leftRest+"분";
+  return {kind:"close",title:"마감 오차",text:[...rows,options].join(" / "),forecast};
+}
+function decForecastCurrent(item){
+  const cfg=decCloseCfg,d=decState.day;
+  const model=decFinishForecast(d,decCloseModel(d,cfg),cfg);
+  return JSON.stringify(decForecastItem(model,cfg))===JSON.stringify(item);
+}
+async function decRecordForecast(){
+  if(decState.tab!=="close"||!decWriteOK()||decState.busy||!$("decOps").open)return;
+  if(decState.dirty)return decMsg("작성 중인 점검 기록을 먼저 저장하세요. 입력 내용은 그대로 유지됩니다.",true);
+  const e=decState.etaDraft;
+  if(!e?.forecast?.length||!decForecastCurrent(e)){
+    decRefresh();return decMsg("시간이나 진행 수량이 바뀌었습니다. 새 예상을 확인하고 다시 기록하세요.",true);
+  }
+  if(decState.events.some(x=>x.at===decKst()&&x.text===e.text))return decMsg("같은 시각에 이미 기록한 예측입니다.");
+  return decSave(e);
+}
 function decCloseHTML(day){
   if(isFloor()||!(can("plan")||can("order_make")||can("work")))return '<p class="dec-note">마감 조회 권한이 필요합니다.</p>';
-  const c=decCloseCfg,{draft,list,warnings}=decCloseModel(day,c);
+  const c=decCloseCfg,model=decFinishForecast(day,decCloseModel(day,c),c);
+  const {draft,list,warnings,live,at}=model;
   const minutes=x=>x==null?"—":Math.round(x)+"분",diff=x=>x==null?"—":(x>0?"+":"")+x+"분";
-  const col=(id,title)=>`<label>${title}<input type="number" style="width:88px" min="0" max="720" step="1" value="${c[id]}" data-key="${id}" onchange="decCloseSet(this)"></label>`;
+  const ea=x=>x==null?"확인 필요":x.toLocaleString("ko-KR")+"개";
+  const col=(id,title)=>`<label>${title}<input type="number" style="width:81px" min="0" max="720" step="1" value="${c[id]}" data-key="${id}" onchange="decCloseSet(this)"></label>`;
+  const canRecord=live&&typeof decWriteOK==="function"&&decWriteOK();
+  const snapshot=decForecastItem(model,c);
+  const recorded=new Map();
+  if(typeof decState!=="undefined"&&decState.tab==="close"&&decState.day===day){
+    decState.etaDraft=snapshot;
+    for(const e of decState.events){
+      if(e.kind!=="close"||e.day!==day||!Array.isArray(e.forecast))continue;
+      for(const f of e.forecast)if(f&&Number.isSafeInteger(f.eta)&&f.eta>=0&&typeof f.name==="string"){
+        const prev=recorded.get(f.name);
+        if(prev?.at===e.at&&prev.ms>Number(e.recordedMs||0))continue;
+        recorded.set(f.name,{...f,at:e.at,ms:Number(e.recordedMs||0)});
+      }
+    }
+  }
   const tasks=list.flatMap(g=>g.tasks.map(t=>({...t,machine:g.name}))).filter(t=>t.delta!=null).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,5);
-  return `<div class="dec-tools"><b>${draft?"설비 배정안 · 지시 전":"작업지시 기준"}</b>
-    <label>작업 순서<select data-key="view" onchange="decCloseSet(this)"><option value="0">${draft?"배정표 순서":"작업 순번"}</option><option value="1" ${c.view?"selected":""}>화면 순서</option></select></label>
-    ${col("change","규격 변경 1회(분)")}${col("rest","설비별 추가 휴식(분)")}</div>
-    <p class="dec-note">선택일에 배정된 작업만 현재 설정으로 다시 계산합니다. 다른 작업일의 이월 지시는 제외됩니다. 설비별 시작부터 계획 수량 전량에 라벨 부착을 포함한 속도, 규격 변경, 등록된 비가동 구간을 적용합니다. 인원 비례 설비는 먼저 비는 사람에게 다음 작업을 배정합니다. 비가동과 겹치지 않는 추가 휴식만 입력하세요. 이 창의 조건은 지시·설비 설정에 저장되지 않습니다.</p>
+  const latest=list.filter(g=>g.eta!=null).sort((a,b)=>b.eta-a.eta)[0];
+  const unresolved=list.filter(g=>g.actual==null&&g.eta==null);
+  const waiting=latest?`<b>${xh(latest.name)} · ${decCloseClock(latest.eta)}</b> 마지막 예상 · 남은 규격 변경 ${latest.liveChanges}회 (${latest.liveChanges*c.change}분)`:
+    (unresolved.length?"미완료 지시와 설비 설정을 확인하세요.":"모든 설비 생산 완료 · "+decCloseClock(Math.max(...list.map(g=>g.actual))));
+  const scope=unresolved.length&&latest?" · 예측 보류 "+unresolved.length+"개 설비 제외":"";
+  const label=live?"현재 기준":draft||at<0?"배정 예상":"보정 재계산";
+  const row=g=>{
+    const saved=recorded.get(g.name);
+    const status=g.actual!=null?"완료":g.reasons.length?g.reasons.join(" · "):g.eta==null?"확인 필요":"";
+    const estimate=live?g.eta:g.revised;
+    const what=live?g.liveChanges:g.changes;
+    const cautions=g.caution.slice();
+    if(live&&g.eta!=null&&g.eta>=1440)cautions.push("다음 날까지 연속 가동 가정");
+    if(live&&g.eta!=null&&g.liveChanges*c.change>=60)cautions.push("규격 변경 가정 "+g.liveChanges*c.change+"분 · 순서 확인");
+    const hints=g.rateInfo.map(x=>`<div>${xh(specLabel(x.spec))} · ${x.why} · ${x.n}건/${x.days}일 · ${Math.round(x.standard)}${x.unit?" → "+Math.round(3600/x.unit):""}개/시간</div>`).join("");
+    const latest=saved?`<div><small>${xh(saved.at.slice(11))} 기록 · ${decCloseClock(saved.eta)} 예상${g.actual!=null?" / 실제 차이 "+diff(g.actual-saved.eta):""}${saved.count!==g.tasks.length?" · 지시 수 변경":""}</small></div>`:"";
+    const title=`계획 예상 ${decCloseClock(g.predicted)} / ${label} ${decCloseClock(estimate)} / 실제 ${decCloseClock(g.actual)} / 계획 차이 ${diff(g.delta)} · 전환 ${c.change}분 / 휴식 ${c.rest}분`;
+    const info=g.tasks.map((t,i)=>`<div>${i+1}. ${xh(t.title)} · ${minutes(t.adjusted)}${t.changed?" · 규격 변경":""}${t.complete?" · 완료":live&&t.left!=null?" · 잔여 "+ea(t.left)+(t.projected!=null?" · "+decCloseClock(t.projected):""):""}</div>`).join("");
+    return `<tr data-review="${xh(g.name)}" data-item="4" data-forecast="${xh(title)}"><td>
+      <details><summary>${xh(g.name)} · ${g.finished}/${g.tasks.length}건${g.n>1?" · "+g.n+"명":""}</summary>
+      <div class="eta-jobs">시작 ${decCloseClock(g.start)}${g.fallback?" (가정)":""} · 계획 전환 ${g.changes}회
+      ${hints}<hr>계획 순서 · 전체 작업시간 / 당일 예상 시각은 추가 휴식 제외${info}</div></details>${latest}</td>
+      <td>${decCloseClock(g.predicted)}</td>
+      ${live?`<td>${ea(g.remaining)}<br><small>${g.eta!=null?"전환 "+what+"회 · "+(what*c.change)+"분":"—"}</small></td>`:""}
+      <td>${estimate==null?xh(status||"—"):`<b class="eta-main">${decCloseClock(estimate)}</b>`}
+      ${cautions.length?`<div class="eta-note dec-warn">${xh(cautions.join(" · "))}</div>`:""}
+      ${live&&g.openCount&&g.actual==null?`<div><label><small>가동 가능</small><input type="time" style="max-width:122px" aria-label="${xh(g.name)} 가동 가능" data-line="${xh(g.name)}" value="${xh(g.ready)}" onchange="decReadyChange(this)"></label></div>`:""}</td>
+      <td>${decCloseClock(g.actual)}</td><td class="${g.delta>0?"dec-warn":""}">${diff(g.delta)}</td></tr>`;
+  };
+  return `<div class="eta-title"><b>${draft?"설비 배정안 · 지시 전":live?"오늘 작업 · "+decCloseClock(Math.floor(at))+" 기준":"작업지시 기준"}</b>
+    ${live?'<button type="button" class="btn" onclick="decRefresh()">현재 시각으로 재계산</button>':""}
+    ${canRecord&&snapshot.forecast.length?'<button type="button" class="btn primary" onclick="decRecordForecast()">현재 예측 기록</button>':""}</div>
+    ${live&&list.length?`<div class="eta-summary">${waiting}${scope}</div>`:""}
+    <div class="dec-tools"><label>작업 순서<select data-key="view" onchange="decCloseSet(this)"><option value="0">${draft?"배정표 순서":"작업 순번"}</option><option value="1" ${c.view?"selected":""}>화면 순서</option></select></label>
+    <label>속도<select data-key="learn" onchange="decCloseSet(this)"><option value="1" ${c.learn?"selected":""}>실적 보정</option><option value="0" ${!c.learn?"selected":""}>표준 속도</option></select></label>
+    ${col("change","규격 변경 1회(분)")}${col("rest","계획 추가 휴식(분)")}${live?col("leftRest","남은 추가 휴식(분)"):""}</div>
     ${warnings.length?`<p class="dec-warn">${xh(warnings.join(" · "))}</p>`:""}
     ${!list.length?'<div class="dec-empty">해당 일자에 계산할 지시 또는 현재 배정안이 없습니다.</div>':`
-    <div class="dec-scroll"><table class="dec-table"><thead><tr><th>설비 · 작업 순서</th><th>시작</th><th>규격 변경</th><th>예상 마감</th><th>실제 마감</th><th>차이</th></tr></thead>
-    <tbody>${list.map(g=>`<tr data-review="${xh(g.name)}" data-item="4" data-forecast="예상 ${decCloseClock(g.predicted)} / 실제 ${decCloseClock(g.actual)} / 차이 ${diff(g.delta)} · 전환 ${c.change}분 / 휴식 ${c.rest}분"><td><details><summary>${xh(g.name)} · ${g.tasks.length}건${g.n>1?" · "+g.n+"명":""}</summary>
-    ${g.tasks.map((t,i)=>`<div>${i+1}. ${xh(t.title)} · ${minutes(t.mins)} ${t.changed?" · 규격 변경":""}</div>`).join("")}</details></td>
-    <td>${decCloseClock(g.start)}${g.fallback?" (가정)":""}</td><td>${g.reasons.length?"—":g.changes+"회"}</td>
-    <td>${g.reasons.length?xh(g.reasons.join(" · ")):"<b>"+decCloseClock(g.predicted)+"</b>"}</td>
-    <td>${g.actual==null&&!draft?g.finished+"/"+g.tasks.length+"건 확인":decCloseClock(g.actual)}</td>
-    <td class="${g.delta>0?"dec-warn":""}">${diff(g.delta)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="dec-note">전체 지시의 완료 시각이 확인돼야 마지막 완료를 실제 마감으로 표시합니다. 양수는 예상보다 늦은 경우입니다. 설비명을 누르면 순서를 볼 수 있습니다.</p>`}
-    ${tasks.length?`<div class="dec-card"><b>작업 소요시간 차이가 큰 순 · 최대 5건</b><p class="dec-note">규격 변경 전후 대기와 휴식 가정을 제외한 표준 작업시간을 실제 시작~완료에서 기록된 정지를 뺀 시간과 비교합니다.</p>
+    <div class="dec-scroll"><table class="dec-table"><thead><tr><th>설비 · 완료/전체</th><th>계획 마감</th>${live?"<th>잔여 수량</th>":""}<th>${label}</th><th>실제 마감</th><th>실제 − 계획</th></tr></thead>
+    <tbody>${list.map(row).join("")}</tbody></table></div>`}
+    <p class="dec-note">${live?"조회된 지시에서 완료분을 빼고 진행 중인 작업부터 계산합니다. 지연이 있으면 가동 가능 시각을 입력하세요. ":""}설비명을 누르면 작업 순서와 계산 근거를 볼 수 있습니다. 날짜별 기록은 가장 최근 예측과 실제 마감을 비교합니다.</p>
+    <details class="dec-card"><summary>계산 기준과 제한</summary>
+    <p>계획 마감은 현재 설정으로 전량을 계산한 기준입니다. 시작 시각이 없으면 08:00을 가정합니다. 실제 마감은 모든 지시가 완료된 마지막 시각입니다. 다른 작업일 이월분은 제외합니다. 추가 휴식에는 등록된 비가동 외의 시간만 입력하세요.</p>
+    <p>당일은 현재 진행 수량을 사용합니다. 진행 수량 입력이 늦으면 예상도 늦어집니다. 원두 입고나 QC 대기 종료는 자동으로 알 수 없습니다. 가동 가능 시각을 비워 두면 지금 또는 설비 시작 시각부터 연속 작업한다고 봅니다.</p>
+    <p>같은 설비·규격의 앞선 28일 실적을 사용합니다. 1분 미만, 중복·반려 분할, 재작업, 이상치는 제외합니다. 4일 이상 8건부터 이전 표본의 중앙값으로 이후 작업의 평균 절대오차가 5% 이상 줄었을 때만 보정합니다. 개당 소요시간 보정 한도는 표준의 ±50%입니다. 조건이 부족하면 라벨 시간을 포함한 표준 속도를 씁니다.</p>
+    <p>이 화면의 조건은 작업지시·설비 설정에 반영되지 않습니다. 기록 버튼은 조회 시점 예측만 점검 이력에 남깁니다.</p></details>
+    ${tasks.length?`<div class="dec-card"><b>표준 대비 작업시간 차이 · 상위 5건</b><p class="dec-note">계획 수량의 표준 작업시간과 실제 시작부터 완료까지 기록된 정지를 뺀 시간을 비교합니다. 규격 변경·추가 휴식은 제외합니다.</p>
       ${tasks.map(t=>`<div>${xh(t.machine+" · "+t.title)} · 예상 ${minutes(t.mins)} → 실측 ${minutes(t.actual)} (${diff(t.delta)})</div>`).join("")}</div>`:""}`;
 }
 
@@ -45018,6 +45282,7 @@ function decDiscard(){
 }
 function decClose(force=false){
   if(!force&&!decDiscard())return false;
+  decReadyTimes.clear();decCloseCfg.leftRest=0;decState.etaDraft=null;
   Object.assign(decState,{check:null,epoch:decState.epoch+1,client:null,viewer:null,events:[],list:[],day:"",ready:false,busy:false,dirty:false,delay:0});
   $("decBody").replaceChildren();$("decBody").inert=false;
   $("decTabs").replaceChildren();$("decOps").close();return true;
@@ -45094,7 +45359,8 @@ async function decSwitch(tab,day,reload=false){
     $("decDay").value=s.day;if(!roastDateValid(day))decMsg("날짜를 확인하세요.",true);return;
   }
   const epoch=++s.epoch;
-  Object.assign(s,{check:null,tab,day,ready:false,events:[],list:[],client:sb,viewer:LOGIN_USER});
+  if(day!==s.day)decCloseCfg.leftRest=0;
+  Object.assign(s,{check:null,tab,day,etaDraft:null,ready:false,events:[],list:[],client:sb,viewer:LOGIN_USER});
   $("decDay").value=day;$("decDayTitle").textContent=view[1];
   $("decTabs").innerHTML=Object.entries(decViews).filter(([,v])=>v[2]()).map(([id,v])=>
     `<button type="button" aria-pressed="${tab===id}" onclick="decSwitch('${id}',decState.day)">${v[0]}</button>`).join("");
@@ -45125,6 +45391,7 @@ async function decSave(item){
   if(!decWriteOK()||item.kind!==s.tab)return decMsg("저장할 수 없습니다. 권한과 조회 상태를 확인하세요.",true);
   const {epoch,client,day,tab}=s;
   const e={...item,id:uid(),at:decKst(),by:LOGIN_USER.name,day};
+  if(tab==="close"&&item.forecast)e.recordedMs=Date.now();
   if(!decEventValid(e,tab,day))return decMsg("저장할 항목과 입력 시각을 확인하세요.",true);
   const key=decPrefix(tab,day)+e.id;
   const same=()=>s.epoch===epoch&&decWriteOK();
@@ -45137,6 +45404,9 @@ async function decSave(item){
       const rows=new Map(decBatches(day,before).map(r=>[r.ref,r]));
       if(e.rows.some(x=>{const r=rows.get(x.ref);return !r||r.invalid||x.label!==r.label||
         settingSig(x.parents)!==settingSig(r.parents)||settingSig(x.times.slice(0,-1))!==settingSig(r.times.slice(0,e.stage));}))throw Error("배치 변경");
+    }
+    if(tab==="close"&&item.forecast&&!decForecastCurrent(item)){
+      decRefresh();return decMsg("조회 중 진행 수량 또는 시각이 달라졌습니다. 새 예측을 확인하고 다시 기록하세요.",true);
     }
     if(tab==="recon"&&item.title==="마감 대조"){
       if(!await janVerify()||!same())return;
