@@ -52,7 +52,11 @@ for(const mode of ['ok','left','input','missing','replayed','user','reject']){
  const ctx={sb:{},CURRENT_USER:'QA',DB:{logs:[l],mms:[m]},requireUser:async()=>true,isManager:()=>true,
  CONSL:()=>dialogs===2&&mode==='missing'?[]:[{mms_id:B,log_id:A,used_kg:5}],logLive:()=>true,batchLabel:String,fmt:String,
  prodById:()=>({}),stdKg:()=>10,lossFlagOf:noop,lossRuleOf:()=>({}),LOSS_FLAG_T:{},renderAll:noop,pullWhere:noop,toast:noop,uid:noop,
- ask:async()=>{dialogs++;if(dialogs===1)return '1';if(mode==='left')m.stock_kg=1;if(mode==='input')l.input_kg=20;if(mode==='user')ctx.CURRENT_USER='other';return true},
+ mesChooseRow:async opt=>{
+   assert.equal(opt.items.length,1);
+   assert.equal(opt.items[0].id,A);dialogs++;return {item:opt.items[0]};
+ },
+ ask:async()=>{dialogs++;if(mode==='left')m.stock_kg=1;if(mode==='input')l.input_kg=20;if(mode==='user')ctx.CURRENT_USER='other';return true},
  rpc:async(n,a,fn,opt)=>{calls++;assert.equal(n,'empty_bag_to_log_checked');assert.equal(a.p_expected,2.1);assert.equal(a.p_expected_input,10);assert(opt.noRetry);return {ok:mode!=='reject',added_kg:2.1,input_kg:12.1,replayed:mode==='replayed'}},
  mesSetLogLoss:async()=>{loss++;return {ok:true}}};
  script.runInNewContext(ctx);await ctx.emptyBagToLog(B);assert.equal(calls,+['ok','reject','replayed'].includes(mode),mode);assert.equal(loss,+(mode==='ok'));

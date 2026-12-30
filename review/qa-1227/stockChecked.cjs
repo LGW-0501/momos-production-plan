@@ -74,6 +74,7 @@ async function main(){
  for(const reason of ['text','stale','ok']){
   const {c,p,requests}=fixture();p.cfe=-3;
   c.askText=async()=>{if(reason==='stale')p.cfe=5;return reason==='text'?'abc':'0'};
+  c.mesRowsDialog=async opt=>{assert.equal(opt.columns.length,2);return [[await c.askText(),"qa"]];};
   await c.negFix('p');assert.equal(requests.length,+(reason==='ok'));
   if(requests.length){assert.equal(requests[0][0],'count_product_stock_checked');assert.equal(requests[0][1].p_expected,-3);assert.equal(requests[0][1].p_counted,0);}
  }

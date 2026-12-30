@@ -20,7 +20,12 @@ function make({code='CFP0105',unit='m',name='에스쇼콜라 1kg 자동롤',appr
  Object.assign(m,{code,unit,name,spec:'1kg',stock:100.125});
  c.DB.material_moves=[];
  const answers=[];
- Object.assign(c,{askText:async()=>answers.shift(),mesTell:async()=>{},matSame:()=>true,matHistN:()=>0,
+ Object.assign(c,{askText:async()=>answers.shift(),
+   mesRowsDialog:async opt=>{
+     const next=answers.splice(0,opt.columns.length);
+     if(next.some(v=>v==null))return null;
+     assert.equal(opt.validate([next]),"");return [next];
+   },mesTell:async()=>{},matSame:()=>true,matHistN:()=>0,
    renderLots:()=>{},renderAll:()=>{},settingSig:JSON.stringify,saveLots:async(mid,base,list)=>{assert.deepEqual(base.rows,a.lots[mid]);a.lots[mid]=list;return true;}});
  ext.runInContext(c,{timeout:2000});c.miNewDraw();
  return {...a,answers};
@@ -56,9 +61,20 @@ async function run(){
  a.c.DB.material_moves.push({material_id:id,id:'a',kind:'입고',qty:0.499,date:a.c.today(),note:'발주 입고 0.499m · LOT B'});
  a.lots[id]=[{lot:'B',qty:0.401},{lot:'B',qty:0.499}];
  a.ids.miInWhy={value:'mock'};a.ids.miInD={value:a.c.today()};a.ids.miInQ={value:'0.498'};
- await a.c.miInSave('a',false);
+ const reopen=()=>{a.ids.miInDlg={miReview:a.c.miInStamp('a'),remove:()=>delete a.ids.miInDlg};};
+ a.c.mesMoveMaterial=async arg=>{
+   a.calls.push(arg);
+   const before=a.m.stock,after=Math.round((before+arg.qty)*1000)/1000;
+   a.m.stock=after;return {ok:true,before,after};
+ };
+ a.c.miWriteLotRows=async(mid,expected,next,after)=>{
+   assert.equal(mid,id);assert.equal(after,100.124);
+   assert.deepEqual(JSON.parse(JSON.stringify(expected)),a.lots[id]);
+   a.lots[id]=next;return true;
+ };
+ reopen();await a.c.miInSave('a',false);
  assert.equal(a.calls[0].qty,-0.001);assert.equal(a.lots[id][1].qty,0.498);assert.equal(a.lots[id][0].qty,0.401);
- a.ids.miInQ.value='0.0011';await a.c.miInSave('a',false);assert.equal(a.calls.length,1);
+ reopen();a.ids.miInQ.value='0.0011';await a.c.miInSave('a',false);assert.equal(a.calls.length,1);
  const b=make();
  b.answers.push('0.001m','B');await b.c.inLabel(b.m.id);
  assert.equal(b.calls[0].qty,0.001);assert.equal(b.lots[b.m.id][0].qty,0.001);

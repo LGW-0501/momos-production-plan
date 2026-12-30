@@ -14,6 +14,11 @@ const {db,roll,q,snap,init,sql,lotRows}=new Function('require','__dirname','proc
   miIsMeter:()=>true,uid:()=>'link_test_key_'+(++n),SETTINGS:settings,applySetting:(k,v)=>settings[k]=v,
   renderMatIn(){},renderWork(){},renderLots(){},renderCount(){},errQuiet(){},DB:{material_moves:[],orders:[]},
   tb:t=>'momos_'+t, toast:m=>messages.push(m),askText:async()=>ans.shift(),
+  mesRowsDialog:async opt=>{
+    const row=ans.splice(0,opt.columns.length);
+    if(row.some(v=>v==null) || opt.validate([row]))return null;
+    return [row];
+  },
   ask:async(m,o)=>{messages.push(m);if(!o.only && changeOnConfirm)M.stock=479;return approved;},
   sb:{from(t){assert.equal(t,'momos_settings');return{select:()=>({eq:()=>({single:async()=>mode==='no-read'?{error:true}:{data:{value:await q("SELECT value FROM public.momos_settings WHERE key='mat_lots'")}}})})}}},
   rpc:async(name,a)=>{

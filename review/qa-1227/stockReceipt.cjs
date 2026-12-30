@@ -53,8 +53,14 @@ function fixture({kind='라벨',pack=25,approve=true}={}){
    $:k=>view.ids[k]||null,xh:String,fmt:String,canMatIn:()=>true,requireUser:async()=>true,uid:()=>String(calls.length+1),
    CURRENT_USER:'QA',SETTINGS:{},MAT_LOT_KEY:'local_qa',matLots:()=>lots,lotLedger:()=>[],
    ask:async(msg,opt)=>{dialogs.push(msg);return opt.only||approve;},toast:s=>notes.push(s),logAudit:nop,errQuiet:nop,renderMatIn:nop,renderWork:nop,
-   saveSetting:async(k,v)=>{saved.push([k,v]);return {ok:true};},
-   mesMoveMaterial:async a=>{calls.push({...a});return {ok:true};}
+   settingSig:JSON.stringify,
+   saveSetting:async(k,v,opts)=>{
+     saved.push([k,v,opts]); Object.assign(lots,v);return {ok:true,ledger:v};
+   },
+   mesMoveMaterial:async a=>{
+     const before=calls.length?calls.at(-1).after:m.stock,after=Math.round((before+a.qty)*1000)/1000;
+     calls.push({...a,before,after});return {ok:true,before,after};
+   }
  };
  script.runInNewContext(c,{timeout:1000,contextCodeGeneration:{strings:false,wasm:false}});
  c.state.mid=m.id;c.state.rows=[c.newRow()]; c.miNewDraw();

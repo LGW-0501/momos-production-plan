@@ -38,6 +38,7 @@ function mock(opts={}){
     hasMesLoginVerified:()=>c.verified,clearMesLoginVerified:()=>c.verified=false,can:()=>!opts.deny,requireUser:async()=>true,
     tb:x=>x,tallyDay:()=>today,dayAfter:()=> '2026-12-20',beanLive:()=>true,numOf:Number,
     keepFocus:f=>f(),renderPlan:nop,renderAll:nop,toast:x=>notes.push(x),logAudit:(...a)=>audits.push(a),ask:async()=>c.answers.shift(),answers:['8','1'],
+    mesRowsDialog:async o=>{assert.equal(o.columns.length,2);const rows=[c.answers.splice(0,2)];assert.equal(o.validate(rows),'');return rows;},
     console:{warn:nop,info:nop},errQuiet:nop,localStorage:{getItem:()=>JSON.stringify(cache),setItem:(_,s)=>Object.assign(cache,JSON.parse(s))},
     rpc:async(name,{p_key:k,p_value:v})=>{
       assert.equal(name,'set_setting');calls.push([k,clone(v)]);

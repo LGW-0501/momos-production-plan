@@ -16,6 +16,10 @@ const c=vm.createContext({
   toast:s=>notes.push(s),logAudit:(...a)=>audit.push(a),requireUser:async()=>true,renderBase:nop,
   renderLots:()=>{},renderWork:nop,matById:id=>id==='b'?bag:roll,miFmt:(m,n)=>n,miReadQty:(m,x)=>Number(x),
   miIsMeter:()=>false,unitOf:()=>'장',nowISO:()=>'',today:()=>'',errQuiet:assert.fail,
+  mesRowsDialog:async opt=>{
+    const row=answers.splice(0,opt.columns.length).map(v=>typeof v==="function"?v():v);
+    assert.equal(opt.validate([row]),"");return [row];
+  },
   askText:async()=>{const x=answers.shift();return typeof x==='function'?x():x;},ask:async()=>confirm,
   localStorage:{getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v},
   rpc:async(n,a)=>{calls.push([n,cp(a)]);return response(a);}

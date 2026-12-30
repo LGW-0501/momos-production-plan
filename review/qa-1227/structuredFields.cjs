@@ -12,7 +12,7 @@ const day="2026-12-30",name="가상 원두",sku="가상 100g";
 const DB={products:[{id:1,name:sku,code:"CFE1111"}],beans:[{name,mms_code:"MMS1111"}],roasters:[{name:"R1"},{name:"R2"}],workers:[],machines:[],mms:[],roast_lines:[]};
 const snapshot=JSON.stringify(DB),elements={pMode:{value:"mms_batch"},pApply:{style:{}},overlay:{}};
 const errors=[];let saves=0,release;
-const c={DB,today:()=>day,$:id=>elements[id],toast:text=>errors.push(text),
+const c={DB,today:()=>day,CHIN:null,tallyDay:()=>day,planEnded:p=>p.off,$:id=>elements[id],toast:text=>errors.push(text),
   applyPaste:()=>new Promise(r=>{saves++;release=r;}),pRows:[],beanByCode:code=>DB.beans.find(b=>b.mms_code===code)};
 vm.runInNewContext([block("function mesTSV(","function mesChFields("),block("async function mesApplyReviewed(","function mesInvalidatePreview("),
   block("function parseTSV(text)","function lines()"),block("function roastDateValid(","function orderBatchKey("),

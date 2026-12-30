@@ -2698,7 +2698,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <label style="color:var(--soft);font-size:12px;font-weight:700">일자</label>
     <input type="date" id="grindDateIn" onchange="setGrindDate(this.value)">
     <button class="btn primary" onclick="openPaste('tally')" title="플토 엑셀(마스터파일·출고지시서)을 업로드하면 분쇄 SKU 행이 집계와 함께 이 화면에 누적됩니다">엑셀 업로드 (집계 포함)</button>
-    <button class="btn" onclick="addRepeat(addGrindRow, this, ()=>(DB.grind_tallies||[]).length + '|' + (DB.grind_tallies||[]).reduce((t,x)=>t+Number(x.qty||0),0))" title="오른쪽 숫자만큼 이어서 입력합니다 — 중간에 취소하면 멈춥니다">직접 추가</button><input type="number" class="num addN" value="1" min="1" max="50" title="한 번에 추가할 수 (최대 50)" style="width:50px;height:30px;margin-left:2px" onclick="this.select()">
+    <button class="btn" onclick="addGrindRow(this)" title="오른쪽 숫자만큼 입력 행을 엽니다. 최대 50행까지 함께 추가할 수 있습니다.">직접 추가</button><input type="number" class="num addN" value="1" min="1" max="50" title="한 번에 추가할 수 (최대 50)" style="width:50px;height:30px;margin-left:2px" onclick="this.select()">
     <button class="btn" onclick="csvGrind()">엑셀 다운로드</button>
   </div>
   <div class="body">
@@ -5046,9 +5046,17 @@ function mesPasteBar(host,scope,onText,onImg){
     const clip=e.clipboardData; if(!clip || scope.inert) return;
     const txt=clip.getData("text/plain");
     const file=onImg && [...(clip.items||[])].find(i=>i.type.startsWith("image/"))?.getAsFile();
-    if(txt && (e.target===btn || /[\t\r\n]/.test(txt) || !e.target.closest("input,select,textarea,[contenteditable]"))){
+    const cell=e.target.closest?.("input,select,textarea,[contenteditable]");
+    const table=/[\t\r\n]/.test(txt.replace(/(?:\r\n|\n|\r)$/,""));
+    if(file && !table && !txt.trim()){e.preventDefault();e.stopPropagation();onImg(file);return;}
+    if(txt && (e.target===btn || table || !cell)){
       e.preventDefault(); e.stopPropagation(); onText(txt);
-    }else if(file && !txt){ e.preventDefault(); e.stopPropagation(); onImg(file); }
+    }else if(cell && txt && !cell.readOnly && cell.tagName==="INPUT" && /[\r\n]$/.test(txt)){
+      const value=txt.trimEnd(), check=cell.cloneNode(false);check.value=value;
+      e.preventDefault();e.stopPropagation();
+      if(!value || !check.value || !check.validity.valid)return;
+      cell.value=value;cell.dispatchEvent(new Event("input",{bubbles:true}));cell.dispatchEvent(new Event("change",{bubbles:true}));
+    }
   };
   return bar;
 }
@@ -5065,11 +5073,15 @@ function mesFieldGrid(host,opt){
   });
   const cells=row=>[...row.querySelectorAll("input,select")];
   const values=()=>[...body.children].map(r=>cells(r).map(e=>e.value.trim()));
-  const filled=()=>values().filter(r=>r.some((v,i)=>v && !(cols[i].defaultValue && cols[i].type==="date")));
+  const nonEmpty=all=>all.filter(r=>r.some((v,i)=>v && !(cols[i].defaultValue && cols[i].type==="date")));
+  const filled=()=>nonEmpty(values());
   const notify=()=>{
     host.dataset.version=String(Number(host.dataset.version||0)+1);
     actions.dataset.version=host.dataset.version;
-    error.textContent=""; opt.onEdit?.(filled(),values());
+    error.textContent="";
+    if(opt.onEdit){
+      const all=values();opt.onEdit(nonEmpty(all),all);
+    }
   };
   function update(){
     if(max===1) return;
@@ -5087,13 +5099,14 @@ function mesFieldGrid(host,opt){
       const e=mesNode(label,c.options?"select":"input");
       if(c.options) for(const t of c.options) mesNode(e,"option","",t).value=t;
       else {
-        e.type=c.type||"text"; e.placeholder=c.placeholder||(lists[i]?"선택 또는 입력":"");
+        e.type=c.type||"text"; if(c.inputMode)e.inputMode=c.inputMode;e.placeholder=c.placeholder||(lists[i]?"선택 또는 입력":"");
         if(c.type==="number"){e.step=c.step||"any"; if(c.min!=null) e.min=c.min;}
         if(lists[i]) e.setAttribute("list",lists[i]);
       }
       e.setAttribute("aria-label",c.label); e.value=data[i]??c.defaultValue??"";
       e.oninput=()=>{opt.link?.(cells(r),i);notify();};
       if(c.options) e.onchange=e.oninput;
+      if(c.machine)mesMachineControl(e);
     });
     if(opt.rowHelp) opt.rowHelp(fs,cells(r),notify);
     if(max!==1){
@@ -5150,7 +5163,7 @@ function mesRowsDialog(opt){
     const dlg=mesNode(document.body,"dialog","mesForm"+(opt.maxRows===1?" mesSingle":""));
     dlg.setAttribute("aria-label",opt.title); const bar=mesNode(dlg,"div","mesBar");
     mesNode(bar,"h3","",opt.title);
-    if(opt.hint) mesNode(dlg,"p","mesQuiet",opt.hint);
+    if(opt.hint) mesNode(dlg,"p","mesQuiet",opt.hint).style.whiteSpace="pre-line";
     const grid=mesFieldGrid(dlg,opt);
     let result=null;const footer=mesNode(dlg,"div","mesBar mesSubmit");
     mesBtn(footer,"취소",()=>dlg.close());
@@ -5186,7 +5199,8 @@ function mesImportOpt(mode){
     ch:["품목코드","품목명","총 수량"]
   })[mode] || ["코드","품목명","수량"];
   const data=mms?DB.beans:DB.products, codeKey=mms?"mms_code":"code";
-  const choices=["roast","plan","tally","ch"].includes(mode) ? data.filter(x=>x.active!==false && (!x.end_date || x.end_date>=today())) : data;
+  const choices=mode==="roast"?data.filter(x=>x.active!==false && !String(x.end_date||"").replace(/[-\s]/g,"")):
+    ["plan","tally","ch"].includes(mode)?data.filter(x=>!x.off && x.active!==false && !planEnded(x,mode==="ch" && CHIN?.day || tallyDay())):data;
   const ci=heads.findIndex(h=>h.endsWith("코드")),ni=heads.findIndex(h=>["원두명","품목명","원두"].includes(h));
   const columns=heads.map((h,i)=>{
     if(i===ci) return {label:mms?"MMS 코드":"CFE 코드",list:choices.map(x=>x[codeKey])};
@@ -5198,7 +5212,8 @@ function mesImportOpt(mode){
       const kg=h==="무게" || (mms && h==="수량");
       return {label:(kg?"무게 (kg)":h)+(mapping?" · 선택":""),type:"number",min:h==="배치번호"||mode==="ch"?1:0,step:kg?"any":1};
     }
-    const list=h==="작업자"?DB.workers.map(x=>x.name):h==="설비"?DB.machines.map(x=>x.name):h==="로스터기"?machines:h==="머신종류"?DB.beans.map(x=>x.machine):null;
+    if(h==="머신종류") return {label:"로스터기 · 종류",machine:true};
+    const list=h==="작업자"?DB.workers.map(x=>x.name):h==="설비"?DB.machines.map(x=>x.name):h==="로스터기"?machines:null;
     return {label:h,list};
   });
   const link=(cells,i)=>{
@@ -5206,7 +5221,7 @@ function mesImportOpt(mode){
     const key=i===ci?codeKey:"name", other=i===ci?ni:ci;
     const value=cells[i].value.trim().toUpperCase();
     delete cells[i].dataset.linked;
-    const found=value?data.filter(x=>String(x[key]||"").trim().toUpperCase()===value):[];
+    const found=value?choices.filter(x=>String(x[key]||"").trim().toUpperCase()===value):[];
     if(found.length===1){
       if((mapping || master) && cells[other].value && !cells[other].dataset.linked) return;
       cells[other].value=found[0][i===ci?"name":codeKey]||"";
@@ -5220,6 +5235,7 @@ function mesImportOpt(mode){
     for(const [i,r] of rows.entries()){
       const prefix=(i+1)+"행 · ";
       if(!r[ni] && !(ci>=0 && r[ci])) return prefix+"품목을 선택해 주세요.";
+      if(mode==="beanroaster" && machines.length && !r.slice(1).some(Boolean)) return prefix+"로스터기별 중량을 입력하세요. 생산 불가는 0입니다.";
       if(mode==="beanroaster" && !machines.length) return "사용 중인 로스터기가 없습니다.";
       if(mode==="mms_batch" && (!roastDateValid(r[1]) || Number(r[3])>99)) return prefix+"로스팅일과 배치번호(1~99)를 확인하세요.";
       if(mapping && (!r[ni]||!r[ci])) return prefix+"코드와 이름을 입력해 주세요.";
@@ -5230,7 +5246,7 @@ function mesImportOpt(mode){
       }
       for(const [j,c] of columns.entries()){
         if(c.type==="number" && r[j] && !/^\d+(?:\.\d+)?$/.test(r[j]))return prefix+c.label+"에 숫자를 입력하세요.";
-        if(!mapping && !master && heads[j]!=="배치수" && r[j]==="" && (c.type==="date" || c.type==="number")) return prefix+c.label+"을 확인해 주세요.";
+        if(!mapping && !master && mode!=="beanroaster" && heads[j]!=="배치수" && r[j]==="" && (c.type==="date" || c.type==="number")) return prefix+c.label+"을 확인해 주세요.";
       }
     }
     return "";
@@ -5271,20 +5287,43 @@ function mesImportOpt(mode){
 function mesChFields(C,txt){
   const host=$("chInFields"),src=$("chInText");src.value=txt;
   const opt=mesImportOpt("ch");
-  const bar=mesPasteBar(host,host,t=>{C.draft=null;chInSet({text:t});});
+  const bar=mesPasteBar(host,host,t=>chInSet({text:t}));
+  const previous=chInPrevious(C).filter(r=>Number(r.qty)>0);
+  if(previous.length && !txt && !C.draft?.some(r=>r.some(Boolean))){
+    mesBtn(bar,"기존 발주 불러오기 · "+previous.length+"건",()=>{
+      const latest=chInPrevious(C);
+      if(chInSig(latest)!==C.review){chInDraw();return toast("집계가 변경됐습니다. 최신 내용을 확인하세요.");}
+      C.switched=false;
+      C.rows=previous.map(t=>({pid:t.product_id,code:t.product_code||"",name:t.product_name||"",qty:Number(t.qty),picked:true}));
+      C.text=mesTSV([opt.heads,...C.rows.map(r=>[r.code,r.name,String(r.qty)])]); C.draft=null;C.skip=0;
+      const rounds=[...new Set(previous.map(t=>t.round).filter(Boolean))];
+      if(rounds.length===1)C.round=rounds[0];
+      chInDraw();
+    }).classList.add("chLoad");
+  }
   if(!C.draft && txt){
-    mesBtn(bar,"직접 입력",()=>{C.draft=[[]];chInSet({text:""});});
+    mesBtn(bar,"입력한 표 수정",()=>{
+      C.editedPicks=new Map();
+      C.draft=C.rows.map(r=>{
+        const p=r.picked && r.pid ? prodById(r.pid) : null;
+        const cells=[p ? p.code||"" : r.code, p ? p.name : r.name, String(r.qty)];
+        if(p)C.editedPicks.set(JSON.stringify(cells.slice(0,2)),p.id);
+        return cells;
+      });
+      C.rows=[]; C.text=""; chInDraw();
+    });
+    $("chReview").onclick=()=>chInSet({ch:C.ch});
     return;
   }
   const grid=mesFieldGrid(host,{...opt,rows:C.draft,onEdit:(rows,all)=>{
-    C.draft=all; C.text=src.value=""; C.rows=[]; $("chInOk").disabled=true;
+    C.draft=all; C.text=src.value=""; C.rows=[]; $("chInOk").disabled=true; host.querySelector(".chLoad")?.remove();
     $("chInT")?.remove(); $("chInOld")?.remove();
   }});
   $("chReview").onclick=()=>{
     if(!grid.valid()) return;
     const rows=grid.filled(),error=opt.check(rows);
     if(error){grid.error.textContent=error;return;}
-    C.draft=null;chInSet({text:mesTSV([opt.heads,...rows])});
+    chInSet({text:mesTSV([opt.heads,...rows]), manual:true});
   };
 }
 let mesPasteVersion=0;
@@ -5313,10 +5352,115 @@ function mesNewSource(){
   $("pOcr").replaceChildren();$("pShot").replaceChildren();$("pShot").style.display="none";
   return ++mesPasteVersion;
 }
+/* 표 수정은 화면에 표시하는 행만 그린다. 보이지 않는 열, 줄바꿈과 원본 시트는 그대로 둔다. */
+function mesSourceEditor(host,source,mode,edit){
+  const book=pWB, sheet=pSheetName;
+  const linesRaw=source.value.includes("\t")?parseTSV(source.value):lines();
+  const hasHeader=linesRaw.length && (headerMap(linesRaw[0]) || bmHeader([linesRaw[0]]) || linesRaw[0].some(t=>/배치번호|품목코드|원두코드|^원두명$/.test(t)));
+  const header=hasHeader?linesRaw.shift():null;
+  const rows=linesRaw.length?linesRaw:[[]], defs=mesImportOpt(mode).columns;
+  const width=rows.reduce((max,r)=>Math.max(max,r.length),header?.length||1);
+  let start=0, col=0, changed=false;
+  const size=15, span=8;
+  edit.remove();
+  const nav=mesNode(host,"div","mesBar"), body=mesNode(host,"div","mesRowList");
+  const sync=()=>{
+    if(!changed) return;
+    source.value=mesTSV(header?[header,...rows]:rows);
+    // 원본 시트는 계속 대조용으로 두고 변경한 입력값은 이 창에서만 유지한다.
+    if(book && book===pWB && sheet && pSheetName===sheet){
+      book.edits??=new Map();
+      book.edits.set(sheet,source.value);
+    }
+    changed=false;
+  };
+  host.flush=sync;
+  function invalidate(){
+    if(!changed)mesInvalidatePreview();
+    changed=true;mesPasteVersion++;
+    host.dataset.version=String(Number(host.dataset.version||0)+1);
+  }
+  function draw(){
+    nav.replaceChildren();body.replaceChildren();
+    const last=Math.min(rows.length,start+size), end=Math.min(width,col+span);
+    mesNode(nav,"span","mesQuiet",`${start+1}–${last} / ${rows.length}행 · ${col+1}–${end} / ${width}열`);
+    if(rows.length>size){
+      mesBtn(nav,"이전 행",()=>{start-=size;draw();}).disabled=!start;
+      mesBtn(nav,"다음 행",()=>{start+=size;draw();}).disabled=last>=rows.length;
+    }
+    if(width>span){
+      mesBtn(nav,"이전 열",()=>{col-=span;draw();}).disabled=!col;
+      mesBtn(nav,"다음 열",()=>{col+=span;draw();}).disabled=end>=width;
+    }
+    mesBtn(nav,"+ 행 추가",()=>{rows.push([]);start=Math.floor((rows.length-1)/size)*size;draw();body.lastElementChild.querySelector("input").focus();});
+    for(let i=start;i<last;i++){
+      const line=mesNode(body,"div","mesRow"), fs=mesNode(line,"div","mesFields");
+      for(let j=col;j<end;j++){
+        const name=header?.[j] || (width===defs.length?defs[j].label:"") || (j+1)+"열";
+        const label=mesNode(fs,"label","",name);
+        const input=mesNode(label,"input"); input.type="text";
+        const orig=String(rows[i][j]??"");
+        input.value=orig.replace(/\n/g,"↵");input.title=orig;
+        input.setAttribute("aria-label",(i+1)+"행 "+name);
+        input.oninput=()=>{
+          const r=rows[i];while(r.length<j)r.push("");
+          r[j]=input.value.replace(/↵/g,"\n");invalidate();
+        };
+      }
+      const tools=mesNode(line,"div","mesTools");
+      mesNode(tools,"span","",i+1+"행");
+      mesBtn(tools,"삭제",()=>{
+        rows.splice(i,1);if(!rows.length)rows.push([]);
+        if(start>=rows.length)start=Math.max(0,start-size);
+        invalidate();draw();
+      });
+    }
+    body.scrollTop=0;
+  }
+  draw();
+}
+function mesMachineRows(raw){
+  return String(raw??"").split(/[,;/\n]/).map(t=>t.trim()).filter(Boolean).map(t=>{
+    const m=t.match(/^([A-Za-z]+\s*\d+)\s*[_\-:]?\s*(.*)$/);
+    return m?[m[1],m[2].trim()]:["",t];
+  });
+}
+function mesMachineValue(rows){return rows.map(r=>r.filter(Boolean).join("_")).join(" / ");}
+async function mesChooseMachine(el){
+  if(!el?.isConnected || el.disabled)return;
+  const prev=el.value, before=mesMachineRows(prev);
+  const original=()=>DB.beans.find(b=>b.id===el.dataset.id)?.machine;
+  const stored=original();
+  const kinds=DB.beans.flatMap(b=>mesMachineRows(b.machine).map(r=>r[1])).filter(Boolean);
+  const devices=DB.roasters.filter(r=>r.active!==false).map(r=>r.name);
+  const result=await mesRowsDialog({
+    title:"로스터기와 원두 종류",hint:"사용할 로스터기마다 한 행씩 선택하세요. 종류만 등록할 때는 로스터기를 비워 두세요.",
+    columns:[{label:"로스터기",list:devices},{label:"원두 종류",list:kinds}],
+    rows:before,allowEmpty:true,submit:"선택 적용",
+    mapPaste:grid=>grid.flatMap(r=>r.length===1?mesMachineRows(r[0]):[r]),
+    validate:rows=>{
+      if(rows.some(([machine,kind])=>(machine && !/^[A-Za-z]+\s*\d+$/.test(machine)) || /[,;/]/.test(kind)))return "로스터기와 원두 종류를 한 행씩 나누어 선택하세요.";
+      if(new Set(rows.map(r=>r.join("_"))).size!==rows.length)return "같은 로스터기와 종류가 중복됩니다.";
+      return "";
+    }
+  });
+  if(!result || JSON.stringify(before)===JSON.stringify(result))return;
+  if(!el.isConnected || el.disabled || el.value!==prev || (el.dataset.t==="beans" && original()!==stored))
+    return toast("입력 중 원두 정보가 변경됐습니다. 다시 확인하세요.");
+  el.value=mesMachineValue(result);
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+  el.dispatchEvent(new Event("change",{bubbles:true}));
+}
+function mesMachineControl(el){
+  el.readOnly=true;el.placeholder="로스터기 선택";el.title="로스터기와 원두 종류 선택";
+  el.onclick=()=>mesChooseMachine(el);
+  el.onkeydown=e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();e.stopPropagation();mesChooseMachine(el);}};
+}
+
 function mesImportFields(kind=""){
   const host=$("pFields"), source=$("pText"), mode=$("pMode").value;
   if(!host) return;
-  host.replaceChildren();host.dataset.mode=mode; host.dataset.kind=kind;host.verify=null;
+  host.replaceChildren();host.dataset.mode=mode; host.dataset.kind=kind;host.verify=null;host.flush=null;
   const bar=mesPasteBar(host,$("overlay"),text=>{
     if(!text.trim()) return;
     mesNewSource();source.value=text;mesImportFields("붙여넣은 표");preview();
@@ -5325,19 +5469,10 @@ function mesImportFields(kind=""){
     const count=source.value.split(/\r?\n/).filter(x=>x.trim()).length;
     mesNode(bar,"b","",kind+" · "+count+"줄");
     mesBtn(bar,"직접 입력",()=>{mesNewSource();source.value="";mesImportFields();});
-    if(!P_FILE.grid && !pWB && count && count<=250){
-      const raw=lines(), size=Math.max(0,...raw.map(r=>r.length));
-      if(size>0 && size<=20 && !parseTSV(source.value).some(r=>r.some(c=>c.includes("\n")))){
-        const edit=mesBtn(bar,"표 수정",()=>{
-          edit.remove();
-          const header=headerMap(raw[0]) || bmHeader([raw[0]]) || raw[0].includes("배치번호") ? raw.shift():null;
-          const labels=mesImportOpt(mode).columns;
-          mesFieldGrid(host,{external:true,fixedOrder:true,rows:raw,
-            columns:Array.from({length:size},(_,i)=>({label:header?.[i] || (size===labels.length?labels[i].label:null) || (i+1)+"열"})),
-            onEdit:rows=>{mesPasteVersion++;mesInvalidatePreview();source.value=mesTSV(header?[header,...rows]:rows);}
-          });
-        });
-      }
+    if(count && P_FILE?.grid && mode==="tally"){
+      mesNode(host,"div","mesQuiet","마스터파일은 집계와 출고지시서가 일치해야 합니다. 수량 수정은 원본 엑셀에서 한 뒤 다시 불러오세요.");
+    }else if(count){
+      const edit=mesBtn(bar,"표 수정",()=>mesSourceEditor(host,source,mode,edit));
     }
     return;
   }
@@ -6052,6 +6187,15 @@ const beanOff  = b => !!String(b?.end_date||"").replace(/[-\s]/g,"");
 const BEANS_LIVE = () => DB.beans.filter(b=>!beanOff(b));
 const beanIsOff  = n => beanOff(beanInfo(n));
 /* 끝낸다 / 다시 쓴다 */
+async function mesWorkDate(title,label,hint,initial,submit){
+  const login=LOGIN_USER, who=CURRENT_USER;
+  const rows=await mesRowsDialog({title,hint,submit,maxRows:1,
+    columns:[{label,type:"date"}],rows:[[initial]],
+    validate:rows=>roastDateValid(rows[0][0])?"":"올바른 날짜를 선택하세요."});
+  if(!rows) return null;
+  if(login!==LOGIN_USER || who!==CURRENT_USER){toast("작업자가 변경됐습니다. 다시 확인하세요.");return null;}
+  return rows[0][0];
+}
 async function toggleBeanOff(id){
   const b = DB.beans.find(x=>x.id===id); if(!b) return;
   if (!(await requireUser())) return;
@@ -6062,7 +6206,7 @@ async function toggleBeanOff(id){
     const c = await offBeanRevive(b);
     renderAll(); return toast(`${b.name} — 사용을 재개합니다${c.prods||c.mats?` · 품목 ${c.prods}개 · 자재 ${c.mats}개 복원`:""}`);
   }
-  const d = await askText(`${b.name}\n최종 로스팅일(종료일)을 입력하십시오.`, today(), "원두 종료");
+  const d=await mesWorkDate("원두 종료","최종 로스팅일",`${b.name} · 마지막 로스팅일을 종료일로 기록합니다.`,today(),"종료 처리");
   if (d===null) return;
   const live = DB.mms.filter(m=>m.bean===b.name && Number(m.stock_kg)>0);
   const kg = live.reduce((t,m)=>t+Number(m.stock_kg||0),0);
@@ -6070,8 +6214,7 @@ async function toggleBeanOff(id){
     `${b.name}\nMMS 재고가 ${fmt(kg)}kg (배치 ${live.length}건) 남아 있습니다.\n\n` +
     `종료 후에도 잔여 재고는 계속 사용할 수 있습니다 — 목록에서만 제외됩니다.`,
     {title:"재고 있음", yes:"그대로 종료"}))) return;
-  /* 날짜처럼 안 생겼으면 오늘로 — 종료일은 추적에 쓰는 값이라 쓰레기가 들어가면 안 된다 */
-  const dd = String(d).trim().replace(/[./]/g, "-");
+  const dd=d;
   b.end_date = /^\d{4}-\d{1,2}-\d{1,2}$/.test(dd) ? dd : today();
   save("beans", b);
   logAudit("원두 종료", b.name, `종료일 ${b.end_date}${kg>0?` · 잔여 ${fmt(kg)}kg`:""}`);
@@ -7346,12 +7489,42 @@ async function rejFixQty(id){
   logAudit("반려 수량 정정 요청", o.serial||o.order_no||"", `${nm} ${fmt(n0)} → ${fmt(n1)}개${String(memo).trim()?` · ${String(memo).trim()}`:""}`);
   quickRender(); toast(`재검수 요청 — 검수 카드에 ${fmt(n1)}개가 반영되어 있습니다 (검수 완료 시 생산실적·재고가 ${fmt(n1)}개로 정정됨)`);
 }
+/* 선택은 표시 당시 행에 연결한다. 선택 후 목록이 다시 정렬되어도 다른 행이 선택되지 않는다. */
+async function mesChooseRow({title,hint,label,items,describe,direct="",skip="",submit="선택 확인"}){
+  const labels=items.map((x,i)=>`${i+1} · ${describe(x)}`.trim()), choices=["선택하세요",...labels];
+  if(direct)choices.push(direct);
+  if(skip)choices.push(skip);
+  const columns=[{label,options:choices}];
+  const initial=[!items.length && direct ? direct : choices[0]];
+  if(direct){columns.push({label:"직접 입력할 배치 번호",placeholder:"예) MMS0001-26102803"});initial.push("");}
+  const update=cells=>{
+    if(cells[1])cells[1].disabled=cells[0].value!==direct;
+  };
+  const rows=await mesRowsDialog({title,hint,submit,maxRows:1,columns,rows:[initial],
+    rowHelp:(_,cells)=>update(cells),link:update,
+    validate:rows=>{
+      const [v,text]=rows[0];
+      if(direct && v===direct)return text?.trim()?"":"병합한 배치 번호를 입력하세요.";
+      if(skip && v===skip)return "";
+      return labels.includes(v)?"":label+" 항목을 선택하세요.";
+    }
+  });
+  if(!rows)return null;
+  const [[v,text]]=rows;
+  if(direct && v===direct && text?.trim())return {direct:text.trim()};
+  if(skip && v===skip)return {skip:true};
+  const index=labels.indexOf(v);
+  return index<0 ? null : {item:items[index]};
+}
 async function resubmitQc(id){
   if (!(await requireUser({ ask:"재검수 요청" }))) return;
   if (isFloor()) return resubmitQcFloor(id);
   const o = ordById(id); if (!o) return;
   const q = qcState(o);
   const nm = o.product_name||prodById(o.product_id)?.name||"";
+  const batchWorker=CURRENT_USER, batchClient=sb;
+  const orderStamp=x=>x && JSON.stringify([x.id,x.product_id,x.serial,x.qty_done,x.status,qcState(x)]);
+  const initialOrder=orderStamp(o);
   const pick = await ask(`${nm} ${fmt(o.qty_done)}EA\n반려 사유: ${q.reason||"—"}\n\n조치 내용을 선택하십시오.`, { title:"조치 내용", choices:[ ...FIX_ACTIONS.map(x=>({ v:x, label:x, cls:/폐기|합침/.test(x)?"":"" })), { v:null, label:"취소" } ] });
   if (!pick) return;
   let memo = "";
@@ -7359,18 +7532,28 @@ async function resubmitQc(id){
   else { const t = await askText(`${pick} — 추가 내용이 있으면 입력하십시오 (없으면 그대로 확인)`, "", "조치 내용"); if (t === null) return; memo = String(t).trim(); }
   /* 폐기 · 원두로 되돌림 — 제품이 아니다: 검수로 보내지 않고 완제품 재고에서 빼고 끝낸다 */
   /* 어느 배치로 합쳤는지 — 같은 원두의 쓸 수 있는 배치 중에서 고른다 */
-  const pickBatch = async () => {
-    const bean = prodById(o.product_id)?.bean; const list = freeBatches(bean);
-    if (!list.length) { const t = await askText("병합한 배치 번호를 입력하십시오 (예 MMS0001-26102803)", "", "취합 배치"); return t === null ? null : String(t).trim(); }
-    const v = await ask(`병합한 배치를 선택하십시오.\n\n` + list.map((m,i)=>`${i+1}. ${batchLabel(m)} · 잔여 ${fmt(m.stock_kg)}kg`).join("\n") + `\n\n번호를 입력하십시오 (목록에 없으면 0 을 입력한 후 다음 창에서 직접 입력)`, { prompt:true, value:"1", title:"취합 배치" });
-    if (v === null) return null; const i = Math.round(numOf(v)) - 1;
-    if (i >= 0 && list[i]) return batchLabel(list[i]);
-    const t = await askText("병합한 배치 번호를 입력하십시오", "", "취합 배치"); return t === null ? null : String(t).trim();
+  let batchCurrent;
+  const staleBatch=()=>toast("작업자, 반려 기록 또는 배치가 변경되었습니다. 다시 확인하세요.");
+  const pickBatch=async()=>{
+    const bean=prodById(o.product_id)?.bean;
+    const list=freeBatches(bean).map(m=>({id:m.id,name:batchLabel(m),stock:Number(m.stock_kg)}));
+    const choice=await mesChooseRow({
+      title:"취합 배치",label:"병합한 배치",hint:`${nm} · 같은 원두의 사용 가능한 배치를 선택하세요. 목록에 없으면 직접 입력할 수 있습니다.`,
+      items:list,describe:m=>`${m.name} · 잔여 ${fmt(m.stock)}kg`,direct:"목록에 없는 배치 직접 입력"
+    });
+    if(!choice)return null;
+    const chosen=choice.item;
+    batchCurrent=()=>batchClient===sb && batchWorker===CURRENT_USER && !isFloor() &&
+      initialOrder===orderStamp(ordById(id)) && prodById(o.product_id)?.bean===bean &&
+      (!chosen || freeBatches(bean).some(m=>m.id===chosen.id && batchLabel(m)===chosen.name && Number(m.stock_kg)===chosen.stock));
+    if(!batchCurrent()){staleBatch();return null;}
+    return choice.direct || chosen.name;
   };
   if (pick === "폐기" || pick === "원두로 되돌려 다른 배치와 합침") {
     const action = pick === "폐기" ? "scrap" : "bean";
     let merged = ""; if (action === "bean") { merged = await pickBatch(); if (merged === null) return; }
     if (!(await ask(`${nm} ${fmt(o.qty_done)}개 — ${pick}${merged?` → ${merged}`:""}\n\n재검수 요청 없이 종결합니다. 완제품 재고에서 ${fmt(o.qty_done)}개가 차감되고 품질관리(부적합)에 기록됩니다.${action==="bean"?"\n병합한 배치의 kg 는 별도로 가산하지 않습니다 (로스로 기록) — 배치 연결만 기록합니다":""}`, { title:pick, yes:"처리", danger:true }))) return;
+    if(action==="bean" && !batchCurrent())return staleBatch();
     const r = await mesCloseRejected({ order_id:id, action, note:memo, merged_batch:merged||null, idem:`cls-${id}-${uid()}` });
     if (!r || !r.ok) { quickRender(); return ask(`${r?.message||"처리하지 못했습니다"}${/close_rejected|schema cache/i.test(r?.message||"") ? "\n\n서버에 044_close_rejected.sql 이 실행되지 않았습니다." : ""}`, { title:"처리하지 못했습니다", yes:"확인" }); }
     if (sb) await pullWhere("products", "id", o.product_id);
@@ -7388,6 +7571,11 @@ async function resubmitQc(id){
     rest_action = await ask(`${fmt(rest)}개는 제품으로 남지 않았습니다 — 처리 방법을 선택하십시오.\n(완제품 재고에서 ${fmt(rest)}개가 차감되고 품질관리에 기록됩니다)`, { title:"나머지 처리", choices:[ { v:"scrap", label:"폐기", cls:"primary" }, { v:"bean", label:"원두로 되돌려 다른 배치와 합침" }, { v:null, label:"취소" } ] });
     if (!rest_action) return;
     if (rest_action === "bean") { merged = await pickBatch(); if (merged === null) return; }
+  }
+  if(rest_action==="bean"){
+    if(!(await ask(`${nm} · 재검수 ${fmt(qty)}개\n나머지 ${fmt(rest)}개는 완제품 재고에서 차감하고 ${merged}에 연결합니다. 배치 중량은 늘어나지 않습니다.`,
+      {title:"나머지 원두 취합 확인",yes:"처리",danger:true})))return;
+    if(!batchCurrent())return staleBatch();
   }
   const r = await resubmitPack(o,{ order_id:id, note:String(note).trim(), qty, rest_action, merged_batch:merged, idem:`rsq-${id}-${uid()}` },/재포장/.test(pick),tot);
   if (!r || !r.ok) { quickRender(); return ask(`${r?.message||"재검수 요청에 실패했습니다"}${/resubmit_qc|schema cache/i.test(r?.message||"") ? "\n\n서버에 038_qc_resubmit.sql 이 실행되지 않았습니다." : ""}`, { title:"재검수 요청에 실패했습니다", yes:"확인" }); }
@@ -12248,13 +12436,13 @@ function renderDash(){
        집계 합계 − 이미 만든 수량 = 남은 생산계획
    이미 만든 수량은 그 날 작업지시의 실제 생산수량(qty_done)이다 —
    생산이 끝나는 대로 남은 계획이 저절로 줄어든다. */
-/* ★ U3 (QA-U2-03) 차수 1~10차 + 추가 · 그날 이미 있는 11~20차도 목록에 · 「11차 이상…」 으로 직접 고르기 (서버는 1~20차 · 추가만 받음) */
-const TALLY_ROUNDS = ["1차","2차","3차","4차","5차","6차","7차","8차","9차","10차","추가"];
+/* 1~20차와 추가를 모든 발주 및 집계 목록에 표시한다. */
+const TALLY_ROUNDS = [...Array.from({length:20},(_,i)=>(i+1)+"차"),"추가"];
 const TALLY_ROUND_RE = /^([1-9]|1[0-9]|20)차$/;
 const tallyRank = r => { const m = /^(\d{1,2})차$/.exec(r || ""); return m ? Number(m[1]) : r === "추가" ? 100 : 200; };
 /* 선택 목록 — 기본 차수 + 그날 쓰인 차수(11~20차 등) + 지금 고른 차수 · 순서대로 */
 const tallyRoundOpts = (d, cur, more) => { const rs = new Set(TALLY_ROUNDS); (DB.tallies || []).forEach(t=>{ if (t.date === d && t.round) rs.add(t.round); }); if (cur) rs.add(cur);
-  return [...rs].sort((a, b)=>tallyRank(a) - tallyRank(b) || String(a).localeCompare(String(b))).map(r=>`<option ${r === cur ? "selected" : ""}>${r}</option>`).join("") + (more ? `<option value="__more">11차 이상…</option>` : ""); };
+  return [...rs].sort((a, b)=>tallyRank(a) - tallyRank(b) || String(a).localeCompare(String(b))).map(r=>`<option ${r === cur ? "selected" : ""}>${r}</option>`).join(""); };
 let tallyDate = "";                    // "" = 오늘
 let tallyRound = "1차";
 const tallyDay = () => tallyDate || today();
@@ -12760,9 +12948,9 @@ async function editBatchKgRules(){
   const machines = [...new Set([...DB.roasters.filter(r=>r.active!==false).map(r=>r.name), ...rules.map(r=>r.roaster)].filter(Boolean))];
   const rows = await mesRowsDialog({
     title:"원두별 규칙", submit:"규칙 저장", allowEmpty:true,
-    hint:`위에서부터 일치하는 규칙을 적용합니다. 0은 기본 중량(${fmt(batchKgDefault())} kg)입니다. 기준정보에 등록한 원두별 중량이 우선합니다. 로스터기를 비우면 여유 설비로 배정합니다.`,
+    hint:`기준정보의 머신 종류(비어 있으면 원두명)에 위에서부터 일치하는 규칙을 적용합니다. 0은 기본 중량(${fmt(batchKgDefault())} kg)입니다. 기준정보에 등록한 원두별 중량이 우선합니다. 로스터기를 비우면 여유 설비로 배정합니다.`,
     columns:[
-      {label:"원두명에 포함된 문구", list:matches, placeholder:"선택 또는 입력"},
+      {label:"머신 종류 또는 원두명", list:matches, placeholder:"선택 또는 입력"},
       {label:"1배치 중량 (kg)", type:"number", placeholder:"0은 기본값"},
       {label:"로스터기 (선택)", list:machines, placeholder:"자동 배정"}
     ],
@@ -14030,14 +14218,64 @@ function saveGrinds(day, round, resolve){
   pGrind = []; return n;
 }
 function delGrind(id){ if (!Array.isArray(DB.grind_tallies)) return; DB.grind_tallies = DB.grind_tallies.filter(x=>x.id!==id); del("grind_tallies", id); renderGrind(); }
-async function addGrindRow(){
-  if (!can("plan")) return deny("plan");
-  const prods = DB.products.filter(p=>!p.off).slice().sort(prodCodeCmp);
-  const pid = await ask("분쇄할 품목(홀빈)을 선택하십시오", { title:"분쇄 직접 추가", choices:[...prods.slice(0,60).map(p=>({ v:p.id, label:`${p.code?p.code+" ":""}${p.name}` })), { v:null, label:"취소" }] });
-  if (!pid) return;
-  const g = await ask("분쇄도", { title:"분쇄도", choices:[...grindOrd().map(x=>({ v:x, label:x, cls:"primary" })), { v:null, label:"취소" }] }); if (!g) return;
-  const q = await askText("수량(EA)", "1", "수량"); if (q === null || !(Number(q) > 0)) return;
-  putGrind(prodById(pid), g, Number(q), tallyRound, grindDay(), ""); renderGrind();
+async function addGrindRow(btn){
+  if(!can("plan"))return deny("plan");
+  if(addGrindRow.pending)return;
+  if(MISSING_TABLES.includes("grind_tallies") || (!sb && SB_URL))return toast("분쇄 집계 연결을 확인한 뒤 다시 시도하세요.");
+  const day=grindDay(), round=tallyRound, viewer=LOGIN_USER, client=sb, worker=CURRENT_USER;
+  const inp=btn?.nextElementSibling?.classList?.contains("addN")?btn.nextElementSibling:null;
+  const count=Math.max(1,Math.min(50,Math.round(Number(inp?.value)||1)));
+  const prods=DB.products.filter(p=>!p.off).sort(prodCodeCmp).map(p=>({...p}));
+  if(!prods.length)return toast("사용할 품목을 먼저 등록하세요.");
+  const label=p=>[p.code,p.name].filter(Boolean).join(" ").trim();
+  const levels=grindOrd(), names=prods.map(label);
+  const norm=v=>String(v||"").trim().toUpperCase();
+  const find=v=>{
+    const text=norm(v);
+    if(!text)return null;
+    const hits=prods.filter(p=>[label(p),p.code,p.name].some(x=>norm(x)===text));
+    return hits.length===1?hits[0]:null;
+  };
+  function validate(rows){
+    if(!rows.length || rows.length>50)return "한 번에 1~50행을 입력하세요.";
+    const sums=new Map();
+    for(const [i,[v,g,q]] of rows.entries()){
+      const p=find(v), before=(i+1)+"행 · ";
+      if(!p)return before+"홀빈 품목을 목록에서 선택하세요. 동명이면 코드를 확인하세요.";
+      if(!levels.includes(g))return before+"분쇄도를 선택하세요.";
+      if(!/^\d+$/.test(q) || Number(q)<=0)return before+"수량은 1개 이상 정수로 입력하세요.";
+      const k=JSON.stringify([p.id,g]), sum=(sums.get(k)||0)+Number(q);
+      if(!Number.isSafeInteger(sum) || sum>2147483647)return before+"수량 범위를 확인하세요.";
+      sums.set(k,sum);
+    }
+    return "";
+  }
+  addGrindRow.pending=true;
+  try{
+    const rows=await mesRowsDialog({
+      title:"분쇄 직접 추가",hint:day+" · "+round+"\n홀빈 품목을 선택하거나 코드로 검색하세요. 같은 품목과 분쇄도는 미완료 수량에 합산됩니다.",
+      maxRows:50,submit:"분쇄 집계에 추가",
+      columns:[{label:"홀빈 품목",list:names,placeholder:"코드 또는 품목명"},{label:"분쇄도",options:["",...levels]},{label:"수량 (개)",type:"number",min:1,step:1}],
+      rows:Array.from({length:count},()=>[]),validate,
+      duplicate:r=>[r[0],r[1],""],
+      mapPaste:data=>/^(홀빈 품목|품목코드|품목명|코드)$/.test(data[0]?.[0]?.trim()) && data[0]?.[1]?.trim()==="분쇄도"?data.slice(1):data
+    });
+    if(!rows)return;
+    const err=validate(rows);if(err)return toast(err);
+    if(day!==grindDay() || round!==tallyRound || viewer!==LOGIN_USER || worker!==CURRENT_USER || client!==sb || !can("plan"))
+      return toast("작업일, 차수 또는 작업자가 변경됐습니다. 다시 확인하세요.");
+    const lines=new Map();
+    for(const [v,g,q] of rows){
+      const old=find(v), p=prodById(old.id);
+      if(!p || p.off || !grindOrd().includes(g) || ["name","code","bean","spec_g"].some(k=>old[k]!==p[k]))
+        return toast("품목이나 분쇄도가 변경됐습니다. 다시 확인하세요.");
+      const key=JSON.stringify([p.id,g]);
+      lines.set(key,{p,g,n:(lines.get(key)?.n||0)+Number(q)});
+    }
+    for(const {p,g,n} of lines.values())putGrind(p,g,n,round,day,"");
+    if(inp)inp.value=1;
+    renderGrind();
+  }finally{addGrindRow.pending=false;}
 }
 /* ══ 분쇄량 통계 — 칼날 교체 주기 확인 (★ 2026-11-15 — Lee "분쇄 하루에 얼마나 하는지 즉 몇kg … 일주일이랑 한달 · 칼날 교체 주기 확인용") ══
    kg = 분쇄 집계 수량 × 용량(g) ÷ 1000. 같은 날 집계(1차·2차…)와 출고지시서·계획을 둘 다 넣었으면 집계 차수만 센다 (같은 주문을 두 번 세지 않게).
@@ -14056,11 +14294,10 @@ async function setBlade(){
   if (!(await requireUser())) return;
   if (sb && !(can("plan") || can("base") || isManager())) return toast("관리자·현장 관리자만 기록할 수 있습니다");
   const cur = bladeInfo();
-  const v = await askText(`칼날 교체 일자 (예: ${today()})\n해당 일자부터 분쇄 kg 을 다시 집계합니다${cur ? `\n\n현재 기록: ${cur.date} (${cur.by||""})` : ""}`, today(), "칼날 교체 기록");
-  if (v === null) return;
-  const d = String(v).trim().replace(/[./]/g, "-").replace(/\s+/g, "");
-  if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(d)) return toast("일자를 2026-11-15 형식으로 입력하십시오");
-  const [y, m, dd] = d.split("-"); const iso = `${y}-${m.padStart(2,"0")}-${dd.padStart(2,"0")}`;
+  const iso=await mesWorkDate("칼날 교체 기록","교체일",
+    `선택한 날짜부터 분쇄 kg을 다시 집계합니다.${cur?`\n현재 기록 · ${cur.date} (${cur.by||""})`:""}`,today(),"교체일 저장");
+  if(!iso) return;
+  if(settingSig(cur)!==settingSig(bladeInfo())) return toast("칼날 교체 기록이 바뀌었습니다. 다시 확인하세요.");
   const hist = [...((cur && cur.hist) || []), ...(cur ? [{ date:cur.date, by:cur.by||"" }] : [])].slice(-20);
   const val = { date:iso, by:CURRENT_USER||"", at:nowISO(), hist, limit_kg:bladeRaw().limit_kg ?? null };
   SETTINGS[BLADE_KEY] = val; renderGrind();
@@ -16271,16 +16508,20 @@ async function addRound(pid, mid){
   const why = sg.suggest > 0
     ? `계획 ${fmt(sg.need_qty)} · 현재까지 지시 ${fmt(sg.ordered_qty)} → 추가 ${fmt(sg.suggest)}`
     : `계획 수량만큼 이미 지시되었습니다 (${fmt(sg.ordered_qty)})`;
-  const ans = await askText(
-    `${p?.name||""} · ${M?.name||""}\n${why}\n\n추가할 수량을 입력하십시오 (수정 가능)`,
-    String(sg.suggest || ""), `${sg.rounds+1}차 라벨작업 생성`);
-  if (ans === null) return;
-  const qty = Math.round(numOf(ans));
-  if (!(qty > 0)) return toast("추가할 수량을 입력하십시오");
-  const reason = await askText(
-    "추가 사유를 입력하십시오 (계획 증가 · 라벨 파손 · 인쇄 불량 등 — 생략 가능)", "",
-    `${sg.rounds+1}차 사유`);
-  if (reason === null) return;
+  const user=CURRENT_USER, selected=LOGIN_USER;
+  const rows=await mesRowsDialog({
+    title:`${sg.rounds+1}차 라벨작업 생성`, maxRows:1, submit:"라벨작업 생성",
+    hint:`${p?.name||""} · ${M?.name||""} · ${d}\n${why}`,
+    columns:[{label:"추가 수량", type:"number", min:1, step:1},
+      {label:"사유 (선택)", list:["계획 증가","라벨 파손","인쇄 불량"]}],
+    rows:[[String(sg.suggest||""),""]],
+    validate:rows=>/^\d+$/.test(rows[0][0]) && Number.isSafeInteger(Number(rows[0][0])) && Number(rows[0][0])>0
+      ? "" : "추가 수량을 1 이상의 정수로 입력하세요."
+  });
+  if(!rows) return;
+  if(user!==CURRENT_USER || selected!==LOGIN_USER || ($("mtDate")?.value||today())!==d ||
+     settingSig(mtSuggest(d,pid,mid))!==settingSig(sg)) return toast("라벨 작업 날짜·수량 또는 작업자가 변경됐습니다. 다시 확인하세요.");
+  const [[quantity,reason]]=rows, qty=Number(quantity);
   const r = await mesAddRound({ date:d, product_id:pid, material_id:mid, qty,
     reason:String(reason).trim() || null, idem:`mtr-${d}-${pid}-${mid}-${uid()}` });
   if (!r || !r.ok) return toast(r?.message || "회차를 생성하지 못했습니다");
@@ -16587,9 +16828,6 @@ function putTally(p, qty, round, d, note, ch){
 }
 function setTallyDate(v){ tallyDate = v || ""; renderPlan(); }
 async function setTallyRound(v){
-  if (v === "__more") { const n = await askText("차수 (11~20)", "11", "차수"); const k = Number(n);
-    if (n === null || !(Number.isInteger(k) && k >= 11 && k <= 20)) { if (n !== null) toast("차수는 11~20 사이 숫자로 입력하십시오"); renderPlan(); return; }
-    v = `${k}차`; }
   if (!(TALLY_ROUND_RE.test(v) || v === "추가")) { toast("차수는 1~20차 또는 추가만 쓸 수 있습니다"); renderPlan(); return; }
   tallyRound = v; renderPlan(); }
 async function addTallyRow(){
@@ -16645,6 +16883,10 @@ function setTally(id, k, v){
    발주서 표(M-Code · 품목코드 · 품목명 · 센터별 수량 · 총 수량)를 엑셀에서 복사하여 붙여넣으면 품목코드 → 품목명 순으로 품목을 찾아 그 채널의 집계로 입력한다.
    집계에 입력되므로 생산계획 수량과 작업지시(채널별)가 기존 흐름대로 생성된다. 같은 채널 · 같은 출고일 발주를 다시 입력하면 기존 자료를 교체한다 (중복 누적 방지) */
 let CHIN = null;
+const chInPrevious=(C,source=DB.tallies)=>source.filter(t=>t.date===C.day && tallyChOf(t)===C.ch && t.note===chInNote(C.ch,C.ship));
+const chInWrongChannel=(C,p)=>C.switched && prodChan(p)===(C.ch==="컬리"?"네이버":"컬리");
+const chInSig=rows=>JSON.stringify(rows.map(t=>[t.id,t.round,t.product_id,Number(t.qty),Date.parse(t.at),t.channel,t.user]).sort());
+
 const chInNum = v => { const t = String(v == null ? "" : v).replace(/[,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
 const chInNote = (ch, ship) => `${ch} 발주 · 출고 ${ship ? `${+ship.slice(5, 7)}/${+ship.slice(8, 10)}` : "미정"}`;
 function chInFind(code, name, ch){
@@ -16661,8 +16903,9 @@ function chInGuess(name, ch){ const t = String(name || "").replace(/\[[^\]]*\]|\
     return { x, sc, cr:chBucket(prodChan(x)) === ch ? 0 : prodChan(x) === "일반" ? 1 : 2 }; }).filter(c=>c.sc > 0).sort((a, b)=>b.sc - a.sc || a.cr - b.cr);
   if (!C.length) return null; const top = C.filter(c=>c.sc === C[0].sc && c.cr === C[0].cr); return top.length === 1 ? top[0].x : null; }
 function chInParse(text, ch){
-  const lines = String(text || "").split(/\r?\n/).map(l=>l.replace(/ /g, " ")).filter(l=>l.trim()), out = { ship:"", rows:[], skip:0 }; let ni = -1, qi = -1, ci = -1;
-  lines.forEach(l=>{ const cells = (l.includes("\t") ? l.split("\t") : l.trim().split(/\s{2,}/)).map(c=>c.trim());
+  const lines = parseTSV(text), out = { ship:"", rows:[], skip:0 }; let ni = -1, qi = -1, ci = -1;
+  lines.forEach(row=>{ const l=row.join("\t").replace(/ /g," "); if(!l.trim())return;
+    const cells = (row.length>1 ? row : l.trim().split(/\s{2,}/)).map(c=>c.replace(/\s*\n\s*/g," ").replace(/ /g," ").trim());
     const m = l.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || (/출고|납품|입고/.test(l) ? l.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/) : null);
     if (m && !out.ship) { out.ship = `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`; if (cells.filter(Boolean).length <= 2) return; }
     if (cells.some(c=>/^(품목명|상품명|품명)$/.test(c.replace(/\s/g, "")))) { ni = cells.findIndex(c=>/^(품목명|상품명|품명)$/.test(c.replace(/\s/g, ""))); qi = cells.findIndex(c=>/^총수량$|^합계$|^총합계$/.test(c.replace(/\s/g, ""))); if (qi < 0) qi = cells.findIndex(c=>/수량/.test(c)); ci = cells.findIndex(c=>/^(품목코드|상품코드|코드)$/.test(c.replace(/\s/g, ""))); return; }
@@ -16670,18 +16913,66 @@ function chInParse(text, ch){
     let name = ni >= 0 && cells[ni] && chInNum(cells[ni]) == null ? cells[ni] : cells.filter(c=>c && c !== code && chInNum(c) == null && c !== "-" && !/^M[K0]?\d{6,}$/i.test(c)).sort((a, b)=>b.length - a.length)[0] || "";
     if (/^총\s*수량|^합\s*계|^총\s*합계/.test(name) && !code) return; if (!code && !name) return;
     const nums = cells.map((c, i)=>({ i, v:c === "-" ? 0 : chInNum(c) })).filter(x=>x.v != null && cells[x.i] !== code);
-    const q = qi >= 0 && cells.length > qi && (cells[qi] === "-" || chInNum(cells[qi]) != null) ? (cells[qi] === "-" ? 0 : chInNum(cells[qi])) : (nums.length ? nums[nums.length - 1].v : null);
-    if (q == null) { out.skip++; return; } const p = chInFind(code.toUpperCase(), name, ch);
-    out.rows.push({ code:code.toUpperCase(), name, qty:Math.max(0, Math.round(q)), pid:p ? p.id : "" }); });
-  out.rows = out.rows.filter(r=>r.qty > 0); return out; }
+    const q = qi >= 0 ? (cells[qi] === "-" ? 0 : chInNum(cells[qi])) : nums.at(-1)?.v;
+    if(q===0)return;
+    if (!Number.isSafeInteger(q) || q<0) { out.skip++; return; }
+    const p = chInFind(code.toUpperCase(), name, ch);
+    out.rows.push({ code:code.toUpperCase(), name, qty:q, pid:p?.id||"" }); });
+  return out;
+}
 function chInOpen(){ if (!can("plan")) return deny("plan"); const d = tallyDay();
-  CHIN = { ch:"컬리", ship:"", day:d, round:tallyRound, text:"", rows:[], dayEdited:false }; chInDraw(); setTimeout(()=>{ $("chInFields")?.querySelector("input")?.focus(); }, 30); }
-function chInSet(patch){ if (!CHIN) return; const t = $("chInText"); if (t) CHIN.text = t.value; Object.assign(CHIN, patch); if ("day" in patch) CHIN.dayEdited = true;
-  if ("ch" in patch || "text" in patch) { const P = chInParse(CHIN.text, CHIN.ch); CHIN.rows = P.rows; CHIN.skip = P.skip; if (P.ship) { CHIN.ship = P.ship; if (!CHIN.dayEdited) { const y = addDaysStr(P.ship, -1); CHIN.day = y >= today() ? y : (P.ship >= today() ? today() : CHIN.day); } } } chInDraw(); }
-function chInPick(i, pid){ if (CHIN && CHIN.rows[i]) { CHIN.rows[i].pid = pid; chInDraw(); } }
-function chInQty(i, v){ if (CHIN && CHIN.rows[i]) { CHIN.rows[i].qty = Math.max(0, Math.round(Number(v) || 0)); chInDraw(); } }
-function chInDraw(){ if (!CHIN) return; let ov = $("chInDlg"); const txt = ov && $("chInText") ? $("chInText").value : CHIN.text; CHIN.text = txt; if (ov) ov.remove(); const C = CHIN, md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "—";
-  const ok = C.rows.filter(r=>r.pid && r.qty > 0), miss = C.rows.filter(r=>!r.pid), tot = ok.reduce((t, r)=>t + r.qty, 0), note = chInNote(C.ch, C.ship), old = DB.tallies.filter(t=>t.date === C.day && tallyChOf(t) === C.ch && t.note === note);
+  CHIN = { ch:"컬리", ship:"", day:d, baseDay:d, round:tallyRound, text:"", rows:[], dayEdited:false }; chInDraw(); setTimeout(()=>{ $("chInFields")?.querySelector("input")?.focus(); }, 30); }
+function chInSet(patch){
+  const C=CHIN; if(!C || C.saving)return;
+  if("text" in patch){
+    const P=chInParse(patch.text,C.ch);
+    if(!P.rows.length) return toast("인식한 품목이 없어 기존 입력을 유지했습니다. 코드와 수량을 확인하세요.");
+    if(P.ship && !roastDateValid(P.ship)) return toast("발주서의 출고일자를 확인하세요.");
+    if(patch.manual && C.editedPicks)for(const row of P.rows){
+      const pid=C.editedPicks.get(JSON.stringify([row.code,row.name]));
+      if(pid){row.pid=pid;row.picked=true;}
+    }
+    if(!patch.manual)C.switched=false;
+    C.editedPicks=null; C.text=patch.text; C.rows=P.rows; C.skip=P.skip; C.draft=null;
+    if(!patch.manual){
+      if(P.ship || !C.shipEdited){C.ship=P.ship;C.shipEdited=false;}
+      if(!C.dayEdited){
+        const y=P.ship && addDaysStr(P.ship,-1);
+        C.day=y && y>=today()?y:(P.ship && P.ship>=today()?today():C.baseDay);
+      }
+    }
+  }else{
+    if("day" in patch) C.dayEdited=true;
+    if("ship" in patch) C.shipEdited=true;
+    if("ch" in patch && C.ch!==patch.ch) C.switched=true;
+    Object.assign(C,patch);
+    if("ch" in patch) for(const r of C.rows){
+      if(!r.picked)r.pid=chInFind(r.code,r.name,C.ch)?.id||"";
+    }
+  }
+  // 원본 코드·이름·수량은 건드리지 않고 바뀐 채널에 사용할 수 없는 연결만 해제한다.
+  let conflicts=0;
+  for(const r of C.rows)if(r.pid && chInWrongChannel(C,prodById(r.pid))){
+    r.pid="";r.picked=true;r.rematch=true;conflicts++;
+  }
+  chInDraw();
+  if(conflicts)toast("다른 채널 전용 품목 "+conflicts+"건을 다시 선택하세요.");
+}
+function chInPick(i,pid){
+  const r=CHIN?.rows[i]; if(!r||CHIN.saving)return;
+  if(pid && chInWrongChannel(CHIN,prodById(pid))){chInDraw();return toast("선택한 채널에 맞는 품목을 지정하세요.");}
+  r.pid=pid;r.picked=true;if(pid)r.rematch=false;chInDraw();
+}
+function chInQty(i,v){
+  const r=CHIN?.rows[i]; if(!r||CHIN.saving)return;
+  const n=Number(v);
+  if(String(v).trim()!=="" && Number.isSafeInteger(n) && n>=0)r.qty=n;
+  else toast("수량은 0 이상의 정수로 입력하세요. 이전 수량을 유지했습니다.");
+  chInDraw();
+}
+function chInDraw(){ if (!CHIN) return; let ov = $("chInDlg"); const txt=CHIN.text; if (ov) ov.remove(); const C = CHIN, md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "—";
+  const ok = C.rows.filter(r=>r.pid && r.qty > 0), miss = C.rows.filter(r=>!r.pid), tot = ok.reduce((t, r)=>t + r.qty, 0), note = chInNote(C.ch, C.ship), prior = chInPrevious(C), old=prior.filter(t=>Number(t.qty)>0);
+  C.review=chInSig(prior);
   const chB = c => `<button class="btn ${C.ch === c ? "primary" : ""}" data-ch="${c}" style="height:34px" onclick="chInSet({ch:'${c}'})">${c}</button>`;
   const opts = sel => `<option value="">품목 선택</option>` + PRODS().map(p=>`<option value="${xh(p.id)}" ${p.id === sel ? "selected" : ""}>${p.code ? `[${xh(p.code)}] ` : ""}${xh(p.name)}</option>`).join("");
   const rows = C.rows.map((r, i)=>{ const p = r.pid ? prodById(r.pid) : null, had = p ? DB.tallies.filter(t=>t.date === C.day && t.product_id === p.id && tallyChOf(t) === C.ch && t.note !== note).reduce((s, t)=>s + Number(t.qty || 0), 0) : 0;
@@ -16694,24 +16985,83 @@ function chInDraw(){ if (!CHIN) return; let ov = $("chInDlg"); const txt = ov &&
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:4px 0 10px"><span style="display:flex;gap:6px;align-items:center"><b style="font-size:12.5px">채널</b>${chB("컬리")}${chB("네이버")}</span>
         <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">출고일자 <input type="date" id="chInShip" value="${C.ship}" style="height:34px" onchange="chInSet({ship:this.value})"></label>
         <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700" title="이 날짜의 집계로 입력됩니다 — 발주서의 출고일자 전날이 기본값입니다">생산일 (집계 일자) <input type="date" id="chInDay" value="${C.day}" style="height:34px" onchange="chInSet({day:this.value})"></label>
-        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">차수 <select id="chInRound" style="height:34px;font-weight:800" onchange="chInSet({round:this.value})">${TALLY_ROUNDS.map(r=>`<option ${r === C.round ? "selected" : ""}>${r}</option>`).join("")}</select></label></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700">차수 <select id="chInRound" style="height:34px;font-weight:800" onchange="chInSet({round:this.value})">${tallyRoundOpts(C.day,C.round,false)}</select></label></div>
       <input type="hidden" id="chInText"><div class="mesSheet" id="chInFields"></div>
       <div class="hint" style="padding:6px 0 8px">품목코드(CFE…) → 품목명 순으로 품목을 찾습니다 · 수량은 「총 수량」 칸(없으면 줄의 마지막 숫자)을 사용합니다 · 「총 수량」 합계 줄은 제외됩니다</div>
+      ${C.skip?`<div class="tag warn">수량이 비어 있거나 잘못된 ${C.skip}행 제외 · 원본 표를 확인하세요.</div>`:""}
       ${C.rows.length ? `<table class="aggT" id="chInT" style="width:100%"><thead><tr><th class="l" style="width:96px">품목코드</th><th class="l">발주서 품목명</th><th style="width:96px">수량</th><th class="l">연결된 품목</th><th class="l" style="width:230px">상태</th></tr></thead><tbody>${rows}
         <tr id="chInTot" style="font-weight:800;border-top:2px solid var(--line)"><td class="l" colspan="2">합계 · ${C.rows.length}품목${miss.length ? ` (품목 선택 필요 ${miss.length}건 제외)` : ""}</td><td>${fmt(tot)}</td><td colspan="2" class="l"><span class="hint" style="padding:0">${md(C.day)} · ${xh(C.round)} · ${xh(C.ch)} 집계로 입력 · 비고 「${xh(note)}」</span></td></tr></tbody></table>
         ${old.length ? `<div class="tag warn" id="chInOld" style="margin-top:8px;display:inline-block">이미 입력된 「${xh(note)}」 자료 ${old.length}건 · ${fmt(old.reduce((s, t)=>s + Number(t.qty || 0), 0))}개 — 입력하면 기존 자료를 교체합니다</div>` : ""}` : (txt.trim() ? `<div class="tag bad">인식된 품목이 없습니다 — 품목코드 또는 품목명과 수량이 포함되도록 복사하십시오</div>` : "")}</div>
-    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" id="chReview" onclick="chInSet({text:$('chInText').value})">${C.draft||!txt?"입력 확인":"다시 인식"}</button><button class="btn primary" id="chInOk" ${ok.length ? "" : "disabled"} onclick="chInApply()">${old.length ? "기존 자료 교체 후 입력" : "집계에 입력"}${ok.length ? ` · ${fmt(tot)}개` : ""}</button></div></div>`;
+    <div style="padding:10px 20px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)"><button class="btn" id="chReview">${C.draft||!txt?"입력 확인":"다시 인식"}</button><button class="btn primary" id="chInOk" ${ok.length ? "" : "disabled"} onclick="chInApply()">${old.length ? "기존 자료 교체 후 입력" : "집계에 입력"}${ok.length ? ` · ${fmt(tot)}개` : ""}</button></div></div>`;
   document.body.appendChild(ov); mesChFields(C,txt); ov.querySelector("#chInX").onclick = () => { ov.remove(); CHIN = null; };
 }
-async function chInApply(){ const C = CHIN; if (!C) return; if (!can("plan")) return deny("plan"); if (!(await requireUser())) return; const ok = C.rows.filter(r=>r.pid && r.qty > 0), miss = C.rows.filter(r=>!r.pid); if (!ok.length) return;
-  if (!C.ship && !await ask("출고일자가 입력되지 않았습니다.\n\n출고일자 없이 입력하면 같은 발주를 다시 입력할 때 중복 여부를 확인할 수 없습니다.", { title:"출고일자 미입력", yes:"그대로 입력" })) return;
-  if (miss.length && !await ask(`품목이 선택되지 않은 ${miss.length}건은 입력되지 않습니다.\n\n${miss.slice(0, 5).map(r=>`· ${r.code} ${r.name} ${fmt(r.qty)}개`).join("\n")}`, { title:"품목 선택 필요", yes:"제외하고 입력" })) return;
-  const note = chInNote(C.ch, C.ship), old = DB.tallies.filter(t=>t.date === C.day && tallyChOf(t) === C.ch && t.note === note);
-  if (old.length) { const ids = new Set(old.map(t=>t.id)); DB.tallies = DB.tallies.filter(t=>!ids.has(t.id)); old.forEach(t=>{ try { del("tallies", t.id); } catch(e){ errQuiet(e); } if (t.product_id in planEA) delete planEA[t.product_id]; }); }
-  let n = 0, sum = 0; ok.forEach(r=>{ const p = prodById(r.pid); if (p && putTally(p, r.qty, C.round, C.day, note, C.ch)) { n++; sum += r.qty; } });
-  try { logAudit(`${C.ch} 발주 입력`, note, `${C.day} ${C.round} · ${n}품목 ${sum}개${old.length ? ` · 기존 ${old.length}건 교체` : ""}`); } catch(e){ errQuiet(e); }
-  const dlg = $("chInDlg"); if (dlg) dlg.remove(); CHIN = null; try { if (C.day !== tallyDay() && typeof setTallyDate === "function") setTallyDate(C.day); } catch(e){ errQuiet(e); } renderAll();
-  toast(`${C.ch} 발주 ${n}품목 · ${fmt(sum)}개를 ${+C.day.slice(5, 7)}/${+C.day.slice(8, 10)} 집계에 입력했습니다${old.length ? " (기존 자료 교체)" : ""}${miss.length ? ` · 제외 ${miss.length}건` : ""}`); }
+/* 같은 날짜·품목·차수라도 다른 출고일의 발주나 일반 집계와 섞지 않는다.
+   이전 발주가 있으면 기존 id를 유지하고, 빠진 품목은 수량을 0으로 둔다. */
+function chInWriteRows(C,old,ok){
+  const qty=new Map(), out=[], at=nowISO(), note=chInNote(C.ch,C.ship);
+  for(const r of ok)qty.set(r.pid,(qty.get(r.pid)||0)+r.qty);
+  const push=(pid,id,n)=>{
+    const p=prodById(pid);
+    if(!p || p.off || !Number.isSafeInteger(n) || n<0)throw Error("품목 및 수량을 다시 확인하세요.");
+    out.push({id,date:C.day,round:C.round,product_id:pid,...pSnap(p),qty:n,note,user:CURRENT_USER||"",at,channel:C.ch});
+  };
+  for(const t of old){ const n=qty.get(t.product_id)||0;
+    if(n)push(t.product_id,t.id,n);
+    else if(Number(t.qty)!==0){
+      // 사용 중지된 품목도 기존 행의 스냅샷을 유지하고 수량만 0으로 정리한다.
+      out.push({id:t.id,date:t.date,round:t.round,product_id:t.product_id,
+        product_name:t.product_name??null,product_code:t.product_code??null,product_spec:t.product_spec??null,
+        qty:0,note,user:CURRENT_USER||"",at,channel:C.ch});
+    }
+    qty.delete(t.product_id);
+  }
+  for(const [pid,n] of qty)push(pid,uid(),n);
+  return out;
+}
+async function chInApply(){
+  const C=CHIN, dlg=$("chInDlg");
+  if(!C || C.saving || !dlg || !C.rows.length)return;
+  if(!can("plan"))return deny("plan");
+  if(!roastDateValid(C.day) || (C.ship && !roastDateValid(C.ship)))return toast("생산일과 출고일자를 확인하세요.");
+  const ok=C.rows.filter(r=>r.pid && r.qty>0), miss=C.rows.filter(r=>!r.pid && r.qty>0);
+  if(C.rows.some(r=>r.qty>0 && (r.rematch || chInWrongChannel(C,prodById(r.pid)))))return toast("채널이 바뀐 품목은 다시 선택해야 합니다.");
+  if(!ok.length)return;
+  if(ok.some(r=>!prodById(r.pid) || prodById(r.pid).off))return toast("사용 중지된 품목은 [품목 변경]으로 다시 지정하거나 수량을 0으로 입력하세요.");
+  const old=chInPrevious(C), note=chInNote(C.ch,C.ship);
+  const active=old.filter(t=>Number(t.qty)>0),sum=ok.reduce((t,r)=>t+r.qty,0);
+  const client=sb, viewer=LOGIN_USER;
+  const stale=()=>CHIN!==C || viewer!==LOGIN_USER || sb!==client || !dlg.isConnected || !can("plan") || C.review!==chInSig(chInPrevious(C));
+  C.saving=true; dlg.inert=true;
+  try{
+    if(!(await requireUser()))return;
+    if(!C.ship && !active.length && !await ask("출고일자가 입력되지 않았습니다.\n같은 발주를 다시 입력할 때 중복 여부를 확인할 수 없습니다.",{title:"출고일자 미입력",yes:"그대로 입력"}))return;
+    if((miss.length || C.skip) && !await ask(`품목 미연결 ${miss.length}건 · 수량 오류 ${C.skip||0}건이 제외됩니다.\n${miss.slice(0,5).map(r=>`· ${r.code} ${r.name} ${fmt(r.qty)}개`).join("\n")}`,{title:"제외 항목 확인",yes:"제외하고 입력"}))return;
+    if(active.length){
+      const what=C.ship?"같은 출고일의 기존 발주 전체":"출고일이 미정이라 다른 발주와 구분할 수 없습니다. 이 생산일과 채널의 미정 발주 전체(모든 차수)";
+      const summary=`${C.day} · ${note}\n기존 ${active.length}행 ${fmt(active.reduce((n,t)=>n+Number(t.qty),0))}개 → ${C.round} ${fmt(sum)}개`;
+      if(!await ask(summary+"\n"+what+"를 교체하며 빠진 품목 수량은 0이 됩니다.",{title:C.ship?"발주 교체 확인":"출고일 미정 발주 전체 교체 확인",yes:C.ship?"교체":"미정 발주 전체 교체",danger:true}))return;
+    }
+    if(stale())return toast("집계 또는 로그인 상태가 변경됐습니다. 다시 확인하세요.");
+    let rows=chInWriteRows(C,old,ok);
+    if(sb){
+      const prev=await client.from(tb("tallies")).select("*").eq("date",C.day).eq("note",note);
+      if(prev.error || !Array.isArray(prev.data) || C.review!==chInSig(chInPrevious(C,prev.data)) || stale() || client!==sb)
+        return toast("집계가 변경됐거나 조회되지 않았습니다. 새로고침 후 확인하세요.");
+      const saved=await client.from(tb("tallies")).upsert(rows).select("*");
+      if(saved.error || !Array.isArray(saved.data) || saved.data.length!==rows.length || !rows.every(r=>saved.data.some(x=>x.id===r.id && x.product_id===r.product_id && Number(x.qty)===r.qty && x.note===r.note && x.channel===C.ch)) || client!==sb || viewer!==LOGIN_USER)
+        return toast("발주 저장을 확인하지 못했습니다. 새로고침 후 집계를 확인하세요.");
+      rows=saved.data;
+    }else if(SB_URL || stale())return toast("연결 또는 집계 변경을 확인하세요.");
+    const ids=new Set(rows.map(r=>r.id));
+    DB.tallies=DB.tallies.filter(t=>!ids.has(t.id)).concat(rows);
+    for(const r of rows)delete planEA[r.product_id];
+    try{logAudit(`${C.ch} 발주 입력`,note,`${C.day} ${C.round} · ${ok.length}행 ${sum}개`);}catch(e){errQuiet(e);}
+    if(CHIN===C){dlg.remove();CHIN=null;if(C.day!==tallyDay())setTallyDate(C.day);}
+    renderAll();
+    toast(`${C.ch} 발주 ${ok.length}행 · ${fmt(sum)}개를 ${C.day} 집계에 입력했습니다.`);
+  }catch(e){errQuiet(e);toast("발주 저장을 확인하지 못했습니다. 새로고침 후 집계를 확인하세요.");}
+  finally{C.saving=false;dlg.inert=false;}
+}
 async function delTally(id){
   const t = DB.tallies.find(x=>x.id===id); if(!t) return;
   if (!(await requireUser())) return;
@@ -17633,8 +17983,9 @@ function miFmt(M,n){ return miIsMeter(M) ? Number(n||0).toLocaleString("ko-KR",{
 function miReadQty(M,value){
   const raw=String(value??"").trim();
   if(!miIsMeter(M)){
-    if(stockRoll(M) && !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw)) return null;
-    return Math.round(numOf(raw));
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw))return null;
+    const n=Number(raw.replace(/,/g,""));
+    return Number.isSafeInteger(n)?n:null;
   }
   if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,3})?(?:\s*(?:m|미터))?$/i.test(raw)) return null;
   const n=Number(raw.replace(/,/g,"").replace(/(?:m|미터)$/i,""));
@@ -17737,10 +18088,15 @@ function miGroups(list){
   return out; }
 async function miMerge(id){ if (!can("base")) return toast("자재 병합은 기준정보 권한이 있는 계정만 할 수 있습니다"); if (!(await requireUser({ ask:"자재 병합" }))) return;
   const all = DB.materials.filter(m=>m.active !== false), g = miGroups(all).find(x=>x.some(m=>m.id === id)); if (!g || g.length < 2) return;
-  const keep = g[0], drop = g.slice(1);
-  if (!(await ask(`[${keep.kind}] ${keep.name} — 같은 자재가 ${g.length}줄 있습니다.\n\n${g.map((m, i)=>`${i === 0 ? "남김 " : "합침 "}· ${m.name}${m.code ? ` (${m.code})` : ""} · 보유 ${fmt(m.stock)}${unitOf(m)}`).join("\n")}\n\n병합하면 보유 · 입고/사용 이력 · LOT · 품목 연결이 전부 맨 위 줄로 옮겨지고 나머지 행은 없어집니다. 복원할 수 없습니다.`, { title:"중복 자재 병합", yes:"병합" }))) return;
+  if(!can("base_del"))return deny("base_del");
+  const keep=g[0],drop=g.slice(1),review=matMergeReview(g);
+  const problem=review.check(keep,drop);
+  if(problem)return ask(problem,{title:"병합 중단",only:true,yes:"확인"});
+  if (!(await ask(`[${keep.kind}] ${keep.name} — 같은 자재가 ${g.length}줄 있습니다.\n\n${g.map((m, i)=>`${i === 0 ? "남김 " : "합침 "}· ${m.name}${m.code ? ` (${m.code})` : ""} · 보유 ${fmt(m.stock)}${unitOf(m)}`).join("\n")}\n\n병합하면 재고 · 입고/사용 이력 · 품목 연결이 맨 위 줄로 옮겨지고 나머지 행은 비활성화됩니다. 복원할 수 없습니다.`, { title:"중복 자재 병합", yes:"병합", danger:true }))) return;
+  const changed=review.check(keep,drop);
+  if(changed)return ask(changed,{title:"병합 중단",only:true,yes:"확인"});
   const busy = setBusy("합치는 중…"); let ok = 0, msg = "";
-  for (const d of drop) { const r = await mesMergeMaterial({ keep:keep.id, drop:d.id }); if (r && r.ok !== false) ok++; else msg = r?.message || ""; }
+  for (const d of drop) { const r = await review.move(keep,d); if (r && r.ok !== false) ok++; else {msg = r?.message || "저장 결과를 확인하세요.";break;} }
   busy(); if (sb) await reloadDB({ silent:true }); renderAll(); renderMatIn();
   toast(ok === drop.length ? `${keep.name} — ${g.length}행을 한 행으로 병합했습니다` : `일부만 병합했습니다 (${ok}/${drop.length}) — ${msg}`); }
 async function miLot(id){
@@ -17749,14 +18105,25 @@ async function miLot(id){
   const M = matById(id); if (!M || !matHasLot(M)) return; const u = stockUnit(M), led = lotLedger(M), left = led.reduce((t,l)=>t + l.left, 0), free = Math.max(0, Math.round(((Number(M.stock)||0) - left)*1000)/1000);
   const cur = led.filter(l=>l.left > 0).map(l=>`· LOT ${l.lot} — ${miFmt(M,l.left)}${u} 남음${l.st === "사용 중" ? " (사용 중)" : ""}`).join("\n");
   if (!(free > 0)) return ask(`${stockTitle(M)}\n보유 ${miFmt(M,M.stock)}${u}\n\n${cur || "기재된 LOT 이 없습니다"}\n\n${Number(M.stock)>0?"기존 재고에 모두 LOT가 등록되어 있습니다.":"LOT를 연결할 기존 재고가 없습니다."}\n새 입고분은 [입고 등록]에 수량과 실물 LOT를 함께 입력하세요.`, { title:"LOT 등록", yes:"확인", only:true });
-  const lv = await askText(`${stockTitle(M)}\n보유 ${miFmt(M,M.stock)}${u} 중 LOT 이 등록되지 않은 것 ${miFmt(M,free)}${u}\n${cur ? `\n지금 기재된 LOT\n${cur}\n` : ""}\n포장재에 인쇄된 LOT 번호를 입력하세요.`, "", `${M.kind} LOT 등록`);
-  if (lv === null) return; const lot = String(lv).trim(); if (!lot) return toast("LOT 번호를 입력하십시오");
-  const qv = await askText(`LOT ${lot} — 이 LOT 의 수량 (${u})\nLOT 미등록 재고 ${miFmt(M,free)}${u} 전부면 그대로 확인`, String(free), "LOT 수량"); if (qv === null) return;
-  const qty=miReadQty(M,qv); if(qty==null) return toast(miQtyError(M));
-  const qn = Math.max(0, Math.min(free, qty)); if (!(qn > 0)) return toast("수량을 입력하십시오");
-  const all = { ...matLots() }, list = [...(all[M.id] || [])]; list.push({ lot, qty:qn, date:today(), at:nowISO(), by:CURRENT_USER || "", note:"기존 재고" }); all[M.id] = list.slice(-60);
-  SETTINGS[MAT_LOT_KEY] = all; const r = await saveSetting(MAT_LOT_KEY, all);
-  if (r && r.ok === false) { toast("LOT 을 저장하지 못했습니다 — " + (r.message || "") + " (서버에 108_material_in_floor.sql 실행이 필요할 수 있습니다)"); return; }
+  const expected=JSON.parse(JSON.stringify(matLots()[id]||[])), stock=Number(M.stock), worker=CURRENT_USER;
+  const result=await mesRowsDialog({
+    title:"기존 재고 LOT 연결", hint:`${stockTitle(M)} · 보유 ${miFmt(M,stock)}${u} · 미연결 ${miFmt(M,free)}${u}\n${cur}\n장부 수량을 늘리지 않고 인쇄된 LOT만 연결합니다.`,
+    maxRows:1,submit:"LOT 연결", columns:[{label:"LOT 번호",placeholder:"실물 LOT"},{label:"수량 ("+u+")",inputMode:"numeric"}],
+    rows:[["",String(free)]],
+    validate:rows=>{const [lot,q]=rows[0]||[];
+      if(!lot || /[·<>\x00-\x1f\x7f]/.test(lot))return "LOT 번호를 확인하세요.";
+      if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(q) || !(miReadQty(M,q)>0 && miReadQty(M,q)<=free))return "미연결 수량 이내의 양의 정수를 입력하세요.";
+      return "";
+    }
+  });
+  if(!result)return;
+  const [[lot,qv]]=result,qn=miReadQty(M,qv);
+  const live=matById(id);
+  if(!live || !canMatIn() || CURRENT_USER!==worker || Number(live.stock)!==stock ||
+     !(qn>0 && qn<=free) || Math.round((stock-lotLedger(live).reduce((n,l)=>n+l.left,0))*1000)!==Math.round(free*1000))
+    return toast("장부 또는 LOT가 변경됐습니다. 다시 확인하세요.");
+  const list=[...expected,{lot,qty:qn,date:today(),at:nowISO(),by:worker||"",note:"기존 재고"}];
+  if(!await miWriteLotRows(id,expected,list,stock))return toast("LOT 저장 미확인 · 최신 장부를 다시 조회하세요.");
   logAudit("부자재 LOT 등록", M.name, `LOT ${lot} · ${miFmt(M,qn)}${u}`); renderMatIn(); try { renderWork(); } catch(_){ errQuiet(_); } toast(`${stockTitle(M)} — LOT ${lot} ${miFmt(M,qn)}${u}`); }
 /* LOT 미연결 재고. 보류·예약 재고도 이미 연결됐으며 다시 배정하지 않는다. */
 function matLotGap(M){
@@ -17797,13 +18164,22 @@ async function linkExistingRoll(id){
     if(!(await requireUser({ask:"기존 재고 LOT 연결"})))return;
     const worker=CURRENT_USER;
     const desc=`CFP0105 · 장부 ${miFmt(M,gap.stock)} m · LOT 연결 ${miFmt(M,gap.linked)} m · 미연결 ${miFmt(M,gap.free)} m`;
-    const v=await askText(desc+"\n\n기존 재고에 인쇄된 실물 LOT 한 개를 입력하세요.\n입고 내역과 재고 수량은 그대로 유지됩니다.","","기존 재고 LOT 연결");
-    if(v==null)return;
+    const got=await mesRowsDialog({
+      title:"기존 재고 LOT 연결",hint:desc+"\n실물 LOT와 해당 길이를 함께 입력하세요. 장부 수량은 바뀌지 않습니다.",
+      maxRows:1,submit:"연결 내용 확인",
+      columns:[{label:"LOT 번호",placeholder:"실물 LOT"},{label:"길이 (m)",inputMode:"decimal",placeholder:"최대 "+miFmt(M,gap.free)+" m"}],
+      validate:entries=>{
+        const [code,amount]=entries[0]||[], length=miReadQty(M,amount);
+        if(!code || code.length>100 || /[·<>\x00-\x1f\x7f]/.test(code) || Object.prototype.hasOwnProperty.call(Object.prototype,code))return "실물 LOT 번호를 확인하세요.";
+        if(rows.some(b=>String(b.lot).trim().toLowerCase()===code.toLowerCase()))return "이미 연결된 LOT입니다.";
+        return length>0 && length<=gap.free ? "" : "미연결 길이 안에서 0보다 크게 입력하세요. 소수 셋째 자리까지 가능합니다.";
+      }
+    });
+    if(!got)return;
+    const [[v,value]]=got;
     const lot=String(v).trim();
     if(!lot || lot.length>100 || /[·<>\x00-\x1f\x7f]/.test(lot) || Object.prototype.hasOwnProperty.call(Object.prototype,lot))return info("실물 LOT 번호를 한 개씩 확인해 주세요.");
     if(rows.some(b=>String(b.lot).trim().toLowerCase()===lot.toLowerCase()))return info("이미 등록된 LOT입니다. 같은 물량을 중복 연결할 수 없습니다.");
-    const value=await askText(`${desc}\n\nLOT ${lot}에 해당하는 실제 길이를 m로 입력하세요. 여러 LOT라면 각각의 길이만 연결합니다.`,"","연결할 길이(m)");
-    if(value==null)return;
     const qty=miReadQty(M,value);
     if(!(qty>0) || qty>gap.free)return info(`0 m보다 크고 미연결 잔량 ${miFmt(M,gap.free)} m 이하로 입력하세요. 소수 셋째 자리까지 가능합니다.`);
     const after=(Math.round(gap.free*1000)-Math.round(qty*1000))/1000;
@@ -17844,14 +18220,24 @@ async function mesAddMaterialSimple(a){
     DB.materials.push(m); save("materials", m, true); return { ok:true, id:m.id }; });
 }
 async function miAdd(){ if (!canMatIn()) return toast("행 추가는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다"); if (!(await requireUser({ ask:"부자재 행 추가" }))) return;
-  const kinds = matKindsUse(); const kind = await ask("새 부자재의 종류를 선택하십시오", { title:"부자재 행 추가 — 종류", choices:[ ...kinds.map(k=>({ v:k, label:k, cls:k === (MI_KIND || "라벨") ? "primary" : "" })), { v:null, label:"취소" } ] });
-  if (!kind) return;
-  const nv = await askText(`[${kind}] 자재 이름을 입력하십시오\n예: ${kind === "라벨" ? "프루티봉봉 1kg 라벨" : kind === "봉투" ? "공용봉투 1kg" : "자재 이름"}`, "", "부자재 행 추가 — 이름"); if (nv === null) return;
-  const name = String(nv).trim(); if (!name) return toast("이름을 입력하십시오");
+  const kinds=matKindsUse(),who=CURRENT_USER;
+  const result=await mesRowsDialog({
+    title:"부자재 행 추가",maxRows:1,submit:"부자재 추가",
+    hint:"일반 봉투는 25장, 자동롤은 묶음 제외입니다. 다른 품목의 묶음 수량은 필요할 때 입력하세요.",
+    columns:[{label:"종류",options:["종류 선택",...kinds]},{label:"자재 이름"},{label:"1묶음 수량",type:"number",min:1,step:1,placeholder:"비우면 기본값 사용"}],
+    rows:[[kinds.includes(MI_KIND)?MI_KIND:"종류 선택","",""]],
+    validate:rows=>{
+      const [kind,name,qty]=rows[0]||[];
+      if(!kinds.includes(kind)||!name)return "종류와 이름을 확인하세요.";
+      if(qty && !/^[1-9]\d*$/.test(qty))return "1묶음 수량을 확인하세요.";
+      return qty && (stockPouch({kind,name}) && qty!=="25" || stockRoll({kind,name}) && qty!=="1")?"봉투는 25장, 자동롤은 1로 고정됩니다.":"";
+    }
+  });
+  if(!result || !canMatIn() || who!==CURRENT_USER)return;
+  const [[kind,name,count]]=result;
   const dup = DB.materials.find(m=>m.active !== false && matSame(m, { name, kind, code:"" }));
   if (dup) { MI_KIND = ""; if ($("miQ")) $("miQ").value = ""; renderMatIn(); miFlash(dup.id); return ask(`이미 있는 자재입니다.\n\n[${dup.kind}] ${dup.name} · 보유 ${fmt(dup.stock)}${unitOf(dup)}\n\n새로 만들지 않았습니다 — 해당 행에서 [입고]를 누르십시오.`, { title:"부자재 행 추가", yes:"확인", only:true }); }
-  const pv = stockPouch({kind,name}) ? "25" : stockRoll({kind,name}) ? "1" : await askText(`1묶음 수량 (${MAT_UNIT[kind] || "EA"})\n묶음으로 세지 않으면 1`, String(kind === "라벨" ? PACK_DEFAULT : 1), "부자재 행 추가 — 1묶음"); if (pv === null) return;
-  const pack = Math.max(1, Math.round(numOf(pv)) || 1);
+  const pack=stockPouch({kind,name})?25:stockRoll({kind,name})?1:Number(count || (kind==="라벨"?PACK_DEFAULT:1));
   const r = await mesAddMaterialSimple({ name, kind, pack });
   if (!r || r.ok === false) { if (r && r.code === "dup" && r.id) { if (sb) await pullWhere("materials", "id", r.id).catch(()=>{}); renderMatIn(); miFlash(r.id); }
     return ask(`${r?.message || "생성하지 못했습니다"}${/add_material_simple|schema cache/i.test(r?.message || "") ? "\n\n서버에 110_material_add_floor.sql 을 실행해야 합니다." : ""}`, { title:"부자재 행 추가", yes:"확인", only:true }); }
@@ -18991,9 +19377,9 @@ function renderRPlan(){
    입고 기록은 지우거나 덮어쓰지 않는다 — 정정은 차이만큼의 기록을 한 줄 더 남긴다 (ref = "infix:원 기록 id"). 입고일 정정은 원 기록을 0 으로 만들고 새 날짜로 다시 입고한다 (ref = "inredate:원 기록 id")
    LOT 을 관리하는 자재는 LOT 기록(수량 · 입고일)도 함께 맞춘다 */
 function miInRows(mids){ const all = (DB.material_moves || []).filter(x=>mids.has(x.material_id) && x.kind === "입고"), fixOf = {}; all.forEach(x=>{ const r = String(x.ref || ""); if (r.startsWith("infix:")) (fixOf[r.slice(6)] = fixOf[r.slice(6)] || []).push(x); });
-  return all.filter(x=>!String(x.ref || "").startsWith("infix:")).map(x=>{ const fix = (fixOf[x.id] || []).sort((a, b)=>String(a.at || "").localeCompare(String(b.at || ""))), note = String(x.note || ""), md = note.match(/입고일\s*(\d{4}-\d{2}-\d{2})/), ml = note.match(/LOT\s+([^\s·]+)/);
-    return { ...x, fix, qty:Number(x.qty) || 0, eff:Math.round(((Number(x.qty) || 0) + fix.reduce((t, c)=>t + (Number(c.qty) || 0), 0)) * 1000) / 1000, day:md ? md[1] : String(x.date || "").slice(0, 10), lot:ml ? ml[1] : "", moved:fix.some(c=>/입고일 정정/.test(String(c.note || ""))),
-      memo:note.replace(/\s*·\s*LOT\s+[^\s·]+/, "").replace(/\s*·\s*입고일\s*\d{4}-\d{2}-\d{2}/, "") }; }).sort((a, b)=>String(b.at || b.date || "").localeCompare(String(a.at || a.date || ""))); }
+  return all.filter(x=>!String(x.ref || "").startsWith("infix:")).map(x=>{ const fix = (fixOf[x.id] || []).sort((a, b)=>String(a.at || "").localeCompare(String(b.at || ""))), note = String(x.note || ""), md = note.match(/입고일\s*(\d{4}-\d{2}-\d{2})/), ml = note.match(/(?:^|·\s*)LOT\s+([^·]+)/);
+    return { ...x, fix, qty:Number(x.qty) || 0, eff:Math.round(((Number(x.qty) || 0) + fix.reduce((t, c)=>t + (Number(c.qty) || 0), 0)) * 1000) / 1000, day:md ? md[1] : String(x.date || "").slice(0, 10), lot:ml ? ml[1].trim() : "", moved:fix.some(c=>/입고일 정정/.test(String(c.note || ""))),
+      memo:note.replace(/\s*·\s*LOT\s+[^·]+/, "").replace(/\s*·\s*입고일\s*\d{4}-\d{2}-\d{2}/, "") }; }).sort((a, b)=>String(b.at || b.date || "").localeCompare(String(a.at || a.date || ""))); }
 function miInEdit(id){ const x0 = (DB.material_moves || []).find(m=>String(m.id) === String(id)); if (!x0) return; const M = matById(x0.material_id); if (!M) return; if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
   const x = miInRows(new Set([M.id])).find(r=>String(r.id) === String(id)); if (!x || !(x.eff > 0)) return; const u = stockUnit(M); let ov = $("miInDlg"); if (ov) ov.remove();
   ov = document.createElement("div"); ov.id = "miInDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.5);z-index:9997;display:flex;align-items:center;justify-content:center;padding:14px";
@@ -19001,32 +19387,97 @@ function miInEdit(id){ const x0 = (DB.material_moves || []).find(m=>String(m.id)
     <div style="padding:8px 20px 4px;display:grid;grid-template-columns:110px 1fr;gap:10px 12px;align-items:center"><b style="font-size:13px">입고일</b><input type="date" id="miInD" value="${xh(x.day)}" max="${today()}" style="height:40px"><b style="font-size:13px">입고 수량 (${u})</b><input type="number" id="miInQ" class="num" min="0" step="${miIsMeter(M)?0.001:1}" value="${x.eff}" inputmode="${miIsMeter(M)?"decimal":"numeric"}" style="height:40px;text-align:right"><b style="font-size:13px">사유</b><input type="text" id="miInWhy" placeholder="예: 수량 오입력 · 입고일 정정" style="height:40px"></div>
     <div class="hint" style="padding:6px 20px 0;line-height:1.6">기존 기록은 삭제하지 않고 정정 기록을 추가합니다 — 변경한 수량만큼 재고에 반영됩니다 · 현재 재고 ${miFmt(M,M.stock)}${u}</div>
     <div style="padding:12px 20px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="miInDel" style="color:var(--bad)">입고 취소</button><span style="flex:1"></span><button class="btn" id="miInNo">닫기</button><button class="btn primary" id="miInOk">수정 저장</button></div></div>`;
+  ov.miReview=miInStamp(id);
   document.body.appendChild(ov); ov.querySelector("#miInNo").onclick = () => ov.remove(); ov.querySelector("#miInOk").onclick = () => miInSave(id, false); ov.querySelector("#miInDel").onclick = () => miInSave(id, true); setTimeout(()=>{ const q = $("miInQ"); if (q) q.select(); }, 30); }
 let MI_IN_BUSY = false;
-async function miInSave(id, cancel){ if (MI_IN_BUSY) return; const M0 = (DB.material_moves || []).find(m=>String(m.id) === String(id)); if (!M0) return; const M = matById(M0.material_id); if (!M || !canMatIn()) return; const x = miInRows(new Set([M.id])).find(r=>String(r.id) === String(id)); if (!x) return;
-  const u = stockUnit(M), why = String(($("miInWhy") || {}).value || "").trim(), day = cancel ? x.day : String(($("miInD") || {}).value || x.day), n = cancel ? 0 : miReadQty(M,$("miInQ")?.value);
+function miInStamp(id){
+  const r=(DB.material_moves||[]).find(m=>String(m.id)===String(id));
+  const m=r && matById(r.material_id);
+  if(!m || m.stock==null || !Number.isFinite(Number(m.stock)))return "";
+  const x=miInRows(new Set([m.id])).find(t=>String(t.id)===String(id));
+  if(!x || !(x.eff>0))return "";
+  return settingSig([x,m.id,m.code,m.kind,m.name,stockUnit(m),Number(m.stock),
+    matLots()[m.id]||[],x.lot && matHasLot(m) ? lotLedger(m).map(l=>[l.used,l.mine,l.plan]) : []]);
+}
+async function miInSave(id,cancel){
+  if(MI_IN_BUSY)return;
+  MI_IN_BUSY=true;
+  try{return await miInChecked(id,cancel);}finally{MI_IN_BUSY=false;}
+}
+async function miInChecked(id,cancel){
+  const ov=$("miInDlg"), stamp=ov?.miReview;
+  const stale=()=>toast("입고 기록, 재고 또는 LOT가 바뀌었습니다. 창을 다시 열어 확인하세요.");
+  if(!stamp || miInStamp(id)!==stamp)return stale();
+  const M0 = (DB.material_moves || []).find(m=>String(m.id) === String(id)); if (!M0) return; const M = matById(M0.material_id); if (!M || !canMatIn()) return; const x = miInRows(new Set([M.id])).find(r=>String(r.id) === String(id)); if (!x) return;
+  const u = stockUnit(M), why = String(($("miInWhy") || {}).value || "").trim(), day = cancel ? x.day : String($("miInD")?.value||""), n = cancel ? 0 : miReadQty(M,$("miInQ")?.value);
   if(n==null) return toast(miQtyError(M));
+  if(!cancel && !miIsMeter(M) && (!/^\d+$/.test(String($("miInQ")?.value||"").trim()) || !Number.isSafeInteger(n)))
+    return toast(miQtyError(M));
+  if(!cancel && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10)!==day))return toast("입고일을 확인하세요.");
   if (!cancel && !(n > 0)) return toast("입고 수량을 입력하십시오 — 입고를 없애려면 [입고 취소]"); if (!cancel && day > today()) return toast("입고일이 오늘보다 뒤입니다 — 날짜를 확인하십시오"); if (!cancel && n === x.eff && day === x.day) return toast("변경된 내용이 없습니다");
   if (!why) { const w = $("miInWhy"); if (w) w.focus(); return toast("사유를 입력하십시오"); }
   const diff = miIsMeter(M) ? (Math.round(n*1000)-Math.round(x.eff*1000))/1000 : n - x.eff, redate = !cancel && day !== x.day, st = Number(M.stock) || 0;
   if (diff < 0 && (miIsMeter(M) ? Math.round(st*1000)+Math.round(diff*1000)<0 : st + diff < 0)) return toast(`재고가 부족하여 ${cancel ? "취소" : "수량을 줄일"} 수 없습니다 — 현재 재고 ${miFmt(M,st)}${u} · 이미 사용한 수량은 재고 실사에서 조정하십시오`);
+  const expected=JSON.parse(JSON.stringify(matLots()[M.id]||[])), next=expected.slice();
+  const hasNewDate=()=>DB.material_moves.some(r=>r.material_id===M.id && r.ref==="inredate:"+x.id);
+  if(hasNewDate())return toast("새 날짜 입고가 이미 있습니다. 정정 내역과 장부를 먼저 확인하세요.");
+  const withLot=!!x.lot && matHasLot(M);
+  if(withLot){
+    const hits=expected.map((l,i)=>({l,i})).filter(({l})=>l.lot===x.lot && Number(l.qty)===x.eff &&
+      (!l.date || String(l.date).slice(0,10)===x.day) && !l.link_id && !/^기존 재고/.test(l.note||""));
+    if(hits.length!==1)return toast("입고에 해당하는 LOT를 하나로 확인할 수 없습니다. LOT 번호, 수량과 입고일을 확인하세요.");
+    const {l,i}=hits[0], row=lotLedger(M)[i];
+    if(l.end || (row && Math.round(((Number(row.used)||0)+(Number(row.plan)||0))*1000)>Math.round(n*1000)))
+      return toast("소진 처리했거나 사용량과 사용 예정량이 정정 수량을 초과하는 LOT입니다. LOT 내역을 확인하세요.");
+    if(cancel)next.splice(i,1);else next[i]={...l,qty:n,date:day};
+  }
+  const inputs=()=>["miInQ","miInD","miInWhy"].map(k=>$(k)?.value), shown=JSON.stringify(inputs());
   if (!(await requireUser({ ask:"입고 수정" }))) return;
+  const worker=CURRENT_USER;
+  const valid=()=>ov===$("miInDlg") && canMatIn() && worker===CURRENT_USER && shown===JSON.stringify(inputs()) && !hasNewDate() && miInStamp(id)===stamp;
+  if(!valid())return stale();
   if (!(await ask(`${stockTitle(M)}${x.lot ? ` · LOT ${x.lot}` : ""}\n\n${cancel ? `입고 취소 — ${x.day} ${miFmt(M,x.eff)}${u}` : `${redate ? `입고일 ${x.day} → ${day}\n` : ""}${diff ? `입고 수량 ${miFmt(M,x.eff)} → ${miFmt(M,n)}${u}\n` : ""}`}\n재고 ${miFmt(M,st)} → ${miFmt(M,Math.round((st + diff) * 1000) / 1000)}${u}\n사유: ${why}`, { title:cancel ? "입고 취소" : "입고 수정", yes:cancel ? "입고 취소" : "수정 저장", danger:cancel }))) return;
-  MI_IN_BUSY = true; let res = null, res2 = null; const lotTxt = x.lot ? ` · LOT ${x.lot}` : "";
-  try {
-    if (redate) { /* 새 날짜 입고를 먼저 남기고 원 기록을 0 으로 — 중간에 재고가 음수가 되지 않는다 */
-      res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:n, date:day, ref:`inredate:${x.id}`, note:`발주 입고 ${miFmt(M,n)}${u}${lotTxt}${day !== today() ? ` · 입고일 ${day}` : ""} · 입고일 정정 (원 입고 ${x.day}${diff ? ` ${miFmt(M,x.eff)}${u}` : ""}) · ${why}`, idem:`inre-${x.id}-${uid()}` });
-      if (res && res.ok) res2 = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:-x.eff, date:x0Date(x), ref:`infix:${x.id}`, note:`입고일 정정 ${x.day} → ${day} · ${why}`, idem:`infix-${x.id}-${uid()}` }); }
-    else res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:diff, date:x0Date(x), ref:`infix:${x.id}`, note:cancel ? `입고 취소 ${miFmt(M,x.eff)}${u} · ${why}` : `입고 수량 정정 ${miFmt(M,x.eff)} → ${miFmt(M,n)}${u} · ${why}`, idem:`infix-${x.id}-${uid()}` });
-  } catch(e){ errQuiet(e); res = res || { ok:false, message:String((e && e.message) || e) }; }
-  MI_IN_BUSY = false;
-  if (!res || !res.ok) { toast(res && res.message ? res.message : "수정하지 못했습니다"); return; }
-  /* LOT 기록도 맞춘다 — 같은 LOT 번호 가운데 수량(또는 입고일)이 같은 줄 */
-  if (x.lot && matHasLot(M)) { try { const all = matLots(), list = [...(all[M.id] || [])]; let k = list.findIndex(l=>l.lot === x.lot && Number(l.qty) === x.eff); if (k < 0) k = list.findIndex(l=>l.lot === x.lot && String(l.date || "") === x.day); if (k < 0) k = list.findIndex(l=>l.lot === x.lot);
-      if (k >= 0) { if (cancel) list.splice(k, 1); else list[k] = { ...list[k], qty:n, date:day }; all[M.id] = list; SETTINGS[MAT_LOT_KEY] = all; const sv = await saveSetting(MAT_LOT_KEY, all); if (sv && sv.ok === false) toast(`재고는 정정되었지만 LOT 기록을 저장하지 못했습니다 (${sv.message || "서버"})`); } } catch(e){ errQuiet(e); } }
+  if(!valid())return stale();
+  if(sb && !await pullMatAfter(M.id))return toast("최신 입고 내역을 확인하지 못했습니다. 새로고침 후 다시 확인하세요.");
+  if(!valid())return stale();
+  const finish=()=>{
+    if(ov===$("miInDlg"))ov.remove();
+    try{renderMatIn();}catch(e){errQuiet(e);}
+    try{renderWork();}catch(e){errQuiet(e);}
+    try{if($("miLotDlg"))miLotView(M.id);}catch(e){errQuiet(e);}
+  };
+  const warn=msg=>{
+    finish();
+    return ask(`${msg}\n중복 처리를 피하려면 다시 저장하지 말고 새로고침 후 장부, 입고 내역과 LOT를 확인하세요.`,{only:true,title:"입고 정정 확인 필요"});
+  };
+  const lotTxt=x.lot ? ` · LOT ${x.lot}` : "";
+  // 같은 입고 이력에 대한 정정은 수량 변경, 날짜 변경, 취소가 하나의 최초 요청 키를 공유한다.
+  const key=`infix-${x.id}-v${x.fix.length}`;
+  const move=async(qty,date,ref,note,idem)=>{
+    try{return await mesMoveMaterial({material_id:M.id,kind:"입고",qty,date,ref,note,idem});}
+    catch(e){errQuiet(e);return null;}
+  };
+  const matched=(r,stock,qty)=>!r?.replayed && miMoveMatches(r,stock,qty) &&
+      Number(matById(M.id)?.stock)===Number(r.after) && worker===CURRENT_USER && canMatIn() &&
+      settingSig(expected)===settingSig(matLots()[M.id]||[]);
+  const first=redate
+    ? await move(n,day,`inredate:${x.id}`,`발주 입고 ${miFmt(M,n)}${u}${lotTxt}${day!==today()?` · 입고일 ${day}`:""} · 입고일 정정 (원 입고 ${x.day}${diff?` ${miFmt(M,x.eff)}${u}`:""}) · ${why}`,key)
+    : await move(diff,x0Date(x),`infix:${x.id}`,cancel ? `입고 취소 ${miFmt(M,x.eff)}${u} · ${why}` : `입고 수량 정정 ${miFmt(M,x.eff)} → ${miFmt(M,n)}${u} · ${why}`,key);
+  if(!matched(first,st,redate?n:diff))return warn(first?.message || "장부 변동 또는 입고 처리 결과가 확인되지 않아 후속 처리를 중지했습니다.");
+  let after=Number(first.after);
+  if(redate){
+    const old=miInRows(new Set([M.id])).find(r=>String(r.id)===String(id));
+    if(!old || settingSig(old)!==settingSig(x))return warn("새 날짜로 입고된 후 기존 입고 내역이 바뀌어 정리를 중지했습니다.");
+    const last=await move(-x.eff,x0Date(x),`infix:${x.id}`,`입고일 정정 ${x.day} → ${day} · ${why}`,key+"-close");
+    if(!matched(last,after,-x.eff))return warn("새 날짜 입고는 처리됐지만 기존 입고 정리가 확인되지 않았습니다. LOT를 변경하지 않았습니다.");
+    after=Number(last.after);
+  }
+  if(withLot && !await miWriteLotRows(M.id,expected,next,after))
+    return warn("장부 정정은 처리됐지만 LOT 저장은 확인되지 않았습니다.");
   try { logAudit(cancel ? "부자재 입고 취소" : "부자재 입고 수정", M.name, `${x.day} ${miFmt(M,x.eff)}${u}${lotTxt} → ${cancel ? "취소" : `${day} ${miFmt(M,n)}${u}`} · ${why}`); } catch(e){ errQuiet(e); }
-  const d = $("miInDlg"); if (d) d.remove(); try { renderMatIn(); } catch(e){ errQuiet(e); } try { renderWork(); } catch(_){} if ($("miLotDlg")) miLotView(M.id);
-  toast(redate && !(res2 && res2.ok) ? `새 날짜로 입고했지만 기존 입고 기록을 정리하지 못했습니다 — 기존 기록에서 [수정] › [입고 취소]를 하십시오 (${(res2 && res2.message) || "서버"})` : cancel ? `입고를 취소했습니다 — 재고 ${miFmt(M,matById(M.id).stock)}${u}` : `입고를 수정했습니다 — 재고 ${miFmt(M,matById(M.id).stock)}${u}`); }
+  finish();
+  toast(`입고를 ${cancel?"취소":"수정"}했습니다 — 재고 ${miFmt(M,after)}${u}`);
+}
 const x0Date = x => String(x.date || "").slice(0, 10) || today();
 function miLotView(ids){
   const Ms = String(ids || "").split(/\s+/).map(matById).filter(Boolean); if (!Ms.length) return; const M = Ms[0], u = stockUnit(M), pk = stockPackSize(M);
@@ -19066,6 +19517,7 @@ function miLotView(ids){
   };
   ov.miDispose=()=>{ document.removeEventListener("keydown",esc); ov.remove(); };
   document.body.appendChild(ov);
+  ov.miLotShown=canAct?JSON.stringify([M.id,M.stock,all.map(l=>[l.lot,l.qty,l.used,l.left,l.mine,l.st,l.at])]):"";
   ov.querySelector("#miLotX").onclick=close;
   ov.onclick=e=>{if(e.target===ov)close();};
   document.addEventListener("keydown",esc);
@@ -19120,26 +19572,84 @@ function miNewDraw(focus){
   if (focus) { const trs = box.querySelectorAll("tbody tr"), tr = trs[focus === "last" ? trs.length - 1 : 0], el = tr && (tr.querySelector(".miNewLot") || tr.querySelector(".miNewBund") || tr.querySelector(".miNewQty")); if (el) { try { el.focus(); } catch(_){} } }
 }
 async function miNoteRetry(){ const mid = MI_NEW.mid; if (!mid) return; MI_NEW.note = "입고 저장 완료 · 내역 갱신 중…"; MI_NEW.noteBad = false; miNewDraw(); const got = await pullMatAfter(mid); MI_NEW.note = got ? "" : "입고 저장 완료 — 내역을 아직 받지 못했습니다. 저장은 되었으니 같은 입고를 다시 등록하지 마십시오"; MI_NEW.noteBad = !got; try { renderMatIn(); } catch(e){ errQuiet(e); } if ($("miLotDlg")) miLotView(mid); }
+// 저장 직전에는 현재 자재의 LOT만 비교한다. 다른 품목의 변경은 서버에서 합친다.
+async function miWriteLotRows(mid,expected,next,stock){
+  if(!mid || !Array.isArray(expected) || !Array.isArray(next) ||
+     stock==null || !Number.isFinite(Number(stock)) ||
+     settingSig(matLots()[mid]||[])!==settingSig(expected))return false;
+  try{
+    const r=await saveSetting(MAT_LOT_KEY,{...matLots(),[mid]:next},{
+      confirmFirst:true,lotCheck:{mid,expected,stock:Number(stock)}
+    });
+    return r?.ok===true;
+  }catch(e){errQuiet(e);return false;}
+}
+function miMoveMatches(res,stock,delta){
+  return res?.ok===true && res.before!=null && res.after!=null &&
+    Number.isFinite(Number(stock)) && Number(res.before)===Number(stock) &&
+    Number(res.after)===Math.round((Number(stock)+delta)*1000)/1000;
+}
 async function miNewSave(){
+  if(miNewSave.pending || MI_NEW.busy || miLotActPending())return;
+  miNewSave.pending=true;
+  try{return await miNewSaveRows();}
+  finally{miNewSave.pending=false; MI_NEW.busy=false; if($("miNewBox"))miNewDraw();}
+}
+function miLotActPending(){return typeof miLotAct==="function" && !!miLotAct.pending;}
+async function miNewSaveRows(){
   if(typeof rollLinkBusy!=="undefined" && rollLinkBusy)return toast("LOT 연결 중에는 입고를 저장할 수 없습니다.");
   const M = matById(MI_NEW.mid); if (!M || MI_NEW.busy) return; if (!canMatIn()) return toast("부자재 입고는 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
-  const summary=miNewTotal(M);
+  const draft=settingSig(MI_NEW.rows),summary=miNewTotal(M);
   if (summary.invalid) return toast(summary.label);
   const u = stockUnit(M), hasLot = matHasLot(M), rows = MI_NEW.rows.map((r,i)=>({ lot:hasLot ? String(r.lot || "").trim() : "", date:/^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : today(), qty:summary.values[i] })).filter(r=>r.qty > 0);
   if (!rows.length) return toast("입고 수량을 입력하십시오"); if (rows.some(r=>r.date > today())) return toast("입고일이 오늘보다 뒤입니다 — 날짜를 확인하십시오");
   if (!(await requireUser({ ask:"부자재 입고" }))) return;
+  const worker=CURRENT_USER, stock=Number(M.stock);
+  let expected=JSON.parse(JSON.stringify(matLots()[M.id]||[]));
   const tot = rows.reduce((t, r)=>t + r.qty, 0), dupL = hasLot ? rows.filter(r=>r.lot && lotLedger(M).some(l=>l.lot === r.lot && l.left > 0)).map(r=>r.lot) : [];
   if (!(await ask(`${stockTitle(M)}\n\n${miIsMeter(M)?"신규 입고로 장부가 증가합니다. 이미 실사에 반영한 물량은 취소 후 [기존 재고 LOT 연결]을 사용하세요.\\n\\n":""}${rows.map(r=>`· ${hasLot ? (r.lot ? `LOT ${r.lot}` : "LOT 없음") + " · " : ""}${r.date.slice(5)} · ${miFmt(M,r.qty)}${u}${stockPackSize(M)>1 ? " ("+stockPackText(r.qty,stockPackSize(M),u)+")" : ""}`).join("\n")}\n\n합계 ${miFmt(M,tot)}${u} · 재고 ${miFmt(M,M.stock)} → ${miFmt(M,(Number(M.stock)||0)+tot)}${u}${dupL.length ? `\n\n이미 잔량이 있는 LOT 번호입니다: ${[...new Set(dupL)].join(" · ")} — 같은 번호로 한 행이 더 등록됩니다` : ""}\n\n저장하시겠습니까?`, { title:miIsMeter(M)?"자동롤 신규 입고 확인":"입고 저장", yes:miIsMeter(M)?"신규 입고":"저장" }))) return;
-  MI_NEW.busy = true; miNewDraw(); let done = 0; const fail = [];
-  for (const r of rows) { let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${miFmt(M,r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}`, noPull:true }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
-    if (res && res.ok) { done++; if (r.lot) { const all = matLots(), list = [...(all[M.id] || [])]; list.push({ lot:r.lot, qty:r.qty, date:r.date, at:nowISO(), by:CURRENT_USER || "" }); all[M.id] = miIsMeter(M) ? list : list.slice(-60); SETTINGS[MAT_LOT_KEY] = all; const sv = await saveSetting(MAT_LOT_KEY, all); if (sv && sv.ok === false) fail.push(`LOT ${r.lot} — 재고는 입고되었지만 LOT 기록을 저장하지 못했습니다 (${sv.message || "서버"})`); logAudit("부자재 LOT 입고", M.name, `LOT ${r.lot} · ${miFmt(M,r.qty)}${u} · ${r.date}`); } }
-    else fail.push(`${r.lot ? `LOT ${r.lot}` : "LOT 없음"} ${miFmt(M,r.qty)}${u} — ${res?.message || "입고하지 못했습니다"}`); }
-  MI_NEW.busy = false; MI_NEW.rows = [miNewRow()];
-  /* ★ 2026-12-11 저장은 끝났고 내역만 다시 받는 중임을 알린다 — 내역이 늦게 보여 같은 입고를 다시 등록하지 않도록 (Lee "입고 저장 완료 · 내역 갱신 중") */
-  if (sb && done) { MI_NEW.note = `입고 저장 완료 (${done}행 · ${miFmt(M,rows.reduce((t, r)=>t + r.qty, 0) - 0)}${u}) · 내역 갱신 중…`; MI_NEW.noteBad = false; if ($("miLotDlg")) miLotView(M.id);
-    const got = await pullMatAfter(M.id); MI_NEW.note = got ? "" : "입고 저장 완료 — 내역을 아직 받지 못했습니다. 저장은 되었으니 같은 입고를 다시 등록하지 마십시오"; MI_NEW.noteBad = !got; }
+  if(MI_NEW.mid!==M.id || draft!==settingSig(MI_NEW.rows) || worker!==CURRENT_USER ||
+     !canMatIn() || stock!==Number(matById(M.id)?.stock) ||
+     settingSig(matLots()[M.id]||[])!==settingSig(expected))
+    return toast("입력 중 작업자, 자재, 재고 또는 LOT가 바뀌었습니다. 다시 확인하세요.");
+  MI_NEW.busy = true; miNewDraw(); let done=0, sent=0, balance=stock; const fail=[];
+  const box=$("miNewBox");
+  if(box)box.inert=true;
+  try{
+  for (const [i,r] of rows.entries()) {
+    if(CURRENT_USER!==worker || !canMatIn() || settingSig(matLots()[M.id]||[])!==settingSig(expected)){
+      fail.push(`LOT 또는 작업자 변경으로 ${rows.length-i}행을 입고하지 않았습니다.`);break;
+    }
+    sent++;
+    let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${miFmt(M,r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}`, noPull:true }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
+    if(res?.ok!==true){
+      fail.push(`${i+1}행 ${r.lot||"LOT 없음"} ${miFmt(M,r.qty)}${u} — 입고 미확인 (${res?.message||"저장 결과 확인 필요"}). 재입고 전 내역을 확인하세요. 이후 ${rows.length-i-1}행은 미처리입니다.`);
+      break;
+    }
+    done++;
+    const next=r.lot?[...expected,{lot:r.lot,qty:r.qty,date:r.date,at:nowISO(),by:worker||""}]:expected;
+    if(CURRENT_USER!==worker || !miMoveMatches(res,balance,r.qty) || (r.lot && !await miWriteLotRows(M.id,expected,next,res.after))){
+      fail.push(`${i+1}행 ${miFmt(M,r.qty)}${u} 입고 완료 · ${r.lot?"LOT "+r.lot+" 연결":"장부"} 미확인. 중복 입고하지 말고 새로고침 후 내역을 확인하세요. 이후 ${rows.length-i-1}행은 미처리입니다.`);
+      break;
+    }
+    balance=Number(res.after); expected=next;
+    if(r.lot)logAudit("부자재 LOT 입고",M.name,`LOT ${r.lot} · ${miFmt(M,r.qty)}${u} · ${r.date}`);
+  }
+  const same=()=>MI_NEW.mid===M.id && draft===settingSig(MI_NEW.rows);
+  if(same() && sent){
+    const unsent=MI_NEW.rows.filter((_,i)=>summary.values[i]>0).slice(sent);
+    MI_NEW.rows=unsent.length?unsent:[miNewRow()];
+  }
+  if(sb && sent){
+    const got=await pullMatAfter(M.id);
+    if(MI_NEW.mid===M.id){
+      MI_NEW.note=got?"":"입고 내역 갱신 미확인 · 새로고침 후 장부를 확인하세요. 같은 입고를 다시 등록하지 마십시오.";
+      MI_NEW.noteBad=!got;
+    }
+  }
+  }finally{if(box)box.inert=false; MI_NEW.busy=false;}
   try { renderMatIn(); } catch(e){ errQuiet(e); } try { renderWork(); } catch(_){}
-  if ($("miLotDlg")) miLotView(M.id);
+  if ($("miLotDlg") && MI_NEW.mid===M.id) miLotView(M.id);
   if (fail.length) await ask(`${done}행을 입고했고, 아래는 확인이 필요합니다.\n\n${fail.join("\n")}`, { title:"입고 — 확인 필요", yes:"확인", only:true });
   else toast(`${stockTitle(M)} — ${done}행 · ${miFmt(M,tot)}${u} 입고 → 재고 ${miFmt(M,matById(M.id)?.stock)}${u}`);
 }
@@ -19147,27 +19657,62 @@ async function miNewSave(){
    조작할 때마다 그 순간의 LOT 별 사용량을 적어 둔다(lotSnap) — 그래야 지난 사용이 다른 LOT 로 옮겨 가지 않는다 */
 const lotSnap = (list, led) => list.map((r, i)=>({ ...r, u0:Math.round((led[i] ? led[i].used : 0) * 1000) / 1000, m0:Math.round((led[i] ? led[i].mine : 0) * 1000) / 1000 }));
 async function miLotAct(mid, idx, act){
+  if(miLotAct.pending || miNewSave.pending || MI_NEW.busy)return;
+  miLotAct.pending=true;
+  try{return await miLotActChecked(mid,idx,act);}
+  finally{miLotAct.pending=false;}
+}
+async function miLotActChecked(mid,idx,act){
   if (!canMatIn()) return toast("LOT 처리는 재고 · 현장 생산 권한이 있는 계정에서만 가능합니다"); if (!(await requireUser({ ask:"LOT" }))) return;
   const M = matById(mid); if (!M) return; const u = stockUnit(M), led = lotLedger(M), l = led[idx]; if (!l) return;
-  const all = { ...matLots() }, list = lotSnap([...(all[mid] || [])], led), L = list[idx], f = v => miFmt(M,Math.round(v * 1000) / 1000); let msg = "";
+  const worker=CURRENT_USER, before=Number(M.stock), expected=JSON.parse(JSON.stringify(matLots()[mid]||[]));
+  const list=lotSnap(expected,led), L=list[idx], f=v=>miFmt(M,Math.round(v*1000)/1000);
+  let msg="", stock=before;
+  const shown=$("miLotDlg")?.miLotShown;
+  const stamp=(m,ledger)=>JSON.stringify([m.id,m.stock,ledger.map(x=>[x.lot,x.qty,x.used,x.left,x.mine,x.st,x.at])]);
+  const start=stamp(M,led);
+  const valid=()=>canMatIn() && worker===CURRENT_USER && matById(mid) &&
+    start===stamp(matById(mid),lotLedger(matById(mid))) && settingSig(expected)===settingSig(matLots()[mid]||[]);
+  if(!L || !(l.left>0) || (shown && shown!==start))return toast("LOT 정보가 바뀌었습니다. 목록을 다시 열어 확인하세요.");
   if (act === "cur") { list.forEach(x=>{ delete x.cur; }); L.cur = true; delete L.hold; delete L.hold_why; msg = `LOT ${L.lot} 을(를) 사용 중으로 지정했습니다`; }
   else if (act === "hold") { const why = await askText(`${M.name} · LOT ${L.lot} (잔량 ${f(l.left)}${u})\n\n보류 사유를 입력하십시오 (생략 가능)`, "", "LOT 보류"); if (why === null) return;
     L.hold = true; L.hold_why = String(why).trim(); L.hold_at = nowISO(); L.hold_by = CURRENT_USER || ""; delete L.cur; msg = `LOT ${L.lot} 을(를) 보류했습니다`; }
   else if (act === "unhold") { delete L.hold; delete L.hold_why; delete L.hold_at; delete L.hold_by; msg = `LOT ${L.lot} 의 보류를 해제했습니다`; }
   else if (act === "done") { if (!(await ask(`${M.name} · LOT ${L.lot}\n\n장부상 잔량은 ${f(l.left)}${u} 이지만, 실제로 전량 사용한 LOT 으로 정리합니다.\n\n재고 수량(${f(M.stock)}${u})은 변동되지 않으며, 해당 수량은 다른 LOT 의 잔량으로 계산됩니다.\n폐기한 경우에는 [로스 처리]를 이용하십시오.`, { title:"소진 처리", yes:"소진 처리" }))) return;
     L.u0 = Number(L.qty) || 0; delete L.cur; delete L.hold; delete L.hold_why; L.end = { how:"소진 처리", at:nowISO(), by:CURRENT_USER || "" }; msg = `LOT ${L.lot} 을(를) 소진 처리했습니다`; }
-  else if (act === "loss") { const qv = await askText(`${M.name} · LOT ${L.lot}\n잔량 ${f(l.left)}${u}\n\n폐기 수량 (${u}) — 잔량 전체인 경우 그대로 확인`, String(Math.round(l.left * 1000) / 1000), "LOT 로스 처리"); if (qv === null) return;
-    const qty=miIsMeter(M) ? miReadQty(M,qv) : numOf(qv); if(qty==null) return toast(miQtyError(M));
-    const n = Math.min(miIsMeter(M)?Math.round(l.left*1000)/1000:l.left, Math.max(0,qty)); if (!(n > 0)) return toast("수량을 입력하십시오");
-    const why = await askText("로스 사유 (예: 인쇄 불량 · 파손 · 오염)", "", "로스 사유"); if (why === null) return;
-    const r = await mesMoveMaterial({ material_id:mid, kind:"폐기", qty:-n, note:`LOT ${L.lot} 로스${String(why).trim() ? ` — ${String(why).trim()}` : ""}`, idem:`mll-${mid}-${uid()}` });
-    if (!r || r.ok === false) return ask(`로스 처리에 실패했습니다 — ${r?.message || "알 수 없는 오류"}\n\n재고 수량과 LOT 은 변동되지 않았습니다.`, { title:"LOT 로스 처리", yes:"확인", only:true });
+  else if (act === "loss") {
+    const max=Math.round(l.left*1000)/1000, meter=miIsMeter(M);
+    const rows=await mesRowsDialog({
+      title:"LOT 로스 처리",hint:`${M.name} · LOT ${L.lot} · 잔량 ${f(max)}${u}. 저장 시 폐기 수량이 차감됩니다.`,
+      maxRows:1,submit:"폐기 및 차감",
+      columns:[{label:`폐기 수량 (${u})`,type:"number",min:meter?0.001:1,step:meter?0.001:1},
+               {label:"사유 (선택)",list:["인쇄 불량","파손","오염"]}],
+      rows:[[String(max),""]],
+      validate:items=>{
+        const raw=items[0]?.[0]||"", qty=miReadQty(M,raw);
+        if(!meter && !/^\d+$/.test(raw) || !(qty>0) || qty>max || qty>before)
+          return `폐기 수량을 0보다 크고 ${f(Math.min(max,before))}${u} 이하로 입력하세요.`;
+        return "";
+      }
+    });
+    if(!rows)return;
+    const [[raw,why]]=rows,n=miReadQty(M,raw);
+    if(!valid())return toast("입력 중 작업자·LOT·재고가 바뀌었습니다. 다시 확인하세요.");
+    const r = await mesMoveMaterial({material_id:mid,kind:"폐기",qty:-n,note:`LOT ${L.lot} 로스${why?` — ${why}`:""}`,idem:`mll-${mid}-${uid()}`});
+    if(!miMoveMatches(r,before,-n))return ask(`폐기 결과 확인 필요 — ${r?.message||"장부 변동 또는 응답 미확인"}. 중복 차감을 피하려면 새로고침 후 내역을 확인하세요.`,
+      {title:"LOT 로스 처리",yes:"확인",only:true});
+    stock=Number(r.after);
     L.u0 = Math.min(Number(L.qty) || 0, Math.round((l.used + n) * 1000) / 1000); L.loss = Math.round(((Number(L.loss) || 0) + n) * 1000) / 1000;
     if (n + 0.0005 >= l.left) { delete L.cur; delete L.hold; delete L.hold_why; L.end = { how:`로스 ${f(n)}${u}${String(why).trim() ? ` — ${String(why).trim()}` : ""}`, at:nowISO(), by:CURRENT_USER || "" }; }
     msg = `LOT ${L.lot} — ${f(n)}${u} 로스 처리했습니다`; }
   else return;
-  all[mid] = list; SETTINGS[MAT_LOT_KEY] = all; const sr = await saveSetting(MAT_LOT_KEY, all);
-  if (sr && sr.ok === false) toast("LOT 저장에 실패했습니다 — " + (sr.message || ""));
+  if(act!=="loss" && !valid())return toast("LOT 또는 장부가 변경되었습니다. 다시 확인하세요.");
+  if(worker!==CURRENT_USER || !await miWriteLotRows(mid,expected,list,stock)){
+    if($("miLotDlg"))miLotView(mid);
+    if(act==="loss")return ask("폐기 수량은 차감됐으나 LOT 저장은 확인되지 않았습니다. 다시 차감하지 말고 최신 장부와 LOT를 확인하세요.",
+      {title:"LOT 확인 필요",yes:"확인",only:true});
+    return toast("LOT 저장 미확인 · 새로고침 후 상태를 확인하세요.");
+  }
   logAudit("부자재 LOT " + ({ cur:"사용 지정", hold:"보류", unhold:"보류 해제", done:"소진 처리", loss:"로스 처리" }[act]), M.name, msg);
   renderMatIn(); try { renderWork(); } catch(_){ errQuiet(_); } try { renderLots(); } catch(_){ errQuiet(_); } if ($("miLotDlg")) miLotView(mid); toast(msg);
 }
@@ -19358,8 +19903,61 @@ function matDupGroups(){
   return groups;
 }
 const matHistN = M => DB.material_moves.filter(m=>(m.material_id||m.label_id)===M.id).length + DB.bom.filter(b=>b.material_id===M.id).length + DB.products.filter(p=>p.label_id===M.id).length + DB.material_tasks.filter(t=>t.material_id===M.id).length;
+function matMergeLinks(id){
+  const lots=matLots()[id];
+  return !!(lots && (!Array.isArray(lots) || lots.length)) ||
+    DB.orders.some(o=>{const rec=ordLotRec(o);return rec?.mid===id && rec.rows.length>0;});
+}
+function matMergeName(m){
+  return `[${m.kind}] ${m.name} · ${m.code||"(코드 없음)"} · 1묶음 ${fmt(m.pack_qty||1)} · 재고 ${fmt(m.stock)}${stockUnit(m)} · 이력 ${matHistN(m)}건${m.spec?` · 규격 ${m.spec}`:""}${matMergeLinks(m.id)?" · LOT 연결":""}`;
+}
+function matMergeBlock(keep,drop){
+  if(!matActive(keep) || !matActive(drop) || keep.id===drop.id)return "병합 대상이 변경되었습니다. 다시 확인하세요.";
+  if(matMergeLinks(drop.id))return `${drop.name} (${drop.code||"코드 없음"})에 연결된 LOT가 있어 병합을 중단합니다. LOT가 연결된 자재가 하나인 경우 해당 행을 대표로 선택하세요. 여러 행에 LOT가 있으면 병합할 수 없습니다.`;
+  if(miIsMeter(keep)!==miIsMeter(drop))return "자동롤 길이(m)와 낱장 수량을 병합할 수 없습니다.";
+  return "";
+}
+function matMergeReview(rows,selected=false){
+  const actor=CURRENT_USER, login=LOGIN_USER, client=sb;
+  const chosen=()=>selected?settingSig([...SEL.materials].sort()):"";
+  const before=chosen();
+  const stamp=m=>m && settingSig([m,matHistN(m),matLots()[m.id]||[],matMergeLinks(m.id)]);
+  const snapshots=new Map(rows.map(m=>[m.id,stamp(m)]));
+  const valid=()=>actor===CURRENT_USER && login===LOGIN_USER && client===sb && can("base") && can("base_del") && chosen()===before;
+  const stale="병합 권한, 작업자 또는 자재 정보가 바뀌었습니다. 다시 확인하세요.";
+  return {
+    check(keep,drop){
+      if(!valid() || [keep,...drop].some(m=>snapshots.get(m.id)!==stamp(matById(m.id))))return stale;
+      return drop.map(d=>matMergeBlock(keep,d)).find(Boolean)||"";
+    },
+    async move(keep,d){
+      if(!valid() || snapshots.get(d.id)!==stamp(matById(d.id)))return {ok:false,message:stale};
+      return mesMergeMaterial({keep:keep.id,drop:d.id});
+    }
+  };
+}
+async function matChooseKeep(list,review,skip=false){
+  const title=skip?"중복 자재 정리":"선택 병합";
+  const choice=await mesChooseRow({
+    title,label:"대표로 유지할 자재",items:list,describe:matMergeName,skip:skip?"이 건은 건너뛰기":"",
+    hint:`${list.length}행 중 대표 자재를 고르세요. 재고, 입고·사용 이력, BOM과 라벨 연결이 대표로 합쳐집니다. LOT가 연결된 자재는 대표로만 유지할 수 있습니다.`
+  });
+  if(!choice || choice.skip)return choice;
+  const keep=choice.item, drop=list.filter(d=>d.id!==keep.id);
+  const check=async()=>{
+    const issue=review.check(keep,drop);
+    if(!issue)return true;
+    await ask(issue,{title:"병합 중단",yes:"확인",only:true});return false;
+  };
+  if(!await check())return null;
+  if(!await ask(`대표로 유지\n${matMergeName(keep)}\n\n병합할 행\n${drop.map(matMergeName).join("\n")}\n\n대표에 재고와 이력, BOM, 라벨 연결을 합칩니다. 나머지 행은 ${skip?"비활성화됩니다":"비활성화되고 이력이 없는 빈 행은 삭제됩니다"}. 복원할 수 없습니다.`,
+      {title,yes:"병합",danger:true}))return null;
+  return await check()?choice:null;
+}
 async function mesMergeMaterial(a){
   if (!can("base_del")) { deny("base_del"); return { ok:false, code:"forbidden", message:"기준정보 삭제 · 병합 권한이 없습니다" }; }
+  const issue=matMergeBlock(matById(a.keep),matById(a.drop));
+  if(issue)return {ok:false,message:issue};
   return rpc("merge_material", { p_keep:a.keep, p_drop:a.drop, p_user_name:CURRENT_USER }, () => {
     const k = matById(a.keep), d = matById(a.drop); if (!k || !d) return MES_ERR("no_material", "자재를 찾을 수 없습니다");
     let n = 0;
@@ -19379,20 +19977,33 @@ async function mesMergeMaterial(a){
 }
 /* 품목별 재고와 LOT의 원본을 유지한다. 조회만으로 병합하거나 재고를 합산하지 않는다. */
 let MAT_AUTO_BUSY = false;
-async function mergeConfirmedMaterials(){
-  if (MAT_AUTO_BUSY || !can("base")) return;
-  const groups = matDupGroups(); if (!groups.length) return;
-  MAT_AUTO_BUSY = true;
-  try {
-  let done = 0, removed = 0;
-  for (const g of groups) {
-    const list = [...g].sort((a,b)=>matHistN(b)-matHistN(a) || (b.code?1:0)-(a.code?1:0) || Number(b.stock||0)-Number(a.stock||0));
+async function mergeConfirmedMaterials(groups,review){
+  if(MAT_AUTO_BUSY || !can("base") || !can("base_del") || !groups?.length || !review)return;
+  MAT_AUTO_BUSY=true;
+  try{
+  let done=0,removed=0;
+  const plans=groups.map(g=>[...g].sort((a,b)=>matHistN(b)-matHistN(a) || (b.code?1:0)-(a.code?1:0) || Number(b.stock||0)-Number(a.stock||0)));
+  const check=async()=>{
+    for(const [keep,...drop] of plans){
+      const issue=review.check(keep,drop);
+      if(issue){await ask(issue,{title:"자동 병합 중단",yes:"확인",only:true});return false;}
+    }
+    return true;
+  };
+  if(!await check())return;
+  if(!await ask(`대표로 유지할 자재와 합칠 행 수\n${plans.map(([keep,...drop])=>`${matMergeName(keep)} ← ${drop.length}행`).join("\n")}\n\n재고와 이력, BOM, 라벨 연결을 합칩니다. 빈 행은 삭제되며 복원할 수 없습니다.`,
+    {title:"자동 병합 확인",yes:"병합",danger:true}))return;
+  if(!await check())return;
+  for(const list of plans){
     const keep = list[0];
     for (const d of list.slice(1)) {
       const junk = matHistN(d) === 0 && !(matLots()[d.id]||[]).length;
-      const r = await mesMergeMaterial({ keep:keep.id, drop:d.id });
-      if (!r || r.ok === false) { console.warn("자재 자동 통합 실패", d.name, r?.message); continue; }
-      const all = matLots(); if (all[d.id] && all[d.id].length) { all[keep.id] = [ ...(all[keep.id]||[]), ...all[d.id] ].sort((a,b)=>String(a.at||a.date).localeCompare(String(b.at||b.date))); delete all[d.id]; await saveLots(all); }
+      const r = await review.move(keep,d);
+      if(!r || r.ok===false){
+        renderAll();
+        return ask(`자동 병합을 중단합니다. 완료 ${done}행 · ${d.name}
+${r?.message||"저장 결과를 확인하세요."}`,{title:"자동 병합 중단",yes:"확인",only:true});
+      }
       if (junk) { DB.materials = DB.materials.filter(x=>x.id!==d.id); delMany("materials", [d.id]); removed++; }
       logAudit("부자재 중복 자동 통합", keep.name, `${d.name} (${d.code||"-"} · 1묶음 ${fmt(d.pack_qty||1)} · 재고 ${fmt(d.stock)}) → 대표 ${keep.code||"-"} (1묶음 ${fmt(keep.pack_qty||1)})${junk?" · 빈 행이므로 삭제":""}`);
       done++;
@@ -19409,18 +20020,17 @@ async function mergeSelectedMaterials(){
   if (!can("base")) return deny("base");
   const rows = DB.materials.filter(M=>SEL.materials.has(M.id) && matActive(M));
   if (rows.length < 2) return toast("2행 이상 선택하십시오");
+  if(!can("base_del"))return deny("base_del");
+  const review=matMergeReview(rows,true);
   const kinds = [...new Set(rows.map(M=>M.kind||""))];
   if (kinds.length > 1 && !(await ask(`구분이 다른 행이 포함되어 있습니다 (${kinds.join(" · ")}).\n이대로 하나로 병합하시겠습니까? 대표 행의 구분이 유지됩니다.`, { title:"선택 병합", yes:"병합", danger:true }))) return;
   const list = [...rows].sort((a,b)=>matHistN(b)-matHistN(a) || (/^cfe/i.test(b.code||"")?1:0)-(/^cfe/i.test(a.code||"")?1:0) || (b.code?1:0)-(a.code?1:0) || Number(b.stock||0)-Number(a.stock||0));
-  const pick = await askText(`선택한 ${rows.length}행을 하나로 병합합니다. 대표로 유지할 행 번호를 입력하십시오 (나머지 행의 재고·이력·BOM·라벨 연결·LOT 은 대표 행으로 이관되고 해당 행은 삭제됩니다):\n\n` +
-    list.map((M,i)=>`${i+1}. [${M.kind}] ${M.name} · ${M.code||"(코드 없음)"} · 재고 ${fmt(M.stock)} · 이력 ${matHistN(M)}건`).join("\n"), "1", "선택 병합");
-  if (pick === null) return;
-  const i = Math.round(numOf(pick)) - 1; if (!(i >= 0 && list[i])) return toast("번호가 올바르지 않습니다");
-  const keep = list[i]; let done = 0;
+  const pick=await matChooseKeep(list,review);
+  if(!pick)return;
+  const keep=pick.item;let done=0;
   for (const d of list) { if (d.id === keep.id) continue;
-    const r = await mesMergeMaterial({ keep:keep.id, drop:d.id });
-    if (!r || r.ok === false) { await ask(`통합 실패 — ${d.name}\n${r?.message||""}`, { title:"선택 병합", yes:"확인", only:true }); continue; }
-    const all = matLots(); if (all[d.id] && all[d.id].length) { all[keep.id] = [ ...(all[keep.id]||[]), ...all[d.id] ].sort((a,b)=>String(a.at||a.date).localeCompare(String(b.at||b.date))); delete all[d.id]; await saveLots(all); }
+    const r = await review.move(keep,d);
+    if (!r || r.ok === false) { await ask(`통합 실패 — ${d.name}\n${r?.message||""}`, { title:"선택 병합", yes:"확인", only:true }); break; }
     if (matHistN(d) === 0 && !(matLots()[d.id]||[]).length) { DB.materials = DB.materials.filter(x=>x.id!==d.id); delMany("materials", [d.id]); }
     logAudit("부자재 통합 (선택)", keep.name, `${d.name} (${d.code||"-"} · 재고 ${fmt(d.stock)}) → 대표 ${keep.code||"-"}`);
     done++;
@@ -19467,26 +20077,26 @@ async function mergeDupMaterials(){
   if (!can("base")) return deny("base");
   const groups = matDupGroups();
   if (!groups.length) return ask("자동으로 감지된 중복(이름·코드가 동일한 행)은 없습니다.\n\n이름이 상이한 중복은 행 왼쪽 체크박스로 2행 이상 선택한 후 [선택 병합]을 누르십시오.\n풀패키지와 라벨은 구분이 다르므로 별도로 유지하는 것이 정상입니다.", { title:"중복 자재 정리", yes:"확인", only:true });
+  if(!can("base_del"))return deny("base_del");
+  const review=matMergeReview(groups.flat());
   const mode = await ask(`동일 이름·구분의 자재 ${groups.length}건을 자동으로 병합합니다 (이력이 많은 행이 대표 · 빈 행은 삭제).\n\n건별로 직접 선택하려면 [직접 선택]`, { title:"중복 자재 정리", choices:[ { v:"auto", label:"자동 병합", cls:"primary" }, { v:"pick", label:"직접 선택" }, { v:null, label:"취소" } ] });
-  if(mode==="auto") return mergeConfirmedMaterials();
+  if(mode==="auto") return mergeConfirmedMaterials(groups,review);
   if(mode!=="pick") return;
   let done = 0;
   for (const g of groups) {
     const list = [...g].sort((a,b)=>matHistN(b)-matHistN(a) || (b.code?1:0)-(a.code?1:0));
-    const pick = await ask(`[${g[0].kind}] ${g[0].name} — 동일 자재가 ${g.length}행이 있습니다.\n\n대표로 유지할 행 번호를 입력하십시오 (나머지 행의 재고·입고/사용 이력·BOM·라벨 연결은 모두 대표 행으로 이관되며, 해당 행은 비활성화됩니다 — 삭제하지 않습니다):\n\n` +
-      list.map((M,i)=>`${i+1}. ${M.code||"(코드 없음)"} · 1묶음 ${fmt(M.pack_qty||1)} · 재고 ${fmt(M.stock)} · 이력 ${matHistN(M)}건${M.spec?` · 규격 ${M.spec}`:""}`).join("\n") + `\n\n0 = 이 건은 제외`, { prompt:true, value:"1", title:"중복 자재 정리" });
-    if (pick === null) break;
-    const i = Math.round(numOf(pick)) - 1; if (!(i >= 0 && list[i])) continue;
-    const keep = list[i];
+    const pick=await matChooseKeep(list,review,true);
+    if(!pick)break;
+    if(pick.skip)continue;
+    const keep=pick.item;
     for (const d of list) { if (d.id === keep.id) continue;
-      const r = await mesMergeMaterial({ keep:keep.id, drop:d.id });
-      if (!r || r.ok === false) { await ask(`통합 실패 — ${d.name} (${d.code||"코드 없음"})\n${r?.message||""}`, { title:"중복 자재 정리", yes:"확인" }); continue; }
-      /* LOT 기록도 대표로 */
-      const all = matLots(); if (all[d.id] && all[d.id].length) { all[keep.id] = [ ...(all[keep.id]||[]), ...all[d.id] ].sort((a,b)=>String(a.at||a.date).localeCompare(String(b.at||b.date))); delete all[d.id]; await saveLots(all); }
+      const r = await review.move(keep,d);
+      if (!r || r.ok === false) { await ask(`통합 실패 — ${d.name} (${d.code||"코드 없음"})\n${r?.message||""}`, { title:"중복 자재 정리", yes:"확인" }); break; }
       logAudit("부자재 통합", keep.name, `${d.name} (${d.code||"-"} · 재고 ${fmt(d.stock)}) → 대표 ${keep.code||"-"}`);
       done++;
     }
   }
+  if(!done)return;
   if (sb) { await pullWhere("materials", "active", false); await reloadDB({ silent:true }); }
   DB.materials = DB.materials.filter(matActive);
   renderAll();
@@ -19703,27 +20313,35 @@ async function inLabel(id){
   if (!(await requireUser({ ask:"부자재 입고" }))) return;
   const L = matById(id); if(!L) return;
   const pack = miIsMeter(L)?1:Math.max(1, Math.round(Number(L.pack_qty)||1)), u = stockUnit(L);
-  const ans = await askText(
-    `${L.name} (${L.kind})\n현재 보유 ${miFmt(L,L.stock)}${u}${pack>1?` · ${Math.floor(Number(L.stock||0)/pack)}묶음`:""}\n\n` +
-    `입고 수량을 입력하십시오.${pack>1?` (1묶음 ${pack}${u})`:""}`,
-    miIsMeter(L)?"":"1000", `${L.kind} 입고`);
-  if (ans===null) return;
-  const n = miReadQty(L,ans); if(n==null) return toast(miQtyError(L));
-  if (!(n>0)) return toast("숫자를 입력하십시오");
-  /* LOT — 봉투·풀패키지·트레이·박스·기타에만 (라벨·스티커는 품목별 소모품이라 LOT 을 안 매긴다 — Lee 2026-11-01). 생산할 때는 선입선출로 저절로 붙는다 */
-  let lot = "";
-  if (matHasLot(L)) {
-    const lv = await askText(`${L.name}\n\n이 박스의 LOT 번호 (박스·봉투에 인쇄된 번호)\n불명확한 경우 비워 두고 확인`, "", `${L.kind} LOT`);
-    if (lv === null) return;
-    lot = String(lv).trim();
-  }
+  const hasLot=matHasLot(L), meter=miIsMeter(L);
+  const stock=Number(L.stock), worker=CURRENT_USER;
+  const result=await mesRowsDialog({
+    title:L.kind+" 입고",hint:`${L.name} · 현재 보유 ${miFmt(L,stock)}${u}${pack>1?` · 1묶음 ${pack}${u}`:""}\n신규 입고분만 입력하세요. 장부 재고가 늘어납니다.`,
+    maxRows:1,submit:"입고 내용 확인",
+    columns:[{label:"입고 수량 ("+u+")",inputMode:meter?"decimal":"numeric"},...(hasLot?[{label:"LOT 번호",placeholder:"포장에 인쇄된 LOT (선택)"}]:[])],
+    validate:rows=>{
+      const [amount,lot]=rows[0]||[];
+      if(!meter && !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(amount))return "입고 수량은 정수로 입력하세요.";
+      if(lot && /[·<>\x00-\x1f\x7f]/.test(lot))return "LOT 번호를 확인하세요.";
+      return miReadQty(L,amount)>0?"":"0보다 큰 수량을 입력하세요.";
+    }
+  });
+  if(!result)return;
+  const [[ans,lot=""]]=result, n=miReadQty(L,ans);
+  if(!(n>0))return toast(miQtyError(L));
+  if(Number(matById(id)?.stock)!==stock || worker!==CURRENT_USER)return toast("장부나 작업자가 바뀌었습니다. 다시 확인하세요.");
+  const receiptBefore=Number(L.stock), receiptRows=JSON.parse(JSON.stringify(matLots()[L.id]||[])), receiptBy=CURRENT_USER;
   if (!(await ask(`${L.name}\n\n입고 ${miFmt(L,n)}${u}${lot?` · LOT ${lot}`:" · LOT 없음"} · ${today()}\n보유 ${miFmt(L,L.stock)} → ${miFmt(L,Number(L.stock||0)+n)}${u}\n\n저장하시겠습니까?`, { title:"입고 저장", yes:"저장" }))) return;
+  if(receiptBy!==CURRENT_USER || Number(matById(L.id)?.stock)!==receiptBefore ||
+     (lot && settingSig(matLots()[L.id]||[])!==settingSig(receiptRows)))
+    return toast("입고 확인 중 작업자, 장부 또는 LOT가 변경됐습니다. 다시 확인하세요.");
   const r = await mesMoveMaterial({ material_id:L.id, kind:"입고", qty:n,
     note:`발주 입고 ${miFmt(L,n)}${u}${lot?` · LOT ${lot}`:""}`, idem:`min-${L.id}-${uid()}` });
-  if (r && r.ok && lot) {
-    const all = matLots(); const list = [...(all[L.id]||[])];
-    list.push({ lot, qty:n, date:today(), at:nowISO(), by:CURRENT_USER||"" });
-    all[L.id] = list.slice(-60); SETTINGS[MAT_LOT_KEY] = all; saveSetting(MAT_LOT_KEY, all);
+  if (r?.ok===true && lot) {
+    const list=[...receiptRows,{lot,qty:n,date:today(),at:nowISO(),by:receiptBy||""}];
+    if(CURRENT_USER!==receiptBy || !miMoveMatches(r,receiptBefore,n) || !await miWriteLotRows(L.id,receiptRows,list,r.after))
+      return ask(`${L.name} · 입고 완료, LOT ${lot} 연결 미확인. 중복 입고하지 말고 새로고침 후 LOT를 확인하세요.`,
+        {title:"입고 확인 필요",yes:"확인",only:true});
     logAudit("부자재 LOT 입고", L.name, `LOT ${lot} · ${miFmt(L,n)}${u}`);
   }
   if (!r || !r.ok) return ask(`입고하지 못했습니다 — ${r?.message||"알 수 없는 오류"}\n\n재고는 변동 없습니다.`, { title:"실패", yes:"확인" });
@@ -19928,10 +20546,15 @@ async function lotReceive(){
   if (!(await requireUser({ ask:"봉투 LOT 입고" }))) return;
   if (!DB.materials.length) return toast("부자재가 없습니다 — 부자재 재고 탭에서 먼저 등록하십시오");
   const list = [...DB.materials].sort((a,b)=>(MAT_KINDS.indexOf(a.kind)-MAT_KINDS.indexOf(b.kind)) || natCmp(a.name,b.name));
-  const pick = await ask("입고할 자재 번호를 입력하십시오:\n" + list.slice(0,40).map((M,i)=>`${i+1}. [${M.kind}] ${M.name} (재고 ${miFmt(M,M.stock)})`).join("\n") + (list.length>40?`\n… (더 있는 경우 부자재 재고 탭의 [입고]를 사용하십시오)`:""),
-    { prompt:true, value:"1", title:"LOT 입고 — 자재 선택" });
-  if (pick == null) return;
-  const M = list[Math.max(0, Math.round(numOf(pick))-1)]; if (!M) return toast("번호가 올바르지 않습니다");
+  const materials=list.filter(m=>m.active!==false && !m.merged_into);
+  const choices=materials.map((m,i)=>`${i+1} · [${m.kind}] ${m.code||""} ${m.name} · 장부 ${miFmt(m,m.stock)}${unitOf(m)}`);
+  const result=await mesRowsDialog({title:"LOT 입고",hint:"품목명이나 코드로 자재를 찾으세요. 입고 화면에서 여러 행을 한 번에 등록할 수 있습니다.",
+    maxRows:1, submit:"입고 화면 열기",columns:[{label:"자재",list:choices,placeholder:"이름 또는 코드"}],
+    validate:r=>choices.includes(r[0]?.[0])?"":"목록에서 실제 자재를 선택하세요."});
+  if(!result)return;
+  const M=materials[choices.indexOf(result[0][0])];
+  if(!M || !matById(M.id))return toast("자재를 다시 확인하세요.");
+  if(canMatIn())return miIn(M.id);
   return askOnce(()=>inLabel(M.id));
 }
 function csvLots(){
@@ -19944,8 +20567,22 @@ async function editLot(mid, i){
   const base=lotEditSnapshot(mid); if(!base) return;
   const list=[...base.rows], x=list[i]; if(!x) return;
   const M=matById(mid);
-  const lv = await askText(`LOT 번호 (${x.date||"—"} · ${miFmt(M,x.qty)} · ${x.by||"—"})`, x.lot, "LOT 수정"); if (lv === null) return;
-  const qv = await askText(miIsMeter(M)?"이 LOT의 길이(m)":"이 박스 수량", String(x.qty||0), "LOT 수량"); if (qv === null) return;
+  if(!M)return;
+  const editor=CURRENT_USER;
+  const result=await mesRowsDialog({
+    title:"LOT 수정",hint:`${M.name} · ${x.date||"—"} · ${x.by||"—"}\n장부 수량은 바뀌지 않습니다.`,
+    maxRows:1,submit:"수정 저장",
+    columns:[{label:"LOT 번호"},{label:miIsMeter(M)?"길이 (m)":"수량 ("+unitOf(M)+")", inputMode:miIsMeter(M)?"decimal":"numeric"}],
+    rows:[[String(x.lot||""),String(x.qty??"")]],
+    validate:entries=>{
+      const [code,value]=entries[0]||[];
+      if(!code || /[·<>\x00-\x1f\x7f]/.test(code))return "LOT 번호를 확인하세요.";
+      if(!miIsMeter(M) && !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value))return "수량은 정수로 입력하세요.";
+      return miReadQty(M,value)>0?"":"0보다 큰 수량을 입력하세요.";
+    }
+  });
+  if(!result || editor!==CURRENT_USER)return;
+  const [[lv,qv]]=result;
   const qty=miReadQty(M,qv); if(qty==null) return toast(miQtyError(M));
   if(!String(lv).trim()) return toast("LOT 번호를 입력하세요.");
   list[i] = { ...x, lot:String(lv).trim(), qty };
@@ -20475,13 +21112,21 @@ async function scrapMat(id){
   if (!(await requireUser({ ask:"부자재 폐기" }))) return;
   const M = matById(id); if(!M) return;
   const u = unitOf(M);
-  const ans = await askText(`${M.name} (${M.kind})\n보유 ${miFmt(M,M.stock)}${u}\n\n폐기할 수량을 입력하십시오.`,
-    "0", `${M.kind} 폐기`);
-  if (ans===null) return;
-  const n = miReadQty(M,ans); if(n==null) return toast(miQtyError(M));
-  if (!(n>0)) return toast("숫자를 입력하십시오");
-  const why = await askText("폐기 사유", "", "폐기 사유");
-  if (why===null) return;
+  const stock=Number(M.stock), worker=CURRENT_USER, meter=miIsMeter(M);
+  const result=await mesRowsDialog({
+    title:M.kind+" 폐기",hint:`${M.name} · 보유 ${miFmt(M,stock)}${u}\n폐기 수량만큼 재고가 차감됩니다.`,maxRows:1,submit:"폐기 내용 확인",
+    columns:[{label:"폐기 수량 ("+u+")",inputMode:meter?"decimal":"numeric"},{label:"폐기 사유",placeholder:"사유 입력 (선택)"}],
+    validate:rows=>{
+      const raw=rows[0]?.[0], n=miReadQty(M,raw);
+      if(!meter && !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw))return "폐기 수량은 정수로 입력하세요.";
+      return n>0 && n<=stock?"":"보유 수량 이하로 입력하세요.";
+    }
+  });
+  if(!result)return;
+  const [[ans,why]]=result,n=miReadQty(M,ans);
+  if(!(n>0 && n<=stock))return toast("폐기 수량을 확인하세요.");
+  if(!await ask(`${M.name} · 폐기 ${miFmt(M,n)}${u}\n${why||"사유 미기재"}`,{title:"폐기 확인",yes:"폐기"}))return;
+  if(Number(matById(id)?.stock)!==stock || worker!==CURRENT_USER)return toast("장부나 작업자가 바뀌었습니다. 다시 확인하세요.");
   const r = await mesMoveMaterial({ material_id:M.id, kind:"폐기", qty:-n,
     note:why || "사유 미기재", idem:`msc-${M.id}-${uid()}` });
   await mesTell(r, `${M.name} ${miFmt(M,n)}${u} 폐기`);
@@ -21461,15 +22106,46 @@ async function fixReceivedKgBean(day, bean){
    ① 이미 받은 배치 → kg 다르면 고침  ② 받기 전 배치 줄 → 그 번호·kg 로 받음  ③ 계획에 없으면 → 계획 1배치 만들어 받음 */
 function ecBeanOf(line){
   const code = (String(line).match(/MMS\d{4}/i)||[])[0];
-  if (code) { const r = (typeof BEAN_MASTER!=="undefined"?BEAN_MASTER:[]).find(x=>String(x[0]).toUpperCase()===code.toUpperCase());
+  if (code) {
+    const live=DB.beans.find(b=>String(b.mms_code||"").toUpperCase()===code.toUpperCase());
+    if(live) return live.name;
+    const r = (typeof BEAN_MASTER!=="undefined"?BEAN_MASTER:[]).find(x=>String(x[0]).toUpperCase()===code.toUpperCase());
     if (r) return (DB.beans.some(b=>b.name===r[2]) ? r[2] : matchBean(r[2])) || r[2]; }
   const nm = (String(line).match(/원두\s*([^\t\d][^\t]*?)(?=\t|\s{2,}|\s+\d+[.,]\d|$)/)||[])[1];
   return (nm && matchBean(nm)) || matchBean(String(line).replace(/\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|[\d.,]+|로스팅공장|원두포장공장|반제품|창고/g," ")) || "";
 }
 function ecParse(txt, inDay){
   const out = [];
+  const isDate=t=>/^20\d\d\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}\.?$/.test(t||"");
+  const date=t=>isDate(t)?t.replace(/\.$/,"").split(/[-./]/).map(x=>x.trim().padStart(2,"0")).join("-"):"";
+  let columns=null;
   String(txt||"").split(/\r?\n/).forEach(raw=>{
-    const line = raw.replace(/ /g," ").trim(); if (!line || /계\s*$|품목코드|합계/.test(line) && !/\d+\s*\/\s*\d+\s*-\s*\d+/.test(line)) return;
+    const line = raw.replace(/ /g," ").trim(); if (!line || /계\s*$|합계/.test(line) && !/\d+\s*\/\s*\d+\s*-\s*\d+/.test(line)) return;
+    // 기존 창고이동현황과 별개로 화면 표와 시안의 열 순서를 인식한다.
+    const cells=raw.split("\t").map(x=>x.trim());
+    const idx=re=>cells.findIndex(t=>re.test(t.replace(/\s+/g,"")));
+    const rdCol=idx(/^로스팅(일|일자|날짜)$/), noCol=idx(/^(배치)?(번호|순번)$/), kgCol=idx(/^(kg|무게|중량|수량)(\(kg\))?$/i);
+    if(rdCol>=0 && noCol>=0 && kgCol>=0){
+      columns={rd:rdCol,no:noCol,kg:kgCol,bean:idx(/^(원두명?|품목명)$/),code:idx(/^(MMS|원두|품목)?코드$/i),inD:idx(/^입고일(자)?$/)};
+      return;
+    }
+    const cols=columns || (cells.length===5 && /^MMS\d+$/i.test(cells[0]) && isDate(cells[1]) && !isDate(cells[4]) ?
+      {code:0,rd:1,bean:2,no:3,kg:4} :
+      cells.length>=4 && cells.length<=5 && isDate(cells[1]) && !/\//.test(cells[2]) ?
+      {bean:0,rd:1,no:2,kg:3,inD:4} : cells.length===4 && isDate(cells[0]) && !/\//.test(cells[3]) ?
+      {rd:0,bean:1,no:2,kg:3} : null);
+    if(cols){
+      const rawName=cells[cols.bean]||"", rawCode=cells[cols.code]||"";
+      const code=(rawCode || (/^MMS\d+$/i.test(rawName)?rawName:"")).toUpperCase();
+      const byCode=code && DB.beans.find(b=>String(b.mms_code||"").toUpperCase()===code);
+      const name=rawName.replace(/^원두\s*/,"");
+      const byName=DB.beans.find(b=>b.name===rawName || b.name===name);
+      const bean=code ? (byCode && (!rawName || rawName.toUpperCase()===code || byName===byCode) ? byCode.name : "") : byName?.name||"";
+      const kg=(cells[cols.kg]||"").replace(/\s*kg$/i,""), no=cells[cols.no]||"";
+      out.push({bean,rd:date(cells[cols.rd]),no:/^\d+$/.test(no)?Number(no):0,
+        kg:/^\d+(\.\d{1,2})?$/.test(kg)?Number(kg):0,inD:cells[cols.inD]?date(cells[cols.inD]):inDay,raw:line});
+      return;
+    }
     const memo = [...line.matchAll(/(?<![\d\/])(\d{1,2})\s*\/\s*(\d{1,2})\s*[-–~]\s*(\d{1,2})(?!\d|\s*\/)/g)].pop();   // 적요는 줄 끝쪽 (일자 2026/11/02 -25 는 빼고)
     if (!memo) return;
     const dt = (line.match(/(20\d{2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})/)||[]);
@@ -21499,7 +22175,7 @@ function ecPlan(rows){
     const open = DB.roast_lines.filter(l=>!l.done && l.bean===r.bean && !usedLine.has(l.id));
     const l = open.find(l=>l.roast_date===r.rd && Number(l.batch_no)===r.no) || open.find(l=>l.roast_date===r.rd && !(Number(l.batch_no)>0))
       || open.find(l=>l.roast_date===r.rd) || open.sort((a,b)=>Math.abs(new Date(a.roast_date)-new Date(r.rd))-Math.abs(new Date(b.roast_date)-new Date(r.rd)))[0];
-    if (l) { usedLine.add(l.id); return { ...r, act:"recv", l, why:`입고 예정 행으로 입고${l.roast_date!==r.rd?` (계획 ${l.roast_date.slice(5)} → ${r.rd.slice(5)})`:""}` }; }
+    if (l) { usedLine.add(l.id); return { ...r, act:"recv", l:{...l}, why:`입고 예정 행으로 입고${l.roast_date!==r.rd?` (계획 ${l.roast_date.slice(5)} → ${r.rd.slice(5)})`:""}` }; }
     return { ...r, act:"new", why:"계획에 없음 → 1배치 생성 후 입고" };
   });
 }
@@ -21671,21 +22347,30 @@ async function ecApply(pick){
       if (r.act === "fix") res = await reReceive(r.m, r.kg);
       else {
         let lid = r.l?.id;
+        const occupied=()=>DB.mms.some(x=>x.bean===r.bean && x.roast_date===r.rd && Number(x.batch)===r.no);
+        if(occupied()){fail.push(`${r.bean} ${r.no}번 (이미 등록된 배치 · 다시 확인)`);continue;}
         if (r.act === "new") {
-          const before = new Set(DB.roast_lines.map(x=>x.id));
           const up = await mesUpsertRoast({ id:null, receipt:true, patch:{ plan_date:r.rd, bean:r.bean, plan_kg:r.kg, batch_kg:r.kg, batches:1, note:"이카운트 표로 받음" }, idem:`ec-new-${uid()}` });
-          if (!up || up.ok === false) { fail.push(`${r.bean} ${r.no}번 (계획 생성 실패)`); continue; }
-          if (sb) { try { await reloadDB({ silent:true }); } catch(_){ errQuiet(_); } }
-          lid = (DB.roast_lines.find(x=>!before.has(x.id) && !x.done && x.bean===r.bean) || {}).id;
-          if (!lid) { fail.push(`${r.bean} ${r.no}번 (행 없음)`); continue; }
+          if (up?.ok!==true || !up.plan_id) { fail.push(`${r.bean} ${r.no}번 (계획 생성 미확인)`); continue; }
+          if (sb) await pullWhere("roast_lines","plan_id",up.plan_id);
+          const made=DB.roast_lines.filter(x=>x.plan_id===up.plan_id && !x.done && x.bean===r.bean && x.roast_date===r.rd);
+          if(made.length!==1){fail.push(`${r.bean} ${r.no}번 (생성된 입고 예정 행 확인 필요)`);continue;}
+          lid=made[0].id;
         }
-        const l = DB.roast_lines.find(x=>x.id===lid) || r.l;
-        const patch = { kg:r.kg, batch_no:r.no, ...(l && l.roast_date!==r.rd ? { roast_date:r.rd } : {}) };
-        await mesEditRoastLine({ line_id:lid, patch, idem:`ec-ed-${lid}-${uid()}` });
-        if (l) Object.assign(l, patch);
+        const l = DB.roast_lines.find(x=>x.id===lid);
+        if(!l || l.done || l.mms_id || l.bean!==r.bean || occupied() ||
+            (r.l && ["plan_id","roast_date","batch_no","kg"].some(k=>l[k]!==r.l[k]))){
+          fail.push(`${r.bean} ${r.no}번 (입고 예정 행 변경 · 다시 확인)`);continue;
+        }
+        const patch = { kg:r.kg, batch_no:r.no, ...(l.roast_date!==r.rd ? { roast_date:r.rd } : {}) };
+        const edited=await mesEditRoastLine({ line_id:lid, patch, idem:`ec-ed-${lid}-${uid()}` });
+        if(edited?.ok!==true || occupied()){
+          fail.push(`${r.bean} ${r.no}번 (수정 미확인 · 입고 중단)`);continue;
+        }
+        Object.assign(l,patch);
         res = await mesReceiveLine({ line_id:lid, kg:r.kg, batch_no:r.no, roast_date:r.rd, in_date:r.inD, idem:`ec-rc-${lid}-${uid()}` });
       }
-      if (res && res.ok !== false) ok++; else fail.push(`${r.bean} ${r.no}번 (${res?.message||"실패"})`);
+      if (res?.ok===true) ok++; else fail.push(`${r.bean} ${r.no}번 (${res?.message||"실패"})`);
     } catch(e){ fail.push(`${r.bean} ${r.no}번`); }
   }
   busy(); if (sb) await reloadDB({ silent:true }); renderAll();
@@ -26068,9 +26753,13 @@ function signCell(l, kind){
 async function pickUser(){
   const names = DB.workers.map(w=>w.name);
   if (!names.length) { go("base"); toast("기준정보 > 작업자에서 명단을 먼저 등록하십시오"); return null; }
-  const n = await askText(`본인 이름을 입력하십시오.\n등록된 작업자: ${names.join(", ")}`, names[0], "작업자 선택");
+  const selected=await mesRowsDialog({title:"작업자 선택",maxRows:1,submit:"선택",
+    columns:[{label:"작업자",options:["",...names]}],
+    validate:rows=>names.includes(rows[0]?.[0])?"":"등록된 작업자를 선택하세요."
+  });
+  const n=selected?.[0]?.[0];
   if (!n) return null;
-  const hit = names.find(x=>x===String(n).trim());
+  const hit = DB.workers.find(w=>w.name===String(n).trim())?.name;
   if (!hit) { toast("명단에 없는 이름입니다 — 기준정보 > 작업자에서 등록하십시오"); return null; }
   setUser(hit); toast(`작업자: ${hit}`);
   return hit;
@@ -27232,14 +27921,20 @@ async function emptyBagToLog(mmsId){
     .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
   if (!used.length) return ask(`배치 ${batchLabel(m)} 을 사용한 생산이 없습니다.\n잔여 ${fmt(left)}kg 이 생산 외 손실인 경우 로스팅 › 배치 재고의 [생산 외 사용]으로 등록하십시오.`, { title:"봉지 소진 정정", yes:"확인", only:true });
   const options=used.slice(0,8).map(l=>({...l}));
-  const pick = await ask(`배치 ${batchLabel(m)} 에 ${fmt(left)}kg 이 남아 있습니다.\n전량 사용한 것으로 처리할 생산을 선택하십시오.\n\n` + used.slice(0,8).map((l,i)=>`${i+1}. ${l.serial||"—"} · ${l.product_name||prodById(l.product_id)?.name||""} ${fmt(l.qty_ea)}EA · ${l.work_date}`).join("\n") + `\n\n번호를 입력하십시오 (통상 1 = 마지막으로 사용한 생산)`, { prompt:true, value:"1", title:"봉지 소진 정정" });
-  if (pick === null) return; const chosen=options[Number(pick)-1];
+  const pick=await mesChooseRow({
+    title:"봉지 소진 정정",label:"전량 사용한 생산",
+    hint:`배치 ${batchLabel(m)} · 잔량 ${fmt(left)}kg\n이 배치를 사용한 최근 생산 ${options.length}건입니다. 마지막으로 사용한 생산이 맨 위에 표시됩니다.`,
+    items:options,describe:l=>`${l.serial||"—"} · ${l.product_name||prodById(l.product_id)?.name||""} ${fmt(l.qty_ea)}EA · ${l.work_date}`
+  });
+  if(!pick)return;
+  const chosen=pick.item;
   const l=chosen && DB.logs.find(x=>x.id===chosen.id); if (!l) return;
   const expectedInput=Number(chosen.input_kg??0);
   const current=()=>{
     const live=DB.logs.find(x=>x.id===chosen.id), bag=DB.mms.find(x=>x.id===mmsId);
     return client===sb && worker===CURRENT_USER && isManager() && live && logLive(live) &&
       live.serial===chosen.serial && live.qty_ea===chosen.qty_ea && live.product_id===chosen.product_id &&
+      live.work_date===chosen.work_date && live.machine===chosen.machine &&
       Number(live.input_kg??0)===expectedInput && Number(bag?.stock_kg)===left &&
       CONSL().some(c=>c.mms_id===mmsId && c.log_id===chosen.id && Number(c.used_kg)>0);
   };
@@ -28459,7 +29154,7 @@ function renderBaseInner(){
         <td class="rowno">${selBox("beans",b.id,i)}${i+1}</td>
         <td class="c">${off ? '<span class="tag">종료</span>' : '<span class="tag ok">사용중</span>'}</td>
         <td class="l wrap">${inp("beans",b.id,"mms_code",b.mms_code)}</td>
-        <td class="l wrap">${inp("beans",b.id,"machine",b.machine)}</td>
+        <td class="l wrap">${inp("beans",b.id,"machine",xh(b.machine||""))}</td>
         <td class="l wrap fixl">${inp("beans",b.id,"name",b.name)}</td>
         ${rAct.map(r=>{ const al = brAllowed(b.name, r.id), v = brRow(b.name, r.id)?.batch_kg || "";
           return `<td class="c" style="white-space:nowrap"><div class="brc${al?"":" off"}">
@@ -28483,6 +29178,7 @@ function renderBaseInner(){
      <td>${fmt(bshow.reduce((t,b)=>t+DB.mms.filter(m=>m.bean===b.name).reduce((s,m)=>s+Number(m.stock_kg||0),0),0))}</td>
      <td colspan="4"></td>`);
 
+  $("tBeans")?.querySelectorAll('input[data-k="machine"]').forEach(mesMachineControl);
   selBar("products"); selBar("beans");
   setTimeout(()=>{ selBar("materials"); selBar("mms"); });
 
@@ -30316,7 +31012,7 @@ function openPaste(mode){
   $("pHelp").textContent = pasteHelp(mode);
   mesNewSource(); $("pText").value=""; mesImportFields()?.focus();
 }
-function closePaste(){ mesPasteVersion++; $("pFields").replaceChildren(); $("pFields").verify=null; P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
+function closePaste(){ mesPasteVersion++; $("pFields").replaceChildren(); $("pFields").verify=null; $("pFields").flush=null; P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
   $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML=""; }
 /* ══ 엑셀 파일의 시트 고르기 (★ 2026-11-08) ══
    플토 출고지시서 파일처럼 시트가 여러 장이면 — 모드에 맞는 시트를 먼저 고른다.
@@ -30346,16 +31042,19 @@ function pickSheetFor(mode){
 }
 function pickSheet(name){
   if (!pWB || !pWB.sheets[name]) return;
+  $("pFields")?.flush?.();
   $("pSheet").value = name;
   const qc = v => { const t = String(v ?? ""); return /[\t\n"]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
   $("pText").value = pWB.sheets[name].map(r=>r.map(qc).join("\t")).join("\n");
+  if(pWB.edits?.has(name) && !(P_FILE?.grid && $("pMode").value==="tally"))
+    $("pText").value=pWB.edits.get(name);
   pSheetName = name;
   if($("pFields")){ mesPasteVersion++;mesInvalidatePreview();mesImportFields("엑셀"); }
   preview();
 }
 let pSheetName = "";
 function onPasteModeChange(){
-  const mode=$("pMode").value, host=$("pFields");
+  const mode=$("pMode").value, host=$("pFields");host.flush?.();
   $("pHelp").textContent=pasteHelp(mode);
   if(!host.dataset.kind){
     if($("pText").value && !confirm("입력한 행을 비우고 새 양식으로 바꿀까요?")){
@@ -30364,7 +31063,7 @@ function onPasteModeChange(){
     mesNewSource();$("pText").value="";mesImportFields();return;
   }
   mesPasteVersion++;mesInvalidatePreview(); mesImportFields(host.dataset.kind);
-  if (pWB) { const n = pickSheetFor(mode); if (n && n !== pSheetName) return pickSheet(n); }   // 모드를 변경하면 그 모드에 맞는 시트로
+  if (pWB) { const n = pickSheetFor(mode); if (n && (n!==pSheetName || pWB.edits?.has(n))) return pickSheet(n); }   // 모드를 변경하면 그 모드에 맞는 시트로
   preview();
 }
 /* 큰 넣는 칸 — 끌어다 놓기 · 넣은 파일 이름 표시 */
@@ -30410,7 +31109,8 @@ $("pFile").addEventListener("change", async e=>{
     } else {
       pWB = null; pSheetName = ""; $("pSheetWrap").style.display = "none"; P_FILE = { name:"", grid:null };
       const t = await f.text(); if(version!==mesPasteVersion)return;
-      $("pText").value = t.includes("\t") ? t : t.split(/\r?\n/).map(l=>l.split(",").join("\t")).join("\n");
+      const clean=t.replace(/^\uFEFF/,""), head=clean.split(/\r?\n/,1)[0];
+      $("pText").value = head.includes("\t") ? clean : mesTSV(mesDelimited(clean,","));
       mesImportFields("파일");
     }
     preview();
@@ -30543,7 +31243,8 @@ async function readImage(file){
 $("pImg").addEventListener("change", e=>{ const f=e.target.files[0]; if(f) readImage(f); e.target.value=""; });
 /* 엑셀에서 복사한 표 읽기 — 칸 안에 줄바꿈이 있으면 엑셀이 "..." 로 감싸서 준다.
    전에는 줄 단위로만 잘라서 "2010014↵7027120" 같은 칸이 두 줄로 쪼개져 표가 무너졌다. */
-function parseTSV(text){
+function parseTSV(text){ return mesDelimited(text,"\t"); }
+function mesDelimited(text,separator){
   const rows = []; let row = [], cell = "", q = false, start = true;
   const t = String(text||"").replace(/\r\n?/g, "\n");
   for (let i = 0; i < t.length; i++){
@@ -30554,10 +31255,11 @@ function parseTSV(text){
       continue;
     }
     if (ch === '"' && start) { q = true; start = false; continue; }
-    if (ch === "\t") { row.push(cell); cell = ""; start = true; continue; }
+    if (ch === separator) { row.push(cell); cell = ""; start = true; continue; }
     if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; start = true; continue; }
     cell += ch; start = false;
   }
+  if(q && separator===",")throw Error("CSV 따옴표가 닫히지 않았습니다.");
   if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
   return rows;
 }
@@ -30794,7 +31496,7 @@ function mmsBatchParse(L){
   const norm = c => String(c||"").replace(/\s+/g,"");
   for (let i=0;i<Math.min(L.length,6) && !H;i++){
     const c = L[i].map(norm);
-    const date = c.findIndex(x=>/로스팅날짜|로스팅일|날짜|일자|roast/i.test(x)), batch = c.findIndex(x=>/배치번호|배치|batch/i.test(x)), kg = c.findIndex(x=>/무게|중량|kg|잔량|실측|보유/i.test(x));
+    const date = c.findIndex(x=>/로스팅날짜|로스팅일|날짜|일자|roast/i.test(x)), batch = c.findIndex(x=>/배치번호|배치|순번|batch/i.test(x)), kg = c.findIndex(x=>/무게|중량|kg|잔량|실측|보유/i.test(x));
     if (batch>=0 && kg>=0) H = { at:i, date, batch, kg, code:c.findIndex(x=>/코드|mms/i.test(x)), name:c.findIndex(x=>/상품|원두|품목|품명/.test(x)) };
   }
   const num = v => { const t = String(v??"").replace(/,|kg/gi,"").trim(); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
@@ -30872,7 +31574,7 @@ async function xlsxOut(name, head, rows){
 }
 /* 사업자 줄이 있는데 사업자 품목이 없으면 — 먼저 되살리기(fixBizSplit)를 묻고 미리보기 */
 async function previewBiz(){
-  const host=$("pFields");if(host.verify && !host.verify())return;
+  const host=$("pFields");host.flush?.();if(host.verify && !host.verify())return;
   const version=mesPasteVersion;
   if (/사업자|업소용/.test($("pText").value || "") && !DB.products.some(p=>prodVariant(p.name))) { try { await fixBizSplit(); } catch(e){ console.warn(e); } }
   if(version===mesPasteVersion) preview();
@@ -32041,9 +32743,13 @@ async function moveOrdersDate(from, to){
   if (!can("plan")) return deny("plan");
   const wait = ordsOf(from).filter(o=>o.status === "대기" && !isCostcoOrd(o)), started = ordsOf(from).filter(o=>!isCostcoOrd(o)).length - wait.length;   // 코스트코 지시는 날짜와 상관없이 표시되므로 옮기지 않는다
   if (!wait.length) return toast("이동할 대기 지시가 없습니다");
-  const v = await askText(`${from} 작업지시 ${wait.length}건 (미착수 건)을 생산계획 일자로 이동합니다.${started?`\n이미 착수·완료한 ${started}건은 변경하지 않습니다.`:""}\n\n이동할 일자 (생산계획 집계 일자)`, to || tallyDay(), "작업지시 일자 이동");
-  if (v === null) return; const dd = String(v).trim().replace(/[./]/g,"-");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dd)) return toast("일자를 2026-11-02 형식으로 입력하십시오");
+  const ids=wait.map(o=>o.id);
+  const dd=await mesWorkDate("작업지시 일자 이동","생산계획 일자",
+    `${from} 대기 지시 ${wait.length}건을 이동합니다.${started?`\n이미 착수·완료한 ${started}건은 변경하지 않습니다.`:""}`,
+    to||tallyDay(),"일자 이동");
+  if(!dd) return;
+  if(!can("plan") || ids.some(id=>{const o=ordById(id);return !o || o.work_date!==from || o.status!=="대기" || isCostcoOrd(o);}))
+    return toast("대기 지시 또는 권한이 변경됐습니다. 다시 확인하세요.");
   if (dd === from) return toast("동일한 일자입니다");
   await autoSnap(`작업지시 일자 이동 전 (${from} → ${dd})`);
   const busy = setBusy("이동 중…");
@@ -33013,36 +33719,73 @@ function orderBatchKg(o, p, good){
   return needKg(p, good);
 }
 /* 생산 완료 때 — 투입 · 잔량 · 처리 · 합산 · 사유. 취소하면 null */
+async function lossFields({name,waits,carried,outKg,inputKg,left=0,kind="loss",ngTarget=0,editing=false}){
+  const choices={"선택 필요":"", "전량 로스":"loss", "다음 생산에 합산":"next", "잔량으로 보관":"keep"};
+  if(editing) choices["부적합(재포장) 별도 · 나머지 로스"]="ng";
+  const columns=[],values=[];
+  const add=(field,initial)=>{columns.push(field);values.push(String(initial));return columns.length-1;};
+  const options=["합산하지 않음", ...waits.map((x,i)=>`${i+1} · ${x.serial||"—"} · ${x.product_name||prodById(x.product_id)?.name||"품목 미확인"} · ${dtFull(x.loss_at||x.created_at)} · ${fmt(x.leftover_kg)}kg`)];
+  const ci=!carried && waits.length?add({label:"이전 생산 잔량",options},options[0]):-1;
+  const carry=row=>carried || (ci>=0 ? waits[options.indexOf(row[ci])-1] : null) || null;
+  const recommended=row=>Math.round((inputKg+Number(carry(row)?.leftover_kg||0))*10)/10;
+  const kg={type:"number",min:0,step:0.001};
+  const ai=editing?-1:add({label:"실제 투입 (kg)",...kg,min:0.001},recommended(values));
+  const li=add({label:"잔여 원두 (kg)",...kg},left);
+  const ti=add({label:"잔여 처리",options:Object.keys(choices)},left>0?Object.keys(choices).find(x=>choices[x]===kind)||"선택 필요":"선택 필요");
+  const ni=editing?add({label:"재포장 (kg)",...kg,placeholder:"부적합 선택 시"},""):-1;
+  const validKg=v=>/^\d+(?:\.\d{1,3})?$/.test(v) && Number.isSafeInteger(Math.round(Number(v)*1000));
+  let entered=false,customNg=false;
+  const enableNg=cells=>{
+    const el=cells[ni]; if(!el) return;
+    el.disabled=choices[cells[ti].value]!=="ng";
+    if(el.disabled){el.value="";customNg=false;}
+    else if(!customNg){
+      const qty=Number(cells[li].value);
+      el.value=String(Math.round(Math.min(qty,ngTarget||qty)*1000)/1000);
+    }
+  };
+  const rows=await mesRowsDialog({
+    title:editing?"로스 정정":"투입량과 잔여 원두", maxRows:1, columns, rows:[values],
+    hint:`${name} · 양품 ${fmt(outKg)}kg${editing?` · 배치 차감 ${fmt(inputKg)}kg`:""}${carried?` · 이전 잔량 ${fmt(carried.leftover_kg)}kg 합산`:""}\n${editing?"투입량과 재고는 그대로 유지됩니다.":"합산하면 이전 잔량이 실제 투입량에 포함됩니다."} 잔여 원두가 없으면 0을 입력하세요.`,
+    submit:editing?"로스 계산 및 기록":"입력 확인",
+    rowHelp:(fs,cells)=>enableNg(cells),
+    link:(cells,i)=>{
+      if(i===ai) entered=true;
+      if(i===ni) customNg=true;
+      if(i===ci && ai>=0 && !entered) cells[ai].value=String(recommended(cells.map(el=>el.value)));
+      if(i===ti || i===li) enableNg(cells);
+    },
+    validate:rows=>{
+      const v=rows[0];
+      if(ai>=0 && (!validKg(v[ai]) || Number(v[ai])<=0)) return "실제 투입량은 0보다 큰 kg 단위로 소수 셋째 자리까지 입력하세요.";
+      if(!validKg(v[li])) return "잔여 원두는 0 이상의 kg 단위로 소수 셋째 자리까지 입력하세요.";
+      if(Number(v[li])>0 && !choices[v[ti]]) return "잔여 처리 방법을 선택하세요.";
+      if(choices[v[ti]]==="ng" && (!validKg(v[ni]) || Number(v[ni])>Number(v[li]))) return "재포장 수량은 0 이상 잔여 원두 이내로 입력하세요.";
+      return "";
+    }
+  });
+  if(!rows) return null;
+  const [v]=rows, disposition=choices[v[ti]];
+  return {actual:ai>=0?Number(v[ai]):inputKg,carried:carry(v),leftover:Number(v[li]),
+    to:!Number(v[li]) || disposition==="ng"?"loss":disposition,ngKg:disposition==="ng"?Number(v[ni]):0};
+}
+async function lossReasonForm(flag,summary,reason,note){
+  const options=["선택 필요",...LOSS_REASONS];
+  const rows=await mesRowsDialog({title:flag==="high"?"로스 이상 · 기준 초과":"로스 이상 · 기준 미달",hint:summary,maxRows:1,
+    columns:[{label:"사유",options},{label:"추가 메모",placeholder:"기타 직접 입력 시 필수"}],
+    rows:[[LOSS_REASONS.includes(reason)?reason:options[0],note||""]],
+    validate:rows=>!LOSS_REASONS.includes(rows[0][0])?"사유를 선택하세요.":rows[0][0]==="기타 직접 입력" && !rows[0][1]?"사유를 입력하세요.":""
+  });
+  return rows?.[0]||null;
+}
 async function lossPrompt(o, p, good, opt={}){
   const nm = p?.name || o.product_name || "";
   const outKg = stdKg(p, good);
   /* ④ 먼저 — 같은 원두의 기다리는 잔량 */
   const waits = openLeftovers(p?.bean).filter(l=>l.id !== opt.selfId);
-  let carried = null;
-  if (waits.length) {
-    const pick = await ask(`${nm}\n\n이 원두의 이전 생산에서 발생한 잔량 원두가 있습니다. 이번 생산에 합산하여 사용했습니까?\n\n` +
-      waits.map((l,i)=>`${i+1}. 일련번호 ${l.serial||"—"} · ${l.product_name||prodById(l.product_id)?.name||""} · ${dtFull(l.loss_at||l.created_at)} · 잔여 ${fmt(l.leftover_kg)}kg`).join("\n") +
-      `\n\n합산하여 사용한 경우 번호를, 그렇지 않으면 0 을 입력하십시오.`, { prompt:true, value:"1", title:"이전 생산 잔량 합산" });
-    if (pick === null) return null;
-    const i = Math.round(numOf(pick)) - 1; if (i >= 0 && waits[i]) carried = waits[i];
-  }
-  const ck = carried ? Number(carried.leftover_kg||0) : 0;
-  /* ① 실제 투입 */
-  const def = Math.round((orderBatchKg(o, p, good) + ck) * 10) / 10;
-  const a = await askText(`${nm} · 정상 ${fmt(good)}개 = ${fmt(outKg)}kg\n\n실제 투입 원두 (kg)${ck?`\n(이전 잔량 ${fmt(ck)}kg 포함하여 입력하십시오)`:""}\n불명확한 경우 그대로 두고 확인하십시오`, String(def), "실제 투입량");
-  if (a === null) return null;
-  const actual = kgOf(a);
-  if (!(actual > 0)) { toast("투입량을 입력하십시오"); return null; }
-  /* ② 남은 원두 */
-  const lv = await askText(`${nm}\n\n포장 완료 후 잔여 원두 (kg)\n없으면 0`, "0", "잔여 원두");
-  if (lv === null) return null;
-  const leftover = Math.max(0, kgOf(lv));
-  let to = "loss";
-  if (leftover > 0) {
-    to = await ask(`잔여 원두 ${fmt(leftover)}kg 의 처리 방법을 선택하십시오.`, { title:"잔여 원두 처리", choices:[
-      { v:"next", label:"다음 생산에 합산", cls:"primary" }, { v:"loss", label:"이 건의 로스로" }, { v:"keep", label:"잔량으로 보관" }, { v:null, label:"취소" } ] });
-    if (!to) return null;
-  }
+  const result=await lossFields({name:`${nm} · 양품 ${fmt(good)}개`,waits,outKg,inputKg:orderBatchKg(o,p,good)});
+  if(!result) return null;
+  const {carried,actual,leftover,to}=result, ck=Number(carried?.leftover_kg||0);
   /* 배치에서 뺄 kg = 투입 − 이전 잔량(이미 빠진 것) − 보관 잔량(안 쓴 것) */
   const batchKg = Math.max(0, Math.round((actual - ck - (to === "keep" ? leftover : 0)) * 1000) / 1000);
   /* ⑤ 판정 — 다음 생산에 합산이면 미확정 */
@@ -33055,12 +33798,9 @@ async function lossPrompt(o, p, good, opt={}){
   const pct = totalIn > 0 ? Math.round(lossKg / totalIn * 10000) / 100 : 0;
   let flag = to === "next" ? "open" : lossFlagOf(pct, rule), reason = null, note = null;
   if (flag === "high" || flag === "low") {
-    const r = await ask(`로스가 기준 범위를 벗어났습니다 — 사유를 선택하십시오\n\n${chain.length?`연속 생산 ${chain.length+1}건 합계 · `:""}투입 ${fmt(totalIn)}kg · 양품 생산 ${fmt(sumOut)}kg${keep?` · 보관 ${fmt(keep)}kg`:""}\n로스 ${fmt(lossKg)}kg = ${pct}% (기준 ${rule.pct}% ± ${rule.tol}%p → 정상 ${rule.lo}~${rule.hi}%)`,
-      { title: flag === "high" ? "로스 이상 — 기준 초과" : "로스 이상 — 기준 미달", choices:[ ...LOSS_REASONS.map(x=>({ v:x, label:x, cls:"" })), { v:null, label:"취소" } ] });
-    if (!r) return null;
-    reason = r;
-    if (r === "기타 직접 입력") { const t = await askText("사유를 입력하십시오", "", "로스 사유"); if (t === null) return null; note = String(t).trim(); if (!note) { toast("사유를 입력하십시오"); return null; } }
-    else { const t = await askText("추가 메모가 있으면 입력하십시오 (없으면 그대로 확인)", "", "메모"); if (t === null) return null; note = String(t).trim() || null; }
+    const details=await lossReasonForm(flag,`${chain.length?`연속 생산 ${chain.length+1}건 합계 · `:""}투입 ${fmt(totalIn)}kg · 양품 생산 ${fmt(sumOut)}kg${keep?` · 보관 ${fmt(keep)}kg`:""}\n로스 ${fmt(lossKg)}kg = ${pct}% (기준 ${rule.pct}% ± ${rule.tol}%p · 정상 ${rule.lo}~${rule.hi}%)`);
+    if(!details) return null;
+    reason=details[0];note=details[1]||null;
   }
   return { actual, leftover, to, batchKg, carried_from: carried ? carried.id : null, carried_kg: ck,
            loss_kg: lossKg, loss_pct: pct, flag, rule, reason, note, chainN: chain.length + 1 };
@@ -33078,26 +33818,16 @@ async function editLoss(logId){
   const o = DB.orders.find(x=>x.log_id===l.id) || { batch_plan:l.batch_codes, qty_plan:l.qty_ea, machine:l.machine, product_name:l.product_name };
   const good = Number(l.qty_ea)||0, outKg = stdKg(p, good);
   const waits = openLeftovers(p.bean).filter(x=>x.id!==l.id && String(x.created_at) < String(l.created_at));
-  let carried = l.carried_from ? DB.logs.find(x=>x.id===l.carried_from) : null;
-  if (!carried && waits.length) {
-    const pick = await ask(`이 생산(${l.serial||"—"}) 이전에 발생한 잔량이 있습니다. 합산하여 사용했습니까?\n\n` + waits.map((x,i)=>`${i+1}. ${x.serial||"—"} · ${dtFull(x.loss_at||x.created_at)} · ${fmt(x.leftover_kg)}kg`).join("\n") + `\n\n합산한 경우 번호, 그렇지 않으면 0`, { prompt:true, value:"0", title:"이전 생산 잔량 합산" });
-    if (pick === null) return; const i = Math.round(numOf(pick)) - 1; if (i >= 0 && waits[i]) carried = waits[i];
-  }
-  const ck = carried ? Number(carried.leftover_kg||0) : 0;
-  const lv = await askText(`${p.name} · 일련번호 ${l.serial||"—"}\n배치 차감 원두 ${fmt(l.input_kg)}kg${ck?` + 이전 잔량 ${fmt(ck)}kg`:""} · 양품 생산 ${fmt(outKg)}kg\n\n포장 후 잔여 원두 (kg)`, String(l.leftover_kg||0), "잔여 원두");
-  if (lv === null) return; const leftover = Math.max(0, kgOf(lv));
-  let to = l.leftover_to || "loss";
-  if (leftover > 0) { to = await ask(`잔여 원두 ${fmt(leftover)}kg 의 처리 내역을 선택하십시오.`, { title:"잔여 원두 처리", choices:[
-      { v:"ng", label:"부적합(재포장) 별도 · 나머지 로스", cls:"primary" }, { v:"next", label:"다음 생산에 합산" }, { v:"loss", label:"전량 이 건의 로스로 처리" }, { v:"keep", label:"잔량으로 보관" }, { v:null, label:"취소" } ] }); if (!to) return; }
-  /* ★ 2026-11-02 남은 원두 중 부적합(다시 포장할 것)은 따로 — 로스가 아니다 · 나머지만 로스 (Lee) */
-  let ngKg = 0;
-  if (to === "ng") {
-    const ngEa = Number(o.qty_ng || l.qty_ng || 0), def = Math.min(leftover, ngEa ? stdKg(p, ngEa) : leftover);
-    const v = await askText(`잔여 원두 ${fmt(leftover)}kg 중 부적합(재포장 대상) kg 을 입력하십시오.${ngEa?`\n(부적합 ${fmt(ngEa)}개 = ${fmt(stdKg(p, ngEa))}kg)`:""}\n\n나머지는 이 건의 로스로 처리합니다.`, String(Math.round(def*1000)/1000), "부적합(재포장) kg");
-    if (v === null) return;
-    ngKg = Math.min(leftover, Math.max(0, kgOf(v)));
-    to = "loss";
-  }
+  const who=CURRENT_USER, login=LOGIN_USER, stamp=settingSig(l);
+  const original=l.carried_from?DB.logs.find(x=>x.id===l.carried_from):null;
+  if(l.carried_from && !original) return toast("기존 합산 내역을 불러오지 못했습니다. 다시 조회하세요.");
+  const previousKg=String(l.loss_note||"").match(/^부적합\(재포장\)\s*([\d.,]+)kg/);
+  const ngTarget=previousKg ? kgOf(previousKg[1]) : stdKg(p,Number(o.qty_ng||l.qty_ng||0));
+  const carries=new Map([...waits,...(original?[original]:[])].map(x=>[x.id,settingSig(x)]));
+  const result=await lossFields({name:`${p.name} · 일련번호 ${l.serial||"—"}`,waits,carried:original,outKg,
+    inputKg:Number(l.input_kg||0),left:Number(l.leftover_kg||0),kind:previousKg?"ng":l.leftover_to,ngTarget,editing:true});
+  if(!result) return;
+  const {carried,leftover,to,ngKg}=result, ck=Number(carried?.leftover_kg||0);
   const rule = lossRuleOf(p, l.machine);
   const chain = carried ? lossChainOf(carried) : [];
   const sumIn = chain.reduce((s,x)=>s+Number(x.input_kg||0),0) + Number(l.input_kg||0);
@@ -33108,13 +33838,16 @@ async function editLoss(logId){
   let flag = to === "next" ? "open" : lossFlagOf(pct, rule), reason = l.loss_reason || null, note = l.loss_note || null;
   const ngNote = ngKg > 0 ? `부적합(재포장) ${fmt(ngKg)}kg 별도 · 나머지 ${fmt(Math.round((leftover-ngKg)*1000)/1000)}kg 로스` : "";
   if (flag === "high" || flag === "low") {
-    const r = await ask(`로스가 기준 범위를 벗어났습니다 — 사유를 선택하십시오\n\n투입 ${fmt(totalIn)}kg · 양품 생산 ${fmt(sumOut)}kg · 로스 ${fmt(lossKg)}kg = ${pct}% (정상 ${rule.lo}~${rule.hi}%)`,
-      { title: flag === "high" ? "로스 이상 — 기준 초과" : "로스 이상 — 기준 미달", choices:[ ...LOSS_REASONS.map(x=>({ v:x, label:x })), { v:null, label:"취소" } ] });
-    if (!r) return; reason = r;
-    const t = await askText(r === "기타 직접 입력" ? "사유를 입력하십시오" : "추가 메모 (없으면 그대로 확인)", note || "", "메모"); if (t === null) return; note = String(t).trim() || null;
-    if (r === "기타 직접 입력" && !note) return toast("사유를 입력하십시오");
+    const memo=String(note||"").replace(/^부적합\(재포장\)[^·]*· 나머지 [^·]*로스( · )?/,"");
+    const details=await lossReasonForm(flag,`투입 ${fmt(totalIn)}kg · 양품 생산 ${fmt(sumOut)}kg · 로스 ${fmt(lossKg)}kg = ${pct}% (정상 ${rule.lo}~${rule.hi}%)`,reason,memo);
+    if(!details) return;
+    reason=details[0];note=details[1]||null;
   } else { reason = null; note = null; }
   if (ngNote) note = note ? `${ngNote} · ${String(note).replace(/^부적합\(재포장\)[^·]*· 나머지 [^·]*로스( · )?/,"")}`.replace(/ · $/,"") : ngNote;
+  if(login!==LOGIN_USER || who!==CURRENT_USER || stamp!==settingSig(DB.logs.find(x=>x.id===logId)) ||
+     (carried && (carries.get(carried.id)!==settingSig(DB.logs.find(x=>x.id===carried.id)) ||
+       (!original && !openLeftovers(p.bean).some(x=>x.id===carried.id)))))
+    return toast("실적·잔여 원두 또는 작업자가 변경됐습니다. 다시 확인하세요.");
   const r = await recordLoss(l.id, { leftover, to, carried_from: carried ? carried.id : null, carried_kg: ck, loss_kg:lossKg, loss_pct:pct, flag, rule, reason, note });
   if (!r || r.ok === false) return toast("로스 기록 실패 — " + (r?.message || ""));
   if (sb) await pullWhere("logs", "id", l.id);
@@ -34003,9 +34736,15 @@ function alreadyDone(o, mine){
    줄마다 품목(CFE 코드·품목명) · 수량 · 일련번호(적요 11/01-08 · 0108 · 배치코드) · 일자 → 대기/생산중 지시를 찾아 그 수량으로 생산 완료 */
 function ecDoneParse(txt, day){
   const out = [];
+  let columns=null;
   String(txt||"").split(/\r?\n/).forEach(raw=>{
-    const line = raw.replace(/ /g," ").trim(); if (!line || /품목코드|합계|\s계\s*$/.test(line)) return;
-    const code = (line.match(/CFE\d{3,4}[A-Z]?/i)||[])[0];
+    const line = raw.replace(/ /g," ").trim(); if (!line || /합계|\s계\s*$/.test(line)) return;
+    const tab=raw.split("\t").map(v=>v.trim());
+    const idx=re=>tab.findIndex(t=>re.test(t.replace(/\s+/g,"")));
+    const h={sn:idx(/^일련번호$/),qty:idx(/^(생산|입고)?수량(\(ea\))?$/i),pid:idx(/^(품목|품목명|품목코드|CFE코드|코드)$/i)};
+    if(h.sn>=0 && h.qty>=0 && h.pid>=0){columns=h;return;}
+    if(/품목코드/.test(line)) return;
+    const code = (line.match(/\bCFE\d{3,4}[A-Z]*\b/i)||[])[0];
     let p = code ? DB.products.find(x=>String(x.code||"").toUpperCase()===code.toUpperCase()) : null;
     const cells = line.split(/\t|\s{2,}/).map(c=>c.trim()).filter(Boolean);
     let nameCell = cells.find(c=>/(원두|드립|콜드|\d+\s*(kg|g)\b)/i.test(c) && /[가-힣]/.test(c) && !/공장|창고/.test(c));
@@ -34018,7 +34757,19 @@ function ecDoneParse(txt, day){
     else { const s4 = cells.slice(-2).map(c=>c.match(/^(\d{4})$/)).find(Boolean); if (s4) sn = s4[1]; }
     const after = nameCell ? cells.slice(cells.indexOf(nameCell)+1) : cells.slice(cells.findIndex(c=>code && c.toUpperCase().includes(code.toUpperCase()))+1);
     const qc = after.find(c=>/^\d{1,3}(,\d{3})*$|^\d+$/.test(c) && !/^0\d{3}$/.test(c));
-    const qty = qc ? Number(qc.replace(/,/g,"")) : 0;
+    let qty = qc ? Number(qc.replace(/,/g,"")) : 0;
+    if(columns){
+      const value=tab[columns.qty]||"";
+      qty=/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value)?Number(value.replace(/,/g,"")):0;
+      if(!bc && !memo) sn=tab[columns.sn]||"";
+    }else if(!bc && !memo){
+      // 4자리 번호와 수량을 같은 칸에서 읽지 않는다. 두 값 모두 4자리면 사용자가 구분한다.
+      const nums=after.filter(c=>/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(c));
+      const serials=nums.filter(c=>/^\d{4}$/.test(c));
+      if(nums.length===2 && serials.length===1){
+        sn=serials[0]; qty=Number(nums.find(c=>c!==sn).replace(/,/g,""));
+      }else if(sn && (qc===sn || serials.length>1)){sn="";qty=0;}
+    }
     if (!p && !qty) return;
     const roast = bc ? `20${bc[1]}-${bc[2]}-${bc[3]}` : memo ? bulkPlanDate(`${memo[1]}/${memo[2]}`,d) : "";
     out.push({ pid:p?.id || "", d, sn, qty, raw:line, roast, badRoast:!!(bc || memo) && !roastDateValid(roast) });
@@ -34034,6 +34785,7 @@ function ecDonePlan(rows, day){
     const open = DB.orders.filter(o=>o.product_id===p.id && (o.status==="대기" || o.status==="생산중") && !(o.log_id && DB.logs.some(l=>l.id===o.log_id)) && !used.has(o.id));
     const near = (a,b)=>Math.abs(new Date(a.work_date)-new Date(r.d)) - Math.abs(new Date(b.work_date)-new Date(r.d)) || String(a.work_date).localeCompare(String(b.work_date)) || (a.priority||0)-(b.priority||0);
     if (r.badRoast) return { ...r, act:"skip", why:"로스팅일 확인 필요" };
+    if (!roastDateValid(r.d)) return { ...r, act:"skip", why:"생산일 확인 필요" };
     const matches = open.filter(x=>(!r.sn || String(x.serial||"")===r.sn)
       && (!r.roast || orderBatchKey(x) === r.roast + "-" + r.sn.slice(-2)));
     if (r.sn && !matches.length) return { ...r, act:"skip", why:"일련번호와 로스팅일이 일치하는 대기·생산중 지시 없음" };
@@ -34044,7 +34796,7 @@ function ecDonePlan(rows, day){
     if (!o) { const done = DB.orders.find(o=>o.product_id===p.id && r.sn && String(o.serial||"")===r.sn && o.log_id);
       return { ...r, act:"skip", why: done ? `이미 완료 (${o2n(done)})` : "잔여 지시 없음" }; }
     used.add(o.id);
-    return { ...r, act:"done", o, previewBatch:orderBatchKey(o), why:`${o.work_date.slice(5)} ${o2n(o)} · 지시 ${fmt(o.qty_plan)}개${r.sn && String(o.serial||"")!==r.sn?` · 일련번호 ${o.serial||"—"} (표 ${r.sn})`:""}${o.status==="생산중"?" · 생산중":""}` };
+    return { ...r, act:"done", o:{...o}, previewBatch:orderBatchKey(o), why:`${o.work_date.slice(5)} ${o2n(o)} · 지시 ${fmt(o.qty_plan)}개${r.sn && String(o.serial||"")!==r.sn?` · 일련번호 ${o.serial||"—"} (표 ${r.sn})`:""}${o.status==="생산중"?" · 생산중":""}` };
   });
 }
 const o2n = o => String(o.order_no||"").replace(/^WO-\d{8}-/,"#") || (o.serial||"");
@@ -34118,6 +34870,10 @@ async function ecDoneApply(pick){
     const o = ordById(r.o.id), p = prodById(r.pid); const nm = `${p?.name||""} ${r.sn||o?.serial||""}`;
     try {
       if (!o || !p) { fail.push(`${nm} (지시 없음)`); continue; }
+      if(!["대기","생산중"].includes(o.status) ||
+         ["serial","status","work_date","qty_plan","qty_ng","log_id"].some(k=>o[k]!==r.o[k])){
+        fail.push(`${nm} (일련번호 또는 지시 변경 · 다시 확인)`);continue;
+      }
       if (o.product_id !== r.pid || r.previewBatch !== orderBatchKey(o)) { fail.push(`${nm} (지시 배치 변경 — 다시 확인)`); continue; }
       { const why = orderLotCheck(o,p,batchParts(o.batch_plan)); if (why) { fail.push(`${nm} (${why})`); continue; } }
       { const why=teamCheckProducts([p]); if(why){fail.push(nm+" · "+why); continue;} }
@@ -36017,6 +36773,35 @@ async function costcoAuto(forced){
   if (made.length) { renderAll(); toast(`코스트코 원두 입고 → 작업지시 ${made.length}건 자동 생성 (${made.slice(0,2).join(", ")}${made.length>2?` 외 ${made.length-2}건`:""}) — 완료될 때까지 현장 작업에 표시됩니다`); }
 }
 /* [원두 이동] — 받은 원두를 다른 곳으로 넘긴다 · 일부(지시 수량 줄임) · 전량(지시 취소) */
+function transferFormStamp(mid, oid){
+  const m=DB.mms.find(x=>x.id===mid);
+  if(!m) return "";
+  const full=batchFull(m);
+  const orders=DB.orders.filter(o=>o.id===oid || (stIdx(o)<2 && prodById(o.product_id)?.bean===m.bean &&
+    batchParts(o.batch_plan).some(x=>x.full===full)));
+  return settingSig([today(),CURRENT_USER,m.id,m.bean,m.roast_date,m.batch,m.stock_kg,m.hold,
+    orders.map(o=>[o.id,o.status,o.product_id,o.work_date,o.qty_plan,o.qty_done,o.batch_plan,prodById(o.product_id)?.std_g])]);
+}
+async function transferForm(m,left,order){
+  const id=m.id, oid=order?.id, user=LOGIN_USER, stamp=transferFormStamp(id,oid);
+  const current=()=>user===LOGIN_USER && canMoveBean() && stamp===transferFormStamp(id,oid);
+  const rows=await mesRowsDialog({
+    title:"원두 이동", maxRows:1, submit:"이동 내용 확인",
+    hint:`${order?prodById(order.product_id)?.name:m.bean} · 배치 ${batchLabel(m)} · 현재 ${fmt(left)} kg\n전량 이동은 표시된 중량을 유지하세요. 받는 곳은 원두 사용 내역${order?"·작업지시 메모":""}·변경 이력에 기록됩니다.`,
+    columns:[{label:"이동 중량 (kg)",type:"number",min:0.001,step:0.001},
+      {label:"받는 곳",list:["온라인 생산분","부산점"],placeholder:"선택 또는 직접 입력"}],
+    rows:[[String(left),""]],
+    validate:rows=>{
+      const [q,to]=rows[0];
+      if(!/^\d+(?:\.\d{1,3})?$/.test(q) || !(Number(q)>0)) return "중량은 0보다 큰 kg 단위로 소수 셋째 자리까지 입력하세요.";
+      if(Number(q)>left) return `배치 잔량 ${fmt(left)} kg보다 많이 이동할 수 없습니다.`;
+      return to.trim()?"":"받는 곳을 선택하거나 입력하세요.";
+    }
+  });
+  if(!rows) return null;
+  if(!current()){toast("작업자·배치·작업지시가 변경됐습니다. 다시 확인하세요.");return null;}
+  return {kg:Number(rows[0][0]),to:rows[0][1].trim(),current};
+}
 async function transferOrderBean(id){
   if (!(await requireUser())) return;
   const o = ordById(id); if (!o) return;
@@ -36028,16 +36813,9 @@ async function transferOrderBean(id){
   if (!p || ps.length !== 1 || !m) return ask("이 지시는 사용할 배치가 하나로 정해져 있지 않아 여기서 이동할 수 없습니다.\n[로스팅 › 배치 재고]의 해당 배치 줄 [이동] 버튼으로 이동하십시오.", only);
   const left = Math.round(Number(m.stock_kg||0)*1000)/1000;
   if (!(left > 0)) return toast("이 배치는 남은 원두가 없습니다");
-  const kgAns = await ask(`${p.name}\n배치 ${ps[0].text.replace(/\s*[\d.,]+\s*kg/i,"")} · 현재 ${fmt(left)} kg\n\n이동할 중량(kg)을 입력하십시오.\n전량이면 숫자를 그대로 두고 [다음].`,
-    { prompt:true, value:String(left), title:"원두 이동 ① 중량", yes:"다음" });
-  if (kgAns === null) return;
-  const kg = Math.round(Number(String(kgAns).replace(/,/g,"").replace(/kg/i,"").trim())*1000)/1000;
-  if (!(kg > 0)) return toast("0보다 큰 숫자를 입력하십시오");
-  if (kg > left + 0.0005) return toast(`배치 잔량 ${fmt(left)} kg 보다 많이 이동할 수 없습니다`);
-  const toAns = await ask(`${fmt(kg)} kg 을(를) 어디로 이동합니까?\n받는 곳을 입력하십시오 (예: 온라인 생산분, 부산점, 거래처명).\n\n입력한 내용은 원두 사용 내역 비고 · 작업지시 메모 · 변경이력에 기록됩니다.`,
-    { prompt:true, value:"", title:"원두 이동 ② 받는 곳", yes:"다음" });
-  if (toAns === null) return;
-  const to = String(toAns).trim(); if (!to) return toast("받는 곳을 입력해야 이동할 수 있습니다");
+  const move=await transferForm(m,left,o);
+  if(!move) return;
+  const {kg,to}=move;
   const after = Math.max(0, Math.round((left - kg)*1000)/1000), per = needKg(p, 1);
   const canEa = per > 0 ? Math.floor((after + 0.0005) / per) : 0, plan = Math.round(Number(o.qty_plan)||0);
   const newQty = Math.min(plan, canEa), cancel = newQty <= 0;
@@ -36046,7 +36824,8 @@ async function transferOrderBean(id){
       (cancel ? `· 작업지시: ${after > 0 ? `남는 ${fmt(after)} kg 으로는 1개도 생산할 수 없어 ` : "전량 이동 → "}지시 취소 (기록은 작업지시 목록에 남습니다)`
               : newQty < plan ? `· 작업지시: 수량 ${fmt(plan)}개 → ${fmt(newQty)}개 (남는 원두로 생산 가능한 수량)` : `· 작업지시: 수량 ${fmt(plan)}개 그대로`) +
       `\n\n재고에서 바로 차감됩니다. 잘못 이동한 경우 [로스팅 › 수불 · 사용이력 › 생산 외 사용 내역]에서 취소하면 재고가 복원됩니다 (취소된 지시는 복원되지 않으므로 다시 추가).`,
-      { title:"원두 이동 ③ 확인", yes:cancel ? "이동 · 지시 취소" : "이동", danger:cancel }))) return;
+      { title:"원두 이동 확인", yes:cancel ? "이동 · 지시 취소" : "이동", danger:cancel }))) return;
+  if(!move.current()) return toast("작업자·배치·작업지시가 변경됐습니다. 다시 확인하세요.");
   const busy = setBusy("원두 이동 처리 중…");
   const r = await mesTransferBatch({ mms_id:m.id, kg, to, order_id:o.id, new_qty:cancel ? 0 : newQty, batch_plan:cancel ? null : bp, idem:`tb-${o.id}-${uid()}` });
   busy(); if (sb) await reloadDB({ silent:true }); renderAll();
@@ -36066,20 +36845,14 @@ async function transferBatchOne(mid){
   const linked = DB.orders.filter(o=>stIdx(o) < 2 && prodById(o.product_id)?.bean === m.bean && batchParts(o.batch_plan).some(x=>x.full===full));
   if (linked.length === 1 && linked[0].status === "대기" && !(Number(linked[0].qty_done) > 0) && batchParts(linked[0].batch_plan).length === 1) return transferOrderBean(linked[0].id);
   const left = Math.round(Number(m.stock_kg||0)*1000)/1000; if (!(left > 0)) return toast("이 배치는 남은 원두가 없습니다");
-  const kgAns = await ask(`${m.bean}\n배치 ${batchLabel(m)} · 현재 ${fmt(left)} kg\n\n이동할 중량(kg)을 입력하십시오.\n전량이면 숫자를 그대로 두고 [다음].`,
-    { prompt:true, value:String(left), title:"원두 이동 ① 중량", yes:"다음" });
-  if (kgAns === null) return;
-  const kg = Math.round(Number(String(kgAns).replace(/,/g,"").replace(/kg/i,"").trim())*1000)/1000;
-  if (!(kg > 0)) return toast("0보다 큰 숫자를 입력하십시오");
-  if (kg > left + 0.0005) return toast(`배치 잔량 ${fmt(left)} kg 보다 많이 이동할 수 없습니다`);
-  const toAns = await ask(`${fmt(kg)} kg 을(를) 어디로 이동합니까?\n받는 곳을 입력하십시오 (예: 온라인 생산분, 부산점, 거래처명).\n\n입력한 내용은 원두 사용 내역 비고 · 변경이력에 기록됩니다.`,
-    { prompt:true, value:"", title:"원두 이동 ② 받는 곳", yes:"다음" });
-  if (toAns === null) return;
-  const to = String(toAns).trim(); if (!to) return toast("받는 곳을 입력해야 이동할 수 있습니다");
+  const move=await transferForm(m,left);
+  if(!move) return;
+  const {kg,to}=move;
   const after = Math.max(0, Math.round((left - kg)*1000)/1000);
   if (!(await ask(`아래 내용으로 원두를 이동합니다.\n\n· 원두: ${m.bean}\n· 배치: ${batchLabel(m)}\n· 이동: ${fmt(kg)} kg → ${to}\n· 배치 잔량: ${fmt(left)} kg → ${fmt(after)} kg` +
       (linked.length ? `\n\n※ 이 배치를 사용할 작업지시 ${linked.length}건(${linked.slice(0,3).map(o=>o.order_no).join(", ")})의 수량은 자동으로 변경되지 않습니다 — 필요하면 작업지시에서 직접 수정하십시오.` : "") +
-      `\n\n재고에서 바로 차감됩니다. 잘못 이동한 경우 [수불 · 사용이력 › 생산 외 사용 내역]에서 취소하면 재고가 복원됩니다.`, { title:"원두 이동 ③ 확인", yes:"이동" }))) return;
+      `\n\n재고에서 바로 차감됩니다. 잘못 이동한 경우 [수불 · 사용이력 › 생산 외 사용 내역]에서 취소하면 재고가 복원됩니다.`, { title:"원두 이동 확인", yes:"이동" }))) return;
+  if(!move.current()) return toast("작업자·배치·작업지시가 변경됐습니다. 다시 확인하세요.");
   const busy = setBusy("원두 이동 처리 중…");
   const r = await mesTransferBatch({ mms_id:m.id, kg, to, idem:`tb-${m.id}-${uid()}` });
   busy(); if (sb) await reloadDB({ silent:true }); renderAll();
@@ -38403,8 +39176,9 @@ async function yardLotAct(lotId){
 async function yardBackfill(){
   if (!(await requireUser())) return;
   const y = (()=>{ const d = new Date(); d.setDate(d.getDate()-1); return ymdLocal(d); })();
-  const d = await askText("출고장으로 불러올 포장 일자를 입력하십시오 (포장일 · YYYY-MM-DD)\n073 SQL 적용 전에 [출고 완료] 처리되어 출고장에 반영되지 않은 건만 불러옵니다.", y, "포장일로 불러오기");
-  if (d === null) return; const dd = String(d).trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(dd)) return toast("일자를 2026-11-01 형식으로 입력하십시오");
+  const dd=await mesWorkDate("포장일로 불러오기","포장일",
+    "073 SQL 적용 전에 출고를 완료하고 출고장에 반영하지 않은 건만 불러옵니다.",y,"반영 구분 선택");
+  if(!dd) return;
   const pick = await ask(`${dd} 포장분의 반영 구분을 선택하십시오.`, { title:"필요분 / 여유분", choices:[ { v:"buf", label:"전량 여유분", cls:"primary" }, { v:"need", label:"전량 필요분" }, { v:null, label:"취소" } ] });
   if (!pick) return;
   const r = await rpc("cfe_backfill", { p_work_date:dd, p_buf:pick==="buf", p_user_name:CURRENT_USER }, () => {
@@ -39718,8 +40492,8 @@ const BULK_DEFS = {
       p.pack_type = v.pack_type || PACK_LABEL; if (!p.code) p.code = makeCode(p);
       const r = await saveRowAsync("products", p); if (r.ok) { DB.products.push(p); try { syncProdPack(p, { quiet:true }); } catch(_){ errQuiet(_); } } return r; } },
   beans: { title:"원두 일괄 입력", table:"beans", tab:"beans",
-    hint:"원두명은 필수 · MMS 코드 · 머신 종류(S35_하바나 싱글 / S70_시그니처 블렌드 …) · 컬러·품목보고번호·원산지는 한글표시사항에 반영되므로 입력하십시오 · 이미 있는 원두는 변경된 칸만 변경하고 공란을 채웁니다 (표에서 비워 둔 항목은 그대로)",
-    cols:[ { k:"mms_code", l:"MMS 코드", w:100, ph:"MMS0001" }, { k:"machine", l:"머신 종류", w:170, ph:"S35_일반 싱글" },
+    hint:"원두명은 필수 · MMS 코드 · 머신 종류(칸을 눌러 로스터기와 원두 종류 선택) · 컬러·품목보고번호·원산지는 한글표시사항에 반영되므로 입력하십시오 · 이미 있는 원두는 변경된 칸만 변경하고 공란을 채웁니다 (표에서 비워 둔 항목은 그대로)",
+    cols:[ { k:"mms_code", l:"MMS 코드", w:100, ph:"MMS0001" }, { k:"machine", l:"머신 종류", w:170, ph:"로스터기 선택" },
            { k:"name", l:"원두명", w:200, req:true }, { k:"color", l:"컬러", w:80 }, { k:"report_no", l:"품목보고번호", w:130 },
            { k:"compose", l:"원산지", w:220, ph:"커피원두 100% (콜롬비아산)" }, { k:"note", l:"적요", w:120 }, { k:"launch", l:"출시일", w:110, ph:"2026-10-01" } ],
     /* ★ 2026-11-23 이미 있는 원두는 막지 않고 고친다 (Lee "중복 입력 되더라고 변경 되는거랑 빈칸이 있으면 한번에 일괄 입력 되게")
@@ -39771,7 +40545,11 @@ const BULK_DEFS = {
       if (q > 0) {
         const mv = await mesMoveMaterial({ material_id:m.id, kind:"입고", qty:q, note:`초기재고${v.lot?` · LOT ${v.lot}`:""}`, idem:`bk-${m.id}` });
         if (!mv || !mv.ok) return { ok:false, message:`자재는 생성되었으나 초기재고를 등록하지 못함 — ${mv?.message||""}` };
-        if (v.lot && matHasLot(m)) { const all = matLots(); all[m.id] = [ ...(all[m.id]||[]), { lot:String(v.lot).trim(), qty:q, date:today(), at:nowISO(), by:CURRENT_USER||"" } ]; SETTINGS[MAT_LOT_KEY] = all; saveSetting(MAT_LOT_KEY, all); }
+        if (v.lot && matHasLot(m)) {
+          const first={lot:String(v.lot).trim(),qty:q,date:today(),at:nowISO(),by:CURRENT_USER||""};
+          if(!miMoveMatches(mv,0,q) || !await miWriteLotRows(m.id,[],[first],mv.after))
+            return {ok:false,message:"자재와 초기재고 등록 완료 · LOT 미확인. 다시 입고하지 말고 기존 재고에서 LOT를 확인하세요."};
+        }
         if (v.lot && matHasLot(m)) logAudit("부자재 LOT 입고", m.name, `LOT ${String(v.lot).trim()} · ${fmt(q)} (일괄 입력 초기재고)`);
       }
       return { ok:true }; } },
@@ -40226,6 +41004,7 @@ function bulkAddRows(n){
       if (c.sel) return `<td><select data-bk="${c.k}">${c.sel.map(o=>`<option ${o===c.def?"selected":""}>${o}</option>`).join("")}</select></td>`;
       return `<td><input type="${c.date?"date":"text"}" data-bk="${c.k}" data-f="bk:${c.k}:${Date.now()}${i}" ${c.num?'inputmode="decimal"':""} value="${c.def!=null?c.def:""}" placeholder="${c.ph||""}" ${c.list?`list="${c.list}"`:""}></td>`; }).join("") + `<td class="why"></td>`;
     tb_.appendChild(tr);
+    if(bulkT==="beans")mesMachineControl(tr.querySelector('[data-bk="machine"]'));
   }
   [...tb_.rows].forEach((r,i)=>r.cells[0].textContent = i+1);
 }
@@ -41281,12 +42060,15 @@ async function negFix(pid){
   const p = prodById(pid); if (!p) return;
   const expected=Number(p.cfe), day=today(), worker=CURRENT_USER, client=sb;
   if(!(expected<0)) return toast(stockCountStale().message);
-  const v = await askText(`${p.name}\n장부 ${fmt(expected)}EA\n\n실제 보유 수량을 입력하십시오 (없으면 0)`, "0", "마이너스 재고 정정");
-  if (v === null) return;
-  const n = stockCountNumber(v);
-  if(n==null) return toast("실제 수량은 0 이상의 정수로 입력하세요.");
-  const why = await askText(`사유 (조정 이력에 기록됩니다)`, "테스트 기록 정리 · 생산 기록 삭제 후 잔여 마이너스", "사유");
-  if (why === null) return;
+  const result=await mesRowsDialog({
+    title:"마이너스 재고 정정",maxRows:1,submit:"정정 내용 확인",hint:`${p.name} · 장부 ${fmt(expected)} EA\n실제로 확인한 수량과 사유를 입력하세요.`,
+    columns:[{label:"실제 수량 (EA)",type:"number",min:0,step:1},{label:"조정 사유",placeholder:"조정 이력에 표시"}],
+    validate:rows=>stockCountNumber(rows[0]?.[0])==null || !rows[0]?.[1]?"수량과 사유를 확인하세요.":""
+  });
+  if(!result)return;
+  const [[v,why]]=result,n=stockCountNumber(v);
+  if(n==null || !why)return toast("수량과 사유를 확인하세요.");
+  if(!await ask(`${p.name}\n장부 ${fmt(expected)} → 실사 ${fmt(n)} EA\n${why}`,{title:"재고 정정 확인",yes:"정정"}))return;
   if(day!==today() || worker!==CURRENT_USER || client!==sb) return toast(stockCountStale().message);
   const res = await mesCountProductStock({ product_id:pid, expected, counted:n, date:day, note:`마이너스 재고 바로잡기 · ${String(why).trim()||"-"}`, idem:`negfix-${pid}-${uid()}` });
   if (!res || !res.ok) return ask(`조정하지 못했습니다 — ${res?.message||""}`, { title:"정정", yes:"확인", only:true });
@@ -41884,12 +42666,18 @@ async function editShelfCfg(){
   if (!(await requireUser())) return;
   if (!(can("base") || can("roast"))) return toast("상미기한 기준은 기준정보 또는 로스팅 권한이 있는 계정만 변경할 수 있습니다");
   const c = shelfCfg(), previous = SETTINGS[SHELF_KEY];
-  const a = await ask(`원두 상미기한 (로스팅 후 며칠까지 출고할 수 있는지)\n\n지금: ${c.life}일 — 로스팅일 + ${c.life}일째 되는 날까지 출고 가능, 그 날은 「금일 사용 필요」, 다음 날부터 「초과」로 자동 배정에서 빠집니다.\n코스트코 전용 원두는 이 기준을 보지 않습니다.`, { prompt:true, value:String(c.life), title:"상미기한 (일)" });
-  if (a == null) return; const life = Math.round(Number(String(a).replace(/[^\d.]/g,"")));
-  if (!(life >= 1 && life <= 90)) return toast("1 ~ 90 사이의 숫자로 입력하십시오");
-  const b = await ask(`임박 표시 기준 (남은 일수가 이 값 이하이면 주황 「임박」)\n\n지금: ${c.warn}일 이하 · 0 을 넣으면 임박 표시 없이 「금일 사용 필요」만 표시됩니다.`, { prompt:true, value:String(Math.min(c.warn, life-1)), title:"임박 기준 (일)" });
-  if (b == null) return; const warn = Math.round(Number(String(b).replace(/[^\d.]/g,"")));
-  if (!(warn >= 0 && warn < life)) return toast(`0 ~ ${life-1} 사이의 숫자로 입력하십시오`);
+  const rows=await mesRowsDialog({title:"원두 상미기한 설정",maxRows:1,submit:"기준 저장",
+    hint:"로스팅 후 상미기한 마지막 날에는 ‘금일 사용 필요’, 다음 날부터는 ‘초과’로 표시하고 자동 배정에서 제외합니다. 코스트코 전용 원두는 제외합니다. 임박 기준이 0이면 임박 표시를 끕니다.",
+    columns:[{label:"상미기한 (일)",type:"number",min:1,step:1},{label:"임박 기준 (일)",type:"number",min:0,step:1}],
+    rows:[[String(c.life),String(c.warn)]],
+    validate:rows=>{
+      const [life,warn]=rows[0];
+      if(!/^\d+$/.test(life) || Number(life)<1 || Number(life)>90) return "상미기한을 1~90 사이의 정수로 입력하세요.";
+      return /^\d+$/.test(warn) && Number(warn)<Number(life) ? "" : `임박 기준을 0~${Number(life)-1} 사이의 정수로 입력하세요.`;
+    }
+  });
+  if(!rows || !(can("base")||can("roast"))) return;
+  const [life,warn]=rows[0].map(Number);
   if (life === c.life && warn === c.warn) return yardShelfSync(true);
   if (settingSig(previous) !== settingSig(SETTINGS[SHELF_KEY])) return toast("상미기한이 변경됐습니다. 다시 확인하세요.");
   const error = await savePlanSetting(SHELF_KEY, {life,warn}, previous);
