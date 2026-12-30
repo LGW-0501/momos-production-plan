@@ -15,7 +15,7 @@ Object.defineProperty(tbl,'innerHTML',{set(){body={rows:[],appendChild(r){this.r
 tbl.querySelector=s=>s==='tbody'?body:null;
 tbl.querySelectorAll=()=>body.rows;
 dlg.addEventListener=tbl.addEventListener=(ev,f)=>{events[ev]=f;};
-Object.assign(c,{bulkT:'',BULK_FAST:null,TCAP:{},sb:null,can:()=>true,document:{createElement:mockTr},
+Object.assign(c,{YARD_OK:true,cntLotReview:()=>day,bulkT:'',BULK_FAST:null,TCAP:{},sb:null,can:()=>true,document:{createElement:mockTr},
   requireUser:async opt=>{if(opt)stations.push(opt.station);return who;},ask:async s=>{notes.push(s);hook();return answer;},
   setTimeout:()=>{},setBusy:()=>()=>{},bulkPullFlush:async()=>{},console});
 vm.runInContext([
@@ -53,6 +53,10 @@ function expectPreview(){
  await paste(tsv([grid[0],cfe]));await c.bulkSave();assert.equal(stations.at(-1),'ship');
  await paste(tsv([grid[0],grid[1]]));await c.bulkSave();assert.equal(stations.at(-1),'ship');
  c.DB.products.pop();noDraft();
+ open();who=true;await paste(tsv([grid[0],grid[1]]));
+ const first=c.DB.materials.find(x=>x.id==='m0'),stock=first.stock;
+ hook=()=>{first.stock=44;};await c.bulkSave();first.stock=stock;hook=()=>{};noDraft();
+ who=false;
  open();await paste(tsv(grid));assert.equal(c.bulkRows().filter(r=>r.filled).length,19);
  await c.bulkSave();assert.equal(stations.at(-1),'work');noDraft();
  who=true;hook=()=>{body.rows[0].fields.qty.value='1';};await c.bulkSave();noDraft();

@@ -8,7 +8,7 @@ const code=new vm.Script([part('const yardQty =','const yardOutQty ='),part('fun
  part('function yardLotsAt(','async function yardMark('),part('const cntKeyOf =','function cntTemplateSheets('),
  part('function cntRows()', 'function setCntOne('),part('/* 출고장 재고의 묶음을 제조일자별','const cntDayOf ='),
  part('async function cntApplyRow(', 'async function cntApplyAll('),'async '+fn('cntApplyAll'),
- 'async '+fn('cntImportApply'),'async '+fn('applyPaste'),part('const cntNoteOf =',';')+';'].join('\n'));
+ fn('cntMeterStore'),'async '+fn('cntImportApply'),'async '+fn('applyPaste'),part('const cntNoteOf =',';')+';'].join('\n'));
 const D='2025-02-03',B='2025-02-02',A='2025-02-01',copy=x=>JSON.parse(JSON.stringify(x)),noop=()=>{};
 function fixture(mode='ok',many=false){
  const ids=many?['p','q']:['p'],products=ids.map(id=>({id,name:'QA '+id,cfe:500}));
@@ -20,7 +20,7 @@ function fixture(mode='ok',many=false){
  const c={sb:mode==='local'?null:{},YARD_OK:true,YARD_LOTS:copy(server),YARD_OUTS:[],DB:{products},cntType:'cfe',
   today:()=>D,cntDayOf:()=>c.day||D,cntPast:()=>c.day<D,cntPastOk:async()=>true,fmt:String,nowISO:()=>D,uid:()=>String(++seq),
   yardMadeDay:l=>l.in_date,errQuiet:noop,requireUser:async()=>true,cntReasonDialog:async()=>Object.fromEntries(ids.map(id=>[id,{reason:'QA'}])),
-  cntDraft:()=>draft,cntAll:()=>({}),cntPut:(t,id,q)=>draft[t][id]=q,cntPutMfg:(id,m)=>draft.mfg[id]=m,
+  cntDraft:()=>draft,cntAll:()=>({[c.cntDayOf()]:copy(draft)}),cntSaveAll:a=>{Object.assign(draft,copy(a[c.cntDayOf()]));return true;},
   cntMatchRow:id=>({type:'cfe',id,pack:1,label:id}),CNT_IMPORT_HINT:'',
   cntDone:(t,id)=>{done.push(id);delete draft.cfe[id];delete draft.mfg[id];},
   renderAll:noop,renderCount:noop,toast:s=>notes.push(s),ask:async s=>{notes.push(s);return true;},CURRENT_USER:'QA',
