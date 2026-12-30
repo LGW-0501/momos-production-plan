@@ -3263,7 +3263,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <section class="screen" id="s-roast">
   <div class="cond">
     <button type="button" class="btn primary" data-rwt="new" onclick="rwOpen('new')">배치별 계획 추가</button>
-    <button type="button" class="btn" data-rwt="master" onclick="rwOpen('master')">원두별 투입·배출 기준</button>
+    <button type="button" class="btn" data-rwt="master" onclick="rwmOpen()">원두·기기별 투입·배출 기준</button>
     <button type="button" hidden class="btn dec-open" data-dec="qc" onclick="decOpen('qc',ROAST_DAY)">QC·인계</button>
     <span class="hint" style="padding:0">필요 MMS − 현재고 = 부족 → 로스팅 요청 → 입고처리 시 배치 자동 등록</span>
     <span style="margin-left:auto"></span>
@@ -3444,7 +3444,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 로스팅 요청서 ══════ -->
 <section class="screen" id="s-req">
   <div class="cond">
-    <button type="button" class="btn" data-rwt="master" onclick="rwOpen('master')">원두별 투입·배출 기준</button>
+    <button type="button" class="btn" data-rwt="master" onclick="rwmOpen()">원두·기기별 투입·배출 기준</button>
     <label>요청일</label><input type="date" id="rqDate">
     <label>희망 로스팅일</label><input type="date" id="rqWant" onchange="renderReq()">
     <button class="btn" onclick="$('rqWant').value=today();renderReq()" title="당일 로스팅">오늘</button>
@@ -13024,9 +13024,17 @@ async function editBatchKgRules(){
 }
 /* 원두별 1배치 산출 kg — ① 기준정보 로스터기별 kg(× 수율) ② 이름 규칙(하바나 싱글 10 · 싱글 20) ③ 생산계획의 "1배치 기본 kg" */
 function virtBatchKg(bean){
+  const rs = allowedRoasters(bean);
+  if (typeof rwMachineProfile==="function") {
+    const spec = machineSpec(bean), rule = !spec.roasters.length && ruleRoasterFor(bean);
+    const candidates = rs.filter(r=>spec.roasters.length
+      ? spec.roasters.includes(String(r.name).replace(/\s+/g,"").toUpperCase())
+      : !rule || rule.id===r.id);
+    const output = candidates.reduce((best,r)=>Math.max(best,rwMachineProfile(bean,r.id)?.out||0),0);
+    if(output>0)return output;
+  }
   const pair = typeof rwProfile==="function" ? rwProfile(bean) : null;
   if (pair) return pair.out;
-  const rs = allowedRoasters(bean);
   /* ① 원두 표에 직접 적은 1배치 kg (로스터기 기본값 말고 그 원두 칸에 적힌 것) */
   const own = rs.reduce((best, r)=>{ const row = brRow(bean, r.id); const kg = Number(row?.batch_kg||0);
     return kg > 0 ? Math.max(best, Math.round(kg * Number(r.yield_pct||100)/100 * 100)/100) : best; }, 0);
@@ -13036,7 +13044,7 @@ function virtBatchKg(bean){
   if (sp.kg > 0) { const ro = machineRoasters(bean)[0]; return Math.round(sp.kg * Number(ro?.yield_pct||100)/100 * 100)/100; }
   const rule = ruleKgFor(bean); if (rule) { const ro = ruleRoasterFor(bean); return Math.round(rule.kg * Number(ro?.yield_pct||100)/100 * 100)/100; }
   /* ③ 로스터기 기본 1배치 kg  ④ 생산계획의 기본 kg */
-  const v = rs.reduce((best, r)=>Math.max(best, Math.round(capFor(bean, r.id) * Number(r.yield_pct||100)/100 * 100)/100), 0);
+  const v = rs.reduce((best, r)=>Math.max(best, Math.round(Number(r.cap_kg||0) * Number(r.yield_pct||100)/100 * 100)/100), 0);
   return v > 0 ? v : batchKgDefault();
 }
 /* 그날 그 원두의 다음 배치번호 — 등록된 배치와 이미 지시에 적힌 예정 배치 둘 다 보고 */
@@ -17417,7 +17425,11 @@ async function roastLinesKg(r, per){
    평소 kg = 그 원두를 받은 날마다 가장 큰 배치 kg 의 중앙값 (잘못 쪼개진 하루가 섞여도 안 흔들림)
    기준 = max(평소 kg, 로스팅 계획의 1배치 kg) · 그 절반보다 작으면 "작음" · 기록이 없으면 표시 안 함 */
 var BEAN_TYP = { n:-1, map:{} };
-function beanTypKg(bean){
+function beanTypKg(bean,roaster){
+  if(roaster && typeof rwMachineProfile==="function" && typeof rwMachineId==="function"){
+    const rid=rwMachineId(roaster), fixed=rid&&rwMachineProfile(bean,rid);
+    if(fixed)return fixed.out;
+  }
   if (BEAN_TYP.n !== DB.mms.length) { const days = {};
     DB.mms.forEach(m=>{ const k = Number(m.in_kg ?? m.stock_kg) || 0; if (k <= 0) return; const d = (days[m.bean] = days[m.bean] || {}), key = m.roast_date || m.in_date || "";
       d[key] = Math.max(d[key] || 0, k); });
@@ -17426,10 +17438,10 @@ function beanTypKg(bean){
   return BEAN_TYP.map[bean] || 0;
 }
 function planPerOfLine(l){ const r = l && DB.roasting.find(x=>x.id===l.plan_id); if (!r) return 0; const n = Math.max(1, Math.round(Number(r.batches)||1)); return Number(r.plan_kg||0)/n; }
-function batchExpKg(bean, planPer){ return Math.max(beanTypKg(bean), Number(planPer)||0); }
-function isSmallBatch(bean, kg, planPer){ const e = batchExpKg(bean, planPer); kg = Number(kg)||0; return e > 0 && kg > 0 && kg < e*0.5; }
+function batchExpKg(bean, planPer, roaster){ return Math.max(beanTypKg(bean,roaster), Number(planPer)||0); }
+function isSmallBatch(bean, kg, planPer, roaster){ const e = batchExpKg(bean, planPer,roaster); kg = Number(kg)||0; return e > 0 && kg > 0 && kg < e*0.5; }
 /* ★ 2026-11-04 1배치 kg 가 평소의 1.6배를 넘으면 "전체 kg 를 1배치에 넣은 것" 으로 의심 (219kg 같은 것) */
-function isBigBatch(bean, kg){ const t = beanTypKg(bean); kg = Number(kg)||0; return t > 0 && kg > t * 1.6; }
+function isBigBatch(bean, kg, roaster){ const t = beanTypKg(bean,roaster); kg = Number(kg)||0; return t > 0 && kg > t * 1.6; }
 function mmsSmall(m){ return isSmallBatch(m.bean, m.in_kg ?? m.stock_kg, planPerOfLine(DB.roast_lines.find(x=>x.mms_id===m.id))); }
 // 취소가 확인된 배치만 처리한다. 같은 지시에 취소 실패 배치가 섞이면 지시를 유지한다.
 async function removeCancelledBatchOrders(orders, batches, cancelled, prefix, onRemoved){
@@ -17450,15 +17462,15 @@ async function removeCancelledBatchOrders(orders, batches, cancelled, prefix, on
 }
 const roastBadPer = () => {
   const paired=new Set(DB.roast_lines.filter(l=>l.green_kg!=null).map(l=>l.plan_id));
-  return DB.roasting.filter(r=>!paired.has(r.id)&&Number(r.batches)>1&&Number(r.plan_kg)>0&&isSmallBatch(r.bean,Number(r.plan_kg)/Math.max(1,Math.round(Number(r.batches))),0));
+  return DB.roasting.filter(r=>!paired.has(r.id)&&Number(r.batches)>1&&Number(r.plan_kg)>0&&isSmallBatch(r.bean,Number(r.plan_kg)/Math.max(1,Math.round(Number(r.batches))),0,r.roaster));
 };
 async function fixRoastPerBatch(){
   if (!(await requireUser())) return;
   const bad0 = roastBadPer(); if (!bad0.length) return toast("정정할 로스팅 계획이 없습니다");
   /* ★ 2026-11-04 계획(kg)이 1배치 kg 로 보기에 너무 크면(평소 1배치의 1.6배 넘음) 손대지 않는다 — 219kg × 32 = 7,007kg 처럼 엉뚱하게 불어난 일 (Lee "자기 멋대로 움직이네") */
-  const odd = bad0.filter(r=>{ const t = beanTypKg(r.bean); return t > 0 && Number(r.plan_kg) > t * 1.6; });
+  const odd = bad0.filter(r=>{ const t = beanTypKg(r.bean,r.roaster); return t > 0 && Number(r.plan_kg) > t * 1.6; });
   const bad = bad0.filter(r=>!odd.includes(r));
-  if (!bad.length) return ask(`정정 대상 계획 ${odd.length}건은 계획(kg)이 1배치 kg 로 보기에 과도합니다 (통상 1배치의 1.6배 초과) — 자동으로 수정하지 않습니다.\n\n${odd.map(r=>`· ${r.plan_date} ${r.bean} — 계획 ${fmt(r.plan_kg)}kg · 배치 ${r.batches}개 · 통상 1배치 ${fmt(beanTypKg(r.bean))}kg`).join("\n")}\n\n로스팅 계획 표에서 1배치(kg)·배치 수를 수동으로 수정하십시오.`, { title:"로스팅 1배치 kg 정정", yes:"확인", only:true });
+  if (!bad.length) return ask(`정정 대상 계획 ${odd.length}건은 계획(kg)이 1배치 kg 로 보기에 과도합니다 (통상 1배치의 1.6배 초과) — 자동으로 수정하지 않습니다.\n\n${odd.map(r=>`· ${r.plan_date} ${r.bean} — 계획 ${fmt(r.plan_kg)}kg · 배치 ${r.batches}개 · 통상 1배치 ${fmt(beanTypKg(r.bean,r.roaster))}kg`).join("\n")}\n\n로스팅 계획 표에서 1배치(kg)·배치 수를 수동으로 수정하십시오.`, { title:"로스팅 1배치 kg 정정", yes:"확인", only:true });
   const info = bad.map(r=>{ const n = Math.max(1, Math.round(Number(r.batches)||1)), per = Number(r.plan_kg);
     const ls = DB.roast_lines.filter(l=>l.plan_id===r.id && l.done && l.mms_id).map(l=>DB.mms.find(m=>m.id===l.mms_id)).filter(Boolean);
     return { r, n, per, got:ls, used:ls.filter(m=>!batchUntouched(m)) }; });
@@ -17660,8 +17672,8 @@ function renderRoastInner(){
         const per = Math.round(Number(r.plan_kg||0)/n*100)/100;
         return `<input type="text" inputmode="decimal" value="${Number(r.plan_kg)>0?per:""}" placeholder="1배치 kg" style="width:84px;text-align:right" ${r.done?"disabled":""} onchange="setRoastPer('${r.id}',this.value)">` +
           (n > 1 && Number(r.plan_kg) > 0 ? `<br><span class="hint" style="padding:0;font-size:10.5px">× ${n}배치 = ${fmt(Math.round(Number(r.plan_kg)*100)/100)}kg</span>` : "") +
-          (per > 0 && isSmallBatch(r.bean, per, 0) ? `<br><span class="tag bad" style="font-size:10.5px">1배치 ${fmt(per)}kg — 통상 ${fmt(beanTypKg(r.bean))}kg 확인</span>` : "") +
-          (per > 0 && isBigBatch(r.bean, per) ? `<br><span class="tag bad" style="font-size:10.5px">1배치 ${fmt(per)}kg? — 통상 ${fmt(beanTypKg(r.bean))}kg · 전체 kg 가 입력된 것으로 추정</span>` : ""); })()}</td>
+          (per > 0 && isSmallBatch(r.bean, per, 0,r.roaster) ? `<br><span class="tag bad" style="font-size:10.5px">1배치 ${fmt(per)}kg — 통상 ${fmt(beanTypKg(r.bean,r.roaster))}kg 확인</span>` : "") +
+          (per > 0 && isBigBatch(r.bean, per,r.roaster) ? `<br><span class="tag bad" style="font-size:10.5px">1배치 ${fmt(per)}kg? — 통상 ${fmt(beanTypKg(r.bean,r.roaster))}kg · 전체 kg 가 입력된 것으로 추정</span>` : ""); })()}</td>
       <td>${empty?(+r.received_kg?fmt(+r.received_kg):"—"):inp("roasting",r.id,"received_kg",r.received_kg,"number",'step="0.5"')}</td>
       <td>${empty?"—":`<input type="number" min="1" value="${n}" style="width:64px;text-align:right" ${r.done||separate?"disabled":""} onchange="setRoastBatches('${r.id}',this.value)">`}</td>
       <td class="l" style="white-space:normal;line-height:1.7">${
@@ -21943,7 +21955,7 @@ function renderIn(){
         <td class="c">${r.roaster?rstTag(r.roaster):"—"}</td>
         <td class="c"><input type="date" data-f="ln-${l.id}-d" value="${l.roast_date}" style="height:32px" onchange="setLine('${l.id}','roast_date',this.value)"></td>
         <td class="c"><input type="date" data-f="ln-${l.id}-i" value="${ind}" min="${l.roast_date}" style="height:32px;${ind!==l.roast_date?"font-weight:800;color:var(--blue-600,#2348d8)":""}" onchange="setLine('${l.id}','in_date',this.value)"></td>
-        <td>${l.green_kg!=null?`<b>생두 ${fmt(l.green_kg)}kg</b><br>배출 ${fmt(l.kg)}kg`:`<input class="cntin" type="text" inputmode="decimal" data-f="ln-${l.id}-k" style="height:32px;${isSmallBatch(l.bean, l.kg, planPerOfLine(l)) || isBigBatch(l.bean, l.kg)?"border-color:var(--bad);color:var(--bad);font-weight:800":""}" value="${l.kg ?? ""}" placeholder="입고 kg" oninput="setLine('${l.id}','kg',this.value)" title="${isSmallBatch(l.bean, l.kg, planPerOfLine(l))?`통상 1배치 약 ${fmt(batchExpKg(l.bean, planPerOfLine(l)))}kg 보다 현저히 입력합니다 — 계량값으로 수정하십시오`:isBigBatch(l.bean, l.kg)?`통상 1배치 약 ${fmt(beanTypKg(l.bean))}kg 보다 현저히 큽니다 — 전체 kg 가 입력된 것으로 추정 · 계량값으로 수정하십시오`:""}">`}
+        <td>${l.green_kg!=null?`<b>생두 ${fmt(l.green_kg)}kg</b><br>배출 ${fmt(l.kg)}kg`:`<input class="cntin" type="text" inputmode="decimal" data-f="ln-${l.id}-k" style="height:32px;${isSmallBatch(l.bean, l.kg, planPerOfLine(l),r.roaster) || isBigBatch(l.bean, l.kg,r.roaster)?"border-color:var(--bad);color:var(--bad);font-weight:800":""}" value="${l.kg ?? ""}" placeholder="입고 kg" oninput="setLine('${l.id}','kg',this.value)" title="${isSmallBatch(l.bean, l.kg, planPerOfLine(l),r.roaster)?`통상 1배치 약 ${fmt(batchExpKg(l.bean, planPerOfLine(l),r.roaster))}kg 보다 현저히 작습니다 — 계량값으로 수정하십시오`:isBigBatch(l.bean, l.kg,r.roaster)?`통상 1배치 약 ${fmt(beanTypKg(l.bean,r.roaster))}kg 보다 현저히 큽니다 — 전체 kg 가 입력된 것으로 추정 · 계량값으로 수정하십시오`:""}">`}
           ${can("roast")?`<br><button class="btn rwtOpen" data-pid="${xh(r.id)}" data-lid="${xh(l.id)}" onclick="rwOpen('edit',this.dataset.pid,this.dataset.lid)">투입·배출 조정</button>`:""}</td>
         <td class="c" style="white-space:nowrap"><button class="btn primary" style="height:32px" onclick="takeLine('${l.id}')">입고</button>
           <button class="btn" style="height:32px" onclick="takeHold('${l.id}')" title="입고 후 즉시 보류 — 검사 결과 대기 시">보류 입고</button></td>
@@ -22087,7 +22099,7 @@ function rcvInputIssue(bean,rd,day,no,weight,line,plan){
   if(!cap&&Number(machine?.cap_kg)>0){
     const beanGreen=DB.bean_roasters?.find(b=>b.bean===bean&&b.roaster_id===machine.id)?.batch_kg;
     // 기본 투입량보다 큰 조정값을 낮은 기기 기본값으로 막지 않는다.
-    const profile=typeof rwProfile==="function"?rwProfile(bean):null;
+    const profile=typeof rwProfile==="function"?rwProfile(bean,machine.id):null;
     cap=Math.max(+machine.cap_kg,Number(beanGreen)||0,Number(profile?.green)||0,Number(p.batch_kg)||0);
   }
   if(cap>0&&kg>cap)return "배출 "+kg+"kg이 생두 투입 기준 "+cap+"kg을 넘습니다. 배치별로 나누거나 [투입·배출 조정]에서 실측값을 확인하세요.";
@@ -22125,8 +22137,9 @@ async function takeLineCheck(l){
   if (kg <= 0) { toast("입고 kg 을 먼저 입력하십시오"); return false; }
   const inD = l.in_date || today();
   if (l.roast_date && inD < l.roast_date) { toast(`입고 일자(${inD})가 로스팅일(${l.roast_date})보다 앞설 수 없습니다`); return false; }
-  if (isSmallBatch(l.bean, kg, planPerOfLine(l)) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(batchExpKg(l.bean, planPerOfLine(l)))}kg 입니다. 로스팅 계획의 "계획(kg)" 에 배치 수 등 다른 값을 입력한 것으로 보이면 [취소] 후 입고 kg 을 수정하십시오.\n(그대로 입고하면 작업지시가 이 kg 기준으로 과도하게 분할됩니다)`, { title:"배치 kg 확인", yes:"그대로 입고", no:"취소" }))) return false;
-  if (isBigBatch(l.bean, kg) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(beanTypKg(l.bean))}kg 입니다. 당일 전체 kg 가 한 배치에 입력된 것으로 보이면 [취소] 후 로스팅 계획의 1배치(kg)·배치 수를 수정하십시오.\n`, { title:"배치 kg 가 과대합니다", yes:"그대로 입고", no:"취소", danger:true }))) return false;
+  const roaster=DB.roasting?.find(p=>p.id===l.plan_id)?.roaster;
+  if (isSmallBatch(l.bean, kg, planPerOfLine(l),roaster) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(batchExpKg(l.bean, planPerOfLine(l),roaster))}kg 입니다. 로스팅 계획의 "계획(kg)" 에 배치 수 등 다른 값을 입력한 것으로 보이면 [취소] 후 입고 kg 을 수정하십시오.\n(그대로 입고하면 작업지시가 이 kg 기준으로 과도하게 분할됩니다)`, { title:"배치 kg 확인", yes:"그대로 입고", no:"취소" }))) return false;
+  if (isBigBatch(l.bean, kg,roaster) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(beanTypKg(l.bean,roaster))}kg 입니다. 당일 전체 kg 가 한 배치에 입력된 것으로 보이면 [취소] 후 로스팅 계획의 1배치(kg)·배치 수를 수정하십시오.\n`, { title:"배치 kg 가 과대합니다", yes:"그대로 입고", no:"취소", danger:true }))) return false;
   return true;
 }
 /* 서버에 한 줄 입고 — 화면은 건드리지 않는다 */
@@ -23388,7 +23401,7 @@ function capFor(bean, rid){
   const v = Number(brRow(bean,rid)?.batch_kg || 0);
   const base = v>0 ? v : Number(r.cap_kg||0);
   // 원두별 기준은 사용 가능한 로스터기의 투입량만 대체한다.
-  const pair = base>0 && typeof rwProfile==="function" ? rwProfile(bean) : null;
+  const pair = base>0 && typeof rwProfile==="function" ? rwProfile(bean,rid) : null;
   return pair ? pair.green : base;
 }
 const allowedRoasters = bean => DB.roasters.filter(r=>r.active!==false && capFor(bean, r.id) > 0);
@@ -23421,8 +23434,8 @@ function pickRoaster(bean, kg, L, row){
   const required = names.length ? names.map(nrmBean) : rule ? [nrmBean(rule.roaster)] : [];
   const cand = allowedRoasters(bean).filter(r=>!required.length || required.includes(nrmBean(r.name)));
   if (!cand.length) return null;
-  const pair = typeof rwProfile==="function" ? rwProfile(bean) : null;
   const sc = cand.map(r=>{
+    const pair = typeof rwProfile==="function" ? rwProfile(bean,r.id) : null;
     // 당일 투입량을 직접 입력한 경우도 카드와 동일한 배치 수와 생두량으로 배정한다.
     const calc = pair ? reqCalc({...row, bean, need_kg:kg, roaster_id:r.id}) : null;
     const cap = calc ? calc.cap : capFor(bean, r.id);
@@ -23451,7 +23464,7 @@ function reqCalc(row){
   const over = (row.cap_kg != null && Number(row.cap_kg) > 0) ? Number(row.cap_kg) : null;
   const cap = over ?? base;
   if (!r || base<=0) return { need, n:0, out:0, green:0, over:0, per:0, cap:0, base:0, capOver:false, blocked:!!r, auto:true };
-  const pair = typeof rwProfile==="function" ? rwProfile(row.bean) : null;
+  const pair = typeof rwProfile==="function" ? rwProfile(row.bean,r.id) : null;
   const yld = pair ? pair.out/pair.green : Number(r.yield_pct||100)/100;
   const per = pair ? (cap===pair.green ? pair.out : cap*yld) : cap * Number(r.yield_pct||100)/100;
   // 정수 배치 경계와 0.01kg 단위 반올림에서 부동소수점 오차만 제거한다.
@@ -23480,16 +23493,44 @@ const reqMode = () => document.querySelector('input[name="rqMode"]:checked')?.va
    ══════════════════════════════════════════════════════════════ */
 const SETTINGS = {};
 
-// 로스팅 중량 기준은 원두 ID별 한 쌍이다. 미지정이면 기존 로스터기 기준을 유지한다.
+// 기기 고정값은 원두 ID와 로스터 ID로 저장한다. 지정하지 않은 조합은 공통 기준을 유지한다.
 const RWT_KEY="roast.bean.weights.v1";
+const RWM_KEY="roast.bean.machine.weights.v1";
 function rwKg(raw){
   const s=String(raw??"").trim(),n=Number(s);
   return /^\d+(?:\.\d{1,2})?$/.test(s)&&n>0&&n<=9999.99?n:null;
 }
-function rwProfile(bean){
-  const b=beanInfo(bean),v=b&&SETTINGS[RWT_KEY]?.[b.id];
-  if(!v||beanOff(b)||!rwKg(v.green)||!rwKg(v.out)||Number(v.green)<Number(v.out))return null;
+function rwMachineId(name){
+  const norm=s=>String(s||"").replace(/\s+/g,"").toUpperCase(),n=norm(name);
+  if(!n)return "";
+  const exact=DB.roasters.filter(r=>norm(r.name)===n);
+  if(exact.length)return exact.length===1&&exact[0].active!==false?exact[0].id:"";
+  if(!/^\d{2}$/.test(n))return "";
+  const rank=roasterRank(n);
+  if(rank===9)return "";
+  const match=DB.roasters.filter(r=>r.active!==false&&roasterRank(r.name)===rank);
+  return match.length===1?match[0].id:"";
+}
+function rwPairValue(v){
+  if(!v||!rwKg(v.green)||!rwKg(v.out)||Number(v.green)<Number(v.out))return null;
   return {green:Number(v.green),out:Number(v.out)};
+}
+function rwMachineProfile(bean,rid){
+  if(!rid)return null;
+  const b=beanInfo(bean),r=roasterById(rid);
+  if(!b||beanOff(b)||!r||r.active===false||!brAllowed(bean,rid))return null;
+  return rwPairValue(SETTINGS[RWM_KEY]?.[b.id]?.[rid]);
+}
+function rwProfile(bean,rid){
+  const b=beanInfo(bean);
+  if(!b||beanOff(b))return null;
+  if(rid){
+    const r=roasterById(rid);
+    if(!r||r.active===false||!brAllowed(bean,rid))return null;
+    const own=rwMachineProfile(bean,rid);
+    if(own)return own;
+  }
+  return rwPairValue(SETTINGS[RWT_KEY]?.[b.id]);
 }
 function rwHasWeights(id){
   return DB.roast_lines.some(l=>l.plan_id===id&&l.green_kg!=null);
@@ -23517,7 +23558,7 @@ function rwBatchArgs(plan,entries,key){
   return {p_plan_id:plan.id||null,p_plan:p,p_rows:rows,p_idempotency:key};
 }
 function rwFromRequest(row,patch,idem){
-  const std=rwProfile(row.bean),n=Number(patch.batches);
+  const std=rwProfile(row.bean,row.roaster_id),n=Number(patch.batches);
   if(!std||!Number.isInteger(n)||n<1||n>99||!rwKg(patch.batch_kg))return null;
   const c=reqCalc(row),kg=Number(c.per);
   // 직접 입력한 총량을 균등 분배할 수 없는 요청은 기존 총량 등록을 유지한다.
@@ -23538,6 +23579,9 @@ function rwOpen(kind,pid,focusId){
   if(!allowed())return toast("공용 설정 조회와 로스팅 편집 권한을 확인하세요.");
   if($("rwtDialog"))return;
   const plan=edit?DB.roasting.find(p=>p.id===pid):null;
+  const template=create&&pid?.groups?.length?pid:null,mixed=template?.groups.length>1;
+  const schedule=template?template.groups.flatMap(g=>Array.from({length:g.count},(_,i)=>({...g,no:i+1}))):[];
+  const machineBefore=settingSig(SETTINGS[RWM_KEY]);
   if(edit&&(!plan||plan.done))return toast("입고 전 계획만 조정할 수 있습니다.");
   const beans=BEANS_LIVE().filter(b=>b.id&&b.name).sort((a,b)=>beanCodeCmp(a.name,b.name));
   const initial=SETTINGS[RWT_KEY],before=initial==null?initial:structuredClone(initial);
@@ -23547,17 +23591,19 @@ function rwOpen(kind,pid,focusId){
   if(!edit&&!beans.length)return toast("사용 중인 원두를 먼저 등록해 주세요.");
   const sheet=document.createElement("dialog");sheet.id="rwtDialog";sheet.setAttribute("aria-labelledby","rwtTitle");
   const name=b=>(b.mms_code?b.mms_code+" · ":"")+b.name;
-  const title=master?"원두별 투입·배출 기준":edit?"배치별 중량 조정":"배치별 계획 추가";
+  const title=master?"원두 공통 투입·배출 기준":edit?"배치별 중량 조정":template?"기기별 배치 초안":"배치별 계획 추가";
   const todayOrFilter=roastDateValid(ROAST_DAY)?ROAST_DAY:today();
   sheet.innerHTML=`<div class="rwtTop"><strong id="rwtTitle">${title}</strong><button class="btn" data-close>닫기</button></div>
     <div class="rwtCtrl">${master?`<input type="search" aria-label="원두 검색" placeholder="원두명 또는 MMS 코드" data-filter>`:
-    edit?`<strong>${xh(parent.bean)}</strong> · ${xh(parent.plan_date)} · 미입고 ${lines.length}배치`:
+    edit?`<strong>${xh(parent.bean)}</strong>${parent.roaster?" · "+xh(parent.roaster):""} · ${xh(parent.plan_date)} · 미입고 ${lines.length}배치`:
     `<label>로스팅일 <input type="date" value="${xh(todayOrFilter)}" data-date></label>
     <label>원두 <select data-bean><option value="">원두 선택</option>${beans.map((b,i)=>`<option value="${i}">${xh(name(b))}</option>`).join("")}</select></label>
+    <label>로스터 <select data-machine></select></label>
     <label>배치 수 <input data-count type="number" min="1" max="99" step="1" value="1"></label>`}</div>
-    <div class="rwtSub">${master?"1배치 기준을 입력하세요. 두 칸을 모두 비우면 기존 계산 방식으로 돌아갑니다. 저장된 계획은 유지됩니다.":
+    <div class="rwtSub">${master?"기기별 고정값이 없는 조합에만 적용합니다. 두 칸을 모두 비우면 기기 기본값을 사용합니다. 기존 계획은 유지됩니다.":
     edit?"변경할 배치만 입력하세요. 흐린 숫자는 원두 기준 예시입니다. 저장하면 해당 배치의 예정 중량만 바뀝니다.":
-    "원두를 선택하면 기준량이 채워집니다. 테스트한 배치만 수정하세요. 입고는 실측 배출량 확인 후 별도로 진행합니다."}</div>
+    mixed?"기기별로 계획을 나눠 함께 저장합니다. 배치별 수정은 이번 계획에만 적용됩니다. 입고는 별도입니다.":
+    "원두와 로스터를 선택하면 기준량이 채워집니다. 배치별 수정은 이번 계획에만 적용됩니다. 입고는 별도입니다."}</div>
     <div class="rwtGrid"><table><thead><tr><th>${master?"원두 / MMS":"배치"}</th><th>생두 투입 (kg)</th><th>원두 배출 (kg)</th><th>수율</th><th>${master?"설정":"기준 적용"}</th></tr></thead>
     <tbody></tbody></table></div>
     <div class="rwtBar"><span data-total></span><button type="button" class="btn primary" data-save>${master?"기준 저장":edit?"변경한 배치 저장":"입고 예정으로 저장"}</button></div>
@@ -23567,12 +23613,24 @@ function rwOpen(kind,pid,focusId){
   const say=t=>el("[data-msg]").textContent=t;
   let selected="",count=create?1:edit?lines.length:beans.length,busy=false,dirty=false,attempt=null;
   const current=()=>edit?parent.bean:pick&&pick.value!==""?beans[Number(pick.value)]?.name:"";
+  const machine=el("[data-machine]");
+  let selectedMachine="";
+  const device=i=>edit?rwMachineId(parent.roaster):mixed?schedule[i]?.rid:machine?.value||"";
+  const assigned=()=>current()?allowedRoasters(current()):[];
+  function options(want){
+    const rs=assigned();
+    const suggested=rs.length===1?rs[0].id:"";
+    machine.innerHTML=`<option value="">${rs.length?"기기 선택":"미지정"}</option>`+
+      rs.map(r=>`<option value="${xh(r.id)}">${xh(r.name)}</option>`).join("");
+    machine.value=want||suggested;selectedMachine=machine.value;
+    machine.disabled=!rs.length;
+  }
   const rowData=new WeakMap();
   const field=(label,val,hint)=>`<input type="text" inputmode="decimal" autocomplete="off" aria-label="${xh(label)}" value="${xh(String(val??""))}" placeholder="${xh(String(hint??""))}">`;
   const numbers=edit?pendingNos(openLines().map(x=>x.l)):{};
   function add(i){
-    const b=master?beans[i]:null,l=lines[i],bean=b?.name||current(),std=rwProfile(bean);
-    const label=master?name(b):edit?(l.roast_date||"").slice(5)+" · "+(l.batch_no||numbers[l.id]||l.seq)+"번":(i+1)+"번";
+    const b=master?beans[i]:null,l=lines[i],bean=b?.name||current(),std=rwProfile(bean,master?"":device(i));
+    const label=master?name(b):edit?(l.roast_date||"").slice(5)+" · "+(l.batch_no||numbers[l.id]||l.seq)+"번":mixed?schedule[i].name+" · "+schedule[i].no+"번":(i+1)+"번";
     const tr=document.createElement("tr");
     const g=edit?l.green_kg:std?.green,k=edit?l.kg:std?.out;
     const tag=edit&&l.id===focusId?"선택":master?b.mms_code:"";
@@ -23598,11 +23656,11 @@ function rwOpen(kind,pid,focusId){
       r.tr.classList.toggle("altered",changed(r));
       r.tr.querySelector("[data-rate]").textContent=ok?(100*pair.out/pair.green).toFixed(1)+"%":!r.a.value||!r.z.value?"—":"확인";
     }
-    const p=master?null:rwProfile(current());
+    const p=master||mixed?null:rwProfile(current(),device(0));
     const info=p?"기준 "+p.green+" → "+p.out+" kg  ·  ":"";
     el("[data-total]").textContent=master?"등록 "+valid+"종 · 변경 "+n+"종":info+
       (valid?valid+"배치 입력 · 투입 "+green/100+" / 배출 "+out/100+" kg":"두 중량을 확인하세요.")+(edit?" · 변경 "+n+"건":"");
-    btn.disabled=busy||(!create&&!n)||(create&&!current());
+    btn.disabled=busy||(!create&&!n)||(create&&(!current()||(!mixed&&assigned().length>0&&!device(0))));
   }
   function fill(){
     body.replaceChildren();
@@ -23621,9 +23679,24 @@ function rwOpen(kind,pid,focusId){
     for(const r of pairs())r.tr.hidden=!r.label.toLowerCase().replace(/\s/g,"").includes(q);
   };
   if(create){
+    if(template){
+      const index=beans.findIndex(b=>b.name===template.bean);
+      if(index<0||!schedule.length||schedule.length>99)return toast("원두와 배치 수를 확인하세요.");
+      pick.value=selected=String(index);num.value=count=schedule.length;
+      if(schedule.some(g=>!assigned().some(r=>r.id===g.rid&&r.name===g.name)||!rwMachineProfile(current(),g.rid)))
+        return toast("로스터 설정이 변경됐습니다. 다시 열어 확인하세요.");
+      if(mixed){
+        pick.disabled=machine.disabled=num.disabled=true;
+        machine.innerHTML=`<option>${xh(template.groups.map(g=>g.name+" × "+g.count).join(" / "))}</option>`;
+      }else options(schedule[0].rid);
+    }else options();
     pick.onchange=()=>{
       if(dirty&&!confirm("원두를 바꾸면 현재 배치 입력이 초기화됩니다. 변경할까요?")){pick.value=selected;return;}
-      selected=pick.value;dirty=false;say("");fill();
+      selected=pick.value;dirty=false;options();say("");fill();
+    };
+    machine.onchange=()=>{
+      if(dirty&&!confirm("로스터를 바꾸면 현재 배치 입력이 초기화됩니다. 변경할까요?")){machine.value=selectedMachine;return;}
+      selectedMachine=machine.value;dirty=false;say("");fill();
     };
     num.onchange=()=>{
       const n=Number(num.value);
@@ -23635,10 +23708,12 @@ function rwOpen(kind,pid,focusId){
       say("");calc();
     };
   }
-  const unchanged=()=>settingSig(before)===settingSig(SETTINGS[RWT_KEY]);
+  const unchanged=()=>settingSig(before)===settingSig(SETTINGS[RWT_KEY])&&machineBefore===settingSig(SETTINGS[RWM_KEY]);
   btn.onclick=async()=>{
     if(busy||!allowed())return say("권한과 서버 연결을 확인한 후 다시 열어 주세요.");
-    if(!unchanged())return say("원두별 기준이 변경됐습니다. 다시 열어 확인하세요.");
+    if(!master&&typeof planUnverified!=="undefined"&&[RWT_KEY,RWM_KEY].some(k=>planUnverified.has(k)||planSaving.has(k)))
+      return say("기준 저장 결과를 확인한 후 다시 열어 주세요.");
+    if(!unchanged())return say("원두·기기별 기준이 변경됐습니다. 다시 열어 확인하세요.");
     const next={...before},entries=[];
     for(const r of pairs()){
       if(!create&&!changed(r))continue;
@@ -23656,32 +23731,46 @@ function rwOpen(kind,pid,focusId){
       return say("원두·로스팅일·배치 수를 확인하세요.");
     if(create&&(!beans[Number(selected)]||!BEANS_LIVE().some(b=>b.id===beans[Number(selected)].id&&b.name===current())))
       return say("원두 사용 상태가 변경됐습니다. 다시 선택하세요.");
+    if(create&&(!mixed&&(selectedMachine!==machine.value||(assigned().length&&!device(0)))||
+      entries.some((_,i)=>device(i)&&!assigned().some(r=>r.id===device(i)&&(!mixed||schedule[i].name===r.name)))))
+      return say("사용 가능한 로스터를 선택하세요.");
     busy=true;sheet.inert=true;btn.disabled=true;say("저장 중입니다.");
     try{
       if(master){
         const err=await savePlanSetting(RWT_KEY,next,before);
         if(err)throw Error(err);
       }else{
-        const args=rwBatchArgs(parent||{bean:current(),plan_date:day.value},entries,attempt?.key||"rwt-"+uid());
-        const sig=settingSig(args);
+        const key=attempt?.key||"rwt-"+uid();
+        const packs=mixed?template.groups.map(g=>rwBatchArgs({bean:current(),plan_date:day.value,roaster:g.name},
+          entries.filter((_,i)=>schedule[i].rid===g.rid),key)):
+          [rwBatchArgs(parent||{bean:current(),plan_date:day.value,roaster:roasterById(device(0))?.name},entries,key)];
+        const sig=settingSig(packs);
         if(attempt&&attempt.sig!==sig)throw Error("직전 저장 결과를 확인하고 다시 열어 주세요.");
-        attempt={key:args.p_idempotency,sig};
-        const res=await rwSend(args);
-        if(!res?.ok||!res.plan_id){
+        if(mixed&&roastIssue(current(),day.value))throw Error("같은 날짜에 확인할 배치가 있습니다. 입고 예정 내역을 확인하세요.");
+        attempt={key,sig};
+        const res=mixed?await rpc("save_roast_weight_groups",{
+          p_groups:packs.map(({p_plan,p_rows})=>({p_plan,p_rows})),p_idempotency:key
+        },null,{quiet:true}):await rwSend(packs[0]);
+        const ids=mixed?res?.plan_ids:[res?.plan_id];
+        if(!res?.ok||!Array.isArray(ids)||ids.length!==packs.length||ids.some(id=>!id)||new Set(ids).size!==ids.length){
           if(res?.code&&res.code!=="network"&&res.code!=="rpc")attempt=null;
           throw Error(res?.message||"결과를 확인할 수 없습니다. 같은 입력으로만 재시도하세요.");
         }
         if(!allowed())return close(true);
-        await Promise.all([pullWhere("roast_lines","plan_id",res.plan_id),pullWhere("roasting","id",res.plan_id)]);
-        const stored=ensureLines({id:res.plan_id});
-        if(!args.p_rows.every((r,i)=>{
-          const l=edit?stored.find(x=>x.id===r.id):stored.find(x=>Number(x.seq)===i+1);
-          return l&&Number(l.green_kg)===r.green_kg&&Number(l.kg)===r.kg;
-        })){
+        await Promise.all(ids.flatMap(id=>[pullWhere("roast_lines","plan_id",id),pullWhere("roasting","id",id)]));
+        const verified=packs.every(({p_plan,p_rows},j)=>{
+          const stored=ensureLines({id:ids[j]});
+          if(!edit&&p_plan.roaster&&DB.roasting.find(p=>p.id===ids[j])?.roaster!==p_plan.roaster)return false;
+          return p_rows.every((r,i)=>{
+            const l=edit?stored.find(x=>x.id===r.id):stored.find(x=>Number(x.seq)===i+1);
+            return l&&Number(l.green_kg)===r.green_kg&&Number(l.kg)===r.kg;
+          });
+        });
+        if(!verified){
           close(true);return toast("저장은 완료됐지만 현재 표시값이 다릅니다. 재등록 전에 새로고침해 확인하세요.");
         }
-        IN_OPEN.add(args.p_plan.bean);
-        if(create&&IN_BEAN&&IN_BEAN!==args.p_plan.bean)IN_BEAN=args.p_plan.bean;
+        IN_OPEN.add(packs[0].p_plan.bean);
+        if(create&&IN_BEAN&&IN_BEAN!==current())IN_BEAN=current();
       }
       close(true);
       if(!allowed())return;
@@ -23695,10 +23784,165 @@ function rwOpen(kind,pid,focusId){
   el(".chosen input")?.focus();
 }
 
+// 이 창에서 저장되는 것은 원두·기기별 1배치 기준뿐이다. 배치 수는 초안을 열 때만 넘긴다.
+function rwmOpen(preferred){
+  const client=sb,user=LOGIN_USER;
+  const allowed=()=>!VIEW_AS&&client===sb&&user===LOGIN_USER&&sharedLoginReady()&&sharedSettingsLoaded&&(can("roast")||can("base"));
+  if(!allowed())return toast("공용 설정 조회와 로스팅 편집 권한을 확인하세요.");
+  if($("rwtDialog"))return;
+  const beans=BEANS_LIVE().filter(b=>b.id&&b.name).sort((a,b)=>beanCodeCmp(a.name,b.name));
+  const machines=DB.roasters.filter(r=>r.id&&r.name&&r.active!==false).sort((a,b)=>roasterRank(a.name)-roasterRank(b.name)||natCmp(a.name,b.name));
+  if(!beans.length||!machines.length)return toast("사용 중인 원두와 로스터기를 확인해 주세요.");
+  let base=structuredClone(SETTINGS[RWM_KEY]),bean=beans.find(b=>b.id===preferred)||beans.find(b=>b.name==="에스쇼콜라")||beans[0],busy=false;
+  const edits=new Map(),counts=new Map();
+  const dialog=document.createElement("dialog");
+  dialog.id="rwtDialog";dialog.className="rwm";dialog.setAttribute("aria-labelledby","rwtTitle");
+  dialog.innerHTML=`<div class="rwtTop"><strong id="rwtTitle">원두·기기별 고정값</strong><button class="btn" data-close>닫기</button></div>
+    <div class="rwtCtrl"><label>원두 <select data-bean>${beans.map(b=>`<option value="${xh(b.id)}">${xh([b.mms_code,b.name].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
+      <button class="btn" data-common>원두 공통 기준</button><button class="btn" data-undo>변경 취소</button><button class="btn primary" data-save>고정값 저장</button></div>
+    <div class="rwtSub">1배치 기준을 kg으로 입력하세요. 두 칸을 비워 저장하면 원두 공통 기준 또는 기기 기본값을 사용합니다.</div>
+    <div class="rwtGrid"><table><thead><tr><th>로스터</th><th>생두 투입 (kg)</th><th>원두 배출 (kg)</th><th>수율</th><th>배치 수</th></tr></thead><tbody></tbody></table></div>
+    <div class="rwtCtrl rwmPreview"><strong data-sum></strong><button class="btn" data-clear>배치 수 초기화</button></div>
+    <div data-stats aria-live="polite"></div>
+    <div class="rwtBar"><div><b data-hint role="status"></b><small>배치 수와 개별 조정값은 고정값에 저장되지 않습니다.</small></div>
+      <button class="btn primary" data-next>배치 초안 보기 →</button></div>
+    <div class="rwtSub" role="alert" data-msg></div>`;
+  const q=s=>dialog.querySelector(s),body=q("tbody"),select=q("[data-bean]"),save=q("[data-save]"),next=q("[data-next]");
+  const say=text=>q("[data-msg]").textContent=text;
+  const stored=(b,r)=>base?.[b.id]?.[r.id],key=r=>bean.id+"/"+r.id;
+  const same=()=>settingSig(SETTINGS[RWM_KEY])===settingSig(base);
+  const canUse=(b,r)=>BEANS_LIVE().some(x=>x.id===b.id&&x.name===b.name)&&
+    DB.roasters.some(x=>x.id===r.id&&x.name===r.name&&x.active!==false)&&brAllowed(b.name,r.id);
+  const fields=(b,r)=>[String(stored(b,r)?.green??""),String(stored(b,r)?.out??"")];
+  const validate=([g,o])=>!g.trim()&&!o.trim()?null:rwPair(g,o);
+  let list=[],groups=[];
+  function calculate(){
+    let n=0,g=0,o=0,err="";
+    groups=[];
+    for(const {r,tr,inputs,number,minus,plus,rate,warning} of list){
+      const pair=validate(inputs.map(x=>x.value)),valid=!!pair&&typeof pair!=="string";
+      const k=number.value===""?NaN:Number(number.value);
+      const msg=typeof pair==="string"?pair:valid&&(!Number.isInteger(k)||k<0||k>99)?"배치 수를 0~99 사이의 정수로 입력하세요.":"";
+      tr.classList.toggle("altered",edits.has(key(r)));
+      tr.classList.toggle("rwmInvalid",!!msg);
+      warning.textContent=msg;
+      rate.textContent=valid?(100*pair.out/pair.green).toFixed(1)+"%":"—";
+      number.disabled=!valid;minus.disabled=!valid||!k;plus.disabled=!valid||k>=99;
+      if(msg){err=err||r.name+" · "+msg;continue;}
+      if(!valid||!k)continue;
+      groups.push({rid:r.id,name:r.name,count:k});
+      n+=k;g+=k*Math.round(pair.green*100);o+=k*Math.round(pair.out*100);
+    }
+    if(n>99)err="한 번에 총 99배치까지 만들 수 있습니다.";
+    q("[data-sum]").textContent=err?"예상 합계":`예상 합계 · ${n}배치`;
+    q("[data-stats]").innerHTML=[["총 생두 투입",g/100+" kg"],["총 원두 배출",o/100+" kg"],["감량",(g-o)/100+" kg"],["전체 수율",g?(o*100/g).toFixed(1)+"%":"—"]]
+      .map(([label,value])=>`<div><small>${label}</small><b>${err?"—":value}</b></div>`).join("");
+    const fail=[...edits.values()].find(d=>typeof validate(d.values)==="string");
+    const dirty=new Set([...edits.values()].map(d=>d.b.id));
+    for(const opt of select.options){
+      const label=opt.textContent.replace(/ · 편집 중$/,"")+(dirty.has(opt.value)?" · 편집 중":"");
+      if(opt.textContent!==label)opt.textContent=label;
+    }
+    save.textContent=dirty.size>1?dirty.size+"종 고정값 저장":"고정값 저장";
+    save.disabled=busy||!edits.size||!!fail;
+    q("[data-undo]").hidden=!edits.size;q("[data-common]").disabled=!!edits.size;
+    next.hidden=!can("roast");next.disabled=busy||!!err||!!edits.size||!n;
+    q("[data-hint]").textContent=err||(fail?fail.b.name+" · "+fail.r.name+" 중량을 확인하세요.":
+      edits.size?edits.size+"건의 고정값을 저장해 주세요.":!list.length?"사용 가능한 로스터기가 없습니다.":
+      !n?"고정값을 확인하고 배치 수를 선택하세요.":"저장된 고정값으로 계산했습니다.");
+  }
+  function draw(){
+    list=[];select.value=bean.id;body.replaceChildren();
+    for(const r of machines){
+      const tr=document.createElement("tr"),label=xh(r.name);
+      body.append(tr);
+      if(!canUse(bean,r)){
+        tr.innerHTML=`<td><b>${label}</b></td><td colspan="4" class="rwmOff">이 원두에 사용 불가</td>`;
+        continue;
+      }
+      const id=key(r),values=edits.get(id)?.values||fields(bean,r);
+      if(!counts.has(id))counts.set(id,stored(bean,r)?1:0);
+      tr.innerHTML=`<td><b>${label}</b><small role="status"></small></td>
+        ${["생두 투입","원두 배출"].map((title,j)=>`<td><input type="text" inputmode="decimal" autocomplete="off" aria-label="${label} ${title} (kg)" value="${xh(values[j])}" placeholder="입력"></td>`).join("")}
+        <td data-rate></td><td><div class="rwmStep"><button class="btn" aria-label="${label} 배치 줄이기">−</button>
+        <input type="number" min="0" max="99" step="1" aria-label="${label} 배치 수" value="${xh(String(counts.get(id)))}">
+        <button class="btn" aria-label="${label} 배치 늘리기">+</button></div></td>`;
+      const [minus,plus]=tr.querySelectorAll("button"),number=tr.querySelector("input[type=number]"),inputs=[...tr.querySelectorAll("input[inputmode]")];
+      list.push({r,tr,inputs,number,minus,plus,rate:tr.querySelector("[data-rate]"),warning:tr.querySelector("small")});
+      for(const input of inputs){
+        input.onfocus=()=>input.select();
+        input.oninput=()=>{
+          say("");
+          const v=inputs.map(e=>e.value),pair=validate(v);
+          if(v.every((s,i)=>s.trim()===fields(bean,r)[i]))edits.delete(id);
+          else edits.set(id,{b:bean,r,values:v});
+          if(pair&&typeof pair!=="string"&&number.disabled&&!Number(number.value)){
+            number.value=1;counts.set(id,1);
+          }
+          calculate();
+        };
+      }
+      number.oninput=()=>{counts.set(id,number.value);calculate();};
+      const step=d=>{number.value=Math.min(99,Math.max(0,Math.floor(+number.value||0)+d));number.oninput();};
+      minus.onclick=()=>step(-1);plus.onclick=()=>step(1);
+    }
+    calculate();
+  }
+  function close(force=false){
+    if(busy||(!force&&edits.size&&!confirm("저장하지 않은 고정값을 취소하고 닫을까요?")))return false;
+    dialog.close();dialog.remove();return true;
+  }
+  q("[data-close]").onclick=()=>close();
+  dialog.oncancel=e=>{e.preventDefault();close();};
+  q("[data-common]").onclick=()=>{if(!edits.size&&close())rwOpen("master");};
+  q("[data-undo]").onclick=()=>{if(new Set([...edits.values()].map(d=>d.b.id)).size>1&&!confirm("모든 원두의 변경을 취소할까요?"))return;edits.clear();say("");draw();};
+  q("[data-clear]").onclick=()=>{for(const {number,r} of list){counts.set(key(r),0);number.value=0;}calculate();};
+  select.onchange=()=>{bean=beans.find(x=>x.id===select.value);say("");draw();};
+  save.onclick=async()=>{
+    if(busy||save.disabled)return;
+    if(!allowed()||!same())return say("권한 또는 공용 기준이 변경됐습니다. 창을 다시 열어 주세요.");
+    const value=structuredClone(base||{});
+    for(const {b,r,values} of edits.values()){
+      if(!canUse(b,r))return say(b.name+" · "+r.name+" 사용 상태가 바뀌었습니다. 다시 확인하세요.");
+      const pair=validate(values);
+      if(typeof pair==="string")return say(pair);
+      if(pair)(value[b.id]??={})[r.id]=pair;
+      else if(value[b.id]){
+        delete value[b.id][r.id];
+        if(!Object.keys(value[b.id]).length)delete value[b.id];
+      }
+    }
+    busy=true;dialog.inert=true;say("");
+    try{
+      const err=await savePlanSetting(RWM_KEY,value,base);
+      if(err)return say(err);
+      if(!allowed()||settingSig(value)!==settingSig(SETTINGS[RWM_KEY]))return say("최신 기준을 다시 확인하세요.");
+      base=structuredClone(value);edits.clear();
+      try{
+        if($("s-req")?.classList.contains("on"))renderReq();
+        if($("s-roast")?.classList.contains("on"))renderRoast();
+        if($("s-base")?.classList.contains("on"))renderBase();
+      }
+      catch(e){errQuiet(e);return say("저장했습니다. 새로고침 후 기준을 확인하세요.");}
+      toast("고정값을 저장했습니다. 기존 계획은 유지됩니다.");
+    }catch(e){say("저장 결과를 확인하지 못했습니다. 새로고침 후 기준을 확인하세요.");}
+    finally{busy=false;dialog.inert=false;draw();}
+  };
+  next.onclick=()=>{
+    calculate();
+    if(next.disabled||!can("roast"))return;
+    if(typeof planUnverified!=="undefined"&&[RWT_KEY,RWM_KEY].some(k=>planUnverified.has(k)||planSaving.has(k)))
+      return say("기준 저장 결과를 확인한 후 다시 열어 주세요.");
+    if(!allowed()||!same()||groups.some(g=>!canUse(bean,roasterById(g.rid)||{})))return say("기준이 변경됐습니다. 다시 열어 확인하세요.");
+    if(close(true))rwOpen("new",{bean:bean.name,groups});
+  };
+  document.body.append(dialog);draw();dialog.showModal();
+}
+
 let SETTINGS_SERVER = false;
 let sharedSettingsLoaded = false;
 const sharedLoginReady = () => !!sb && dbMode === "supabase" && !!LOGIN_USER && LOGIN_USER.active !== false && hasMesLoginVerified();
-const planSettingKeys = ["roast.bean.weights.v1", SHELF_KEY, "cfe.shelf_days", "plan.safety_auto", "cfe_buffer_today"];
+const planSettingKeys = ["roast.bean.weights.v1", "roast.bean.machine.weights.v1", SHELF_KEY, "cfe.shelf_days", "plan.safety_auto", "cfe_buffer_today"];
 function applySetting(k, v){
   // 조회 도중 도착한 실시간 변경과 이 기기의 저장 결과가 늦은 페이지보다 우선한다.
   loadSettings.pending?.add(k);
@@ -23836,7 +24080,15 @@ async function savePlanSetting(k, value, base){
       }
     }
     planUnverified.add(k);
-    const r = await rpc("set_setting", {p_key:k,p_value:value,p_user_name:CURRENT_USER || user.name || ""}, ()=>({ok:false}), {quiet:true});
+    const r = k==="roast.bean.machine.weights.v1"
+      ? await rpc("set_roast_machine_weights_checked", {p_value:value,p_expected:base??null,p_user_name:CURRENT_USER || user.name || ""}, null,{quiet:true})
+      : await rpc("set_setting", {p_key:k,p_value:value,p_user_name:CURRENT_USER || user.name || ""}, ()=>({ok:false}), {quiet:true});
+    if (k==="roast.bean.machine.weights.v1" && ready() && r?.ok===false && ["changed","invalid","roaster","bean","write"].includes(r.code)){
+      const actual=await read();
+      if(ready()&&settingSig(SETTINGS[k])===before.get(k))applySetting(k,actual.get(k));
+      if(ready()&&settingSig(SETTINGS[k])===settingSig(actual.get(k)))planUnverified.delete(k);
+      return r.code==="changed"?conflict:r.message||"중량 기준을 다시 확인하세요.";
+    }
     if (r?.ok !== true || !ready()) return "저장을 확인하지 못했습니다. 새로고침 후 확인하세요.";
     const current = await read();
     if (!ready()) return conflict;
@@ -26094,7 +26346,7 @@ function loadNeed(planDay){
 /* 미지정 원두를 가능한 로스터기에 배분 (하루 능력 여유가 많은 쪽부터) */
 function fillAssign(silent){
   const target = reqRows.filter(reqUnassigned);
-  target.forEach(r=>r.roaster_id = null);
+  target.forEach(r=>{ if(r.roaster_id)Object.assign(r,{cap_kg:null,green_kg:null,batches:null});r.roaster_id=null; });
   const L = reqLoad();
   target.sort((a,b)=>Number(b.need_kg||0)-Number(a.need_kg||0)).forEach(r=>{
     r.roaster_id = pickRoaster(r.bean, Number(r.need_kg||0), L, r);
@@ -26107,7 +26359,7 @@ function fillAssign(silent){
   }
 }
 function clearAssign(){
-  reqRows.forEach(r=>r.roaster_id = null);
+  reqRows.forEach(r=>{ if(r.roaster_id)Object.assign(r,{roaster_id:null,cap_kg:null,green_kg:null,batches:null}); });
   renderReq(); toast("배정을 초기화했습니다 — 각 카드의 [+ 원두 추가] 또는 선택 목록에서 직접 추가하십시오");
 }
 async function addReq(roasterId){
@@ -26122,6 +26374,7 @@ async function addReq(roasterId){
 }
 function setReq(id,k,v){
   const row = reqRows.find(r=>r.id===id); if(!row) return;
+  if ((k==="bean" || k==="roaster_id") && row[k]!==v) Object.assign(row,{cap_kg:null,green_kg:null,batches:null});
   if (k==="need_kg") row[k] = numOf(v);
   else if (k==="cap_kg") row[k] = (String(v).trim()==="" ? null : numOf(v));   // 그날 실제 투입한 1배치 양
   else if (k==="batches" || k==="green_kg") {
@@ -26136,7 +26389,7 @@ function setReq(id,k,v){
 function snapReq(id, el){
   const row = reqRows.find(r=>r.id===id); if(!row) return;
   const full = snapBean(el.value);
-  if (full && full !== el.value) { row.bean = full; el.value = full; toast(`${full} 로 설정했습니다`); }
+  if (full && full !== el.value) { if(row.bean!==full)Object.assign(row,{cap_kg:null,green_kg:null,batches:null}); row.bean = full; el.value = full; toast(`${full} 로 설정했습니다`); }
   renderReq();
 }
 function clearManual(id){
@@ -26226,13 +26479,13 @@ function renderReq(){
         <td class="l"><b>${b.name}</b>${na?' <span class="tag warn">기준 미설정</span>':""}</td>` +
         act2.map(r=>{
           const al = brAllowed(b.name, r.id);
-          const v  = brRow(b.name, r.id)?.batch_kg || "";
+          const pair=typeof rwMachineProfile==="function"&&rwMachineProfile(b.name,r.id), v=brRow(b.name,r.id)?.batch_kg || "";
           return `<td class="c"><div class="brc${al?"":" off"}">
             <input type="checkbox" ${al?"checked":""} title="${r.name}에서 생산 가능"
               onchange="setBeanAllow('${b.name}','${r.id}',this.checked)">
-            <input type="number" class="num" step="0.5" value="${v}"
+            ${pair?`<button class="btn" title="기기별 고정값 수정 (kg)" onclick="rwmOpen('${b.id}')">${fmt(pair.green)} → ${fmt(pair.out)}</button>`:`<input type="number" class="num" step="0.5" value="${v}"
               ${al?"":"disabled"} placeholder="${al?fmt(r.cap_kg):"불가"}"
-              onchange="setBeanRoaster('${b.name}','${r.id}',this.value)"></div></td>`;
+              onchange="setBeanRoaster('${b.name}','${r.id}',this.value)">`}</div></td>`;
         }).join("") +
         `<td class="c" style="min-width:150px">${ok.length ? `<span class="tag ok">${ok.map(r=>r.name).join(" · ")}</span>` : '<span class="tag bad">없음</span>'}</td>
          <td class="c"><button class="btn" onclick="resetBeanRule('${b.name}')">전체가능</button></td></tr>`;
@@ -26460,7 +26713,8 @@ function setWorkday(dow, on){
 }
 function itemCard(r){
   const c = reqCalc(r);
-  const pair = c.base>0 && typeof rwProfile==="function" ? rwProfile(r.bean) : null;
+  const pair = c.base>0 && typeof rwProfile==="function" ? rwProfile(r.bean,r.roaster_id) : null;
+  const fixed = pair && typeof rwMachineProfile==="function" && rwMachineProfile(r.bean,r.roaster_id);
   const others = allowedRoasters(r.bean).filter(x=>x.id!==r.roaster_id);
   const act = DB.roasters.filter(x=>x.active!==false);
   const sel = `<select class="rs" onchange="setReq('${r.id}','roaster_id',this.value)">
@@ -26477,7 +26731,7 @@ function itemCard(r){
       <button class="btn danger" onclick="delReq('${r.id}')">✕</button>
     </div>
     <div class="row" style="margin-bottom:6px">로스터기 ${sel}</div>
-    ${pair?`<div class="hint" style="padding:0 0 6px">원두별 기준 우선 적용 · 생두 ${fmt(pair.green)}kg → 원두 ${fmt(pair.out)}kg${c.capOver||Number(r.green_kg)>0?" · 직접 입력한 생두량에 같은 수율 적용":""}</div>`:""}
+    ${pair?`<div class="hint" style="padding:0 0 6px">${fixed?"원두·기기별 고정 기준":"원두별 기준"} 우선 적용 · 생두 ${fmt(pair.green)}kg → 원두 ${fmt(pair.out)}kg${c.capOver||Number(r.green_kg)>0?" · 직접 입력한 생두량에 같은 수율 적용":""}</div>`:""}
     <div class="row">필요
       <input type="text" inputmode="decimal" value="${r.need_kg}" data-f="req:${r.id}:need"
         oninput="setReq('${r.id}','need_kg',this.value)"> kg
@@ -26527,13 +26781,14 @@ function setBeanAllow(bean, rid, on){
   save("bean_roasters", row);
   if (!on) {   // 불가로 변경하면 그 로스터기에 담겨 있던 요청은 미지정으로 되돌림
     let moved = 0;
-    reqRows.forEach(r=>{ if (r.bean===bean && r.roaster_id===rid) { r.roaster_id = null; moved++; } });
+    reqRows.forEach(r=>{ if (r.bean===bean && r.roaster_id===rid) { Object.assign(r,{roaster_id:null,cap_kg:null,green_kg:null,batches:null}); moved++; } });
     if (moved) toast(`${bean} ${moved}건을 미지정으로 전환했습니다`);
   }
   renderReq();
 }
 /* 1배치 투입 생두량 */
 function setBeanRoaster(bean, rid, v){
+  if(typeof rwMachineProfile==="function"&&rwMachineProfile(bean,rid))return toast("원두·기기별 고정값에서 투입량과 배출량을 함께 수정하세요.");
   ensureBeanRows(bean);
   const row = brRow(bean, rid);
   row.batch_kg = Number(v)||0;
@@ -26697,7 +26952,7 @@ function csvReq(){
     return [$("rqDate").value, $("rqWant").value, $("rqBy").value, mmsCodeOf(row.bean), row.bean,
       row.need_kg, r?.name||"미지정", allowedRoasters(row.bean).map(x=>x.name).join(" · ")||"없음",
       c.cap, c.base, c.per, c.n, c.out, c.green, c.over, c.auto?"자동":"직접지정", row.note||""]; });
-  body.push(["","","","","합계", reqRows.reduce((s,r)=>s+Number(r.need_kg||0),0), "", "", "", "",
+  body.push(["","","","","합계", reqRows.reduce((s,r)=>s+Number(r.need_kg||0),0), "", "", "", "", "",
     reqRows.reduce((s,r)=>s+reqCalc(r).n,0), reqRows.reduce((s,r)=>s+reqCalc(r).out,0),
     reqRows.reduce((s,r)=>s+reqCalc(r).green,0), "", "", ""]);
   csv("로스팅요청서", head, body);
@@ -29774,13 +30029,13 @@ function renderBaseInner(){
         <td class="l wrap">${inp("beans",b.id,"mms_code",b.mms_code)}</td>
         <td class="l wrap">${inp("beans",b.id,"machine",xh(b.machine||""))}</td>
         <td class="l wrap fixl">${inp("beans",b.id,"name",b.name)}</td>
-        ${rAct.map(r=>{ const al = brAllowed(b.name, r.id), v = brRow(b.name, r.id)?.batch_kg || "";
+        ${rAct.map(r=>{ const al = brAllowed(b.name, r.id), pair=typeof rwMachineProfile==="function"&&rwMachineProfile(b.name,r.id), v=brRow(b.name,r.id)?.batch_kg || "";
           return `<td class="c" style="white-space:nowrap"><div class="brc${al?"":" off"}">
             <input type="checkbox" ${al?"checked":""} title="${r.name}에서 로스팅 가능" style="width:auto;height:auto"
               onchange="setBeanAllow('${b.name}','${r.id}',this.checked);renderBase()">
-            <input type="number" class="num" step="0.5" style="width:62px" value="${v}" ${al?"":"disabled"}
+            ${pair?`<button class="btn" title="기기별 고정값 수정 (kg)" onclick="rwmOpen('${b.id}')">${fmt(pair.green)} → ${fmt(pair.out)}</button>`:`<input type="number" class="num" step="0.5" style="width:62px" value="${v}" ${al?"":"disabled"}
               placeholder="${al?fmt(r.cap_kg):"불가"}" title="이 로스터기의 1배치 투입 kg (미입력 시 로스터기 기본값 ${fmt(r.cap_kg)}kg)"
-              onchange="setBeanRoaster('${b.name}','${r.id}',this.value);renderBase()"></div></td>`; }).join("")}
+              onchange="setBeanRoaster('${b.name}','${r.id}',this.value);renderBase()">`}</div></td>`; }).join("")}
         <td class="l wrap">${inp("beans",b.id,"color",b.color)}</td>
         <td class="l wrap">${inp("beans",b.id,"report_no",b.report_no)}</td>
         <td class="l wrap" style="min-width:330px">${inp("beans",b.id,"compose",b.compose)}</td>
@@ -32101,13 +32356,14 @@ function roastPasteInfo(r){
   const bean = r.bean || r.mkBean || "";
   let txt = r.roaster || "";
   if (!txt) txt = String(beanInfo(bean)?.machine || "").split(/[_\s]/)[0];
-  const k = roasterRank(txt);
-  const ro = DB.roasters.find(x=>x.active!==false && (x.name===txt || (k<9 && roasterRank(x.name)===k)));
+  const rid = typeof rwMachineId==="function" ? rwMachineId(txt) : DB.roasters.find(x=>x.active!==false && x.name===txt)?.id;
+  const ro = rid && DB.roasters.find(x=>x.active!==false && x.id===rid);
   const rname = ro ? ro.name : txt;
   const cap = ro ? capFor(bean, ro.id) : 0;
-  const unit=(typeof rwProfile==="function"&&rwProfile(bean)?.out)||cap;
+  const fixed=cap>0 && typeof rwMachineProfile==="function" && rwMachineProfile(bean,ro.id);
+  const unit=(fixed && fixed.out)||(typeof rwProfile==="function"&&rwProfile(bean,ro?.id)?.out)||cap;
   const batches = r.batches || (unit > 0 && r.qty ? Math.ceil(Number(r.qty)/unit-1e-9) : null);
-  return { date: r.date || today(), rid: ro?.id || null, rname, batches, cap };
+  return { date: r.date || today(), rid: ro?.id || null, rname, batches, cap, fixed:!!fixed };
 }
 /* 날짜 읽기 — 10월 29일 · 2026-10-29 · 2026.10.29 · 10/29 · 1029 */
 function readDateCell(v){
@@ -32444,10 +32700,18 @@ function preview(){
       }
       /* ★ MMS 코드가 등록된 원두면 코드만으로 찾는다 */
       const bc = code ? beanByCode(code) : null;
-      const same = r => mode !== "roast" || ((r.roaster||"") === (ex.roaster||"") && (r.date||"") === (ex.date||""));     // 로스터기·날짜가 다르면 따로
+      // 날짜·기기가 같아도 직접 작성한 배치 수와 자동 계산할 행은 섞지 않는다.
+      const same = r => mode !== "roast" || (r.qty!=null && (r.roaster||"") === (ex.roaster||"") &&
+        (r.date||"") === (ex.date||"") && ((r.batches==null && ex.batches==null) ||
+          (Number.isInteger(r.batches) && r.batches>0 && Number.isInteger(ex.batches) && ex.batches>0)));
+      const mergeQty = row=>{
+        row.qty=(Number(row.qty)||0)+qty;
+        row.dup=(row.dup||1)+1;
+        if(mode==="roast" && ex.batches!=null)row.batches+=ex.batches;
+      };
       if (bc) {
         const dupR = pRows.find(r=>r.bean===bc.name && same(r));
-        if (dupR && qty!=null) { dupR.qty = (Number(dupR.qty)||0) + qty; dupR.dup = (dupR.dup||1)+1; }
+        if (dupR && qty!=null) mergeQty(dupR);
         else pRows.push({ nameRaw: nameRaw || code, qty, bean:bc.name, near:null, mkBean:null, code, viaCode:true, ...ex });
         return;
       }
@@ -32458,7 +32722,7 @@ function preview(){
       const nb = bean ? null : String(nameRaw).replace(/[\[(].*?[\])]/g," ").replace(SPEC_RE," ")
                         .replace(/\s+/g," ").trim().replace(/^원두\s*/,"").trim();
       const dupR = bean && pRows.find(r=>r.bean===bean && same(r));       // 같은 원두 여러 줄 → 합산 (로스팅은 같은 로스터기·같은 날만)
-      if (dupR && qty!=null) { dupR.qty = (Number(dupR.qty)||0) + qty; dupR.dup = (dupR.dup||1)+1; return; }
+      if (dupR && qty!=null) { mergeQty(dupR); return; }
       pRows.push({ nameRaw, qty, bean, near, mkBean: bean ? null : (nb || null), ...ex });
     });
     const okN = pRows.filter(r=>(r.bean||r.mkBean) && r.qty!=null).length;
@@ -33089,7 +33353,7 @@ async function applyPaste(){
       if (mode==="roast") {
         const RS = roastPasteInfo({ ...r, bean });
         const res = await mesUpsertRoast({ id:null,
-          patch:{ plan_date:RS.date, bean, plan_kg:((RS.batches||1) > 1 && Number(r.qty)/(RS.batches||1) < 15 && !(beanTypKg(bean) > 0 && Number(r.qty) > beanTypKg(bean)*1.6) ? Math.round(Number(r.qty)*(RS.batches||1)*100)/100 : r.qty)   /* ★ 2026-11-04 적은 kg 가 평소 1배치보다 훨씬 크면 전체 kg 로 본다 — × 배치수 안 함 */, batches:RS.batches || 1, ...(RS.rname ? { roaster:RS.rname } : {}), ...(RS.cap > 0 ? { batch_kg:RS.cap } : {}) },
+          patch:{ plan_date:RS.date, bean, plan_kg:(!RS.fixed && !(r.dup>1) && (RS.batches||1) > 1 && Number(r.qty)/(RS.batches||1) < 15 && !(beanTypKg(bean) > 0 && Number(r.qty) > beanTypKg(bean)*1.6) ? Math.round(Number(r.qty)*(RS.batches||1)*100)/100 : r.qty)   /* ★ 2026-11-04 적은 kg 가 평소 1배치보다 훨씬 크면 전체 kg 로 본다 — × 배치수 안 함 */, batches:RS.batches || 1, ...(RS.rname ? { roaster:RS.rname } : {}), ...(RS.cap > 0 ? { batch_kg:RS.cap } : {}) },
           idem:`rq-p-${bean}-${uid()}` });
         if (!res || !res.ok) { closePaste(); renderAll();
           return toast(res?.message || "로스팅 계획을 등록하지 못했습니다"); }
@@ -44219,7 +44483,35 @@ function uxMore(){ document.body.classList.toggle("uxmore"); }
 #janReport .dec-table td:first-child{white-space:normal;min-width:155px;max-width:230px;overflow-wrap:anywhere}
 #rwtDialog{width:min(820px,96vw);max-height:90dvh;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0}
 #rwtDialog::backdrop{background:rgba(7,15,32,.65)}
-#rwtDialog[open]{display:flex;flex-direction:column}
+#rwtDialog[open]{display:flex;flex-direction:column;margin:auto}
+#rwtDialog.rwm{width:min(890px,96vw);font-variant-numeric:tabular-nums}
+#rwtDialog.rwm .rwtCtrl label{margin-right:auto}
+#rwtDialog.rwm .rwtCtrl [hidden],#rwtDialog.rwm .rwtBar [hidden]{display:none!important}
+#rwtDialog.rwm .rwtCtrl select{max-width:min(66vw,320px);font-weight:600}
+#rwtDialog.rwm .rwtGrid{min-height:100px}
+#rwtDialog.rwm table{min-width:605px}
+#rwtDialog.rwm td:first-child{width:21%}
+#rwtDialog.rwm .rwmOff{color:var(--soft);text-align:center;font-size:13px}
+#rwtDialog.rwm td[data-rate]{color:var(--soft)}
+#rwtDialog.rwm td input{min-height:38px;font-size:16px}
+#rwtDialog.rwm td:nth-child(3) input{color:var(--ember)}
+#rwtDialog.rwm .rwmStep{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+#rwtDialog.rwm .rwmStep input{width:54px;text-align:center;padding:4px;appearance:textfield;-moz-appearance:textfield}
+#rwtDialog.rwm .rwmStep input::-webkit-inner-spin-button{appearance:none}
+#rwtDialog.rwm .rwmStep button{font-size:18px;width:34px;padding:0}
+#rwtDialog.rwm .rwmInvalid small{color:var(--bad);white-space:normal}
+#rwtDialog.rwm .rwmInvalid input[inputmode]{border-color:var(--bad)}
+#rwtDialog.rwm .rwmPreview{justify-content:space-between;border-top:1px solid var(--line)}
+#rwtDialog.rwm [data-stats]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 18px 18px;gap:8px}
+#rwtDialog.rwm [data-stats] small,#rwtDialog.rwm .rwtBar small{font-size:13px;margin:4px 0}
+#rwtDialog.rwm [data-stats] b{font-size:clamp(16px,2.2vw,21px);overflow-wrap:anywhere}
+#rwtDialog.rwm [data-stats]>:nth-child(2) b{color:var(--ember)}
+@media(max-width:640px),(max-height:560px){
+  #rwtDialog[open]{display:block;overflow:auto}
+  #rwtDialog.rwm [data-stats]{grid-template-columns:1fr 1fr}
+  #rwtDialog .rwtGrid{max-height:58vh}
+}
+
 #rwtDialog .rwtTop,#rwtDialog .rwtCtrl,#rwtDialog .rwtBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px}
 #rwtDialog .rwtTop,#rwtDialog .rwtBar{justify-content:space-between;background:var(--ember-soft)}
 #rwtTitle{font-size:18px}
