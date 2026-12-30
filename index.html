@@ -5067,9 +5067,9 @@ function mesFieldGrid(host,opt){
   const error=mesNode(host,"div","mesMsg"); error.setAttribute("role","alert");
   const lists=cols.map((c,i)=>{
     if(!c.list?.length) return "";
-    const list=mesNode(host,"datalist"); list.id="mesList"+id+"_"+i;
+    const list=document.createElement("datalist"); list.id="mesList"+id+"_"+i;
     for(const name of new Set(c.list.filter(Boolean))) mesNode(list,"option").value=name;
-    return list.id;
+    host.appendChild(list);return list.id;
   });
   const cells=row=>[...row.querySelectorAll("input,select")];
   const values=()=>[...body.children].map(r=>cells(r).map(e=>e.value.trim()));
@@ -5079,12 +5079,13 @@ function mesFieldGrid(host,opt){
     host.dataset.version=String(Number(host.dataset.version||0)+1);
     actions.dataset.version=host.dataset.version;
     error.textContent="";
+    opt.onDirty?.();
     if(opt.onEdit){
       const all=values();opt.onEdit(nonEmpty(all),all);
     }
   };
   function update(){
-    if(max===1) return;
+    if(max===1 || (opt.fixedOrder && max===Infinity)) return;
     add.disabled=body.childElementCount>=max;
     [...body.children].forEach((r,i)=>{
       const btns=r.querySelectorAll("button");
@@ -5121,7 +5122,7 @@ function mesFieldGrid(host,opt){
     return r;
   }
   const add=max===1?null:mesBtn(actions,"+ 행 추가",()=>{
-    const next=row(opt.next?.(values().at(-1))); update();notify();cells(next)[0].focus();
+    const next=row(opt.next?.(body.lastElementChild?cells(body.lastElementChild).map(e=>e.value.trim()):[])); update();notify();cells(next)[0].focus();
   });
   function setRows(grid){
     body.replaceChildren(); (grid?.length?grid:[[]]).forEach(row);update();
@@ -5199,8 +5200,10 @@ function mesImportOpt(mode){
     ch:["품목코드","품목명","총 수량"]
   })[mode] || ["코드","품목명","수량"];
   const data=mms?DB.beans:DB.products, codeKey=mms?"mms_code":"code";
+  const dated=["plan","tally","ch"].includes(mode);
+  const asOf=dated?(mode==="ch" && CHIN?.day || tallyDay()):null;
   const choices=mode==="roast"?data.filter(x=>x.active!==false && !String(x.end_date||"").replace(/[-\s]/g,"")):
-    ["plan","tally","ch"].includes(mode)?data.filter(x=>!x.off && x.active!==false && !planEnded(x,mode==="ch" && CHIN?.day || tallyDay())):data;
+    dated?data.filter(x=>!x.off && x.active!==false && !planEnded(x,asOf)):data;
   const ci=heads.findIndex(h=>h.endsWith("코드")),ni=heads.findIndex(h=>["원두명","품목명","원두"].includes(h));
   const columns=heads.map((h,i)=>{
     if(i===ci) return {label:mms?"MMS 코드":"CFE 코드",list:choices.map(x=>x[codeKey])};
@@ -5477,9 +5480,18 @@ function mesImportFields(kind=""){
     return;
   }
   const opt=mesImportOpt(mode);
-  const grid=mesFieldGrid(host,{...opt,onEdit:rows=>{
-    mesPasteVersion++;mesInvalidatePreview(); source.value=rows.length?mesTSV([opt.heads,...rows]):"";
+  // 글자를 입력할 때는 이전 미리보기만 즉시 무효화한다. 표 전체는 필요할 때 한 번 읽는다.
+  let dirty=false;
+  const grid=mesFieldGrid(host,{...opt,onDirty:()=>{
+    mesPasteVersion++;
+    if(!dirty){mesInvalidatePreview();source.value="";dirty=true;}
   }});
+  host.flush=()=>{
+    if(!dirty)return;
+    const rows=grid.filled();
+    source.value=rows.length?mesTSV([opt.heads,...rows]):"";
+    dirty=false;
+  };
   host.verify=()=>{
     if(!grid.valid()) return false;
     const err=opt.check(grid.filled());grid.error.textContent=err;return !err;
@@ -11959,7 +11971,12 @@ function scrollRestore(){ SCROLL_RAF = 0;
     if (!swapped && Date.now() - SCROLL_USER < 250) return;                        // 사람이 지금 그 항목을 움직이는 중이면 끼어들지 않는다
     if (swapped || el.scrollTop < s.top - 1 || el.scrollLeft < s.left - 1) { if (el.scrollTop !== s.top) el.scrollTop = s.top; if (el.scrollLeft !== s.left) el.scrollLeft = s.left; }
     s.el = el; }); }
-try { new MutationObserver(()=>{ if (SCROLL_KEEP.size && !SCROLL_RAF) SCROLL_RAF = 1, queueMicrotask(scrollRestore); }).observe(document.body, { childList:true, subtree:true }); } catch(e){ errQuiet(e); }
+try { new MutationObserver(records=>{
+  if(!SCROLL_KEEP.size || SCROLL_RAF)return;
+  const overlay=$("overlay");
+  if(overlay?.style.display==="block" && records.every(r=>overlay.contains(r.target)))return;
+  SCROLL_RAF=1;queueMicrotask(scrollRestore);
+}).observe(document.body, { childList:true, subtree:true }); } catch(e){ errQuiet(e); }
 /* ★ 2026-11-27 카드 화면은 바뀐 곳만 갈아 끼운다 (Lee "클릭시 사라지고 렉 걸리고 화면이 올라가는 현상이 발생 돼 잡아줘")
    현장 작업은 누를 때마다 · 몇 초마다 카드 전체를 지우고 새로 만들었다 → 카드가 잠깐 사라졌다 나타나고, 적던 칸의 커서가 풀리고, 화면 위치가 밀렸다
    · 내용이 같으면 아무것도 하지 않는다 · 다르면 새 내용과 견줘 달라진 조각(카드 · 줄 · 글자)만 바꾼다 — 그대로인 카드와 입력칸은 손대지 않는다 */
@@ -12076,9 +12093,14 @@ function sortMasters(){
 }
 /* 조회 표는 go()로 열 때 최신 자료로 다시 그린다. 초기 설정과 현재 화면은 유지한다. */
 const REPORT_ON_OPEN = new Set(["find","capa","trace","matuse","stock","cal","log"]);
-const pauseHiddenDraw = () => Date.now() - LAST_TYPE_AT < 1200 || !!$("miLotDlg");
+let pasteResuming=false;
+const pasteDrawingPaused = () => $("overlay")?.style?.display==="block";
+const pauseHiddenDraw = () => Date.now() - LAST_TYPE_AT < 1200 || !!$("miLotDlg") || pasteDrawingPaused();
 let RALL_JOB = null, RALL_READY = false;
-function renderAll(){
+function renderAll(options){
+  if(pasteResuming && !pasteDrawingPaused()){
+    clearTimeout(RT_TIMER); RT_TIMER=null; RT_PENDING=false; pasteResuming=false;
+  }
   try { condTidy(); } catch(e){ errQuiet(e); }
   sortMasters();                        // 코드 번호 순서로
   migrateMaterials();                   // 옛 라벨 표 → 부자재
@@ -12090,7 +12112,9 @@ function renderAll(){
   const activeTab = document.querySelector(".screen.on")?.id?.replace(/^s-/, "");
   const RALL = ["dash","plan","roast","req","log","stock","pqc","cal","loss","base",
    "work","qc","ship","order","trace","rw","mt","close","count","help","home"]
-    .filter(x=>!RALL_READY || !activeTab || x===activeTab || !REPORT_ON_OPEN.has(x));
+    .filter(x=>!RALL_READY || !activeTab || x===activeTab || !REPORT_ON_OPEN.has(x))
+    // 계획 화면에서 집계·계획을 등록했다면 바로 이어지는 go("plan")에서 한 번만 그린다.
+    .filter(x=>!(x==="plan" && activeTab==="plan" && options?.deferPlanToGo===true));
   if (SPEED.all && typeof curScreen === "function" && typeof idle === "function") {
     const cur = curScreen(); if (RALL_JOB) RALL_JOB.cancel = true;
     const job = RALL_JOB = { cancel:false }, rest = RALL.filter(x=>x !== cur && !(SPEED.bg && BG_SKIP.has(x)));
@@ -16797,7 +16821,9 @@ function renderRestIdle(cur){
 }
 function planRenderSoon(ms){
   clearTimeout(PLAN_TM);
-  PLAN_TM = setTimeout(()=>{ PLAN_TM = null; const cur = curScreen();
+  PLAN_TM = setTimeout(()=>{ PLAN_TM = null;
+    if(pasteDrawingPaused()){ RT_PENDING=true; return; }
+    const cur = curScreen();
     keepFocus(()=>{ try { render(cur); } catch(e){ console.warn(e); } });
     renderRestIdle(cur); }, ms || (SPEED.typed ? 400 : 200));
 }
@@ -30264,17 +30290,18 @@ const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout
 let RT_REST = null;
 function liveRender(){
   clearTimeout(RT_TIMER);
+  // 수신된 자료는 rtApply에서 이미 반영했다. 입력 중에는 정렬과 뒤 화면 갱신만 미룬다.
+  if(pasteDrawingPaused()){ RT_TIMER=null; RT_PENDING=true; return; }
   RT_TIMER = setTimeout(()=>{
     // 입고 창은 화면 바깥에 열린다. 자료 수신은 유지하고 정렬·표 갱신만 닫을 때 모아서 실행한다.
-    if($("miLotDlg") && curScreen()==="matin"){ RT_TIMER=null; RT_PENDING=true; return; }
+    if(pasteDrawingPaused() || ($("miLotDlg") && curScreen()==="matin")){ RT_TIMER=null; RT_PENDING=true; return; }
     sortMasters();
     const cur = curScreen(), a = document.activeElement;
     const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "button"
                    && !(a.dataset && a.dataset.live)                  // ★ 2026-11-18 검색 칸(다시 그려지지 않는 자리)은 치는 중이어도 화면을 새로 받는다
                    && !!a.closest("#s-" + cur);
-    const modal = $("overlay")?.style.display === "block";
-    if (typing || modal) { RT_TIMER = null; RT_PENDING = true; return; }
-    RT_PENDING = false;
+    if (typing) { RT_TIMER = null; RT_PENDING = true; return; }
+    RT_TIMER = null; RT_PENDING = false;
     const t0 = performance.now();
     keepFocus(()=>{ fillBeanList(); render(cur); });
     try { menuBadges(); } catch(_){ errQuiet(_); }      // ★ 2026-12-01 다른 화면을 보고 있어도 메뉴의 빨간 숫자(반려 · 품질관리 · 검수)는 바로 변경된다
@@ -30292,7 +30319,7 @@ function liveRender(){
   }, 120);
 }
 let RT_PENDING = false;
-document.addEventListener("focusout", ()=>{ if (RT_PENDING) setTimeout(()=>{ if (RT_PENDING) liveRender(); }, 60); });
+document.addEventListener("focusout", ()=>{ if (RT_PENDING && !pasteDrawingPaused()) setTimeout(()=>{ if (RT_PENDING && !RT_TIMER) liveRender(); }, 60); });
 function rtApply(t, ev, row, old){
   if (!Array.isArray(DB[t])) DB[t] = [];
   const key = (row && row.id != null) || (old && old.id != null) ? "id"
@@ -31013,7 +31040,13 @@ function openPaste(mode){
   mesNewSource(); $("pText").value=""; mesImportFields()?.focus();
 }
 function closePaste(){ mesPasteVersion++; $("pFields").replaceChildren(); $("pFields").verify=null; $("pFields").flush=null; P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
-  $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML=""; }
+  $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML="";
+  if(RT_PENDING){
+    pasteResuming=true;
+    liveRender();
+    queueMicrotask(()=>{pasteResuming=false;});
+  }
+}
 /* ══ 엑셀 파일의 시트 고르기 (★ 2026-11-08) ══
    플토 출고지시서 파일처럼 시트가 여러 장이면 — 모드에 맞는 시트를 먼저 고른다.
    품목 모드(출고지시서·집계·계획EA·CFE)는 '마스터파일'(SKU코드·주문수량) → '출고지시서' 순으로,
@@ -31580,6 +31613,7 @@ async function previewBiz(){
   if(version===mesPasteVersion) preview();
 }
 function preview(){
+  $("pFields")?.flush?.();
   pRows = []; pHdr = null; pSkip = []; pGrind = []; pBeanFix = {};
   const mode = $("pMode").value;
   $("pHelp").textContent = P_SHIP_ENTRY ? pasteHelp(mode) : (HELP[mode] || "");
@@ -32204,7 +32238,7 @@ async function u1TallyApply(d, rd, X){
       u1AfterOk(L, X);
       if (!sb) logAudit(mode === "add" ? "집계 입력" : "집계 바꾸기", `${d} ${rd}`, `${L.lines.length}품목 ${fmt(r.qty)}EA`);
       if (r.replayed) { if (sb) loadSheet().catch(errQuiet); } else if (r.sheet) u1SheetApply(d, rd, file, r.sheet); else if (L.sheet) u1SheetApply(d, rd, file, { status:"fail" });   // 출고지시서 자료는 서버가 집계와 같은 트랜잭션에서
-      closePaste(); renderAll(); go("plan");
+      closePaste(); renderAll({deferPlanToGo:true}); go("plan");
       const tot = tallyProds(d).reduce((t,p)=>t+tallyQty(p.id,undefined,d),0);
       return toast(r.replayed ? `${rd} 집계는 이미 반영돼 있었습니다 (다시 더하지 않음) — 오늘 집계 합계 ${fmt(tot)}EA`
                               : `${rd} 집계 ${L.lines.length}품목 ${fmt(r.qty)}EA ${mode === "add" ? "추가" : "로 바꿈"}${X.mkMsg()} — 오늘 집계 합계 ${fmt(tot)}EA`);
@@ -32539,7 +32573,7 @@ async function applyPaste(){
       const p = ensureProduct(r); if (!p) return; planEA[p.id] = r.qty; n++; });
     const gN = saveGrinds(tallyDay(), "계획", ensureProduct); if (gN) logAudit("분쇄 집계", `${tallyDay()} 계획`, `${gN}행`);
     if (mkP) logAudit("품목 자동등록", `${mkP}건`, "엑셀 붙여넣기로 신규 품목 생성 (안전재고 0)");
-    closePaste(); renderAll(); go("plan");
+    closePaste(); renderAll({deferPlanToGo:true}); go("plan");
     return toast(`${n}개 품목 계획EA 반영${mkMsg()}`);
   }
 
