@@ -2613,6 +2613,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 검수 ══════ -->
 <section class="screen" id="s-qc">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="quality" onclick="decOpen('quality',today())">초물·품질 대조</button>
     <span class="hint" style="padding:0" id="qcInfo"></span>
     <span style="margin-left:auto"></span>
     <span class="stWho" data-st="qc"></span>
@@ -2693,6 +2694,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 작업지시 ══════ -->
 <section class="screen" id="s-grind">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="trial" onclick="decOpen('trial',grindDay())">변경 전후 비교</button>
     <span class="hint" style="padding:0"><b>분쇄 SKU(CFE…A~E)는 생산은 홀빈 품목으로</b> · 분쇄 대상 수량만 이 화면에서 관리 — 플토 <span class="tag">분쇄 집계</span> 시트와 동일한 표</span>
     <span style="margin-left:auto"></span>
     <label style="color:var(--soft);font-size:12px;font-weight:700">일자</label>
@@ -2745,6 +2747,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 </section>
 <section class="screen" id="s-order">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="close" onclick="decOpen('close',$('woDate').value)">마감 예측</button>
     <label>작업일</label><input type="date" id="woDate" onchange="renderOrder()">
     <button class="btn primary" onclick="makeOrders()">생산계획에서 작업지시 생성</button>
     <button class="btn mkeep" onclick="addOrder()" title="품목을 찾아서 골라 작업지시를 추가합니다 — 여러 품목을 한 번에">지시 추가</button>
@@ -3017,6 +3020,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 재고 세기 — 마감자가 창고에서 센 수량을 그 자리에서 적는다 ══════ -->
 <section class="screen" id="s-count">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="bridge" onclick="decOpen('bridge',cntDayOf())">재고·이월 대조</button>
     <span id="cntTypeBtn"></span>
     <span id="cntKindBtn" style="margin-left:6px"></span>
     <input type="text" id="cntFind" placeholder="품목코드 · 이름 검색" style="width:170px;margin-left:6px" oninput="renderCount()">
@@ -3051,6 +3055,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 마감 체크리스트 ══════ -->
 <section class="screen" id="s-close">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="close" onclick="decOpen('close',$('closeDate').value)">마감 예측</button>
     <label>일자</label><input type="date" id="closeDate" onchange="renderClose()">
     <span id="closeSum"></span>
     <span style="margin-left:auto"></span>
@@ -3104,6 +3109,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <span id="planMode"></span>
     <details class="toolMenu" id="planCfgMenu"><summary class="btn" id="planCfgSum" title="안전재고 자동 보충 · 배치별 분할 · 표 열 줄이기 · 1배치 kg · 로스율 — 자주 바꾸지 않는 계획 기준">계획 설정 ▾</summary><div class="tm" id="planCfg"></div></details>
     <button id="tp4Toggle" type="button" class="btn" hidden onclick="tp4ToggleView()">상세 보기</button>
+    <button type="button" hidden class="btn dec-open" data-dec="bridge" onclick="decOpen('bridge',tallyDay())">재고·이월 대조</button>
     <details class="toolMenu" id="planToolMenu"><summary class="btn" title="가끔 사용하는 기능">도구 ▾</summary><div class="tm">
       <button class="btn" id="tpShipSource" onclick="openPaste('ship')" title="출고지시서의 품목·수량을 주문 집계로 등록합니다 — 재고 · 출고 기록은 바뀌지 않습니다">출고지시서 붙여넣기</button>
       <button class="btn" onclick="resetPlan()">부족수량 재조회</button>
@@ -3254,6 +3260,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 3. 로스팅/MMS ══════ -->
 <section class="screen" id="s-roast">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="qc" onclick="decOpen('qc',ROAST_DAY)">QC·인계</button>
     <span class="hint" style="padding:0">필요 MMS − 현재고 = 부족 → 로스팅 요청 → 입고처리 시 배치 자동 등록</span>
     <span style="margin-left:auto"></span>
     <button class="btn primary" onclick="openPaste('roast')">로스팅 계획 붙여넣기</button>
@@ -3694,6 +3701,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 품질관리 (PQC) ══════ -->
 <section class="screen" id="s-pqc">
   <div class="cond">
+    <button type="button" hidden class="btn dec-open" data-dec="quality" onclick="decOpen('quality',today())">품질 대조</button>
     <button class="btn" id="qRepackBtn" onclick="pqcRepackDlg()" title="검수 대기 · 출고 대기인 생산분을 골라 재포장으로 입력합니다 — 적는 즉시 검수 화면에 재검수 건으로 표시됩니다">재포장 등록</button>
     <button class="btn" id="qUnlBtn" onclick="qcUnlinkedDlg()" title="생산 목록에 없는 품목 — 실물 봉투의 일련번호로 품질 건을 등록합니다 (생산 기록 미연결)">일련번호로 등록</button>
     <button class="btn primary" id="qAddBtn" onclick="pqcAddDlg()" style="order:-1" title="생산 지시를 골라 이물 · 부적합을 입력합니다 — 품목 · 설비 · 일련번호는 지시에서 자동으로 들어갑니다">+ 부적합 등록</button>
@@ -4951,6 +4959,7 @@ async function connLogin(){
   location.reload();
 }
 async function connLogout(){
+  if($("decOps")?.open)decClose(true);
   clearMesLoginVerified();
   if (!sb) { location.reload(); return; }
   await sb.auth.signOut(); location.reload();
@@ -16577,6 +16586,10 @@ function pickOk(){
   if (!got.length) { toast("추가할 항목을 선택하십시오"); return false; }
   for (const f of (P.opt.fields||[])) { if (!f.req) continue; const bad = got.filter(x=>!(numOf(x.s.v[f.k]) > 0));
     if (bad.length) { toast(`${f.label || f.ph || "수량"}을(를) 입력하십시오 — ${bad[0].item.name}${bad.length > 1 ? ` 외 ${bad.length - 1}개` : ""}`); return false; } }
+  for(const f of (P.opt.fields||[]).filter(f=>f.whole)){
+    const bad=got.find(x=>{const t=String(x.s.v[f.k]??"").trim();return !/^\d+(?:\.0+)?$/.test(t)||!Number.isSafeInteger(Number(t))||Number(t)<=0;});
+    if(bad){toast((f.ph||"수량")+"은 1개 이상의 정수로 입력하세요. · "+bad.item.name);return false;}
+  }
   const out = got.map(x=>{ const v = {}; (P.opt.fields||[]).forEach(f=>{ const n = numOf(x.s.v[f.k]); v[f.k] = String(x.s.v[f.k] ?? "").trim() === "" || isNaN(n) ? 0 : (f.dec ? Math.round(n*100)/100 : Math.round(n)); }); return { ...x.s, id:x.id, item:x.item, v }; });
   const msg = P.opt.valid ? P.opt.valid(out) : ""; if (msg) { toast(msg); return false; }
   pickClose(out); return true;
@@ -23302,6 +23315,8 @@ async function loadSettings(){
     let last=null, remaining=null;
     for(;;){
       let query=client.from(tb("settings")).select("key,value",{count:"exact"}).order("key",{ascending:true});
+      // 일별 점검 이력은 점검 창에서 날짜별로 조회한다.
+      if(typeof query.not==="function")query=query.not("key","like","ops.review.v1.%");
       if(last!==null) query=query.gt("key",last);
       const {data,error,count}=await query.limit(500);
       if(loadSettings.pending!==touched || client!==sb || viewer!==LOGIN_USER || !hasMesLoginVerified()) return;
@@ -27458,12 +27473,12 @@ async function pqcAddDlg(){
     .concat(pickProdItems().map(it=>({ ...it, id:"p:" + it.id, tags:` <span class="tag" style="font-size:10.5px">지시 없이</span>` })));
   PQN_NOTE = "";
   const got = await pickDlg({ title:"부적합 등록 — 생산 지시 선택", ph:"품목 · 일련번호 · 설비 · 날짜(11-30)로 찾기", hint:"최근 7일의 생산 지시 · 맨 아래는 지시 없이 품목만 · 기록만 남고 재고는 변경되지 않습니다",
-    fields:[{ k:"qty", ph:"수량", req:true }], items,
+    fields:[{ k:"qty", ph:"수량", req:true, whole:true }], items,
     top:`<label style="font-weight:700">종류 <select id="pqnType" style="height:34px;margin-left:4px" onchange="PQN_TYPE=this.value">${NG_TYPES.map(x=>`<option value="${xh(x)}"${x === PQN_TYPE ? " selected" : ""}>${xh(ngLabel(x))}</option>`).join("")}</select></label>
          <label style="font-weight:700;flex:1;display:flex;align-items:center;gap:6px;min-width:200px">내용 <input type="text" id="pqnNote" style="flex:1;height:34px" placeholder="이물 종류 · 상황 (선택)" oninput="PQN_NOTE=this.value"></label>` });
   if (!got || !got.length) return;
   const busy = setBusy(`등록 중… (${got.length}건)`); let ok = 0; const fail = [], ids = [], days = new Set();
-  try { for (const x of got) { const it = x.item, o = it.o || null, qty = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))) || 0; if (!(qty > 0)) continue;
+  try { for (const x of got) { const it = x.item, o = it.o || null, qty = Number(x.v.qty); if (!(qty > 0)) continue;
       const pid = o ? o.product_id : String(x.id).slice(2), d = o ? o.work_date : T, extra = String(PQN_NOTE||"").trim();
       const note = o ? `[품질관리] ${o.order_no}${o.serial ? ` · 일련번호 ${o.serial}` : ""}${extra ? ` · ${extra}` : ""}` : `[품질관리] 지시 없이${extra ? ` · ${extra}` : ""}`;
       const r = await mesAddPqcManual({ date:d, type:PQN_TYPE, product_id:pid, machine:o?.machine || null, qty, note, action:"", worker:CURRENT_USER || "", idem:`pqn-${uid()}` });
@@ -27528,16 +27543,16 @@ async function pqcRepackDlg(){
   const ords = DB.orders.filter(o=>pqcRepackOk(o) && o.work_date >= from && !/^\[반려 삭제/.test(String(o.note||""))).sort((a,b)=>String(b.work_date).localeCompare(String(a.work_date)) || ordViewCmp(a, b));
   if (!ords.length) return ask("재포장으로 보낼 수 있는 생산분이 없습니다.\n\n검수 대기 · 출고 대기인 생산분(최근 14일)만 됩니다.", { title:"재포장 등록", yes:"확인", only:true });
   PQN_NOTE = "";
-  const got = await pickDlg({ title:"재포장 등록 — 생산분 선택", ph:"품목 · 일련번호 · 설비 · 날짜로 찾기", hint:"검수 대기 · 출고 대기인 생산분 · 재포장할 수량을 입력하면 바로 검수 화면에 재검수 건으로 표시됩니다", fields:[{ k:"qty", ph:"재포장 수량", req:true }],
+  const got = await pickDlg({ title:"재포장 등록 — 생산분 선택", ph:"품목 · 일련번호 · 설비 · 날짜로 찾기", hint:"검수 대기 · 출고 대기인 생산분 · 재포장할 수량을 입력하면 바로 검수 화면에 재검수 건으로 표시됩니다", fields:[{ k:"qty", ph:"재포장 수량", req:true, whole:true }],
     items: ords.map(o=>{ const nm = prodById(o.product_id)?.name || o.product_name || "";
       return { id:o.id, o, name:nm, tags:` <span class="tag" style="font-size:10.5px">${o.work_date === T ? "오늘" : o.work_date.slice(5)}</span>${o.serial ? ` <span class="tag warn" style="font-size:10.5px">${xh(o.serial)}</span>` : ""} <span class="tag ${o.status === "검수완료" ? "ok" : ""}" style="font-size:10.5px">${o.status === "검수완료" ? "출고 대기" : "검수 대기"}</span>`,
         sub:`${o.machine || "설비 미정"} · 생산 ${fmt(o.qty_done)}개`, text:[nm, o.serial, o.machine, o.work_date, o.order_no].join(" ").toLowerCase() }; }),
     top:`<label style="font-weight:700;flex:1;display:flex;align-items:center;gap:6px;min-width:200px">사유 <input type="text" id="pqnNote" style="flex:1;height:34px" placeholder="재포장 사유 (예: 실링 불량 · 이물)" oninput="PQN_NOTE=this.value"></label>` });
   if (!got || !got.length) return;
-  for (const x of got.slice()) { const o = ordById(x.id), n = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))) || 0; if (o && n > 0 && !(await repackDupOk(o, n, x.item.name))) got.splice(got.indexOf(x), 1); }
+  for (const x of got.slice()) { const o = ordById(x.id), n = Number(x.v.qty); if (o && n > 0 && !(await repackDupOk(o, n, x.item.name))) got.splice(got.indexOf(x), 1); }
   if (!got.length) return;
   const busy = setBusy(`재포장 등록 중… (${got.length}건)`); let ok = 0, sum = 0; const fail = [];
-  try { for (const x of got) { const o = ordById(x.id), n = Math.round(Number(String(x.v.qty).replace(/[^\d.]/g, ""))) || 0; if (!o || !(n > 0)) continue;
+  try { for (const x of got) { const o = ordById(x.id), n = Number(x.v.qty); if (!o || !(n > 0)) continue;
       if (!pqcRepackOk(o)) { fail.push(`${x.item.name} — 상태가 변경되었습니다 (${o.status})`); continue; }
       const r = await pqcRepackDo(o, n, String(PQN_NOTE||"").trim()); if (r.ok) { ok++; sum += r.qty; } else fail.push(`${x.item.name} — ${r.message}`); } }
   finally { busy(); }
@@ -30511,6 +30526,7 @@ function startRealtime(){
   RT_CH = sb.channel("momos-mes-live")
     .on("postgres_changes", { event:"*", schema:"public" }, p => {
       if (p.table === tb("settings")) {
+        if((p.new?.key||p.old?.key||"").startsWith("ops.review.v1."))return;
         if(p.eventType==="DELETE" && p.old?.key?.startsWith("uns.")){
           loadSettings.pending?.add(p.old.key); delete SETTINGS[p.old.key];
         }
@@ -43392,6 +43408,7 @@ function lockActionControls(root){
   });
 }
 function applyRoleLock(){
+  if($("decOps")&&typeof decVisibility==="function")decVisibility();
   lockActionControls(document);
   syncInboundAccess();
   // 기준정보 표의 입력칸
@@ -43648,6 +43665,699 @@ function uxMore(){ document.body.classList.toggle("uxmore"); }
   const sr = window.setRole; if (typeof sr === "function") window.setRole = function(){ const r = sr.apply(this, arguments); uxWide(); return r; };
   const tm = window.toggleMobile; if (typeof tm === "function") window.toggleMobile = function(){ const r = tm.apply(this, arguments); uxWide(); return r; };
   window.addEventListener("resize", uxWide); uxWide(); setInterval(uxWide, 1500); })();
+</script>
+<style>
+#decOps{color:var(--ink);background:var(--bg);padding:0;border:1px solid var(--line-2);border-radius:14px;width:min(1240px,96vw);max-width:96vw;height:min(860px,92vh);max-height:95dvh;box-shadow:0 18px 60px #0004;margin:auto;overflow:hidden;font:inherit}
+#decOps[open]{display:flex;flex-direction:column}
+#decOps::backdrop{background:#030817a8}
+#decOps .dec-head,#decTabs,#decOps .dec-tools,#decOps .dec-stat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#decOps .dec-head,#decTabs,#decStatus{padding:13px 20px;background:var(--card);border-bottom:1px solid var(--line);flex-shrink:0}
+#decOps strong#decTitle{font-size:20px;margin-right:auto;letter-spacing:-.6px}
+#decOps label{display:inline-flex;align-items:center;gap:7px;font-size:13px;flex-wrap:wrap;max-width:100%}
+#decOps :is(input,select){background:var(--card);color:var(--ink);min-height:34px;border:1px solid var(--gl);padding:5px 8px;border-radius:7px;max-width:100%;font:inherit}
+#decOps input[type=checkbox]{min-height:16px;width:17px;height:17px;accent-color:var(--ember)}
+#decTabs{flex-wrap:nowrap;overflow:auto;gap:18px;padding-block:0}
+#decTabs button{border:0;border-bottom:3px solid transparent;background:none;font-weight:700;padding:11px 3px;color:var(--soft);white-space:nowrap;cursor:pointer}
+#decTabs button[aria-pressed=true]{color:var(--ember);border-color:currentColor}
+#decBody{overflow:auto;padding:18px 20px 24px;flex:1;min-height:0;font-size:14px;line-height:1.55;overscroll-behavior:contain}
+#decOps .dec-tools{margin:9px 0}
+#decOps .dec-stat{gap:1px;border:1px solid var(--line);background:var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+#decOps .dec-stat>span{background:var(--card);padding:12px 16px;flex:1 1 115px;font-size:13px;color:var(--soft)}
+#decOps .dec-stat b{display:block;font-size:21px;font-variant-numeric:tabular-nums;color:var(--ink)}
+#decOps .dec-scroll{max-height:49vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:9px;margin:12px 0}
+#decOps .dec-table{width:100%;min-width:max-content;table-layout:auto;border-spacing:0;border-collapse:separate;font-size:13px;line-height:1.55;font-variant-numeric:tabular-nums}
+#decOps .dec-table :is(th,td){padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;color:var(--ink)}
+#decOps .dec-table th{position:sticky;top:0;background:var(--head);z-index:2;font-weight:700}
+#decOps .dec-table td:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+#decOps .dec-table th:first-child{left:0;z-index:3}
+#decOps .dec-table tr:has(:checked) td{background:var(--ember-soft)}
+#decOps .dec-note,#decOps small{color:var(--soft);font-size:13px}
+#decOps .dec-warn,#decStatus[data-bad="1"]{color:var(--bad)!important;font-weight:700}
+#decOps .dec-ok{color:var(--ok)!important;font-weight:700}
+#decOps .dec-card,#decOps .dec-empty{padding:13px 16px;background:var(--card);border-radius:9px;border:1px solid var(--line);margin-top:14px}
+#decOps .dec-hist{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#decOps summary{cursor:pointer;font-weight:700}
+#decStatus{font-size:13px;border-top:1px solid var(--line);border-bottom:0;color:var(--soft)}
+#decOps h3{margin:20px 0 6px;font-size:16px}
+#decOps .dec-note{margin:7px 0 12px}
+.dec-open[hidden]{display:none!important}
+#decRate{display:block;font-weight:700;color:var(--ink)}
+@media(max-width:680px){#decOps .dec-head,#decBody,#decTabs,#decStatus{padding:9px 11px}#decOps .dec-head{gap:6px}#decOps .dec-head label{order:2;flex-basis:100%}#decTabs{padding-block:0}#decOps .dec-table :is(th,td):first-child{position:static}#decOps .dec-table th:first-child{position:sticky;left:auto}}
+@media print{#decOps,.dec-open{display:none!important}}
+</style>
+<dialog id="decOps" aria-labelledby="decTitle">
+ <div class="dec-head"><strong id="decTitle">운영 점검</strong><label><span id="decDayTitle">기준일</span><input type="date" id="decDay" onchange="decSwitch(decState.tab,this.value)"></label>
+ <button class="btn" type="button" onclick="decSwitch(decState.tab,decState.day,true)">다시 조회</button><button class="btn" type="button" onclick="decClose()">닫기</button></div>
+ <nav aria-label="운영 점검 항목" id="decTabs"></nav><div id="decBody"></div><div id="decStatus" role="status"></div>
+</dialog>
+
+<script>
+// 배치별 QC 기록은 계획·입고·실적과 분리한다. 새 시각은 한국 표준시로 저장한다.
+const decSteps=["QC 요청","검사 시작","검사 완료","원두 인계"];
+const decKst=()=>new Date(Date.now()+32400000).toISOString().slice(0,16);
+function decMinutes(s){
+  if(typeof s!=="string"||!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d$/.test(s)||!roastDateValid(s.slice(0,10)))return NaN;
+  return Date.parse(s+":00+09:00")/60000;
+}
+function decTimes(times,day,now){
+  if(!Array.isArray(times)||times.length>4)return null;
+  const out=[];
+  for(const s of times){
+    const n=decMinutes(s);
+    if(!Number.isFinite(n)||n<decMinutes(day+"T00:00")||n>decMinutes(now)||(out.length&&out.at(-1)>n))return null;
+    out.push(n);
+  }
+  return out.slice(1).map((n,i)=>n-out[i]);
+}
+function decTimeline(rec,events){
+  const parents=new Set(),hist=[];
+  for(const e of events){
+    if(e.kind!=="qc")continue;
+    const item=e.rows.find(r=>r.ref===rec.ref);
+    if(!item)continue;
+    for(const p of item.parents)parents.add(p);
+    hist.push({id:e.id,item});
+  }
+  const heads=hist.filter(x=>!parents.has(x.id)).sort((a,b)=>a.id.localeCompare(b.id));
+  const t=heads[0]?.item.times||[], diff=decTimes(t,rec.day,decKst());
+  const conflict=heads.length>1 || (hist.length>0&&!heads.length) || !diff || heads.some(x=>x.item.label!==rec.label);
+  return {times:conflict?[]:t,span:conflict?[]:diff,conflict,parents:heads.map(x=>x.id)};
+}
+function decBatches(day,events,delay=0){
+  const orders=new Map((DB.roasting||[]).map(p=>[p.id,p]));
+  const linked=new Map(),pending=[],packs=new Map(),seen=new Map(),valid=mmsLotCheck(today());
+  const logs=new Map(DB.logs.filter(l=>l.work_date>=day&&logLive(l)).map(l=>[l.id,l]));
+  for(const c of DB.consumptions){
+    const l=logs.get(c.log_id);
+    if(!consLive(c)||!l||!(+c.used_kg>0)||!roastDateValid(l.work_date))continue;
+    if(!packs.has(c.mms_id))packs.set(c.mms_id,new Set());
+    packs.get(c.mms_id).add(l.work_date);
+  }
+  for(const l of DB.roast_lines){
+    if(l.mms_id){if(!linked.has(l.mms_id))linked.set(l.mms_id,[]);linked.get(l.mms_id).push(l);}
+    else if(!l.done && l.roast_date===day && orders.get(l.plan_id)?.done===false && l.id)
+      pending.push({bean:l.bean||orders.get(l.plan_id).bean,batch:l.batch_no,line:l});
+  }
+  const all=DB.mms.filter(m=>m.roast_date===day).map(m=>({m,bean:m.bean,batch:m.batch,line:linked.get(m.id)?.[0]})).concat(pending);
+  const results=all.map(({m,bean,batch,line})=>{
+    const label=(bean||"원두 확인")+" · "+String(batch??"?")+"번";
+    const ref=line?.id?"line."+line.id:"mms."+m?.id;
+    const invalid=!bean||!Number.isInteger(+batch)||batch<1||batch>99||(!line?.id&&!m?.id)||
+      !!(m&&(!valid(m)||(linked.get(m.id)?.length||0)>1||(line&&(!line.done||line.roast_date!==day||Number(line.batch_no)!==+batch||(line.bean&&line.bean!==bean)))));
+    const r={ref,label,day,invalid,bean,batch,received:!!m,pack:[...(packs.get(m?.id)||[])].sort()};
+    Object.assign(r,decTimeline(r,events));
+    const next=addDaysStr(day,delay),end=r.times[2]?.slice(0,10);
+    let target=[next,end,m?.in_date,r.times[3]?.slice(0,10)].filter(Boolean).sort().at(-1);
+    if(delay)for(let i=0;i<15&&ndIsOff(target);i++)target=addDaysStr(target,1);
+    const why=invalid?"배치 확인":r.conflict?"기록 상충":m&&isHeld(m)?"보류":m&&!(+m.stock_kg>0)?"잔량 없음":!r.received?"입고 대기":
+      !end?"QC 완료 미확인":!r.times[3]?"인계 대기":delay&&ndIsOff(target)?"가동일 확인":
+      daysLeftOn(day,target,bean)<0?"상미 초과":"";
+    r.why=why;r.target=why?"":target;r.earliest=next;
+    seen.set(label,(seen.get(label)||0)+1);return r;
+  });
+  for(const r of results)if(seen.get(r.label)>1){r.invalid=true;r.why="동일 배치 확인";r.target="";}
+  return results.sort((a,b)=>String(a.bean).localeCompare(String(b.bean),"ko")||a.batch-b.batch);
+}
+const decClock=(day,s)=>s?(s.startsWith(day)?"":s.slice(5,10)+" ")+s.slice(11,16):"—";
+function decQCHTML(day){
+  const list=decBatches(day,decState.events,decState.delay), writable=decWriteOK();
+  decState.list=list;
+  const average=i=>{const xs=list.filter(r=>!r.invalid&&r.span[i]!=null).map(r=>r.span[i]);return xs.length?Math.round(xs.reduce((a,b)=>a+b,0)/xs.length)+"분 ("+xs.length+"건)":"—";};
+  const rows=list.map((r,i)=>`<tr>
+    <td><label><input type="checkbox" class="dec-pick" value="${i}" ${r.invalid||!writable?"disabled":""} onchange="decPicked()"> ${xh(r.label)}</label><br><small>${r.received?"입고":"입고 예정"}</small></td>
+    ${[0,1,2,3].map(j=>`<td>${decClock(day,r.times[j])}</td>`).join("")}
+    <td>${[0,1,2].map(j=>r.span[j]??"—").join(" / ")}</td>
+    <td class="${r.why?"dec-warn":"dec-ok"}">${xh(r.why||r.target)}<br><small>기준 ${r.earliest.slice(5)}</small></td>
+    <td>${r.pack.map(x=>xh(x)).join("<br>")||"—"}</td></tr>`).join("");
+  return `<div class="dec-tools"><strong>로스팅일 ${day}</strong>
+    <label>포장 기준 <select id="decDelay" onchange="decSim(this)"><option value="0">현재 · 당일</option><option value="1" ${decState.delay?"selected":""}>비교 · 하루 디게싱</option></select></label>
+    <span class="dec-note">상미기한은 로스팅일부터 계산합니다. 작업지시는 바뀌지 않습니다.</span></div>
+    ${decState.delay?'<p class="dec-warn">모의 계산입니다. 하루 경과 후 주말과 등록 휴무일을 건너뜁니다. 실제 포장일은 현장 일정을 확인하세요.</p>':""}
+    <div class="dec-stat"><span>배치 <b>${list.length}건</b></span>${["평균 대기","평균 검사","평균 인계"].map((x,i)=>`<span>${x}<b>${average(i)}</b></span>`).join("")}</div>
+    <p class="dec-note">양쪽 시각을 기록한 배치만 집계합니다. 연장근무는 포함하지 않습니다. 포장 검토일은 입고·QC·인계를 마친 잔량의 최초 검토일입니다. 실제 포장일은 조회된 원두 사용과 생산실적을 연결하며 취소 건은 제외합니다.</p>
+    ${!list.length?'<div class="dec-empty">선택한 로스팅일에 조회된 배치가 없습니다.</div>':`
+    <div class="dec-scroll"><table class="dec-table"><thead><tr><th>원두 · 배치</th>${decSteps.map(k=>"<th>"+k+"</th>").join("")}<th>대기 / 검사 / 인계 (분)</th><th>포장 검토일</th><th>실제 포장일</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${writable?`<form class="dec-tools" id="decQCForm" onsubmit="event.preventDefault();decSaveQC()">
+    <strong id="decN">0건 선택</strong>
+    <label>단계<select id="decStage">${decSteps.map((k,i)=>`<option value="${i}">${k}</option>`).join("")}</select></label>
+    <label>시각<input type="datetime-local" id="decTime" required min="${day}T00:00" value="${day===today()?decKst():""}"></label>
+    <button type="button" class="btn" onclick="$('decTime').value=decKst();decState.dirty=true">지금</button>
+    <button class="btn primary" type="submit">선택 배치에 기록</button>
+    <details style="width:100%"><summary>이전 시각 정정</summary><label><input type="checkbox" id="decFix"> 정정</label> <input type="text" id="decReason" maxlength="140" placeholder="정정 사유" aria-label="정정 사유"><p class="dec-note">한 배치만 고르세요. 선택 단계부터 다시 기록하며 이전 이력은 아래에 보존됩니다. 기록이 상충하면 QC 요청부터 재입력하세요.</p></details>
+    </form>`:""}`}`;
+}
+function decSelection(){return [...$("decBody").querySelectorAll(".dec-pick:checked")].map(c=>decState.list[Number(c.value)]);}
+function decPicked(){
+  const list=decSelection();$("decN").textContent=list.length+"건 선택";
+  if(list.length&&list.every(r=>r.times.length===list[0].times.length))$("decStage").value=String(Math.min(3,list[0].times.length));
+}
+function decSim(el){
+  const n=Number(el.value);
+  if(!decDiscard()){el.value=String(decState.delay);return;}
+  decState.delay=n===1?1:0;decRefresh();
+}
+async function decSaveQC(){
+  const list=decSelection(),i=Number($("decStage").value),time=$("decTime").value,
+    fix=$("decFix").checked,why=$("decReason").value.trim(),day=decState.day;
+  if(!list.length||list.some(r=>!r||r.invalid))return decMsg("배치를 선택하세요.",true);
+  if(fix&&(list.length!==1||!why))return decMsg("한 배치를 선택하고 정정 사유를 적어 주세요.",true);
+  const rows=[];
+  for(const r of list){
+    if(r.conflict&&!(fix&&i===0))return decMsg("상충하는 기록을 대조한 뒤 QC 요청부터 정정하세요.",true);
+    if(fix?!r.conflict&&i>=r.times.length:i!==r.times.length)
+      return decMsg(r.label+" · "+(fix?"정정할 단계를 확인하세요.":r.times.length===4?"이미 인계가 끝났습니다.":decSteps[r.times.length]+"부터 기록하세요."),true);
+    const times=[...r.times.slice(0,i),time];
+    if(!decTimes(times,day,decKst()))return decMsg("한국 시각으로 로스팅일부터 현재까지, 앞 단계보다 이르지 않은 시각을 입력하세요.",true);
+    rows.push({ref:r.ref,label:r.label,parents:r.parents,times});
+  }
+  if(fix&&!confirm("선택한 단계 이후의 시각을 다시 입력해야 합니다. 기존 이력은 유지됩니다. 정정할까요?"))return;
+  await decSave({kind:"qc",stage:i,rows,why:fix?why:""});
+}
+
+// 마감 점검은 계산 결과만 읽는다. 실사 수량으로 배정이나 요청량을 수정하지 않는다.
+function decBridgeHTML(day){
+  if(!(can("plan")||can("stock")||can("order_make")||can("roast")))return "";
+  const T=today(),live=day===T,ready=YARD_OK===true;
+  if(day>T)return '<p class="dec-warn">마감 대조는 오늘 또는 지난 실사일을 선택하세요.</p>';
+  const next=live&&day===tallyDay()?reserveNext(day):ndNextDay(day);
+  const qty=q=>q==null||q===""||!Number.isFinite(+q)?"—":(+q).toLocaleString("ko-KR",{maximumFractionDigits:3});
+  const table=(names,rows)=>rows.length?`<div class="dec-scroll"><table class="dec-table"><thead><tr>${names.map(n=>"<th>"+n+"</th>").join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:'<div class="dec-empty">대조할 기록이 없습니다.</div>';
+  const D=cntDraft(day),draft=D.cfe,done=D.done.cfe;
+  const products=new Map(DB.products.map(p=>[p.id,p])),stock=new Map(),out=new Map();
+  const plus=(m,k,v)=>m.set(k,(m.get(k)??0)+Number(v));
+  if(ready){
+    if(live)for(const l of YARD_LOTS)if(+l.left_qty>0)plus(stock,l.product_id,l.left_qty);
+    if(day>=addDaysStr(T,-120))for(const x of YARD_OUTS)
+      if(x.kind==="dispatch"&&!x.cancelled_at&&x.out_date===day)plus(out,x.product_id,x.qty);
+  }
+  let plan=null,fin=null;
+  const warnings=[];
+  if(!ready)warnings.push("출고장 미조회 · 현재 잔량과 다음 가동일 계산을 보류했습니다.");
+  if(!live)warnings.push("지난 날짜의 완제품은 이 기기의 실사 기록과 조회된 출고 내역만 표시합니다. 당시 잔량과 요청량은 현재 재고로 역산하지 않습니다.");
+  if(day<addDaysStr(T,-120))warnings.push("출고 이력의 120일 조회 범위를 벗어났습니다.");
+  if(live&&ready){
+    if(ndIsOff(next))warnings.push("다음 가동일이 휴무로 표시됩니다. 생산계획에서 날짜를 확인하세요.");
+    else try{
+      fin=finDay(next);
+      if(fin.ok)plan=ndBuild(day,next);
+      else warnings.push("다음 가동일에 배정할 재고를 불러오지 못했습니다.");
+      if(day!==tallyDay())warnings.push("오늘의 주문 집계 기준입니다. 다른 날짜에서 입력한 계획 수량은 포함하지 않습니다.");
+      if(plan?.conflict)warnings.push("주문 집계 완료 표시와 차수가 일치하지 않습니다. 추가 요청량을 보류합니다.");
+      if(plan?.badWeights?.length)warnings.push("중량 기준 확인 필요 · "+plan.badWeights.join(", "));
+      if(!finOn())warnings.push("완제품 재고 차감 설정이 꺼져 있습니다.");
+      if(fin.snap)warnings.push("다음 가동일은 작업지시 생성 당시의 고정 재고 기준입니다.");
+    }catch(e){errQuiet(e);warnings.push("다음 가동일 계획을 조회하지 못했습니다.");}
+  }
+  const applied=new Map();
+  for(const r of plan?.rows||[])for(const x of r.sku||[])if(x.c.mode==="tally")applied.set(x.p.id,x.c.ded);
+  const ids=new Set([...Object.keys(draft),...Object.keys(done),...out.keys(),...stock.keys(),...applied.keys()]);
+  let diffs=0,stales=0,compared=0;
+  const cfe=[...ids].map(id=>{
+    const p=products.get(id),temp=draft[id]!=null,act=temp?draft[id]:done[id]?.act;
+    const left=live&&ready?(stock.get(id)??0):null;
+    const book=temp?left:done[id]?.app;
+    const has=act!=null&&act!==""&&Number.isSafeInteger(+act)&&+act>=0;
+    const delta=has&&book!=null&&book!==""&&Number.isSafeInteger(+book)?+act-Number(book):null;
+    const stale=temp&&left!=null&&D.cfeExpected?.[id]!==cntLotReview(id,day);
+    const notes=[];
+    if(stale){stales++;notes.push("장부 재확인");}
+    if(delta!=null)compared++;
+    if(delta!=null&&delta!==0){diffs++;notes.push(temp?"실사 차이":"반영 당시 차이");}
+    if(fin?.held?.has(id))notes.push("이동분 대조");
+    if(!p)notes.push("품목 확인");
+    if(left!=null&&applied.get(id)>left)notes.push("배정 기준 확인");
+    const name=p?[p.code,p.name].filter(Boolean).join(" · "):id;
+    return {rank:notes.length?0:has?1:out.has(id)?2:3,name,
+      html:`<tr data-review="${xh(name)}" data-amount="실사 ${qty(act)}개 / 장부 ${qty(book)}개 / 출고 후 ${qty(left)}개 / 다음 계획 차감 ${qty(applied.get(id))}개"><td>${xh(name)}</td><td>${qty(out.get(id)??(ready&&day>=addDaysStr(T,-120)?0:null))}</td><td>${qty(left)}</td>
+      <td>${qty(act)} <small>${temp?"초안":done[id]?"반영 기록":"미확인"}</small></td><td>${qty(book)}</td>
+      <td class="${delta?"dec-warn":""}">${delta>0?"+":""}${qty(delta)}</td><td>${qty(applied.get(id))}</td>
+      <td class="dec-warn">${notes.join(" · ")}</td></tr>`};
+  }).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,"ko")).map(x=>x.html);
+  const inflow=incomingNow(),pend=new Map(),issues=new Map();
+  for(const l of inflow.pending)plus(pend,l.plan_id,l.kg);
+  for(const x of inflow.warnings){
+    if(!issues.has(x.plan_id))issues.set(x.plan_id,new Set());
+    issues.get(x.plan_id).add(x.why);
+  }
+  const receipts=[];
+  for(const r of DB.roasting){
+    if(r.plan_date!==day)continue;
+    const warn=issues.get(r.id),partial=!r.done&&Number(r.received_kg)>0;
+    if(!partial&&!warn&&!(r.done&&r.received_kg!=null&&+r.received_kg<+r.plan_kg))continue;
+    receipts.push(`<tr data-review="${xh(r.bean||"원두 확인")}" data-item="3" data-amount="계획 ${qty(r.plan_kg)}kg / 누적 입고 ${qty(r.received_kg)}kg"><td>${xh(r.bean||"원두 확인")}</td><td>${qty(r.plan_kg)}</td><td>${qty(r.received_kg)}</td>
+      <td>${qty(live?pend.get(r.id)??(warn?null:0):null)}</td><td class="dec-warn">${partial?"부분 입고":r.done?"계획 미달로 마감":"입고 확인"} ${xh([...(warn||[])].join(" · "))}</td></tr>`);
+  }
+  const beans=(plan?.rows||[]).map(x=>{
+    const R=x.R,unknown=R.nextNeed==null;
+    const hold=unknown||x.unsureKg>0||plan.conflict||plan.badWeights?.length||R.unit?.timedOut||R.nextLots<0||
+      inflow.warnings.some(w=>(!w.bean||w.bean===x.b)&&(!w.date||w.date<=next));
+    const state=({estimate:"요일 예상",partial:"집계 중",confirmed:"확정",none:"주문 없음",unknown:"자료 부족"})[x.kind]||"확인";
+    return `<tr data-review="${xh(x.b)}" data-item="4" data-amount="${next} 필요 ${qty(R.nextNeed)}kg / 이월 ${qty(unknown?null:R.nextLots)}kg / 추가 ${qty(hold?null:R.nextAdd)}kg"><td>${xh(x.b)}</td><td>${qty(R.nextNeed)}</td><td>${qty(unknown?null:R.target)}</td>
+      <td>${qty(unknown?null:R.nextLots)}</td><td>${qty(unknown?null:R.nextPend)}</td><td><b>${qty(hold?null:R.nextAdd)}</b></td>
+      <td class="${hold||x.thin?"dec-warn":""}">${state}${x.thin?" · 표본 부족":""}${x.unsureKg>0?" · 미확인 배치 "+qty(x.unsureKg)+"kg":""}${hold?" · 요청량 확인":""}</td></tr>`;
+  });
+  return `<div class="dec-stat"><span>실사 차이 <b>${compared?diffs+" / "+compared+"종":"대조 자료 없음"}</b></span><span>초안 재확인 <b>${stales}종</b></span><span>입고 점검 <b>${receipts.length}건</b></span></div>
+    ${warnings.map(w=>'<p class="dec-warn">'+xh(w)+'</p>').join("")}
+    <h3>${day} · 완제품 대조 (개)</h3>
+    <p class="dec-note">실사는 이 기기에서 저장한 값입니다. 초안은 현재 잔량, 반영 기록은 반영 직전 장부와 비교합니다. 차이는 실사에서 비교 장부를 뺀 값입니다. 반영 당시 차이가 현재 부족을 뜻하지 않습니다. — 표시는 미확인 또는 미집계입니다.</p>
+    ${table(["품목","출고 확정","현재 잔량","실사","비교 장부","차이","다음 계획 차감","점검"],cfe)}
+    <p class="dec-note">${next} 계획 차감은 상미·예약·채널·기생산을 고려해 주문에 배정한 완제품입니다. 잔량 전체와 다를 수 있습니다.</p>
+    <h3>${day} · 부분 입고와 확인할 계획 (kg)</h3>
+    ${table(["원두","계획","누적 입고","인정 예정량","점검"],receipts)}
+    <p class="dec-note">계획일 기준 최신 상태입니다. 미입고 중 유효한 배치만 예정량에 포함합니다.</p>
+    ${plan?`<h3>${next} · 원두 이월과 추가 로스팅 (kg)</h3>
+    <p class="dec-note">필요량과 보유 목표를 더한 뒤 오늘 사용분을 제외한 배치 배정량과 적기 입고 예정량을 뺍니다. 추가량은 계획 계산값이며 실제 요청을 보내지 않습니다.</p>
+    ${table(["원두","필요","목표","이월 배정","적기 입고","추가량","집계 상태"],beans)}`:""}`;
+}
+
+// 품질 대조는 사용자 화면에 내려온 원본에서 계산한다. 분리·취소·판정은 품질관리의 기준을 따른다.
+function decQualityReview(day){
+  const start=day.slice(0,7)+"-01", groups=new Map(), rows=[];
+  const inRange=q=>roastDateValid(q.date)&&q.date>=start&&q.date<=day;
+  const norm=v=>String(v??"").trim().replace(/\s+/g," ");
+  let units=0, badQty=0, badDate=0, duplicates=0, pending=0;
+  for(const q of PQCS()){
+    if(!roastDateValid(q.date)){badDate++;continue;}
+    if(!inRange(q))continue;
+    const key=JSON.stringify([q.date,q.product_id||q.product_name,q.type,q.machine,q.order_id,q.worker,q.note,norm(q.qty)].map(norm));
+    const n=Number(q.qty), issues=[];
+    if(!/^\d+(?:\.0+)?$/.test(norm(q.qty))||!Number.isSafeInteger(n)||n<=0){issues.push("수량 확인");badQty++;}
+    else units+=n;
+    if(!norm(q.type))issues.push("분류 없음");
+    if(!norm(q.product_id)&&!norm(q.product_name))issues.push("품목 없음");
+    const rec={q,issues};
+    rows.push(rec);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(rec);
+  }
+  for(const group of groups.values())if(group.length>1){
+    duplicates++;group.forEach(r=>r.issues.push("중복 후보 "+group.length+"건"));
+  }
+  for(const q of DB.pqc){
+    if(!inRange(q)||!pqcLive(q)||!isQcDet(q)||qcSameAsRef(q)||qcConfirmed(q)||qcMis(q))continue;
+    pending++;
+    rows.push({q,issues:[/보류/.test(qcJudgeOf(q))?"X-ray 판정 보류":"X-ray 판정 대기"]});
+  }
+  const review=rows.filter(r=>r.issues.length).sort((a,b)=>b.q.date.localeCompare(a.q.date));
+  return {start,records:rows.length-pending,units,badQty,badDate,duplicates,pending,review};
+}
+function decQualityStats(day){
+  if(isFloor()||!can("pqc"))return "";
+  const r=decQualityReview(day);
+  const review=r.review.map(({q,issues})=>`<tr data-review="${xh([prodById(q.product_id)?.name||q.product_name,q.date,q.type,q.id].filter(Boolean).join(" · "))}" data-item="2"><td>${xh(q.date)}<br><small>${xh(String(q.id||"").slice(0,8))}</small></td>
+    <td>${xh(prodById(q.product_id)?.name||q.product_name||"—")}<br><small>${xh(q.machine||"")}</small></td>
+    <td>${xh(q.type||"—")}</td><td>${xh(q.qty??"—")}</td><td class="dec-warn">${issues.join(" · ")}</td>
+    <td style="white-space:normal;min-width:10em;overflow-wrap:anywhere">${xh(q.note||"—")}</td></tr>`).join("");
+  return `<details class="dec-card" ${review||r.badDate?"open":""}><summary>내부 부적합 · ${r.start} ~ ${day} · ${fmt(r.records)}건 / ${fmt(r.units)}개${r.badQty?" (유효 수량만)":""}</summary>
+    <div class="dec-stat"><span>중복 후보 <b>${fmt(r.duplicates)}그룹</b></span><span>수량 오류 <b>${r.badQty}건</b></span><span>X-ray 판정 대기·보류 <b>${r.pending}건</b></span></div>
+    <p class="dec-note">조회된 품질관리 자료 기준입니다. X-ray는 이물 확인 건만 합산합니다. 등록일·품목·분류·설비·지시·작업자·메모·수량이 같은 건은 중복 후보로 표시하고 그대로 집계합니다. 수량 오류는 건수에만 포함합니다.</p>
+    ${r.badDate?`<p class="dec-warn">전체 자료 중 날짜 오류 ${r.badDate}건은 월 집계에서 제외했습니다.</p>`:""}
+    ${review?`<div class="dec-scroll"><table class="dec-table"><thead><tr><th>일자 · 기록</th><th>품목 · 설비</th><th>분류</th><th>수량</th><th>확인할 점</th><th>메모</th></tr></thead><tbody>${review}</tbody></table></div>`:""}</details>`;
+}
+function decQualityHTML(day){
+  if(!can("pqc")&&!can("qc")&&!can("work"))return '<p class="dec-empty">품질 조회 권한이 없습니다.</p>';
+  if(!roastDateValid(day))return '<p class="dec-empty">작업일을 확인하세요.</p>';
+  const logs=new Map(DB.logs.filter(l=>l.id&&logLive(l)).map(l=>[l.id,l]));
+  const orders=ordsOf(day).filter(o=>!["폐기","취소"].includes(o.status)&&!/^\[반려 삭제/.test(String(o.note||"")));
+  const txt=v=>String(v??"").trim(), col=v=>txt(v)?xh(txt(v)):'<b class="dec-warn">미확인</b>';
+  let missing=0;
+  const rows=orders.map(o=>{
+    const p=prodById(o.product_id), b=p?.bean?beanInfo(p.bean):null;
+    const mfg=mfgDateOf(o)||serialOfText(logs.get(o.log_id)?.batch_codes).full.slice(0,10);
+    const values=[b?.compose,b?.report_no,roastDateValid(mfg)&&mfg<=day?mfg:"",o.serial];
+    const miss=values.some(v=>!txt(v));
+    if(miss)missing++;
+    const state=qcFlow(o)||(o.status==="생산완료"?"검수 대기":o.status);
+    return {miss,row:`<tr data-review="${xh([p?.name||o.product_name,o.order_no,o.serial].filter(Boolean).join(" · "))}"><td>${col(p?.name||o.product_name)}<br><small>${xh(o.order_no||"")} · ${xh(o.machine||"설비 미정")}</small></td>
+      <td>${col(state)}</td><td style="min-width:12em;white-space:normal">${col(values[0])}</td>
+      <td>${col(values[1])}</td><td>${col(values[2])}</td><td>${col(values[3])}</td></tr>`};
+  });
+  return `<div class="dec-tools"><strong>초물 사진 대조 · ${day} 작업지시 ${orders.length}건</strong>
+    <span class="${missing?"dec-warn":""}">표시값 미확인 ${missing}건</span>
+    ${can("qc")?'<button type="button" class="btn" onclick="decGo(\'qc\')">검수 열기</button>':""}
+    ${can("pqc")?'<button type="button" class="btn" onclick="decGo(\'pqc\')">품질관리 열기</button>':""}</div>
+    <p class="dec-note">현재 원두 기준정보와 작업지시 값을 외부에 보관한 초물 사진 및 승인 원본과 대조하세요. 생산 당시 실물 인쇄 내용이나 사진 확인 여부는 자동으로 판정하지 않습니다.</p>
+    ${rows.length?`<div class="dec-scroll"><table class="dec-table"><thead><tr><th>품목 · 지시</th><th>현재 상태</th><th>원산지</th><th>품목보고번호</th><th>제조일자</th><th>일련번호</th></tr></thead><tbody>${rows.sort((a,b)=>Number(b.miss)-Number(a.miss)).map(x=>x.row).join("")}</tbody></table></div>`:'<p class="dec-empty">조회된 작업지시가 없습니다.</p>'}
+    ${decQualityStats(day)}`;
+}
+
+// 마감 예상치는 지시나 배정 정보를 바꾸지 않고 계산한다.
+const decCloseCfg={change:30,rest:0,view:0};
+function decCloseSet(el){
+  const k=el.dataset.key,v=Number(el.value);
+  if(!Object.hasOwn(decCloseCfg,k))return;
+  if(!el.value||!Number.isInteger(v)||v<0||v>(k==="view"?1:720)){
+    el.value=String(decCloseCfg[k]);return decMsg("분 단위로 0~720 사이의 정수를 입력하세요.",true);
+  }
+  decCloseCfg[k]=v;decRefresh();
+}
+function decCloseHM(t){
+  const m=/^([01]?\d|2[0-3]):([0-5]\d)(?::00)?$/.exec(String(t));
+  return m?Number(m[1])*60+Number(m[2]):null;
+}
+function decCloseClock(t){
+  if(t==null||!Number.isFinite(t)||t<0)return "—";
+  const n=Math.round(t),d=Math.floor(n/1440);
+  return (d?"+"+d+"일 ":"")+[Math.floor(n/60)%24,n%60].map(x=>String(x).padStart(2,"0")).join(":");
+}
+function decCloseModel(day,cfg){
+  const day0=Date.parse(day+"T00:00:00+09:00"),warnings=[];
+  const selected=DB.orders.filter(o=>o.work_date===day);
+  let orders=selected.filter(o=>!["폐기","취소"].includes(o.status)&&!/^\[반려 삭제/.test(String(o.note||""))),draft=false;
+  if(selected.length!==orders.length)warnings.push("폐기·취소 지시 "+(selected.length-orders.length)+"건 제외");
+  const held=orders.filter(o=>o.status==="대기"&&swHide(o));
+  if(held.length){
+    warnings.push("현장 표시가 꺼진 대기 지시 "+held.length+"건 제외");
+    const skip=new Set(held);orders=orders.filter(o=>!skip.has(o));
+  }
+  if(!selected.length&&day===tallyDay()&&day>=today()&&(can("plan")||can("order_make"))){
+    const rows=planRows();allocate(rows);draft=true;
+    for(const r of rows){
+      if(r.unalloc>0||r.overEa>0)warnings.push((r.p.name||"품목")+" 배정 수량 확인");
+      for(const m of DB.machines){
+        if(!(r.alloc[m.id]>0))continue;
+        orders.push({product_id:r.p.id,product_name:r.p.name,product_spec:r.p.spec_g,machine:m.name,
+          qty_plan:r.alloc[m.id],priority:orders.length+1,ineligible:r.flag?.[m.id]==="no"});
+      }
+    }
+  }
+  const grouped=new Map(),logs=new Map(DB.logs.map(l=>[l.id,l]));
+  for(const o of orders){
+    const name=o.machine||"";
+    if(!grouped.has(name))grouped.set(name,[]);
+    grouped.get(name).push(o);
+  }
+  const list=[];
+  for(const [name,rows] of grouped){
+    const reasons=new Set(),ms=DB.machines.filter(m=>name&&m.name===name),m=ms.length===1?ms[0]:{};
+    if(ms.length!==1||m.active===false)reasons.add("설비 확인");
+    const start=decCloseHM(m.start||"08:00");
+    if(start==null)reasons.add("시작 시각 확인");
+    const n=m.per_person?Number(m.workers):1;
+    if(!Number.isSafeInteger(n)||n<1)reasons.add("인원 확인");
+    const lanes=Array.from({length:Number.isSafeInteger(n)&&n>0?Math.min(n,rows.length):1},
+      ()=>({t:start,prev:Number(m.cur_spec)||0}));
+    const down=[];
+    for(const r of Array.isArray(m.down)?m.down:[]){
+      const a=decCloseHM(r?.from),b=decCloseHM(r?.to);
+      if(a==null||b==null||a>=b)reasons.add("비가동 시각 확인");
+      else down.push([a,b]);
+    }
+    down.sort((a,b)=>a[0]-b[0]);
+    let changes=0,last=0,finished=0;
+    const tasks=[];
+    for(const o of (cfg.view?ordViewSort(rows):rows.slice().sort(byPriority))){
+      const p=prodById(o.product_id),spec=Number(o.product_spec??p?.spec_g);
+      const qty=draft?o.qty_plan:ordPlan(o),speed=effSpeed(m,{spec_g:spec});
+      const valid=Number.isFinite(spec)&&spec>0&&Number.isFinite(speed)&&speed>0&&Number.isSafeInteger(qty)&&qty>0&&!o.ineligible;
+      const lane=lanes.reduce((a,b)=>a.t<=b.t?a:b);
+      const changed=!!lane.prev&&lane.prev!==spec;
+      if(changed)changes++;
+      const mins=valid?qty*60/speed:null;
+      if(!valid)reasons.add("수량·규격·속도 확인");
+      else{
+        let end=lane.t+mins+(changed?cfg.change:0);
+        for(const [a,b] of down){
+          const from=Math.max(lane.t,a);
+          if(b>from&&end>from+1e-8){end+=b-from;lane.t=b;}
+        }
+        lane.t=end;lane.prev=spec;
+      }
+      const log=logs.get(o.log_id),done=Date.parse(o.done_at),beg=Date.parse(o.first_started_at||o.started_at);
+      const complete=!draft&&["생산완료","검수완료","출고완료"].includes(o.status)&&
+        done>=day0&&done<=Date.now()&&(!o.log_id||(log&&logLive(log)&&(!log.order_id||log.order_id===o.id)))&&
+        (!Number.isFinite(beg)||done>=beg);
+      if(complete){last=Math.max(last,done);finished++;}
+      const net=complete&&Number.isFinite(beg)?(done-beg)/60000-Number(o.pause_sec||0)/60:null;
+      const actual=net!=null&&Number.isFinite(net)&&net>=0?net:null;
+      tasks.push({title:[o.order_no,o.product_name||p?.name||"품목 확인",spec>0?specLabel(spec):"",qty+"개"].filter(Boolean).join(" · "),
+        mins,actual,changed,delta:actual==null||mins==null?null:Math.round(actual-mins)});
+    }
+    const predicted=reasons.size?null:Math.round(Math.max(...lanes.map(l=>l.t))+cfg.rest);
+    const actual=finished===rows.length?Math.round((last-day0)/60000):null;
+    const delta=actual==null||predicted==null?null:actual-predicted;
+    list.push({name:name||"미배정",tasks,start,fallback:!m.start,n,finished,changes,predicted,actual,delta,reasons:[...reasons]});
+  }
+  list.sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
+  return {draft,list,warnings};
+}
+function decCloseHTML(day){
+  if(isFloor()||!(can("plan")||can("order_make")||can("work")))return '<p class="dec-note">마감 조회 권한이 필요합니다.</p>';
+  const c=decCloseCfg,{draft,list,warnings}=decCloseModel(day,c);
+  const minutes=x=>x==null?"—":Math.round(x)+"분",diff=x=>x==null?"—":(x>0?"+":"")+x+"분";
+  const col=(id,title)=>`<label>${title}<input type="number" style="width:88px" min="0" max="720" step="1" value="${c[id]}" data-key="${id}" onchange="decCloseSet(this)"></label>`;
+  const tasks=list.flatMap(g=>g.tasks.map(t=>({...t,machine:g.name}))).filter(t=>t.delta!=null).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,5);
+  return `<div class="dec-tools"><b>${draft?"설비 배정안 · 지시 전":"작업지시 기준"}</b>
+    <label>작업 순서<select data-key="view" onchange="decCloseSet(this)"><option value="0">${draft?"배정표 순서":"작업 순번"}</option><option value="1" ${c.view?"selected":""}>화면 순서</option></select></label>
+    ${col("change","규격 변경 1회(분)")}${col("rest","설비별 추가 휴식(분)")}</div>
+    <p class="dec-note">선택일에 배정된 작업만 현재 설정으로 다시 계산합니다. 다른 작업일의 이월 지시는 제외됩니다. 설비별 시작부터 계획 수량 전량에 라벨 부착을 포함한 속도, 규격 변경, 등록된 비가동 구간을 적용합니다. 인원 비례 설비는 먼저 비는 사람에게 다음 작업을 배정합니다. 비가동과 겹치지 않는 추가 휴식만 입력하세요. 이 창의 조건은 지시·설비 설정에 저장되지 않습니다.</p>
+    ${warnings.length?`<p class="dec-warn">${xh(warnings.join(" · "))}</p>`:""}
+    ${!list.length?'<div class="dec-empty">해당 일자에 계산할 지시 또는 현재 배정안이 없습니다.</div>':`
+    <div class="dec-scroll"><table class="dec-table"><thead><tr><th>설비 · 작업 순서</th><th>시작</th><th>규격 변경</th><th>예상 마감</th><th>실제 마감</th><th>차이</th></tr></thead>
+    <tbody>${list.map(g=>`<tr data-review="${xh(g.name)}" data-item="4" data-forecast="예상 ${decCloseClock(g.predicted)} / 실제 ${decCloseClock(g.actual)} / 차이 ${diff(g.delta)} · 전환 ${c.change}분 / 휴식 ${c.rest}분"><td><details><summary>${xh(g.name)} · ${g.tasks.length}건${g.n>1?" · "+g.n+"명":""}</summary>
+    ${g.tasks.map((t,i)=>`<div>${i+1}. ${xh(t.title)} · ${minutes(t.mins)} ${t.changed?" · 규격 변경":""}</div>`).join("")}</details></td>
+    <td>${decCloseClock(g.start)}${g.fallback?" (가정)":""}</td><td>${g.reasons.length?"—":g.changes+"회"}</td>
+    <td>${g.reasons.length?xh(g.reasons.join(" · ")):"<b>"+decCloseClock(g.predicted)+"</b>"}</td>
+    <td>${g.actual==null&&!draft?g.finished+"/"+g.tasks.length+"건 확인":decCloseClock(g.actual)}</td>
+    <td class="${g.delta>0?"dec-warn":""}">${diff(g.delta)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="dec-note">전체 지시의 완료 시각이 확인돼야 마지막 완료를 실제 마감으로 표시합니다. 양수는 예상보다 늦은 경우입니다. 설비명을 누르면 순서를 볼 수 있습니다.</p>`}
+    ${tasks.length?`<div class="dec-card"><b>작업 소요시간 차이가 큰 순 · 최대 5건</b><p class="dec-note">규격 변경 전후 대기와 휴식 가정을 제외한 표준 작업시간을 실제 시작~완료에서 기록된 정지를 뺀 시간과 비교합니다.</p>
+      ${tasks.map(t=>`<div>${xh(t.machine+" · "+t.title)} · 예상 ${minutes(t.mins)} → 실측 ${minutes(t.actual)} (${diff(t.delta)})</div>`).join("")}</div>`:""}`;
+}
+
+const decKinds={
+  bridge:["장부·실사 차이","출고 후 잔량","익일 배정","부분 입고","추가 로스팅"],
+  close:["작업 순서","규격 변경","휴식·비가동","원두 지연","마감 오차"],
+  quality:["후면 인쇄 대조","X-ray 재가동","부적합 확인"],
+  trial:["롤 패키지","분쇄 설비"]
+};
+function decInputs(tab,k){
+  const f=(id,name,type="text",more="")=>`<label>${name}<input required name="${id}" type="${type}" maxlength="${id==="subject"?220:160}" ${more}></label>`;
+  const n=(id,name,min=0)=>f(id,name,"number",`min="${min}" step="1" style="width:100px"`);
+  const sel=(id,name,items)=>`<label>${name}<select required name="${id}"><option value="">선택</option>${items.map(x=>`<option>${xh(x)}</option>`).join("")}</select></label>`;
+  if(tab==="trial"){
+    const roll=k===0;
+    return `<div class="dec-tools">${roll?f("product","동일 품목·규격"):f("bean","동일 원두")+f("weight","투입량(kg)","number",'min="0.001" step="0.001" style="width:105px"')+f("setting","동일 분쇄 설정")}</div>`+
+      ["변경 전","변경 후"].map((v,i)=>`<div class="dec-tools"><b>${v}</b>${roll?f("pack"+i,"패키지·제조 기간")+n("ship"+i,"출고(봉)",1)+n("cases"+i,"터짐 접수(건)"):
+        f("machine"+i,"설비·관찰 기간")+n("static"+i,"정전기(회)")+n("clump"+i,"뭉침(회)")+n("error"+i,"화면 오류(회)")+n("down"+i,"중단(분)")}</div>`).join("")+
+      `<p class="dec-note">${roll?"같은 품목과 동일한 관찰 기준을 적용하세요. 제조 기간별 출고량과 접수번호별 CS 건수를 입력합니다.":"원두·투입량·분쇄 설정과 관찰 시간을 동일하게 맞추세요."}</p><output id="decRate"></output>`;
+  }
+  let details=f("subject",tab==="close"?"설비·작업지시":"품목·배치 또는 일련번호");
+  if(tab==="bridge")details+=f("value","대조한 수량·단위");
+  if(tab==="quality"&&k===0)details+=f("proof","초물 사진·원본 참조 번호")+sel("result","대조 결과",["일치 확인","불일치","사진 확인 필요","원본 확인 필요"]);
+  if(tab==="quality"&&k===1)details+=f("incident","이상 시각","time")+n("held","보류(개)")+
+    sel("restart","리젝터 작동",["미확인","작동 확인","이상 지속"])+f("disposition","보류분 처리 결과·후속 확인");
+  return `<div class="dec-tools">${details}</div>`;
+}
+function decRateCalc(f){
+  const a=Object.fromEntries(new FormData(f));
+  if([...f.elements].some(el=>el.required&&(!el.validity.valid||!el.value.trim()||el.step==="1"&&!Number.isSafeInteger(+el.value))))return "";
+  if(+a.type===0){
+    const rate=i=>10000*Number(a["cases"+i])/Number(a["ship"+i]);
+    const x=rate(0),y=rate(1);
+    return "출고 1만 봉당 터짐 접수  "+fmt(x)+"건 → "+fmt(y)+"건  (차이 "+(y>x?"+":"")+fmt(y-x)+"건)";
+  }
+  return [["static","정전기"],["clump","뭉침"],["error","화면 오류"],["down","중단"]].map(([key,label])=>
+    label+" "+a[key+"0"]+" → "+a[key+"1"]+(key==="down"?"분":"회")).join(" · ");
+}
+function decNoteForm(tab){
+  const trial=tab==="trial";
+  if(!decWriteOK()&&!trial)return "";
+  return `<details class="dec-card" ${trial?"open":""}><summary>${trial?"변경 전후 비교":"점검 결과 남기기"}</summary>
+    <form id="decNoteForm" onsubmit="event.preventDefault();decNoteSave(this)" oninput="if($('decRate'))$('decRate').textContent=decRateCalc(this)">
+    <div class="dec-tools"><label>항목<select name="type" onchange="decType(this)">${decKinds[tab].map((x,i)=>`<option value="${i}">${x}</option>`).join("")}</select></label>
+    <span class="dec-note">${trial?"관찰한 값을 직접 비교합니다. 빈칸은 0으로 간주하지 않습니다.":"기록만 저장합니다. 출고 보류·해제와 작업지시, 재고 반영은 기존 절차를 따릅니다."}</span></div>
+    <div id="decAuto"></div><div id="decExtra">${decInputs(tab,0)}</div>
+    <div class="dec-tools"><label style="flex:1;min-width:180px">메모<input type="text" name="memo" maxlength="260" style="flex:1;width:auto" placeholder="차이 원인·조치 또는 확인할 내용" ${trial?"":"required"}></label>
+    ${decWriteOK()?'<button class="btn primary" type="submit">점검 기록 저장</button>':""}</div></form></details>`;
+}
+function decType(el){
+  if(decState.tab==="trial"&&[...$("decExtra").querySelectorAll("input,select")].some(x=>x.value)&&!confirm("이 항목의 입력칸을 비우고 바꿀까요?")){
+    el.value=el.dataset.old||"0";return;
+  }
+  const keep=Object.fromEntries(new FormData(el.form));
+  el.dataset.old=el.value;$("decExtra").innerHTML=decInputs(decState.tab,Number(el.value));
+  for(const key of ["subject","value"])if(keep[key]&&el.form.elements.namedItem(key))el.form.elements.namedItem(key).value=keep[key];
+}
+function decNoteSave(form){
+  if(!form.reportValidity())return;
+  const tab=decState.tab, fields=$("decAuto").textContent?[$("decAuto").textContent]:[];
+  for(const el of form.querySelectorAll("input,select")){
+    if(el.name==="type")continue;
+    if(el.maxLength>0&&el.value.length>el.maxLength)return decMsg("항목을 "+el.maxLength+"자 이하로 줄여 주세요.",true);
+    if(el.required&&!el.value.trim())return decMsg("필수 항목을 입력하세요.",true);
+    if(el.type==="number"&&el.step==="1"&&!Number.isSafeInteger(Number(el.value)))return decMsg("횟수와 수량을 정수로 입력하세요.",true);
+    const prefix=tab==="trial"&&/[01]$/.test(el.name)?(el.name.endsWith("0")?"변경 전 ":"변경 후 "):"";
+    if(el.value)fields.push(prefix+el.closest("label").firstChild.textContent+" "+el.value.trim());
+  }
+  const kind=Number(form.elements.namedItem("type").value),calc=tab==="trial"?decRateCalc(form):"";
+  if(tab==="trial"&&!calc)return decMsg("비교 기준과 수량을 확인하세요.",true);
+  return decSave({kind:tab,title:decKinds[tab][kind],text:[calc,...fields].filter(Boolean).join(" · ")});
+}
+function decHistory(tab){
+  const items=decState.events.filter(e=>e.kind===tab);
+  if(!items.length)return "";
+  return `<details class="dec-card" ${tab==="qc"?"":"open"}><summary>${decState.day} · 기록 ${items.length}건</summary>${items.slice().reverse().map(e=>{
+    const desc=e.kind==="qc"?e.rows.map(r=>r.label).join(", ")+" · "+decSteps[e.stage]+" "+e.rows[0].times.at(-1).replace("T"," ")+(e.why?" · 정정 "+e.why:""):e.title+" · "+e.text;
+    return `<div class="dec-hist"><small>${xh(e.at.replace("T"," "))} · ${xh(e.by)}</small><div>${xh(desc)}</div></div>`;
+  }).join("")}</details>`;
+}
+
+const decState={tab:"qc",day:"",events:[],list:[],delay:0,busy:false,dirty:false,ready:false,epoch:0,client:null,viewer:null};
+const decViews={
+  bridge:["재고·이월","실사일",()=>!isFloor()&&(can("plan")||can("stock")||can("order_make")||can("roast")),decBridgeHTML],
+  quality:["품질 대조","작업일",()=>can("qc")||can("pqc")||can("work"),decQualityHTML],
+  qc:["QC·인계","로스팅일",()=>!isFloor()&&(can("roast")||can("roast_in")||can("qc")||can("base")),decQCHTML],
+  close:["마감 예측","작업일",()=>!isFloor()&&(can("plan")||can("order_make")||can("work")),decCloseHTML],
+  trial:["변경 전후","점검일",()=>!isFloor()&&(can("work")||can("pqc")||can("qc")||can("plan")),()=>decNoteForm("trial")]
+};
+function decMsg(s,bad=false){
+  $("decStatus").textContent=s;$("decStatus").dataset.bad=bad?"1":"0";
+}
+function decDiscard(){
+  if(decState.busy||decState.dirty&&!confirm("작성 중인 점검 내용을 저장하지 않고 이동할까요?"))return false;
+  decState.dirty=false;return true;
+}
+function decClose(force=false){
+  if(!force&&!decDiscard())return false;
+  Object.assign(decState,{epoch:decState.epoch+1,client:null,viewer:null,events:[],list:[],day:"",ready:false,busy:false,dirty:false,delay:0});
+  $("decBody").replaceChildren();$("decBody").inert=false;
+  $("decTabs").replaceChildren();$("decOps").close();return true;
+}
+function decGo(screen){if(["qc","pqc"].includes(screen)&&can(screen)&&decClose())go(screen);}
+function decOnline(){
+  return decState.client===sb&&decState.viewer===LOGIN_USER&&sharedLoginReady()&&!VIEW_AS;
+}
+function decWriteOK(){
+  return decOnline()&&sharedSettingsLoaded&&decState.ready&&decState.day<=decKst().slice(0,10)&&
+    decViews[decState.tab][2]()&&!isFloor()&&(can("roast")||can("base"))&&!!LOGIN_USER?.name;
+}
+function decOpen(tab,day){
+  if(!decViews[tab][2]())return toast("해당 점검 항목의 조회 권한이 없습니다.");
+  if(!$("decOps").open)$("decOps").showModal();
+  return decSwitch(tab,roastDateValid(day)?day:today());
+}
+function decRefresh(){
+  const {tab,day}=decState;
+  if(!$("decOps").open||!decViews[tab][2]())return decClose(true);
+  const panel=$("decPanel");if(!panel)return;
+  panel.innerHTML=decViews[tab][3](day);
+  if(!decWriteOK()||!$("decNoteForm")||!["quality","bridge","close"].includes(tab))return;
+  for(const table of panel.querySelectorAll(".dec-table")){
+    const rows=table.querySelectorAll("tbody tr[data-review]");
+    if(!rows.length)continue;
+    table.querySelector("thead tr").insertAdjacentHTML("beforeend","<th>점검</th>");
+    for(const row of rows)row.insertAdjacentHTML("beforeend",'<td><button class="btn" type="button" onclick="decPrefill(this)">기록</button></td>');
+  }
+}
+function decPrefill(btn){
+  if(!decWriteOK()||!decDiscard())return;
+  const row=btn.closest("tr").dataset,f=$("decNoteForm");
+  const kind=f.elements.namedItem("type");kind.value=row.item||"0";
+  $("decExtra").innerHTML=decInputs(decState.tab,Number(kind.value));
+  $("decAuto").textContent=row.forecast||"";
+  f.elements.namedItem("subject").value=row.review;
+  if(row.amount)f.elements.namedItem("value").value=row.amount;
+  const memo=f.elements.namedItem("memo");memo.value="";
+  f.closest("details").open=true;decState.dirty=true;
+  (f.querySelector("input:invalid,select:invalid")||memo).focus();
+  f.scrollIntoView({block:"nearest"});
+}
+function decDraw(){
+  const tab=decState.tab;
+  const body=$("decBody");
+  body.innerHTML='<div id="decPanel"></div>'+(!["qc","trial"].includes(tab)?decNoteForm(tab):"")+decHistory(tab);
+  decRefresh();
+}
+const decPrefix=(tab,day)=>"ops.review.v1."+tab+"."+day+".";
+function decEventValid(e,tab,day){
+  const str=x=>typeof x==="string"&&x.length>0;
+  if(!e||e.day!==day||e.kind!==tab||!str(e.by)||!str(e.id)||!Number.isFinite(decMinutes(e.at)))return false;
+  if(tab!=="qc")return decKinds[tab].includes(e.title)&&str(e.text);
+  return Number.isInteger(e.stage)&&!!decSteps[e.stage]&&Array.isArray(e.rows)&&e.rows.length>0&&
+    new Set(e.rows.map(r=>r?.ref)).size===e.rows.length&&e.rows.every(r=>r&&str(r.ref)&&str(r.label)&&
+    Array.isArray(r.parents)&&r.parents.every(str)&&r.times?.length===e.stage+1&&!!decTimes(r.times,day,e.at));
+}
+async function decRead(client,tab,day){
+  const prefix=decPrefix(tab,day);
+  const {data,count,error}=await client.from(tb("settings")).select("key,value",{count:"exact"}).like("key",prefix+"%").limit(1000);
+  if(error||!Array.isArray(data)||count!==data.length||new Set(data.map(r=>r.key)).size!==count||
+    data.some(r=>!decEventValid(r.value,tab,day)||r.key!==prefix+r.value.id))throw Error("점검 기록 확인 필요");
+  return data.map(r=>r.value).sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id));
+}
+async function decSwitch(tab,day,reload=false){
+  const s=decState,view=decViews[tab];
+  if(!view?.[2]()||!roastDateValid(day)||!decDiscard()){
+    $("decDay").value=s.day;if(!roastDateValid(day))decMsg("날짜를 확인하세요.",true);return;
+  }
+  const epoch=++s.epoch;
+  Object.assign(s,{tab,day,ready:false,events:[],list:[],client:sb,viewer:LOGIN_USER});
+  $("decDay").value=day;$("decDayTitle").textContent=view[1];
+  $("decTabs").innerHTML=Object.entries(decViews).filter(([,v])=>v[2]()).map(([id,v])=>
+    `<button type="button" aria-pressed="${tab===id}" onclick="decSwitch('${id}',decState.day)">${v[0]}</button>`).join("");
+  $("decBody").scrollTop=0;$("decBody").innerHTML='<p class="dec-note">점검 자료를 불러오는 중입니다.</p>';decMsg("");
+  const online=decOnline()&&!isFloor();
+  try{
+    const [events]=await Promise.all([online?decRead(sb,tab,day).catch(()=>null):null,
+      tab==="bridge"&&(reload||YARD_OK!==true)?loadYard():null]);
+    if(s.epoch!==epoch)return;
+    if(s.viewer!==LOGIN_USER||s.client!==sb||!view[2]()||online&&!decOnline())return decClose(true);
+    s.events=events||[];s.ready=!!events;
+    decDraw();
+    if(!s.ready)decMsg("공유 점검 기록 미조회 · 현재 화면 자료만 표시합니다. 빈칸은 미기록으로 단정할 수 없습니다.",online);
+    else if(!decWriteOK())decMsg(day>today()?"예정일은 조회만 가능합니다.":"조회 전용 · 기록은 공용 설정을 불러온 로스팅 또는 기준정보 담당자가 남길 수 있습니다.");
+    else decMsg("점검 기록만 공유합니다. 장부·LOT·작업지시·검수 상태는 변경되지 않습니다.");
+  }catch(e){
+    if(s.epoch!==epoch)return;
+    s.ready=false;$("decBody").replaceChildren();decMsg("자료를 표시하지 못했습니다. 연결과 기준일을 확인한 후 다시 조회하세요.",true);errQuiet(e);
+  }
+}
+// 매 저장마다 별도 키를 사용한다. 함께 작성한 이력은 지우지 않고 선행 기록을 이용해 충돌을 표시한다.
+async function decSave(item){
+  const s=decState;
+  if(s.busy)return;
+  if(!decWriteOK()||item.kind!==s.tab)return decMsg("저장할 수 없습니다. 권한과 조회 상태를 확인하세요.",true);
+  const {epoch,client,day,tab}=s;
+  const e={...item,id:uid(),at:decKst(),by:LOGIN_USER.name,day};
+  if(!decEventValid(e,tab,day))return decMsg("저장할 항목과 입력 시각을 확인하세요.",true);
+  const key=decPrefix(tab,day)+e.id;
+  const same=()=>s.epoch===epoch&&decWriteOK();
+  let sent=false;
+  s.busy=true;$("decBody").inert=true;decMsg("다른 기기에서 입력한 기록을 확인하는 중입니다.");
+  try{
+    const before=await decRead(client,tab,day);
+    if(!same()||settingSig(before)!==settingSig(s.events)||before.some(x=>x.id===e.id))throw Error("변경");
+    if(tab==="qc"){
+      const rows=new Map(decBatches(day,before).map(r=>[r.ref,r]));
+      if(e.rows.some(x=>{const r=rows.get(x.ref);return !r||r.invalid||x.label!==r.label||
+        settingSig(x.parents)!==settingSig(r.parents)||settingSig(x.times.slice(0,-1))!==settingSig(r.times.slice(0,e.stage));}))throw Error("배치 변경");
+    }
+    sent=true;
+    await rpc("set_setting",{p_key:key,p_value:e,p_user_name:e.by},()=>({ok:false}),{noRetry:true,quiet:true});
+    if(!same())throw Error("세션 변경");
+    const after=await decRead(client,tab,day);
+    if(!same()||!after.some(x=>settingSig(x)===settingSig(e))||before.some(x=>!after.some(y=>x.id===y.id)))throw Error("저장 미확인");
+    s.events=after;s.dirty=false;decDraw();
+    const conflict=tab==="qc"&&s.list.some(r=>r.conflict);
+    decMsg(conflict?"기록은 보존했습니다. 상충한 배치는 이전 이력을 대조하고 정정하세요.":"점검 기록을 저장하고 서버에서 확인했습니다.",conflict);
+  }catch(_){
+    if(s.epoch!==epoch)return;
+    s.ready=false;
+    decMsg(sent?"저장 결과 미확인 · 중복으로 입력하지 마세요. 다시 조회해 이력을 확인하세요.":"점검 자료가 변경됐거나 조회되지 않아 저장하지 않았습니다. 다시 조회하세요.",true);
+  }finally{
+    if(s.epoch===epoch){s.busy=false;$("decBody").inert=false;}
+  }
+}
+$("decBody").addEventListener("input",e=>{
+  if(e.target.name==="subject"&&$("decAuto"))$("decAuto").textContent="";
+});
+$("decOps").addEventListener("cancel",e=>{e.preventDefault();decClose();});
+$("decBody").addEventListener("input",e=>{if(e.target.closest("form,.dec-pick"))decState.dirty=true;});
+function decVisibility(){
+  if($("decOps").open&&(!decViews[decState.tab][2]()||decState.viewer!==LOGIN_USER))decClose(true);
+  document.querySelectorAll(".dec-open").forEach(b=>{b.hidden=!decViews[b.dataset.dec][2]();});
+}
+decVisibility();
 </script>
 </body>
 </html>
