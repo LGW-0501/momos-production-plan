@@ -2697,7 +2697,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <span style="margin-left:auto"></span>
     <label style="color:var(--soft);font-size:12px;font-weight:700">일자</label>
     <input type="date" id="grindDateIn" onchange="setGrindDate(this.value)">
-    <button class="btn primary" onclick="openPaste('tally')" title="플토 엑셀(마스터파일·출고지시서)을 업로드하면 분쇄 SKU 행이 집계와 함께 이 화면에 누적됩니다">엑셀 업로드 (집계 포함)</button>
+    <button class="btn primary" onclick="openPaste('tally','grind')" title="플토 엑셀(마스터파일·출고지시서)을 업로드하면 분쇄 SKU 행이 집계와 함께 이 화면에 누적됩니다">엑셀 업로드 (집계 포함)</button>
     <button class="btn" onclick="addGrindRow(this)" title="오른쪽 숫자만큼 입력 행을 엽니다. 최대 50행까지 함께 추가할 수 있습니다.">직접 추가</button><input type="number" class="num addN" value="1" min="1" max="50" title="한 번에 추가할 수 (최대 50)" style="width:50px;height:30px;margin-left:2px" onclick="this.select()">
     <button class="btn" onclick="csvGrind()">엑셀 다운로드</button>
   </div>
@@ -5185,7 +5185,7 @@ function mesRowsDialog(opt){
 function mesTSV(rows){
   return rows.map(r=>r.map(c=>/["\t\r\n]/.test(c)?'"'+c.replaceAll('"','""')+'"':c).join("\t")).join("\n");
 }
-function mesImportOpt(mode){
+function mesImportOpt(mode,importDay){
   const mms=["mms_batch","mmscode","beanmaster","beanroaster","roast","stock_mms"].includes(mode);
   const machines=DB.roasters.filter(r=>r.active!==false).map(r=>r.name);
   const master=mode==="beanmaster", mapping=["cfecode","mmscode"].includes(mode);
@@ -5201,7 +5201,7 @@ function mesImportOpt(mode){
   })[mode] || ["코드","품목명","수량"];
   const data=mms?DB.beans:DB.products, codeKey=mms?"mms_code":"code";
   const dated=["plan","tally","ch"].includes(mode);
-  const asOf=dated?(mode==="ch" && CHIN?.day || tallyDay()):null;
+  const asOf=dated?(importDay || mode==="ch" && CHIN?.day || tallyDay()):null;
   const choices=mode==="roast"?data.filter(x=>x.active!==false && !String(x.end_date||"").replace(/[-\s]/g,"")):
     dated?data.filter(x=>!x.off && x.active!==false && !planEnded(x,asOf)):data;
   const ci=heads.findIndex(h=>h.endsWith("코드")),ni=heads.findIndex(h=>["원두명","품목명","원두"].includes(h));
@@ -5361,7 +5361,7 @@ function mesSourceEditor(host,source,mode,edit){
   const linesRaw=source.value.includes("\t")?parseTSV(source.value):lines();
   const hasHeader=linesRaw.length && (headerMap(linesRaw[0]) || bmHeader([linesRaw[0]]) || linesRaw[0].some(t=>/배치번호|품목코드|원두코드|^원두명$/.test(t)));
   const header=hasHeader?linesRaw.shift():null;
-  const rows=linesRaw.length?linesRaw:[[]], defs=mesImportOpt(mode).columns;
+  const rows=linesRaw.length?linesRaw:[[]], defs=mesImportOpt(mode,$("pMode").mesTarget?.day).columns;
   const width=rows.reduce((max,r)=>Math.max(max,r.length),header?.length||1);
   let start=0, col=0, changed=false;
   const size=15, span=8;
@@ -5479,7 +5479,7 @@ function mesImportFields(kind=""){
     }
     return;
   }
-  const opt=mesImportOpt(mode);
+  const opt=mesImportOpt(mode,$("pMode").mesTarget?.day);
   // 글자를 입력할 때는 이전 미리보기만 즉시 무효화한다. 표 전체는 필요할 때 한 번 읽는다.
   let dirty=false;
   const grid=mesFieldGrid(host,{...opt,onDirty:()=>{
@@ -14397,7 +14397,7 @@ function gsnLine(x, rdAttr){
   const btn = can("plan") ? `<button type="button" class="btn gsnBtn" data-rd="${rdAttr}" onclick="event.stopPropagation();grindSnEdit('${x.grind}','${x.pid}', this.dataset.rd)" title="가져올 완제품의 일련번호를 정합니다 — 출고장 재고에서 자동 추천 · 직접 입력">${sn.length ? "변경" : "지정"}</button>` : "";
   const delB = can("plan") ? `<button type="button" class="btn gdelBtn" data-rd="${rdAttr}" style="color:var(--bad);border-color:var(--bad)" onclick="event.stopPropagation();grindDelItem('${x.grind}','${x.pid}', this.dataset.rd)" title="이 분쇄 행을 삭제합니다 (잘못 들어간 줄 · 주문 집계는 그대로)">삭제</button>` : "";
   if (!sn.length) return `<div class="gsn none">일련번호 미지정 ${btn}${delB}</div>`;
-  const unsSn = new Set(DB.orders.filter(o=>o.work_date===grindDay() && o.product_id === x.pid && unsQty(o) > 0 && unsRec(o).recv_at).map(o=>String(o.serial||"").trim()));      // ★ 2026-12-02 미실링으로 받은 번호 표시
+  const unsSn = new Set(DB.orders.filter(o=>o.work_date===grindDay() && o.product_id === x.pid && unsQty(o) > 0 && unsRec(o).recv_at && Number(unsRec(o).recv_qty)>0).map(o=>String(o.serial||"").trim()));      // ★ 2026-12-02 미실링으로 받은 번호 표시
   return `<div class="gsn"><span>일련번호</span>${sn.map(y=>`<span class="sn">${xh(y.sn)}<i>×${fmt(y.qty)}</i>${unsSn.has(y.sn) ? `<em class="tag ok" style="font-size:10px;font-style:normal;margin-left:3px">미실링</em>` : ""}</span>`).join("")}${lack > 0 ? `<span class="warn" style="font-weight:700">${fmt(lack)}개 미지정</span>` : ""}${btn}${delB}</div>`;
 }
 /* [일련번호 자동 지정] — 그날 아직 일련번호가 없고 분쇄 전인 줄 전부 */
@@ -14572,7 +14572,7 @@ async function mesGrindMark(a){
   }, { quiet:true });
 }
 /* [분쇄 완료] · 체크 · [취소] — pid 가 없으면 그 분쇄도 전체 */
-let GRIND_ROUND_SRV = null;                             // 서버가 차수별 체크를 받는지 (null = 아직 모름 · false = 093 미설치)
+// 차수별 요청을 전체 차수로 넓히지 않는다. 확인 중 대상이 바뀌면 다시 선택한다.
 async function grindMark(grind, pid, done, round){
   if (round === undefined || round === "*") round = null;
   if (!canGrind()) return toast("분쇄 완료 체크는 현장 작업 또는 계획 권한이 있는 계정만 할 수 있습니다");
@@ -14580,6 +14580,12 @@ async function grindMark(grind, pid, done, round){
   const d = grindDay(), rdName = round != null ? ` · ${round || "차수 없음"}` : "";
   const its = (round != null ? (()=>{ const keep = GRIND_ROUND; GRIND_ROUND = ""; try { return grindItems(d, true).filter(x=>x.round === round); } finally { GRIND_ROUND = keep; } })() : grindItems(d)).filter(x=>x.grind===grind && (!pid || x.pid===pid));
   if (!its.length) return;
+  const viewer=LOGIN_USER, selected=GRIND_ROUND;
+  const stamp=()=>JSON.stringify((DB.grind_tallies||[]).filter(t=>t.date===d && t.grind===grind && (!pid || t.product_id===pid) &&
+      (round==null || (t.round||"")===round)).map(t=>[t.id,t.product_id,t.round,t.qty,t.note,t.done_at,t.done_by]));
+  const before=stamp();
+  const stale=()=>viewer!==LOGIN_USER || d!==grindDay() || selected!==GRIND_ROUND || before!==stamp() || !canGrind();
+  const review=()=>{renderGrind();toast("작업일, 차수 또는 분쇄 기록이 변경됐습니다. 다시 확인하세요.");};
   /* ★ 2026-11-23 일련번호가 없으면 분쇄 완료를 못 한다 (Lee "분쇄 일련번호 없어도 완료가 되니깐 안되게 해줘") — 일부만 지정된 줄(N개 미지정)도 막는다 */
   if (done) { const lackOf = x => Math.round(x.qty) - gsnSum(x.rows).reduce((t,y)=>t+y.qty, 0), bad = its.filter(x=>x.state !== "done" && lackOf(x) > 0);
     if (bad.length) return ask(`일련번호가 정해지지 않아 분쇄 완료로 표시할 수 없습니다.\n\n${bad.slice(0,12).map(x=>`· ${x.name} · ${x.grind}${x.round ? ` · ${x.round}` : ""} — ${fmt(x.qty)}개 중 ${fmt(lackOf(x))}개 미지정`).join("\n")}${bad.length > 12 ? `\n… 외 ${bad.length - 12}줄` : ""}\n\n` +
@@ -14588,18 +14594,19 @@ async function grindMark(grind, pid, done, round){
   if (done && !pid) { const left = its.filter(x=>x.state !== "done");
     if (!left.length) return toast("이미 모두 완료되었습니다");
     if (!(await ask(`${grind}${rdName} — 남은 ${left.length}품목 · ${fmt(left.reduce((t,x)=>t+x.qty-x.doneQty,0))}개를 모두 분쇄 완료로 표시합니다.`, { title: round != null ? "차수 전체 완료" : "분쇄도 전체 완료", yes:"전체 완료" }))) return; }
+  if(stale()) return review();
   const who = await grindWho(done ? "분쇄 완료" : "분쇄 완료 취소"); if (!who) return;
-  if (done && !grindTimeRec(d, grind)) { try { await grindTimeSet(d, grind, { start_at:nowISO(), by:who, auto:true }); } catch(_){ errQuiet(_); } }   // [분쇄 시작]을 누르지 않았으면 첫 완료 체크 시각부터
-  let r = await mesGrindMark({ date:d, grind, product_id:pid || null, done, worker:who, round: GRIND_ROUND_SRV === false ? null : round });
-  /* 서버에 093 이 아직 없으면 (p_round 를 모름) 전처럼 그 품목의 모든 차수를 함께 체크한다 — 한 번 알려 준다 */
-  if (round != null && GRIND_ROUND_SRV !== false && (!r || r.ok === false) && /p_round|schema cache|function|PGRST20/i.test(String(r?.message || r?.code || ""))) {
-    GRIND_ROUND_SRV = false; r = await mesGrindMark({ date:d, grind, product_id:pid || null, done, worker:who });
-    if (r && r.ok !== false) toast("서버에 093_grind_round.sql 이 아직 없어 이 품목의 모든 차수가 함께 체크됩니다 — SQL 을 실행하면 차수마다 따로 체크됩니다"); }
-  else if (round != null && r && r.ok !== false && GRIND_ROUND_SRV === null) GRIND_ROUND_SRV = true;
-  if (!r || r.ok === false) { const msg = String(r?.message || "처리하지 못했습니다");
+  if(stale()) return review();
+  if (done && !grindTimeRec(d, grind)) { try { await grindTimeSet(d, grind, { start_at:nowISO(), by:who, auto:true }); } catch(_){ errQuiet(_); } }
+  if(stale()) return review();
+  const r = await mesGrindMark({ date:d, grind, product_id:pid || null, done, worker:who, round });
+  if (round != null && (!r || r.ok!==true) && /p_round|schema cache|function|PGRST20/i.test(String(r?.message || r?.code || "")))
+    return ask("선택한 차수의 처리를 확인하지 못했습니다. 다른 차수는 요청하지 않았습니다. 새로고침 후 확인하세요.",{title:"분쇄 차수 확인",yes:"확인",only:true});
+  if (r?.ok !== true) { const msg = String(r?.message || "처리 결과를 확인하지 못했습니다. 새로고침 후 확인하세요.");
     return ask(/grind_mark|schema cache|function|done_at/i.test(msg) ? "서버에 최신 000_install_all.sql 을 먼저 실행하십시오 (분쇄 완료 체크 기능)." : msg, { title:"분쇄 완료", yes:"확인", only:true }); }
   if (sb) { try { await pullWhere("grind_tallies", "date", d); } catch(_){ errQuiet(_); } }
   renderGrind();
+  if (r.rows!=null && Number(r.rows)===0) return toast("변경된 분쇄 행이 없습니다. 작업일과 차수를 다시 확인하세요.");
   toast(done ? `${grind}${rdName}${pid ? ` · ${its[0].name}` : " 전체"} — 분쇄 완료 (${who})` : "분쇄 완료를 취소했습니다");
 }
 /* ══ ★ 2026-11-19 분쇄 작업 소요시간 (Lee "작업소요시간도 확인이 되게") — 실제 + 예상
@@ -20744,6 +20751,8 @@ async function unsAction(id,undo){
     const next={...rec};
     if(undo){
       if(!await ask(`${d} · ${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn||"—"}\n\n이 작업일의 수령 대기로 되돌립니다.\n분쇄 행에 들어간 일련번호는 그대로이니 필요하면 [변경]에서 수정하세요.`,{title:"받음 취소",yes:"복원"})) return;
+      // 수령 취소는 분쇄 일련번호를 지우지 않는다. 다시 받을 때 같은 물량을 더하지 않도록 표시한다.
+      if(Number(rec.recv_qty)>0 && sn) next.recv_undo_sn=sn;
       delete next.recv_qty; delete next.recv_by; delete next.recv_at;
     }else{
       if(q!==sent && !await ask(`${d} · ${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn||"—"}\n보낸 수량 ${fmt(sent)}개와 실제 수령한 ${fmt(q)}개가 다릅니다. 이 수량으로 수령 완료할까요?`,{title:"수령 수량 확인",yes:"수량 확인 후 받음"})) return;
@@ -20758,15 +20767,19 @@ async function unsAction(id,undo){
     if(d!==grindDay() || viewer!==LOGIN_USER || unsStamp(ordById(id))!==target){
       renderGrind();return toast(`${d} 수령 저장 후 화면 또는 지시가 바뀌어 일련번호를 배정하지 않았습니다. 해당 일자를 확인하세요.`);
     }
-    let put=0;
-    try { let left=q;
-    if (sn && left > 0) (DB.grind_tallies||[]).filter(t=>t.date === d && t.product_id === o.product_id && !t.done_at).forEach(t=>{ if (left <= 0) return;
+    let put=0, retained=false;
+    try {
+    const same=(DB.grind_tallies||[]).filter(t=>t.date===d && t.product_id===pid);
+    // 하나의 일련번호를 여러 지시가 공유할 수 있어 미리 배정된 행은 덮어쓰지 않는다.
+    retained=!!rec.recv_undo_sn && same.some(t=>gsnOf(t).some(x=>x.sn===rec.recv_undo_sn || x.sn===sn));
+    let left=retained?0:q;
+    if (sn && left > 0) same.filter(t=>!t.done_at).forEach(t=>{ if (left <= 0) return;
       const cur = gsnOf(t), room = Math.round(Number(t.qty)||0) - cur.reduce((a,x)=>a + x.qty, 0); if (room <= 0) return;
       const take = Math.min(room, left), hit = cur.find(x=>x.sn === sn); if (hit) hit.qty += take; else cur.push({ sn, qty:take });
       t.note = gsnText(cur); gsnSave(t); left -= take; put += take; }); } catch(e){ errQuiet(e); }
     logAudit("미실링 받음", o.order_no || id, `${prodById(pid)?.name || o.product_name || ""} · 일련번호 ${sn || "—"} · 보냄 ${fmt(sent)} → 받음 ${fmt(q)}`);
     renderAll();renderGrind();
-    toast(`${d} 미실링 ${fmt(q)}개 받음` + (put ? ` — 일련번호 ${sn}을 분쇄 행에 ${fmt(put)}개 배정` : " — 일련번호는 분쇄 행의 [지정]에서 확인하세요."));
+    toast(`${d} 미실링 ${fmt(q)}개 받음` + (retained ? " — 취소 전 배정이 남아 일련번호를 추가하지 않았습니다. [변경]에서 수량을 확인하세요." : put ? ` — 일련번호 ${sn}을 분쇄 행에 ${fmt(put)}개 배정` : " — 일련번호는 분쇄 행의 [지정]에서 확인하세요."));
   }finally{unsInFlight.delete(id);}
 }
 async function unsRecv(id){return unsAction(id,false);}
@@ -20956,7 +20969,13 @@ function ordLotCheck(o, opt){ opt = opt || {};
 async function ordLotPreReg(o, n, good=n){
   const LC = ordLotCheck(o); if (!LC.ok) return { ok:false, why:LC.why };
   if (LC.src !== "auto") {
-    if (!isMeterLot(LC.M)) return {ok:true};
+    if (!isMeterLot(LC.M)) {
+      // 일반 봉투는 완료 후 마지막 행만 맞춘다. 앞 행만으로 이미 넘치면 LOT별 실제 사용량을 먼저 확인한다.
+      const assigned=ordLotRows(o);
+      const priorQty=assigned.slice(0,-1).reduce((sum,r)=>sum+(Number(r.qty)||0),0);
+      if(priorQty>n) return {ok:false,why:"마지막 LOT를 제외한 봉투 수량("+fmt(priorQty)+"장)이 양품과 부적합 합계("+fmt(n)+"장)를 초과합니다. [LOT 관리]에서 실제 사용 수량을 다시 확인하세요."};
+      return {ok:true};
+    }
     if (LC.src==="order" && LC.lots.length!==1) return {ok:false,why:"LOT 관리에서 자동롤 LOT별 수량을 지정하세요."};
     const rows=LC.src==="rows"?ordLotRows(o):[{lot:LC.lots[0],qty:good}];
     const why=lotEntryError(o,LC.M,rows,good);
@@ -31024,8 +31043,9 @@ const PASTE_GROUP = { stock_cfe:["cfe_lot","stock_cfe"], cfe_lot:["cfe_lot","sto
 let P_SHIP_ENTRY = false;          /* ★ IN27 「출고지시서 붙여넣기」 로 열었는지 — 안내 문구에만 씀 */
 const pasteHelp = mode => { if (mode !== "tally") return HELP[mode] || "";
   let on = false; try { on = !!finOn(); } catch(_){}
-  return `[${tallyDay()} · ${tallyRound}] 에 누적됩니다 — ` + (P_SHIP_ENTRY ? `출고지시서의 품목 · 수량을 주문 집계로 등록합니다. 재고 · 출고 · 작업지시는 바뀌지 않습니다 (실제 출고는 [출고] 화면에서). ${on ? "생산계획은 출고 가능한 완제품을 먼저 빼고 부족분만 잡습니다." : "지금은 완제품 차감이 꺼져 있어 주문 수량이 그대로 생산계획에 잡힙니다."} 라벨 · 원두 · 부자재가 모자라도 등록은 되고 생산계획에 부족으로 표시됩니다. ` : "") + (HELP[mode] || ""); };
-function openPaste(mode){
+  const target=$("pMode").mesTarget;
+  return `[${target?.day || tallyDay()} · ${target?.round || tallyRound}] 에 누적됩니다 — ` + (P_SHIP_ENTRY ? `출고지시서의 품목 · 수량을 주문 집계로 등록합니다. 재고 · 출고 · 작업지시는 바뀌지 않습니다 (실제 출고는 [출고] 화면에서). ${on ? "생산계획은 출고 가능한 완제품을 먼저 빼고 부족분만 잡습니다." : "지금은 완제품 차감이 꺼져 있어 주문 수량이 그대로 생산계획에 잡힙니다."} 라벨 · 원두 · 부자재가 모자라도 등록은 되고 생산계획에 부족으로 표시됩니다. ` : "") + (HELP[mode] || ""); };
+function openPaste(mode,origin){
   P_SHIP_ENTRY = mode === "ship"; if (mode === "ship") mode = "tally";          /* ★ IN27 출고지시서 = 주문 집계 등록 (예전에는 실제 출고로 이어졌음) */
   const group = PASTE_GROUP[P_SHIP_ENTRY ? "ship" : mode] || [mode];
   if (mode === "stock_mms") mode = "mms_batch";                  // 원두는 날짜(배치)째로만 — 합계로 넣으면 날짜가 사라진다
@@ -31036,10 +31056,13 @@ function openPaste(mode){
   }
   $("pMode").style.pointerEvents = group.length > 1 ? "" : "none";  // 하나뿐이면 고를 것도 없다
   $("overlay").style.display = "block";
+  // 분쇄 화면은 생산계획과 별도로 조회일을 선택한다. 파일 교체·미리보기 후에도 등록 기준을 유지한다.
+  const fromGrind=origin==="grind";
+  $("pMode").mesTarget=mode==="tally" ? {fromGrind,day:fromGrind?grindDay():tallyDay(),round:(fromGrind && GRIND_ROUND)||tallyRound,filter:fromGrind?GRIND_ROUND:""} : null;
   $("pHelp").textContent = pasteHelp(mode);
   mesNewSource(); $("pText").value=""; mesImportFields()?.focus();
 }
-function closePaste(){ mesPasteVersion++; $("pFields").replaceChildren(); $("pFields").verify=null; $("pFields").flush=null; P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
+function closePaste(){ $("pMode").mesTarget=null; mesPasteVersion++; $("pFields").replaceChildren(); $("pFields").verify=null; $("pFields").flush=null; P_SHIP_ENTRY = false; P_FILE = { name:"", grid:null }; try { U1_FILE = ""; } catch(_){} $("overlay").style.display="none"; $("pText").value=""; $("pPrev").innerHTML=""; $("pApply").style.display="none"; pRows=[];
   $("pOcr").innerHTML=""; $("pShot").style.display="none"; $("pShot").innerHTML=""; pWB = null; pSheetName = ""; pSkip = []; pGrind = []; pDropSet(""); $("pSheetWrap").style.display="none"; $("pSheet").innerHTML="";
   if(RT_PENDING){
     pasteResuming=true;
@@ -31616,7 +31639,7 @@ function preview(){
   $("pFields")?.flush?.();
   pRows = []; pHdr = null; pSkip = []; pGrind = []; pBeanFix = {};
   const mode = $("pMode").value;
-  $("pHelp").textContent = P_SHIP_ENTRY ? pasteHelp(mode) : (HELP[mode] || "");
+  $("pHelp").textContent = (P_SHIP_ENTRY || $("pMode").mesTarget) ? pasteHelp(mode) : (HELP[mode] || "");
   const L = lines();
   if (mode === "tally" && P_FILE?.grid) P_FILE.previewMatchesMaster = u1MasterMatches(L);
 
@@ -32208,7 +32231,7 @@ async function u1TallyApply(d, rd, X){
     if (sb && !can("base")) return ask(`기준정보에 없는 품목이 ${L.need.length}건 있어 집계를 올리지 않았습니다.\n\n${L.need.slice(0, 8).map(r=>`· ${r.name || r.code || "?"}`).join("\n")}\n\n관리자가 기준정보에 먼저 등록한 뒤 다시 올리십시오.`, { title:"새 품목", only:true });
     const okNew = await ask(`기준정보에 없는 품목이 ${L.need.length}건 있습니다.\n\n${L.need.slice(0, 8).map(r=>`· ${r.name || r.code || "?"}`).join("\n")}${L.need.length > 8 ? `\n… 외 ${L.need.length - 8}건` : ""}\n\n먼저 기준정보에 등록해야 집계를 올릴 수 있습니다. 등록은 집계와 따로 저장되어, 뒤에서 집계를 취소하거나 서버가 거절해도 품목은 남습니다.`,
       { title:"새 품목 등록", choices:[{ v:null, label:"취소", cls:"primary" }, { v:"reg", label:`${L.need.length}건 등록하고 계속` }] });
-    if (okNew !== "reg") return;
+    if (okNew !== "reg" || X.targetChanged?.()) return;
     const made = []; L.need.forEach(r=>{ const p = X.ensureProduct(r,true); if (p && !made.includes(p)) made.push(p); });
     if (sb && made.length) { const { error } = await sb.from(tb("products")).upsert(made,{ignoreDuplicates:true});
       if (error) return ask(`새 품목을 저장하지 못해 집계를 올리지 않았습니다.\n\n${error.message || error}`, { title:"새 품목 등록", only:true }); }
@@ -32231,17 +32254,19 @@ async function u1TallyApply(d, rd, X){
     if (mode === "replace" && expect == null) { const st = await u1State(d, rd); if (st === undefined) return toast("지금 집계 상태를 받지 못했습니다 — 연결을 확인한 뒤 다시 누르십시오");
       if (st.missing) return u1FailClosed();
       const pk = await u1PickReplace(d, rd, L, st); if (!pk) return; expect = st.rev || "none"; replaces = pk.replaces; }
+    if(X.targetChanged?.())return;
     const r = await u1Send(d, rd, mode, L, expect === "none" ? null : expect, dupOk, file, replaces);
     if (u1Missing(r)) return u1FailClosed();
     if (r && r.ok) {
-      await u1PullRound(d, rd, r); L.lines.forEach(x=>{ if (x.product_id in planEA) delete planEA[x.product_id]; });
+      await u1PullRound(d, rd, r); if(tallyDay()===d)L.lines.forEach(x=>{ if (x.product_id in planEA) delete planEA[x.product_id]; });
       u1AfterOk(L, X);
       if (!sb) logAudit(mode === "add" ? "집계 입력" : "집계 바꾸기", `${d} ${rd}`, `${L.lines.length}품목 ${fmt(r.qty)}EA`);
       if (r.replayed) { if (sb) loadSheet().catch(errQuiet); } else if (r.sheet) u1SheetApply(d, rd, file, r.sheet); else if (L.sheet) u1SheetApply(d, rd, file, { status:"fail" });   // 출고지시서 자료는 서버가 집계와 같은 트랜잭션에서
-      closePaste(); renderAll({deferPlanToGo:true}); go("plan");
+      if(X.fromGrind){closePaste();renderAll();if(curScreen()==="grind")render("grind");}
+      else {closePaste(); renderAll({deferPlanToGo:true}); go("plan");}
       const tot = tallyProds(d).reduce((t,p)=>t+tallyQty(p.id,undefined,d),0);
-      return toast(r.replayed ? `${rd} 집계는 이미 반영돼 있었습니다 (다시 더하지 않음) — 오늘 집계 합계 ${fmt(tot)}EA`
-                              : `${rd} 집계 ${L.lines.length}품목 ${fmt(r.qty)}EA ${mode === "add" ? "추가" : "로 바꿈"}${X.mkMsg()} — 오늘 집계 합계 ${fmt(tot)}EA`);
+      return toast(r.replayed ? `${d} · ${rd} 집계는 이미 반영돼 있었습니다 (다시 더하지 않음) — 일자 합계 ${fmt(tot)}EA`
+                              : `${d} · ${rd} 집계 ${L.lines.length}품목 ${fmt(r.qty)}EA ${mode === "add" ? "추가" : "로 바꿈"}${X.mkMsg()} — 일자 합계 ${fmt(tot)}EA`);
     }
     const code = r && r.code;
     if (code === "duplicate" || code === "possible_duplicate") {
@@ -32254,7 +32279,7 @@ async function u1TallyApply(d, rd, X){
       if (L.sheet && pr && pr.id && pr.has_sheet === false && !pr.superseded && u1SheetRound(rd)) {
         const fix = await ask(`이전에 반영한 「${pr.file_name || "(붙여넣기)"}」 에는 출고지시서 자료(플랫폼별 주문 · kg)가 없습니다. 지금 파일에는 있습니다.\n\n· 자료 보완 — 집계 수량은 그대로 두고, 이 파일의 출고지시서 자료만 그 반영에 붙입니다 (내용이 같을 때만 서버가 받음)\n· 보완 안 함 — 출고지시서 자료는 비어 있는 채로 둡니다`,
           { title:"출고지시서 자료 없음", choices:[{ v:null, label:"보완 안 함", cls:"primary" }, { v:"attach", label:"자료 보완" }] });
-        if (fix === "attach") { const ar = await u3SheetAttach(d, rd, pr.id, L, file);
+        if (fix === "attach") { if(X.targetChanged?.())return; const ar = await u3SheetAttach(d, rd, pr.id, L, file);
           if (!(ar && ar.ok)) return ask(`출고지시서 자료를 보완하지 못했습니다 — 아무것도 바뀌지 않았습니다.\n\n${(ar && ar.message) || "서버가 거절했습니다"}`, { title:"출고지시서 자료 보완", only:true });
           closePaste(); renderAll(); return toast(`${rd} 집계는 그대로 · 출고지시서 자료를 보완했습니다`); }
         closePaste(); renderAll(); return toast(`${rd} 집계는 그대로 두었습니다 · 출고지시서 자료는 아직 비어 있습니다`); }
@@ -32322,13 +32347,19 @@ async function applyPaste(){
   /* ★ IN27 예전 「출고지시서」 모드는 실제 출고(재고 차감 · 수불)로 이어졌다 — 여기서 멈춘다. 아무것도 저장하지 않음 */
   if (mode === "ship") return ask("이 방식(출고지시서 → 바로 출고)은 더 이상 쓰지 않습니다 — 아무것도 저장하지 않았습니다.\n\n· 주문 등록: 창을 닫고 [출고지시서 붙여넣기] 또는 [엑셀로 집계 추가] 를 다시 여십시오 (주문 집계로 등록됩니다)\n· 실제 출고: [출고] 화면에서 하십시오", { title:"출고지시서 등록", only:true });
   /* ★ 저장 전에 한 번 묻는다 — 모드마다 따로 묻는 것(생산실적·출고)은 거기서 묻는다 */
+  const target=mode==="tally"?$("pMode").mesTarget:null;
+  const targetChanged=()=>{
+    if(target && target===$("pMode").mesTarget && target.day===(target.fromGrind?grindDay():tallyDay()) && (!target.fromGrind || target.filter===GRIND_ROUND) && target.round===(target.filter || tallyRound))return false;
+    toast("집계 일자나 차수가 바뀌었습니다. 창을 다시 열어 등록 대상을 확인하세요.");return true;
+  };
+  if(mode==="tally" && targetChanged())return;
   const mfgRows=()=>JSON.stringify(pRows.map(r=>[r.p?.id,r.mfg,r.qty,r.why]));
   const reviewed=mode==="cfe_lot"?mfgRows():null;
   const batchRows=()=>JSON.stringify(pRows.map(r=>[r.m?.id,r.m?.stock_kg,r.bean,r.date,r.batch,r.kg,r.why]));
   const batchReview=mode==="mms_batch"?batchRows():null;
   const yardBefore=mode==="cfe_lot"?new Map([...new Set(pRows.filter(r=>r.p && !r.why).map(r=>r.p.id))].map(id=>[id,cntLotReview(id,today())])):null;
   if (!["log","ship"].includes(mode)) {
-    const MODE_NAME = { tally:"집계", plan:"계획EA", cfe:"CFE 현재고", roast:"로스팅 계획", stock_cfe:"재고 현황(CFE)", stock_mms:"재고 현황(MMS)", mms_batch:"MMS 배치별 무게", cfe_lot:"CFE 제조일자별 실재고",
+    const MODE_NAME = { tally:target?`[${target.day} · ${target.round}] 주문·분쇄 집계`:"집계", plan:"계획EA", cfe:"CFE 현재고", roast:"로스팅 계획", stock_cfe:"재고 현황(CFE)", stock_mms:"재고 현황(MMS)", mms_batch:"MMS 배치별 무게", cfe_lot:"CFE 제조일자별 실재고",
       cfecode:"품목 CFE 코드", mmscode:"원두 MMS 코드", beanmaster:"원두 마스터", beanroaster:"원두별 로스터기 기준" };
     const cnt = pRows.filter(r=>!r.why && !r.bad).length || pRows.length;
     if (!(await ask(`${MODE_NAME[mode]||mode} ${cnt}건을 저장하시겠습니까?${mode==="cfe"?"\n\n(CFE 현재고를 덮어씁니다)":""}`, { title:"저장", yes:"저장" }))) return;
@@ -32562,7 +32593,10 @@ async function applyPaste(){
     if (fail.length) await ask(`${okN}건 등록 · ${fail.length}건 실패:\n\n${fail.slice(0,12).join("\n")}${fail.length>12?`\n… 외 ${fail.length-12}건`:""}\n\n실패한 행은 로스팅 입고(배치)를 등록한 후 해당 행만 다시 붙여넣으십시오.`, { title:"과거 실적 등록 결과", yes:"확인" });
     return toast(`과거 생산실적 ${okN}건 등록${fail.length?` · 실패 ${fail.length}건`:""}`);
   }
-  if (mode==="tally") return u1TallyApply(tallyDay(), tallyRound, { ensureProduct, mkMsg, mkP:()=>mkP });   // ★ U1 — 서버에서 한 번만 반영
+  if (mode==="tally") {
+    if(targetChanged())return;
+    return u1TallyApply(target.day,target.round,{ensureProduct,mkMsg,mkP:()=>mkP,fromGrind:target.fromGrind,targetChanged});
+  }   // ★ U1 — 서버에서 한 번만 반영
   /* ★ 2026-10-18 — 붙여넣은 숫자로 cfe 를 바로 덮어쓰거나 깎지 않습니다.
        · 보유수량 → [재고확인] 의 실측값으로 올려 두고, 장부와 견준 뒤 반영합니다.
        · 출고     → 채널과 일자 없이 재고만 깎지 않습니다. 출고 화면으로 보냅니다. */
@@ -34952,11 +34986,11 @@ async function ecDoneApply(pick){
 }
 async function finishWork(id, preset){
   if (!(preset && preset.noAsk) && !(await requireUser())) return;
-  const o = ordById(id); if(!o) return;
+  let o = ordById(id); if(!o) return;
   /* ── 중복 완료 차단 (긴급 가드) ── 처리는 mesFinishWork() 가 같은 검사를 다시 한다 (서버에서도). */
   if (o.log_id && DB.logs.some(l=>l.id===o.log_id))
     return qcState(o).rejected ? resubmitQc(id) : alreadyDone(o);
-  const p = prodById(o.product_id); if(!p) return toast("품목을 찾을 수 없습니다");
+  let p = prodById(o.product_id); if(!p) return toast("품목을 찾을 수 없습니다");
   { const why = orderLotCheck(o,p,batchParts(o.batch_plan));
     if (why) return ask(why, { title:"배치 확인 필요", yes:"확인", only:true }); }
   { const why=teamCheckProducts([p]); if(why) return toast(why); }
@@ -34975,11 +35009,33 @@ async function finishWork(id, preset){
   const carriedText = "";
   const serial0 = o.serial || makeSerial(o.work_date);
   const lot0 = ordLotRows(o).length ? lotRowsText(ordLotRows(o)) : (o.lot || autoLotOf(o) || "");
+  // 실시간 수신은 지시 객체 자체도 바꾸므로 완료창을 열기 전에 값으로 남긴다.
+  // 이 창의 LOT 관리에서 직접 바꿀 수 있는 봉투 LOT는 기존 완료 전 검사를 따른다.
+  const finishStamp = (x,y,ms)=>JSON.stringify([
+    x.product_id,x.work_date,x.status,x.log_id,x.serial,x.serial_full,x.batch_plan,x.paused_at,
+    x.machine_id,x.machine,x.started_by,x.qty_plan,x.qty_ng,x.qty_done,x.progress_qty,ordPlan(x),
+    y.bean,y.spec_g,y.std_g,y.ica,ms.map(m=>[m.id,m.roast_date,m.batch,Number(m.stock_kg)])
+  ]);
+  const shown = finishStamp(o,p,bags);
+  const confirmed = finishStamp({...o,serial:serial0,paused_at:null},p,bags);
+  const stillCurrent=()=>{
+    const x=ordById(id), y=x && prodById(x.product_id);
+    return y && !x.paused_at && confirmed===finishStamp({...x,paused_at:null},y,orderMms(x,y));
+  };
   const F = (preset && preset.good > 0) ? { good:Math.round(preset.good), ng:0, ngType:null, leftover:0, inputKg:preset.inputKg != null ? preset.inputKg : null, who:CURRENT_USER, carry:null, bagLoss:0 }      // ★ 2026-11-27 수동 묶음 체크 — 목표(적은) 수량으로 바로 완료
     : await finishDialog(o, p, { plan, need: ordNeedSplit(o).need, good0: Number(o.qty_done||o.progress_qty||0) > 0 ? Math.round(Number(o.qty_done||o.progress_qty)) : plan, worker0: CURRENT_USER, serial:serial0, lot:lot0, beanText, carriedText, label: labelOf(p, ordLabel(o)), bags, bagKg,
     ...(()=>{ const M = ordIca(o) ? null : ordLotMat(o); const ok = M && (M.kind === "봉투" || isFullBag(M)); const pc = bagLossPctOf(p);
       return { bagMat: ok ? M : null, bagPct: pc, bagExp: Math.ceil(plan * pc / 100) }; })() });
   if (!F) return;
+  const latest=ordById(id), product=latest && prodById(latest.product_id);
+  if (!product || shown!==finishStamp(latest,product,orderMms(latest,product)) ||
+      orderLotCheck(latest,product,batchParts(latest.batch_plan))) {
+    quickRender();
+    await ask("완료 창을 연 뒤 작업지시 또는 원두 배치가 변경됐습니다. 일련번호와 수량을 다시 확인한 뒤 완료하세요.",
+      {title:"작업지시 변경 · 완료 요청 중단",yes:"확인",only:true});
+    return;
+  }
+  o=latest; p=product;
   const { good, ng, ngType } = F; const quietFin = !!(preset && preset.quiet);
   { const BS = bagShortDirect(ordById(o.id) || o, good);              // ★ IN7 대기에서 바로 완료 · 봉투 부족 → 완료 안 함 (실적 · 재고 · 상태 그대로)
     if (BS.length) { try { logAudit("봉투 부족", o.order_no || o.id, `대기 → 바로 완료 막힘 · ${BS.map(x=>`${x.M.name} 부족 ${fmt(x.short)}`).join(" · ")}`); } catch(_){ errQuiet(_); }
@@ -35000,8 +35056,10 @@ async function finishWork(id, preset){
   const actualKg = LZ.batchKg;
 
   if (o.paused_at) { const rr = await resumeWork(o.id, true); if (!rr || rr.ok === false) return toast("정지를 해제하지 못했습니다 — " + (rr?.message||"")); }
+  if(!stillCurrent()){quickRender();return toast("작업지시가 변경됐습니다. 일련번호와 수량을 다시 확인하세요.");}
   { const PR = await ordLotPreReg(o, good + (ng||0), good);               // ★ IN2 자동(선입선출) LOT 은 완료 전에 기록 — 못 하면 완료 안 함
     if (!PR.ok) { await ask(`${p.name}\n\n${PR.why}`, { title:`⛔ ${ordLotLabel(o)} 확인 실패 — 완료하지 않았습니다`, yes:"확인", only:true }); return; } }
+  if(!stillCurrent()){quickRender();return toast("LOT 확인 중 작업지시가 바뀌었습니다. 생산 완료를 전송하지 않았습니다. LOT와 일련번호를 다시 확인하세요.");}
   const key = `fw-${o.id}-${uid()}`;
   const btnBusy = setBusy(`완료 처리 중…`);
   const who = (F && F.who) || CURRENT_USER;
