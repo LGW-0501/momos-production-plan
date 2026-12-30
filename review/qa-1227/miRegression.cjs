@@ -116,6 +116,14 @@ async function run(){
  }
  const label=fixture({init:s=>{s.m.kind='라벨';s.x.note='발주 입고 10장';}});
  await label.save();assert.equal(label.moves.length,1);assert.equal(label.saves.length,0);assert.equal(label.m.stock,19);count++;
+ // The worker picker itself can select a different operator. After that explicit pick the operator is locked.
+ for(const flip of ['pick','account','late']){
+   const a=fixture({online:true,confirm:s=>{if(flip==='late')s.c.CURRENT_USER='later';}});
+   a.c.requireUser=async()=>{a.c.CURRENT_USER='picked'; if(flip==='account')a.c.LOGIN_USER={id:'other'};return true;};
+   await a.save();assert.equal(a.rpcCalls.length,flip==='pick'?1:0,'worker picker '+flip);
+   if(flip==='pick')assert.equal(a.rpcCalls[0].p.p_user_name,'picked');
+   count++;
+ }
  // Online edits, date corrections and cancellations share one server call. No split fallback.
  for(const attrs of [{},{redate:true},{redate:true,sameQty:true},{cancel:true},{cancel:true,redate:true}]) {
    for(const mode of ['lot','meter','label','no-lot','prior']) {

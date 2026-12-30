@@ -18127,20 +18127,20 @@ function renderRoastInner(){
   const inDay = (RD && RD !== "all") ? RD : today();
   if ($("todayInT")) $("todayInT").textContent = inDay === today() ? "오늘 입고 배치" : `${inDay.slice(5).replace("-","/")} 입고 배치`;
   const todayIn = DB.mms.filter(m=>m.in_date===inDay && Number(m.stock_kg)>0);
+  const tBeans = [...new Set(todayIn.map(m=>m.bean))].sort(beanCmp);
+  if (RCV_BEAN && !tBeans.includes(RCV_BEAN)) RCV_BEAN = "";
   if(typeof uxRoInbound==="function")uxRoInbound(receiptReview,partialIds,checkIds,todayIn,inDay,today());
   if ($("unrcvAllBtn")) { const nU = DB.mms.filter(m=>m.in_date===inDay && batchUntouched(m)).length;
-    $("unrcvAllBtn").innerHTML = `<button class="btn" style="height:30px;margin-left:8px;font-weight:800;border-color:var(--pri,#2b50d8);color:var(--pri,#2b50d8)" onclick="openEcIn('${inDay}')" title="이카운트 창고이동현황 표를 복사하여 붙여넣거나 캡처 사진을 등록하면 배치번호·kg 를 일괄 대조 · [+ 행 추가] 로 직접 입력 가능">📋 이카운트 표 일괄 입고</button><button class="btn" style="height:30px;margin-left:6px;font-weight:800" onclick="openEcIn('${inDay}','')" title="원두 배치 직접 입력 입고">+ 배치 추가</button><button class="btn primary" id="rkSaveAll" style="height:30px;margin-left:8px;background:var(--ok);border-color:var(--ok);${Object.keys(RK_DIRTY).length?"":"display:none"}" onclick="rkSaveAll()">변경 kg ${Object.keys(RK_DIRTY).length}개 일괄 저장</button>` + (nU ? `<button class="btn primary" style="height:30px;margin-left:8px" onclick="fixReceivedKgBean('${inDay}')">원두별 kg 일괄 입력</button>` : "") + (nU ? `<button class="btn" style="height:30px;color:var(--bad);font-weight:800;margin-left:6px" onclick="unreceiveAll('${inDay}')">전체 입고 취소 ${nU}</button>` : ""); }
+    $("unrcvAllBtn").innerHTML = `<button class="btn" style="height:30px;margin-left:8px;font-weight:800;border-color:var(--pri,#2b50d8);color:var(--pri,#2b50d8)" onclick="openEcIn('${inDay}')" title="이카운트 창고이동현황 표를 복사하여 붙여넣거나 캡처 사진을 등록하면 배치번호·kg 를 일괄 대조 · [+ 행 추가] 로 직접 입력 가능">📋 이카운트 표 일괄 입고</button><button class="btn" style="height:30px;margin-left:6px;font-weight:800" onclick="openEcIn('${inDay}','')" title="원두 배치 직접 입력 입고">+ 배치 추가</button><button class="btn primary" id="rkSaveAll" style="height:30px;margin-left:8px;background:var(--ok);border-color:var(--ok);${rkPending().length?"":"display:none"}" onclick="rkSaveAll()">변경 kg ${rkPending().length}개 일괄 저장</button>` + (nU ? `<button class="btn primary" style="height:30px;margin-left:8px" onclick="fixReceivedKgBean('${inDay}')">원두별 kg 일괄 입력</button>` : "") + (nU ? `<button class="btn" style="height:30px;color:var(--bad);font-weight:800;margin-left:6px" onclick="unreceiveAll('${inDay}')">전체 입고 취소 ${nU}</button>` : ""); }
   /* ★ 2026-11-02 원두별로 (Lee "원두별로 볼 수 있게") — 위 버튼으로 원두 하나만 · 원두마다 요약 줄(누르면 펼침) */
   const greenByMms=new Map(DB.roast_lines.filter(l=>l.done&&l.mms_id&&l.green_kg>0).map(l=>[l.mms_id,Number(l.green_kg)]));
   const card = m=>`<div class="nb${isHeld(m)?" held":""}">
          <div class="no" style="display:flex;flex-direction:column;align-items:center;gap:4px">${batchShort(m)}${batchUntouched(m) ? `<button class="btn" style="height:24px;padding:0 6px;font-size:11px;font-weight:600" onclick="fixBatchNo('${m.id}')">번호 변경</button>` : ""}</div>
          <div class="dt"><b>${m.bean}</b><br><span>${batchFull(m)} · ${greenByMms.has(m.id)?`생두 ${fmt(greenByMms.get(m.id))}kg → 배출 ${fmt(m.in_kg)}kg · `:""}${fmt(m.stock_kg)}kg 잔여${mmsInBy(m) ? ` · 입고 ${xh(mmsInBy(m))}` : ""}</span><br>
-           <span style="display:inline-flex;gap:4px;align-items:center;margin:4px 0"><input type="text" inputmode="decimal" id="rk-${m.id}" value="${RK_DIRTY[m.id] ?? (m.in_kg ?? m.stock_kg)}" oninput="rkDirty('${m.id}',this.value)" style="width:60px;${RK_DIRTY[m.id]!=null?"background:var(--d-warn-soft,#FFF4E5);":""}height:30px;text-align:right;font-weight:700;${mmsSmall(m)?"border-color:var(--bad);color:var(--bad)":""}" onkeydown="if(event.key==='Enter')fixReceivedKg('${m.id}')">kg <button class="btn primary" style="height:30px;padding:0 7px" onclick="fixReceivedKg('${m.id}')" title="입고 kg 수정">수정</button></span><br>
+           <span style="display:inline-flex;gap:4px;align-items:center;margin:4px 0"><input type="text" inputmode="decimal" id="rk-${m.id}" value="${xh(rkDraft(m)?.value ?? (m.in_kg ?? m.stock_kg))}" oninput="rkDirty('${m.id}',this.value)" style="width:60px;${rkDraft(m)?"background:var(--d-warn-soft,#FFF4E5);":""}height:30px;text-align:right;font-weight:700;${mmsSmall(m)?"border-color:var(--bad);color:var(--bad)":""}" onkeydown="if(event.key==='Enter')fixReceivedKg('${m.id}')">kg <button class="btn primary" style="height:30px;padding:0 7px" onclick="fixReceivedKg('${m.id}')" title="입고 kg 수정">수정</button></span><br>
            ${isHeld(m)
              ? `<span class="tag bad">보류 — ${m.hold_why||""}</span> <button class="btn" onclick="freeBatch('${m.id}')">해제</button>`
              : `<button class="btn" onclick="holdBatch('${m.id}')">보류</button>`}${batchUntouched(m) ? ` <button class="btn" style="color:var(--bad)" onclick="unreceiveBatch('${m.id}')" title="오입고 시 — 입고 전 상태로 복원합니다">입고 취소</button>` : ""}</div></div>`;
-  const tBeans = [...new Set(todayIn.map(m=>m.bean))].sort(beanCmp);
-  if (RCV_BEAN && !tBeans.includes(RCV_BEAN)) RCV_BEAN = "";
   const tShown = RCV_BEAN ? [RCV_BEAN] : tBeans, tOne = tShown.length === 1;
   const esc1 = b => String(b).replace(/'/g,"\\'");
   if ($("todayIn")) $("todayIn").innerHTML = todayIn.length
@@ -20107,7 +20107,7 @@ function miInEdit(id){ const x0 = (DB.material_moves || []).find(m=>String(m.id)
 let MI_IN_BUSY = false;
 function miInSession(){
   const client=sb, account=client && LOGIN_USER, worker=CURRENT_USER;
-  return ()=>client===sb && (!worker || worker===CURRENT_USER) && canMatIn() &&
+  return (picked=false)=>client===sb && (picked || !worker || worker===CURRENT_USER) && canMatIn() &&
     (client ? account && LOGIN_USER===account && sharedLoginReady() && sharedSettingsLoaded :
       typeof dbMode==="undefined" || dbMode==="local");
 }
@@ -20160,7 +20160,7 @@ async function miInChecked(id,cancel){
   const inputs=()=>["miInQ","miInD","miInWhy"].map(k=>$(k)?.value), shown=JSON.stringify(inputs());
   if (!(await requireUser({ ask:"입고 수정" }))) return;
   const worker=CURRENT_USER;
-  const same=()=>ov===$("miInDlg") && session() && worker===CURRENT_USER && shown===JSON.stringify(inputs());
+  const same=()=>ov===$("miInDlg") && session(true) && worker===CURRENT_USER && shown===JSON.stringify(inputs());
   const valid=()=>same() && !hasNewDate() && miInStamp(id)===stamp;
   if(!valid())return stale();
   if (!(await ask(`${stockTitle(M)}${x.lot ? ` · LOT ${x.lot}` : ""}\n\n${cancel ? `입고 취소 — ${x.day} ${miFmt(M,x.eff)}${u}` : `${redate ? `입고일 ${x.day} → ${day}\n` : ""}${diff ? `입고 수량 ${miFmt(M,x.eff)} → ${miFmt(M,n)}${u}\n` : ""}`}\n재고 ${miFmt(M,st)} → ${miFmt(M,Math.round((st + diff) * 1000) / 1000)}${u}\n사유: ${why}`, { title:cancel ? "입고 취소" : "입고 수정", yes:cancel ? "입고 취소" : "수정 저장", danger:cancel }))) return;
@@ -23001,6 +23001,15 @@ async function reReceive(m, kg, newNo){
   const l = DB.roast_lines.find(x=>x.mms_id===m.id);
   if (newNo && (!l || !batchUntouched(m))) return { ok:false, message:"이미 생산에 사용한 배치는 번호를 변경할 수 없습니다" };
   const live=DB.mms.find(x=>x.id===m.id);
+  if ((typeof VIEW_AS!=="undefined" && VIEW_AS) || (typeof can==="function" && !can(l?"roast":"stock")))
+    return {ok:false,message:"입고 정정 권한을 확인하세요."};
+  if (live?.hold || m.hold) return {ok:false,message:"보류 중인 배치는 수정할 수 없습니다. 보류 상태를 확인하세요."};
+  // 입고 원본 누락을 수기 등록 배치로 간주하면 재고 실측으로 잘못 처리된다.
+  const prev=m._rkSource;
+  if ((!l && (DB.stock_moves||[]).some(x=>x.mms_id===m.id && x.ref_type==="roast_line")) || live?.in_date!==m.in_date ||
+      (Object.hasOwn(m,"_rkSource") && (live?.in_kg!==m.in_kg || !!prev!==!!l ||
+        (l && ["id","mms_id","plan_id","bean","roast_date","batch_no","kg","green_kg","done","roaster"].some(k=>prev[k]!==l[k])))))
+    return {ok:false,message:"원래 입고 내역이 없거나 변경되었습니다. 입고 내역을 다시 확인하세요."};
   if (!live || !batchUntouched(live) || Number(live.stock_kg)!==Number(live.in_kg??live.stock_kg))
     return {ok:false,message:"사용 이력이 있거나 잔량이 달라 입고량을 변경하지 않았습니다. 실제 잔량은 배치 재고의 [수정]에서 실측하세요."};
   if (Number(live.stock_kg)!==Number(m.stock_kg) || live.bean!==m.bean || live.batch!==m.batch ||
@@ -23040,41 +23049,92 @@ async function reReceive(m, kg, newNo){
   return res;
 }
 async function fixReceivedKg(mmsId){
-  if (!(await requireUser())) return;
-  const m = DB.mms.find(x=>x.id===mmsId); if (!m) return;
+  const valid=rkSession(), row=DB.mms.find(x=>x.id===mmsId);
+  if (!row || !rkVisible(row)) return;
+  const m=rkSnapshot(row);
+  if (!(await requireUser()) || !valid()) return toast("작업자 또는 화면이 바뀌었습니다. 다시 확인하세요.");
   const kg = Math.round(numOf($(`rk-${mmsId}`)?.value)*100)/100;
   if (!(kg > 0)) return toast("kg 를 숫자로 입력하십시오");
   if (Math.abs(kg - Number(m.in_kg ?? m.stock_kg)) < 0.005) return toast("현재 값과 동일합니다");
-  const busy = setBusy("수정 중…"); const r = await reReceive(m, kg); busy();
-  if (!r || r.ok === false) { renderAll(); return toast(r?.message || "수정하지 못했습니다"); }
+  const draft=rkDraft(row);
+  if (!draft || Math.round(numOf(draft.value)*100)/100!==kg) return toast("입력값을 다시 확인하세요.");
+  const busy = setBusy("수정 중…"); let r;
+  try { r = await reReceive(draft.m, kg); } finally { busy(); }
+  if (r?.ok===true && RK_DIRTY[mmsId]===draft) delete RK_DIRTY[mmsId];
+  if(!valid()) return rkInterrupted();
+  if (r?.ok!==true) { renderAll(); return toast(r?.message || "수정하지 못했습니다"); }
   if (sb) await reloadDB({ silent:true });
-  delete RK_DIRTY[mmsId]; renderAll(); toast(`${m.bean} ${batchShort(m)} → ${fmt(kg)}kg`);
+  if(!valid()) return;
+  renderAll(); toast(`${m.bean} ${batchShort(m)} → ${fmt(kg)}kg`);
 }
 /* ★ 2026-11-02 kg 를 여러 칸 고친 뒤 한 번에 저장 (Lee "하나하나 고치기 누르는 거 말고") */
 var RK_DIRTY = {};
+function rkSession(view=true){
+  const client=sb, account=LOGIN_USER, worker=CURRENT_USER, role=ROLE, id=account?.id, accountRole=account?.role;
+  const scope=()=>[ROAST_DAY,RCV_BEAN,roastTab,document.querySelector(".screen.on")?.id];
+  const here=view?scope():null;
+  return ()=>client===sb && worker===CURRENT_USER && !VIEW_AS && role===ROLE && account===LOGIN_USER &&
+    id===account?.id && accountRole===account?.role && (!client || sharedLoginReady()) &&
+    (!view || scope().every((x,i)=>x===here[i]));
+}
+function rkInterrupted(){
+  toast("작업자 또는 화면이 바뀌어 이후 처리를 중단했습니다. 입고 현황을 새로고침하고 다시 확인하세요.");
+}
+function rkSnapshot(m){
+  const source=DB.roast_lines.find(x=>x.mms_id===m.id);
+  return {...m,_rkSource:source?{...source}:null};
+}
+function rkVisible(m){
+  return m.in_date===(ROAST_DAY && ROAST_DAY!=="all"?ROAST_DAY:today()) && Number(m.stock_kg)>0 &&
+    (!RCV_BEAN || RCV_BEAN===m.bean);
+}
+function rkDraft(m){
+  const draft=RK_DIRTY[m.id];
+  return draft && draft.valid() && draft.m.bean===m.bean && draft.m.in_date===m.in_date && rkVisible(m)?draft:null;
+}
+function rkPending(){
+  return Object.keys(RK_DIRTY).map(id=>DB.mms.find(m=>String(m.id)===id)).filter(Boolean).map(rkDraft).filter(Boolean);
+}
 function rkDirty(id, v){
-  const m = DB.mms.find(x=>x.id===id); if (!m) return;
+  const m = DB.mms.find(x=>x.id===id); if (!m || !rkVisible(m)) return;
   const kg = Math.round(numOf(v)*100)/100, cur = Number(m.in_kg ?? m.stock_kg);
-  if (String(v).trim() === "" || Math.abs(kg - cur) < 0.005) delete RK_DIRTY[id]; else RK_DIRTY[id] = String(v).trim();
+  if (String(v).trim() === "" || Math.abs(kg - cur) < 0.005) delete RK_DIRTY[id]; else {
+    const existing=rkDraft(m);
+    RK_DIRTY[id]={m:existing?.m || rkSnapshot(m),valid:existing?.valid || rkSession(false),value:String(v).trim()};
+  }
   const el = $(`rk-${id}`); if (el) el.style.background = RK_DIRTY[id] != null ? "var(--d-warn-soft,#FFF4E5)" : "";
-  const b = $("rkSaveAll"), n = Object.keys(RK_DIRTY).length;
+  const b = $("rkSaveAll"), n = rkPending().length;
   if (b) { b.style.display = n ? "" : "none"; b.textContent = `변경 kg ${n}개 일괄 저장`; }
 }
 async function rkSaveAll(){
-  if (!(await requireUser())) return;
-  const items = Object.entries(RK_DIRTY).map(([id,v])=>({ m:DB.mms.find(x=>x.id===id), kg:Math.round(numOf(v)*100)/100 })).filter(x=>x.m && x.kg > 0);
-  if (!items.length) { RK_DIRTY = {}; return toast("변경된 kg 가 없습니다"); }
-  items.forEach(x=>x.m={...x.m});
+  const valid=rkSession();
+  if (!(await requireUser()) || !valid()) return rkInterrupted();
+  const items=rkPending().map(d=>({m:d.m,d,kg:Math.round(numOf(d.value)*100)/100}));
+  if(!items.length)return toast("현재 선택한 날짜와 원두에 변경된 kg가 없습니다.");
+  if(items.some(x=>!Number.isFinite(x.kg)||x.kg<=0))return toast("변경한 kg를 모두 양수로 입력하세요.");
   if (!(await ask(`입고 배치 kg ${items.length}개를 저장합니다:\n\n${items.slice(0,15).map(x=>`· ${x.m.bean} ${batchShort(x.m)}  ${fmt(x.m.in_kg ?? x.m.stock_kg)} → ${fmt(x.kg)}kg`).join("\n")}${items.length>15?`\n… 외 ${items.length-15}개`:""}`, { title:"일괄 저장", yes:`${items.length}개 저장` }))) return;
   const busy = setBusy(`저장 중… (${items.length}개)`); let ok = 0; const fail = [];
-  for (const x of items) { const r = await reReceive(x.m, x.kg); if (r && r.ok !== false) { ok++; delete RK_DIRTY[x.m.id]; } else fail.push(`${x.m.bean} ${batchShort(x.m)}`); }
-  busy(); if (sb) await reloadDB({ silent:true }); renderAll();
+  try {
+    for (const x of items) {
+      if(!valid()) return rkInterrupted();
+      if(RK_DIRTY[x.m.id]!==x.d){fail.push(x.m.bean+" (입력값 변경)");continue;}
+      const r = await reReceive(x.m, x.kg);
+      if (r?.ok===true) { ok++; if(RK_DIRTY[x.m.id]===x.d) delete RK_DIRTY[x.m.id]; }
+      else fail.push(x.m.bean+" "+batchShort(x.m)+" "+(r?.message||""));
+    }
+  } finally { busy(); }
+  if(!valid())return rkInterrupted();
+  if (sb) await reloadDB({ silent:true });
+  if(!valid())return;
+  renderAll();
   toast(`${ok}개 저장${fail.length?` · 미처리 ${fail.length}: ${fail.slice(0,3).join(", ")}`:""}`);
 }
 /* ★ 2026-11-02 배치번호 바꾸기 (Lee "배치번호도 변경 가능하게") — 같은 원두·같은 로스팅일에 이미 있는 번호는 안 됨 */
 async function fixBatchNo(mmsId){
-  if (!(await requireUser())) return;
-  const m = DB.mms.find(x=>x.id===mmsId); if (!m) return;
+  const valid=rkSession(), row=DB.mms.find(x=>x.id===mmsId);
+  if (!row) return;
+  const m=rkSnapshot(row);
+  if (!(await requireUser()) || !valid()) return toast("작업자 또는 화면이 바뀌었습니다. 다시 확인하세요.");
   if (!batchUntouched(m)) return ask("이미 생산에 사용한 배치는 번호를 변경할 수 없습니다 (생산 기록에 해당 번호가 기록되어 있음).", { title:"배치번호 변경", yes:"확인", only:true });
   const v = await askText(`${m.bean} · 로스팅 ${m.roast_date}\n현재 ${batchShort(m)} (${Number(m.batch)}번 배치)\n\n변경할 배치 번호 (당일 배치 순번 · 예: 3)`, String(Number(m.batch)||""), "배치번호 변경");
   if (v === null) return; const no = Math.round(numOf(v));
@@ -23084,23 +23144,42 @@ async function fixBatchNo(mmsId){
   if (dup) return ask(`${m.bean} ${m.roast_date} 의 ${no}번 배치(${batchShort(dup)})가 이미 있습니다.\n해당 배치 번호를 먼저 다른 번호로 변경하십시오.`, { title:"배치번호 변경", yes:"확인", only:true });
   const ords = DB.orders.filter(o=>o.status==="대기" && batchParts(o.batch_plan).some(b=>b.full===batchFull(m)) && prodById(o.product_id)?.bean===m.bean);
   if (ords.length && !(await ask(`이 배치(${batchShort(m)})로 잡힌 대기 작업지시가 ${ords.length}건 있습니다 — 지시의 배치 항목은 이전 번호로 유지됩니다 (작업지시에서 [변경] 으로 다시 선택하십시오).\n\n계속하시겠습니까?`, { title:"배치번호 변경", yes:"계속", no:"닫기" }))) return;
-  const busy = setBusy("번호 변경 중…"); const r = await reReceive(m, Number(m.in_kg ?? m.stock_kg), no); busy();
+  if(!valid()) return rkInterrupted();
+  const busy = setBusy("번호 변경 중…"); let r;
+  try { r = await reReceive(m, Number(m.in_kg ?? m.stock_kg), no); } finally { busy(); }
+  if(!valid()) return rkInterrupted();
   if (!r || r.ok === false) { renderAll(); return ask(r?.message || "변경하지 못했습니다", { title:"배치번호 변경", yes:"확인", only:true }); }
   if (sb) await reloadDB({ silent:true });
   renderAll(); toast(`${m.bean} ${Number(m.batch)}번 → ${no}번 배치 (${batchShort({ ...m, batch:no })})`);
 }
 async function fixReceivedKgBean(day, bean){
-  if (!(await requireUser())) return;
-  const all = DB.mms.filter(m=>m.in_date===day);
+  const valid=rkSession();
+  if (!(await requireUser()) || !valid()) return rkInterrupted();
+  const all = DB.mms.filter(m=>m.in_date===day && rkVisible(m) && !m.hold && batchUntouched(m) &&
+    Number(m.stock_kg)===Number(m.in_kg??m.stock_kg)).map(rkSnapshot)
+    .filter(m=>m._rkSource || !(DB.stock_moves||[]).some(x=>x.mms_id===m.id && x.ref_type==="roast_line"));
+  if(!all.length) return toast("수정 가능한 입고 배치가 없습니다. 보류·사용 이력과 원본을 확인하세요.");
   const beans = [...new Set(all.map(m=>m.bean))].sort(beanCmp); if (!beans.length) return;
   const b = bean || (beans.length === 1 ? beans[0] : await ask(`${day} 입고 배치 — kg 를 일괄 수정할 원두를 선택하십시오.`, { title:"원두별 kg 일괄 입력", choices:[ ...beans.map(x=>({ v:x, label:`${x} ${all.filter(m=>m.bean===x).length}배치` })), { v:null, label:"취소" } ] }));
   if (!b) return;
-  const ms = all.filter(m=>m.bean===b).map(m=>({...m}));
+  if(!valid())return rkInterrupted();
+  const ms = all.filter(m=>m.bean===b);
+  if(!ms.length)return toast("선택한 원두의 수정 가능한 배치가 없습니다.");
   const v = await askText(`${b} ${ms.length}배치 — 1배치 kg 를 입력하십시오 (모두 동일한 kg 로 적용 · 다른 배치는 카드에서 개별 수정)`, String(ms[0]?.in_kg ?? ms[0]?.stock_kg ?? ""), "원두별 kg 일괄 입력");
   if (v === null) return; const kg = Math.round(numOf(v)*100)/100; if (!(kg > 0)) return toast("kg 를 숫자로 입력하십시오");
   const busy = setBusy(`${b} ${ms.length}배치 수정 중…`); let ok = 0, fail = 0;
-  for (const m of ms) { if (Math.abs(kg - Number(m.in_kg ?? m.stock_kg)) < 0.005) { ok++; continue; } const r = await reReceive(m, kg); if (r && r.ok !== false) ok++; else fail++; }
-  busy(); if (sb) await reloadDB({ silent:true }); renderAll();
+  try {
+    for(const m of ms){
+      if(!valid())return rkInterrupted();
+      if(Math.abs(kg - Number(m.in_kg ?? m.stock_kg)) < 0.005){ok++;continue;}
+      const r=await reReceive(m, kg);
+      if(r?.ok===true)ok++;else fail++;
+    }
+  } finally { busy(); }
+  if(!valid())return rkInterrupted();
+  if(sb) await reloadDB({ silent:true });
+  if(!valid())return;
+  renderAll();
   toast(`${b} ${ok}배치 → ${fmt(kg)}kg${fail?` · 미처리 ${fail}`:""}`);
 }
 /* ★ 2026-11-03 이카운트 창고이동현황 → 받은 배치 한 번에 (Lee "여기서도 한번에 입력 … 이런 걸 넣으면 인식")
@@ -23178,7 +23257,8 @@ function ecPlan(rows){
     if (m) { const cur = Number(m.in_kg ?? m.stock_kg);
       if (Math.abs(cur - r.kg) < 0.005) return { ...r, act:"same", m, why:"이미 동일" };
       if(!batchUntouched(m) || Number(m.stock_kg)!==cur) return {...r,act:"skip",why:"사용 이력 있음 · 배치 재고에서 잔량 확인"};
-      return { ...r, act:"fix", m:{...m}, why:`입고 ${fmt(cur)} → ${fmt(r.kg)}kg` }; }
+      if(m.hold || (!source && (DB.stock_moves||[]).some(x=>x.mms_id===m.id && x.ref_type==="roast_line")))return {...r,act:"skip",why:"보류 또는 입고 원본 누락"};
+      return { ...r, act:"fix", m:{...m,_rkSource:source?{...source}:null}, why:`입고 ${fmt(cur)} → ${fmt(r.kg)}kg` }; }
     const open = DB.roast_lines.filter(l=>!l.done && l.bean===r.bean && !usedLine.has(l.id));
     const l = open.find(l=>l.roast_date===r.rd && Number(l.batch_no)===r.no) || open.find(l=>l.roast_date===r.rd && !(Number(l.batch_no)>0))
       || null;
@@ -23267,6 +23347,7 @@ function ecSelectRows(id, wrap, plan, sum){
   update();
 }
 async function openEcIn(inDay, preBean){
+  const valid=typeof rkSession==="function"?rkSession():()=>true;
   if (!(await requireUser())) return;
   const esc = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   if ($("ecInDlg")) return;
@@ -23343,18 +23424,21 @@ async function openEcIn(inDay, preBean){
       return;
     }
     invalidate(); wrap.style.display = "none";
-    const r = await ecApply(pick);
+    const r = await ecApply(pick,valid);
     if (r === null) { wrap.style.display = "flex"; return; }
     wrap.remove();
   };
   wrap.querySelector(".ecEd")?.focus();
 }
-async function ecApply(pick){
+async function ecApply(pick,valid=()=>true){
+  if(!valid()) { rkInterrupted();return 0; }
   if (!(await ask(`${pick.length}행을 적용합니다:\n\n${pick.slice(0,18).map(r=>`· ${r.bean} ${r.rd.slice(5)} ${r.no}번  ${fmt(r.kg)}kg — ${r.why}`).join("\n")}${pick.length>18?`\n… 외 ${pick.length-18}행`:""}`, { title:"이카운트 표 일괄 입고", yes:`${pick.length}행 적용`, no:"뒤로" }))) return null;
+  if(!valid()){rkInterrupted();return 0;}
   await autoSnap(`이카운트 표 일괄 입고 전 (${pick.length}행)`);
   const busy = setBusy(`적용 중… (${pick.length}행)`); let ok = 0; const fail = [],tickets=[];
   for (const r of pick) {
     try {
+      if(!valid()){busy();rkInterrupted();return ok;}
       let res;
       if (r.act === "fix") res = await reReceive(r.m, r.kg);
       else {
@@ -23364,11 +23448,13 @@ async function ecApply(pick){
         if (r.act === "new") {
           const up = await mesUpsertRoast({ id:null, receipt:true, patch:{ plan_date:r.rd, bean:r.bean, plan_kg:r.kg, batch_kg:r.kg, batches:1, note:"이카운트 표로 받음" }, idem:`ec-new-${uid()}` });
           if (up?.ok!==true || !up.plan_id) { fail.push(`${r.bean} ${r.no}번 (계획 생성 미확인)`); continue; }
+      if(!valid()){busy();rkInterrupted();return ok;}
           if (sb) await pullWhere("roast_lines","plan_id",up.plan_id);
           const made=DB.roast_lines.filter(x=>x.plan_id===up.plan_id && !x.done && x.bean===r.bean && x.roast_date===r.rd);
           if(made.length!==1){fail.push(`${r.bean} ${r.no}번 (생성된 입고 예정 행 확인 필요)`);continue;}
           lid=made[0].id;
         }
+      if(!valid()){busy();rkInterrupted();return ok;}
         const l = DB.roast_lines.find(x=>x.id===lid);
         if(!l || l.done || l.mms_id || l.bean!==r.bean || occupied() ||
             (r.l && ["plan_id","roast_date","batch_no","kg","green_kg"].some(k=>l[k]!==r.l[k]))){
@@ -23388,6 +23474,7 @@ async function ecApply(pick){
         if(edited?.ok!==true || occupied()){
           fail.push(`${r.bean} ${r.no}번 (수정 미확인 · 입고 중단)`);continue;
         }
+      if(!valid()){busy();rkInterrupted();return ok;}
         Object.assign(l,patch);
         res = await mesReceiveLine({ line_id:lid, kg:r.kg, batch_no:r.no, roast_date:r.rd, in_date:r.inD, idem:`ec-rc-${lid}-${uid()}` });
         }
@@ -23396,6 +23483,7 @@ async function ecApply(pick){
     } catch(e){ fail.push(`${r.bean} ${r.no}번`); }
   }
   busy();
+  if(!valid()){rkInterrupted();return ok;}
   if(sb){
     await reloadDB({silent:true});
     const missing=await receiptSync(tickets);
