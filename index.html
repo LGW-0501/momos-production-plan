@@ -20303,6 +20303,46 @@ function miMoveMatches(res,stock,delta){
     Number.isFinite(Number(stock)) && Number(res.before)===Number(stock) &&
     Number(res.after)===Math.round((Number(stock)+delta)*1000)/1000;
 }
+// 작업자 선택 전 연결과 화면을 고정하고, 선택한 작업자는 각 전송 직전에 다시 확인한다.
+function miMoveContext(mid){
+  const client=sb, account=client && LOGIN_USER, dlg=$("miLotDlg"), opened=MI_NEW.mid;
+  const identity=()=>{const m=matById(mid);return m && JSON.stringify([m.id,m.code,m.kind,m.unit,m.active,m.merged_into]);};
+  const initial=identity();
+  const ready=()=>client===sb && canMatIn() && initial && initial===identity() &&
+    (client ? account && LOGIN_USER===account && sharedLoginReady() && sharedSettingsLoaded :
+      typeof dbMode==="undefined" || dbMode==="local");
+  const visible=()=>ready() && opened===MI_NEW.mid && dlg===$("miLotDlg");
+  return {client,ready,visible};
+}
+// 공용 장부에서는 수불과 LOT를 같은 요청으로 처리한다. 응답이 불명확하면 새로고침 전까지 재전송하지 않는다.
+const miMoveUnverified=new Set();
+async function miMoveWithLot(mid,expected,stock,rows,idx,qty,kind,note,worker,valid){
+  const uncertain={ok:false,code:"verify",message:"새로고침 후 장부와 LOT를 확인하세요. 중복으로 처리하지 마세요."};
+  if(miMoveUnverified.has(mid))return uncertain;
+  if(!valid() || settingSig(matLots()[mid]||[])!==settingSig(expected))
+    return {ok:false,notSent:true,message:"작업자, 연결 또는 LOT 상태가 달라졌습니다."};
+  try{
+    const r=await rpc("set_lot_setting_checked",{
+      p_key:MAT_LOT_KEY,p_material_id:mid,p_expected:expected,p_expected_stock:stock,p_user_name:worker,
+      p_value:{op:"move_v1",qty,kind,note,idx,token:uid(),rows}
+    },null,{quiet:true,noRetry:true});
+    if(r?.ok===false && ["denied","stale","stale_stock","changed","invalid","bad_qty","stock_short","no_material"].includes(r.code))
+      return {...r,notSent:true};
+    const local=settingSig(matLots()[mid]||[]),target=settingSig(rows);
+    if(valid() && miMoveMatches(r,stock,qty) && Array.isArray(r.lot_rows) && settingSig(r.lot_rows)===target &&
+       (local===settingSig(expected) || local===target)){
+      applySetting(MAT_LOT_KEY,{...matLots(),[mid]:r.lot_rows});
+      return r;
+    }
+  }catch(e){errQuiet(e);}
+  miMoveUnverified.add(mid);
+  return uncertain;
+}
+async function miMoveRefresh(mid,valid){
+  if(!valid())return false;
+  try{const got=await pullMatAfter(mid);return !!got && !!valid();}
+  catch(e){errQuiet(e);return false;}
+}
 async function miNewSave(){
   if(miNewSave.pending || MI_NEW.busy || miLotActPending())return;
   miNewSave.pending=true;
@@ -20317,32 +20357,50 @@ async function miNewSaveRows(){
   if (summary.invalid) return toast(summary.label);
   const u = stockUnit(M), hasLot = matHasLot(M), rows = MI_NEW.rows.map((r,i)=>({ lot:hasLot ? String(r.lot || "").trim() : "", date:/^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : today(), qty:summary.values[i] })).filter(r=>r.qty > 0);
   if (!rows.length) return toast("입고 수량을 입력하십시오"); if (rows.some(r=>r.date > today())) return toast("입고일이 오늘보다 뒤입니다 — 날짜를 확인하십시오");
-  if (!(await requireUser({ ask:"부자재 입고" }))) return;
-  const worker=CURRENT_USER, stock=Number(M.stock);
+  const ctx=miMoveContext(M.id),stock=Number(M.stock);
   let expected=JSON.parse(JSON.stringify(matLots()[M.id]||[]));
+  if(ctx.client && miMoveUnverified.has(M.id))return toast("새로고침 후 입고 이력과 LOT를 먼저 확인하세요.");
+  if (!(await requireUser({ ask:"부자재 입고" }))) return;
+  const worker=CURRENT_USER;
+  const valid=()=>ctx.visible() && worker===CURRENT_USER && draft===settingSig(MI_NEW.rows);
+  if(!valid())return toast("자재 또는 연결 상태가 바뀌었습니다. 다시 확인하세요.");
   const tot = rows.reduce((t, r)=>t + r.qty, 0), dupL = hasLot ? rows.filter(r=>r.lot && lotLedger(M).some(l=>l.lot === r.lot && l.left > 0)).map(r=>r.lot) : [];
   if (!(await ask(`${stockTitle(M)}\n\n${miIsMeter(M)?"신규 입고로 장부가 증가합니다. 이미 실사에 반영한 물량은 취소 후 [기존 재고 LOT 연결]을 사용하세요.\\n\\n":""}${rows.map(r=>`· ${hasLot ? (r.lot ? `LOT ${r.lot}` : "LOT 없음") + " · " : ""}${r.date.slice(5)} · ${miFmt(M,r.qty)}${u}${stockPackSize(M)>1 ? " ("+stockPackText(r.qty,stockPackSize(M),u)+")" : ""}`).join("\n")}\n\n합계 ${miFmt(M,tot)}${u} · 재고 ${miFmt(M,M.stock)} → ${miFmt(M,(Number(M.stock)||0)+tot)}${u}${dupL.length ? `\n\n이미 잔량이 있는 LOT 번호입니다: ${[...new Set(dupL)].join(" · ")} — 같은 번호로 한 행이 더 등록됩니다` : ""}\n\n저장하시겠습니까?`, { title:miIsMeter(M)?"자동롤 신규 입고 확인":"입고 저장", yes:miIsMeter(M)?"신규 입고":"저장" }))) return;
-  if(MI_NEW.mid!==M.id || draft!==settingSig(MI_NEW.rows) || worker!==CURRENT_USER ||
-     !canMatIn() || stock!==Number(matById(M.id)?.stock) ||
+  if(!valid() || stock!==Number(matById(M.id)?.stock) ||
      settingSig(matLots()[M.id]||[])!==settingSig(expected))
     return toast("입력 중 작업자, 자재, 재고 또는 LOT가 바뀌었습니다. 다시 확인하세요.");
   MI_NEW.busy = true; miNewDraw(); let done=0, sent=0, balance=stock; const fail=[];
   const box=$("miNewBox");
   if(box)box.inert=true;
   try{
+  let seen=stock;
   for (const [i,r] of rows.entries()) {
-    if(CURRENT_USER!==worker || !canMatIn() || settingSig(matLots()[M.id]||[])!==settingSig(expected)){
+    const local=Number(matById(M.id)?.stock);
+    // 실시간으로 도착한 앞 행의 장부 또는 마지막 확인값만 허용한다. 서버도 행별 기대값을 대조한다.
+    if(!valid() || (local!==seen && local!==balance) || settingSig(matLots()[M.id]||[])!==settingSig(expected)){
       fail.push(`LOT 또는 작업자 변경으로 ${rows.length-i}행을 입고하지 않았습니다.`);break;
     }
+    seen=local;
+    const next=r.lot?[...expected,{lot:r.lot,qty:r.qty,date:r.date,at:nowISO(),by:worker||""}]:expected;
+    const note=`발주 입고 ${miFmt(M,r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`;
+    const atomic=!!(ctx.client && r.lot);
     sent++;
-    let res = null; try { res = await mesMoveMaterial({ material_id:M.id, kind:"입고", qty:r.qty, note:`발주 입고 ${miFmt(M,r.qty)}${u}${r.lot ? ` · LOT ${r.lot}` : ""}${r.date !== today() ? ` · 입고일 ${r.date}` : ""}`, idem:`min-${M.id}-${uid()}`, noPull:true }); } catch(e){ errQuiet(e); res = { ok:false, message:String(e && e.message || e) }; }
+    let res=null;
+    try {
+      res=atomic ? await miMoveWithLot(M.id,expected,balance,next,expected.length,r.qty,"입고",note,worker,valid) :
+        await mesMoveMaterial({material_id:M.id,kind:"입고",qty:r.qty,note,idem:`min-${M.id}-${uid()}`,noPull:true});
+    }catch(e){errQuiet(e);}
+    if(atomic && res?.notSent){
+      sent--;
+      fail.push(`${i+1}행부터 ${rows.length-i}행 미처리 — ${res.message||"재고와 LOT를 다시 확인하세요."}`);
+      break;
+    }
     if(res?.ok!==true){
       fail.push(`${i+1}행 ${r.lot||"LOT 없음"} ${miFmt(M,r.qty)}${u} — 입고 미확인 (${res?.message||"저장 결과 확인 필요"}). 재입고 전 내역을 확인하세요. 이후 ${rows.length-i-1}행은 미처리입니다.`);
       break;
     }
     done++;
-    const next=r.lot?[...expected,{lot:r.lot,qty:r.qty,date:r.date,at:nowISO(),by:worker||""}]:expected;
-    if(CURRENT_USER!==worker || !miMoveMatches(res,balance,r.qty) || (r.lot && !await miWriteLotRows(M.id,expected,next,res.after))){
+    if(!valid() || !miMoveMatches(res,balance,r.qty) || (r.lot && !atomic && !await miWriteLotRows(M.id,expected,next,res.after))){
       fail.push(`${i+1}행 ${miFmt(M,r.qty)}${u} 입고 완료 · ${r.lot?"LOT "+r.lot+" 연결":"장부"} 미확인. 중복 입고하지 말고 새로고침 후 내역을 확인하세요. 이후 ${rows.length-i-1}행은 미처리입니다.`);
       break;
     }
@@ -20354,15 +20412,16 @@ async function miNewSaveRows(){
     const unsent=MI_NEW.rows.filter((_,i)=>summary.values[i]>0).slice(sent);
     MI_NEW.rows=unsent.length?unsent:[miNewRow()];
   }
-  if(sb && sent){
-    const got=await pullMatAfter(M.id);
-    if(MI_NEW.mid===M.id){
+  if(ctx.client && sent && ctx.visible() && worker===CURRENT_USER){
+    const got=await miMoveRefresh(M.id,()=>ctx.visible() && worker===CURRENT_USER);
+    if(ctx.visible() && worker===CURRENT_USER){
       MI_NEW.note=got?"":"입고 내역 갱신 미확인 · 새로고침 후 장부를 확인하세요. 같은 입고를 다시 등록하지 마십시오.";
       MI_NEW.noteBad=!got;
     }
   }
   }finally{if(box)box.inert=false; MI_NEW.busy=false;}
   try { renderMatIn(); } catch(e){ errQuiet(e); } try { renderWork(); } catch(_){}
+  if(!ctx.visible() || worker!==CURRENT_USER)return toast("화면 또는 작업자가 바뀌어 중단했습니다. 재입고 전 장부와 LOT를 확인하세요.");
   if ($("miLotDlg") && MI_NEW.mid===M.id) miLotView(M.id);
   if (fail.length) await ask(`${done}행을 입고했고, 아래는 확인이 필요합니다.\n\n${fail.join("\n")}`, { title:"입고 — 확인 필요", yes:"확인", only:true });
   else toast(`${stockTitle(M)} — ${done}행 · ${miFmt(M,tot)}${u} 입고 → 재고 ${miFmt(M,matById(M.id)?.stock)}${u}`);
@@ -20377,6 +20436,8 @@ async function miLotAct(mid, idx, act){
   finally{miLotAct.pending=false;}
 }
 async function miLotActChecked(mid,idx,act){
+  const ctx=miMoveContext(mid);
+  if(ctx.client && miMoveUnverified.has(mid))return toast("새로고침 후 장부와 LOT를 먼저 확인하세요.");
   if (!canMatIn()) return toast("LOT 처리는 재고 · 현장 생산 권한이 있는 계정에서만 가능합니다"); if (!(await requireUser({ ask:"LOT" }))) return;
   const M = matById(mid); if (!M) return; const u = stockUnit(M), led = lotLedger(M), l = led[idx]; if (!l) return;
   const worker=CURRENT_USER, before=Number(M.stock), expected=JSON.parse(JSON.stringify(matLots()[mid]||[]));
@@ -20385,9 +20446,10 @@ async function miLotActChecked(mid,idx,act){
   const shown=$("miLotDlg")?.miLotShown;
   const stamp=(m,ledger)=>JSON.stringify([m.id,m.stock,ledger.map(x=>[x.lot,x.qty,x.used,x.left,x.mine,x.st,x.at])]);
   const start=stamp(M,led);
-  const valid=()=>canMatIn() && worker===CURRENT_USER && matById(mid) &&
+  const same=()=>ctx.visible() && worker===CURRENT_USER;
+  const valid=()=>same() && matById(mid) &&
     start===stamp(matById(mid),lotLedger(matById(mid))) && settingSig(expected)===settingSig(matLots()[mid]||[]);
-  if(!L || !(l.left>0) || (shown && shown!==start))return toast("LOT 정보가 바뀌었습니다. 목록을 다시 열어 확인하세요.");
+  if(!same() || !L || !(l.left>0) || (shown && shown!==start))return toast("LOT 정보가 바뀌었습니다. 목록을 다시 열어 확인하세요.");
   if (act === "cur") { list.forEach(x=>{ delete x.cur; }); L.cur = true; delete L.hold; delete L.hold_why; msg = `LOT ${L.lot} 을(를) 사용 중으로 지정했습니다`; }
   else if (act === "hold") { const why = await askText(`${M.name} · LOT ${L.lot} (잔량 ${f(l.left)}${u})\n\n보류 사유를 입력하십시오 (생략 가능)`, "", "LOT 보류"); if (why === null) return;
     L.hold = true; L.hold_why = String(why).trim(); L.hold_at = nowISO(); L.hold_by = CURRENT_USER || ""; delete L.cur; msg = `LOT ${L.lot} 을(를) 보류했습니다`; }
@@ -20412,16 +20474,20 @@ async function miLotActChecked(mid,idx,act){
     if(!rows)return;
     const [[raw,why]]=rows,n=miReadQty(M,raw);
     if(!valid())return toast("입력 중 작업자·LOT·재고가 바뀌었습니다. 다시 확인하세요.");
-    const r = await mesMoveMaterial({material_id:mid,kind:"폐기",qty:-n,note:`LOT ${L.lot} 로스${why?` — ${why}`:""}`,idem:`mll-${mid}-${uid()}`});
-    if(!miMoveMatches(r,before,-n))return ask(`폐기 결과 확인 필요 — ${r?.message||"장부 변동 또는 응답 미확인"}. 중복 차감을 피하려면 새로고침 후 내역을 확인하세요.`,
-      {title:"LOT 로스 처리",yes:"확인",only:true});
-    stock=Number(r.after);
+    const note=`LOT ${L.lot} 로스${why?` — ${why}`:""}`;
     L.u0 = Math.min(Number(L.qty) || 0, Math.round((l.used + n) * 1000) / 1000); L.loss = Math.round(((Number(L.loss) || 0) + n) * 1000) / 1000;
     if (n + 0.0005 >= l.left) { delete L.cur; delete L.hold; delete L.hold_why; L.end = { how:`로스 ${f(n)}${u}${String(why).trim() ? ` — ${String(why).trim()}` : ""}`, at:nowISO(), by:CURRENT_USER || "" }; }
+    const r=ctx.client ? await miMoveWithLot(mid,expected,before,list,idx,-n,"폐기",note,worker,same) :
+      await mesMoveMaterial({material_id:mid,kind:"폐기",qty:-n,note,idem:`mll-${mid}-${uid()}`});
+    if(!miMoveMatches(r,before,-n) || !same())return ask(`폐기 결과 확인 필요 — ${r?.message||"장부 변동 또는 응답 미확인"}. 중복 차감을 피하려면 새로고침 후 내역을 확인하세요.`,
+      {title:"LOT 로스 처리",yes:"확인",only:true});
+    stock=Number(r.after);
+    if(ctx.client && !await miMoveRefresh(mid,same))
+      return toast("폐기와 LOT 처리는 완료했습니다. 장부를 새로고침하세요. 다시 차감하지 마세요.");
     msg = `LOT ${L.lot} — ${f(n)}${u} 로스 처리했습니다`; }
   else return;
   if(act!=="loss" && !valid())return toast("LOT 또는 장부가 변경되었습니다. 다시 확인하세요.");
-  if(worker!==CURRENT_USER || !await miWriteLotRows(mid,expected,list,stock)){
+  if(!same() || (!(act==="loss" && ctx.client) && !await miWriteLotRows(mid,expected,list,stock))){
     if($("miLotDlg"))miLotView(mid);
     if(act==="loss")return ask("폐기 수량은 차감됐으나 LOT 저장은 확인되지 않았습니다. 다시 차감하지 말고 최신 장부와 LOT를 확인하세요.",
       {title:"LOT 확인 필요",yes:"확인",only:true});

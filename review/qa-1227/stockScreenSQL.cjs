@@ -14,7 +14,7 @@ create function qa_ignore_change() returns trigger language plpgsql as $$begin r
 create table momos_mms(id uuid primary key,stock_kg numeric,bean text,roast_date date,batch int);
 create table momos_products(id uuid primary key,cfe numeric,name text);
 create table momos_orders(id uuid primary key);
-create table momos_materials(id uuid primary key,stock numeric,active boolean default true,merged_into uuid);
+create table momos_materials(id uuid primary key,stock numeric,active boolean default true,merged_into uuid,unit text default '장');
 create table momos_settings(key text primary key,value jsonb,updated_at timestamptz,updated_by text);
 create table momos_idempotency_keys(key text primary key,result jsonb,op text,ref_id uuid);
 create table momos_logs(id uuid primary key,serial text,product_name text,created_at timestamptz,void_of uuid,input_kg numeric,loss_kg numeric,loss_pct_actual numeric,loss_note text,batch_codes text);

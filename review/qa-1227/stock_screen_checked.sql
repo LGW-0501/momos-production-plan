@@ -97,17 +97,23 @@ CREATE FUNCTION public.set_lot_setting_checked(p_key text, p_expected jsonb, p_v
     p_user_name text, p_material_id uuid, p_expected_stock numeric)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $body$
 DECLARE
+  movement jsonb; moved jsonb; line jsonb; pos integer; delta numeric; units text;
+  bad jsonb:=jsonb_build_object('ok',false,'code','invalid','message','LOT와 입고·폐기 수량을 다시 확인하세요.');
   ledger jsonb; prior jsonb; edit jsonb; book numeric; result jsonb;
 BEGIN
   IF p_key='mat_lots' THEN
     IF NOT (coalesce(public.may('work'),false) OR coalesce(public.may('plan'),false)) THEN
       RETURN public.deny_err('work');
     END IF;
+    IF jsonb_typeof(p_value)='object' AND p_value->>'op'='move_v1' THEN
+      movement:=p_value;
+      p_value:=movement->'rows';
+    END IF;
     IF p_material_id IS NULL OR jsonb_typeof(p_value) IS DISTINCT FROM 'array'
        OR jsonb_typeof(p_expected) IS DISTINCT FROM 'array' THEN
       RETURN jsonb_build_object('ok',false,'code','invalid','message','LOT 목록을 확인하세요.');
     END IF;
-    SELECT stock INTO book FROM public.momos_materials
+    SELECT stock,unit INTO book,units FROM public.momos_materials
       WHERE id=p_material_id AND active IS NOT FALSE AND merged_into IS NULL FOR UPDATE;
     IF NOT FOUND OR book IS NULL OR book IS DISTINCT FROM p_expected_stock THEN
       RETURN jsonb_build_object('ok',false,'code','stale_stock','message','재고가 변경됐습니다. 다시 조회한 뒤 LOT를 확인하세요.');
@@ -134,6 +140,61 @@ BEGIN
   END IF;
   IF prior IS DISTINCT FROM p_expected THEN
     RETURN jsonb_build_object('ok',false,'code','stale_lot','message','다른 작업으로 LOT가 변경됐습니다. 다시 조회하고 확인하세요.');
+  END IF;
+  -- The existing material and LOT locks and both optimistic checks precede either write.
+  IF movement IS NOT NULL THEN
+    BEGIN
+      IF jsonb_typeof(movement->'qty') IS DISTINCT FROM 'number'
+         OR jsonb_typeof(movement->'idx') IS DISTINCT FROM 'number'
+         OR coalesce(movement->>'idx','') !~ '^[0-9]+$'
+         OR jsonb_typeof(movement->'token') IS DISTINCT FROM 'string'
+         OR length(btrim(movement->>'token'))=0 OR length(movement->>'token')>128 THEN RETURN bad; END IF;
+      pos:=(movement->>'idx')::integer;
+      delta:=(movement->>'qty')::numeric;
+      line:=p_value->pos;
+      IF delta=0 OR delta<>round(delta,3) OR (units IS DISTINCT FROM 'm' AND delta<>trunc(delta))
+         OR jsonb_typeof(line) IS DISTINCT FROM 'object'
+         OR nullif(btrim(line->>'lot'),'') IS NULL THEN RETURN bad; END IF;
+      IF movement->>'kind'='입고' AND delta>0 THEN
+        IF pos<>jsonb_array_length(prior) OR (p_value-pos) IS DISTINCT FROM prior
+           OR line->'qty' IS DISTINCT FROM to_jsonb(delta)
+           OR jsonb_typeof(line->'lot') IS DISTINCT FROM 'string'
+           OR line - ARRAY['lot','qty','date','at','by']::text[] <> '{}'::jsonb THEN RETURN bad; END IF;
+      ELSIF movement->>'kind'='폐기' AND delta<0 THEN
+        IF jsonb_array_length(prior)<>jsonb_array_length(p_value) OR book+delta<0
+           OR jsonb_typeof(line->'loss') IS DISTINCT FROM 'number'
+           OR jsonb_typeof(line->'u0') IS DISTINCT FROM 'number'
+           OR (line->>'loss')::numeric IS DISTINCT FROM coalesce((prior->pos->>'loss')::numeric,0)-delta
+           OR (line->>'u0')::numeric < greatest(-delta,(line->>'loss')::numeric)
+           OR (line->>'u0')::numeric > coalesce((line->>'qty')::numeric,0)
+           OR (line-ARRAY['loss','u0','m0','cur','hold','hold_why','end']::text[]) IS DISTINCT FROM
+              ((prior->pos)-ARRAY['loss','u0','m0','cur','hold','hold_why','end']::text[])
+           OR EXISTS (SELECT 1 FROM generate_series(0,jsonb_array_length(prior)-1) AS g(i)
+               WHERE i<>pos AND ((p_value->i)-'u0'-'m0') IS DISTINCT FROM ((prior->i)-'u0'-'m0')) THEN
+          RETURN bad;
+        END IF;
+      ELSE RETURN bad;
+      END IF;
+    EXCEPTION WHEN data_exception THEN RETURN bad;
+    END;
+    BEGIN
+      moved:=public.move_material_stock(p_material_id,movement->>'kind',delta,movement->>'note',null,null,
+                                        'mi-pair-'||p_material_id::text||'-'||(movement->>'token'));
+      IF moved->'ok' IS DISTINCT FROM 'true'::jsonb OR moved->'replayed'='true'::jsonb
+         OR moved->'before' IS DISTINCT FROM to_jsonb(book) OR moved->'after' IS DISTINCT FROM to_jsonb(book+delta) THEN
+        RAISE EXCEPTION USING ERRCODE='P3191';
+      END IF;
+      result:=public.set_setting(p_key,edit,p_user_name);
+      IF result->'ok' IS DISTINCT FROM 'true'::jsonb
+         OR NOT EXISTS (SELECT 1 FROM public.momos_settings WHERE key=p_key AND value=edit)
+         OR NOT EXISTS (SELECT 1 FROM public.momos_materials WHERE id=p_material_id AND stock=book+delta) THEN
+        RAISE EXCEPTION USING ERRCODE='P3191';
+      END IF;
+      RETURN moved || jsonb_build_object('lot_rows',p_value);
+    EXCEPTION WHEN SQLSTATE 'P3191' THEN
+      IF moved->'ok'='false'::jsonb THEN RETURN moved; END IF;
+      RETURN jsonb_build_object('ok',false,'code','review','message','장부와 LOT를 함께 저장할 수 없습니다. 새로고침 후 확인하세요.');
+    END;
   END IF;
   result := public.set_setting(p_key,edit,p_user_name);
   IF (result->>'ok')='true' AND p_key='mat_lots' THEN
