@@ -16919,6 +16919,23 @@ function isSmallBatch(bean, kg, planPer){ const e = batchExpKg(bean, planPer); k
 /* ★ 2026-11-04 1배치 kg 가 평소의 1.6배를 넘으면 "전체 kg 를 1배치에 넣은 것" 으로 의심 (219kg 같은 것) */
 function isBigBatch(bean, kg){ const t = beanTypKg(bean); kg = Number(kg)||0; return t > 0 && kg > t * 1.6; }
 function mmsSmall(m){ return isSmallBatch(m.bean, m.in_kg ?? m.stock_kg, planPerOfLine(DB.roast_lines.find(x=>x.mms_id===m.id))); }
+// 취소가 확인된 배치만 처리한다. 같은 지시에 취소 실패 배치가 섞이면 지시를 유지한다.
+async function removeCancelledBatchOrders(orders, batches, cancelled, prefix, onRemoved){
+  const removed = new Set();
+  for (const old of orders) {
+    const o = DB.orders.find(x=>x.id===old.id);
+    if (!o || o.status!=="대기" || o.product_id!==old.product_id || o.batch_plan!==old.batch_plan ||
+        o.qty_plan!==old.qty_plan || o.work_date!==old.work_date || o.channel!==old.channel ||
+        [o.qty_done,o.qty_ng,o.progress_qty].some(q=>Number(q??0)!==0)) continue;
+    const bean = prodById(o.product_id)?.bean;
+    const parts = new Set(batchParts(o.batch_plan).map(b=>b.full));
+    const links = batches.filter(m=>m.bean===bean && parts.has(batchFull(m)));
+    if (!links.length || !links.every(m=>cancelled.has(m.id))) continue;
+    const result = await mesDeleteOrder({ order_id:o.id, idem:`${prefix}-${o.id}-${uid()}` });
+    if (result?.ok===true) { removed.add(o.id); onRemoved?.(old); }
+  }
+  return removed;
+}
 const roastBadPer = () => DB.roasting.filter(r=>{ const n = Math.max(1, Math.round(Number(r.batches)||1)); return n > 1 && Number(r.plan_kg) > 0 && isSmallBatch(r.bean, Number(r.plan_kg)/n, 0); });
 async function fixRoastPerBatch(){
   if (!(await requireUser())) return;
@@ -16930,8 +16947,9 @@ async function fixRoastPerBatch(){
   const info = bad.map(r=>{ const n = Math.max(1, Math.round(Number(r.batches)||1)), per = Number(r.plan_kg);
     const ls = DB.roast_lines.filter(l=>l.plan_id===r.id && l.done && l.mms_id).map(l=>DB.mms.find(m=>m.id===l.mms_id)).filter(Boolean);
     return { r, n, per, got:ls, used:ls.filter(m=>!batchUntouched(m)) }; });
-  const batchSet = new Set(info.flatMap(x=>x.got.filter(m=>batchUntouched(m)).map(m=>batchFull(m) + "|" + m.bean)));
-  const ords = DB.orders.filter(o=>o.status==="대기" && !(Number(o.qty_done)>0) && batchParts(o.batch_plan).some(b=>[...batchSet].some(k=>{ const [f, bn] = k.split("|"); return b.full===f && prodById(o.product_id)?.bean===bn; })));
+  const targets = info.flatMap(x=>x.got.filter(m=>!x.used.includes(m)));
+  const batchSet = new Set(targets.map(m=>batchFull(m) + "|" + m.bean));
+  const ords = DB.orders.filter(o=>o.status==="대기" && !(Number(o.qty_done)>0) && batchParts(o.batch_plan).some(b=>[...batchSet].some(k=>{ const [f, bn] = k.split("|"); return b.full===f && prodById(o.product_id)?.bean===bn; }))).map(o=>({...o}));
   if (!(await ask(`계획(kg)에 1배치 kg 를 입력하여 배치당 중량이 과소하게 설정된 로스팅 계획 ${bad.length}건을 정정합니다:\n\n` +
     info.map(x=>`· ${x.r.plan_date} ${x.r.bean} — ${fmt(x.per)}kg ÷ ${x.n}배치 = ${fmt(Math.round(x.per/x.n*100)/100)}kg → 1배치 ${fmt(x.per)}kg × ${x.n} = ${fmt(x.per*x.n)}kg${x.got.length?` (입고 배치 ${x.got.length}개 → 입고 전 상태로 복원${x.used.length?` · 이미 사용한 ${x.used.length}개는 유지`:""})`:""}`).join("\n") +
     (ords.length ? `\n\n해당 배치로 분할된 대기 작업지시 ${ords.length}건도 삭제합니다 (생산계획에서 다시 생성하십시오).` : "") +
@@ -16940,24 +16958,41 @@ async function fixRoastPerBatch(){
   /* ★ 되돌리기용 스냅샷 — 계획 kg · 줄 kg · 받은 배치(번호·kg·받은 날) · 지울 작업지시 */
   const snap = { at:nowISO(), by:CURRENT_USER||"",
     plans: info.map(x=>({ id:x.r.id, bean:x.r.bean, plan_date:x.r.plan_date, plan_kg:Number(x.r.plan_kg), batches:x.r.batches })),
-    lines: info.flatMap(x=>DB.roast_lines.filter(l=>l.plan_id===x.r.id && !l.done).map(l=>({ id:l.id, kg:Number(l.kg||0) }))),
-    received: info.flatMap(x=>x.got.filter(m=>batchUntouched(m)).map(m=>{ const l = DB.roast_lines.find(y=>y.mms_id===m.id); return l ? { line_id:l.id, kg:Number(m.in_kg ?? m.stock_kg), batch_no:Number(m.batch)||null, roast_date:m.roast_date, in_date:m.in_date||null, bean:m.bean } : null; }).filter(Boolean)),
-    orders: ords.map(o=>({ ...o })) };
-  roastFixSnapSave(snap);
+    lines: info.flatMap(x=>DB.roast_lines.filter(l=>l.plan_id===x.r.id && !l.done).map(l=>({ id:l.id, plan_id:l.plan_id, kg:Number(l.kg||0) }))),
+    received: targets.map(m=>{ const l = DB.roast_lines.find(y=>y.mms_id===m.id); return l ? { mms_id:m.id, line_id:l.id, kg:Number(m.in_kg ?? m.stock_kg), batch_no:Number(m.batch)||null, roast_date:m.roast_date, in_date:m.in_date||null, bean:m.bean } : null; }).filter(Boolean) };
+  // 작업 도중 화면을 닫아도 성공한 단계까지만 되돌릴 수 있도록 즉시 기록한다.
+  const applied = { at:snap.at, by:snap.by, plans:[], lines:[], received:[], orders:[] };
   await autoSnap(`1배치 kg 정정 전 (${bad.length}건)`);
-  const busy = setBusy("정정 중…"); let undone = 0, fail = [];
+  const busy = setBusy("정정 중…"), cancelled = new Set(), corrected = new Set(), fail = [];
   for (const x of info) {
-    for (const m of x.got) { if (!batchUntouched(m)) continue; const ok = await askOnce(()=>unreceiveBatch(m.id, { quiet:true })); if (ok) undone++; else fail.push(batchFull(m)); }
+    const selected = x.got.filter(m=>targets.includes(m));
+    for (const m of selected) {
+      const receipt = snap.received.find(v=>v.mms_id===m.id);
+      if (receipt && await askOnce(()=>unreceiveBatch(m.id, { quiet:true })) === true) {
+        cancelled.add(m.id);
+        applied.received.push(receipt);
+        roastFixSnapSave(applied);
+      } else fail.push(batchFull(m));
+    }
+    if (selected.some(m=>!cancelled.has(m.id))) continue;
     if (sb) { try { await pullWhere("roasting","id",x.r.id); await pullWhere("roast_lines","plan_id",x.r.id); } catch(_){ errQuiet(_); } }
     const r = DB.roasting.find(y=>y.id===x.r.id) || x.r;
     const res = await mesUpsertRoast({ id:r.id, patch:{ plan_kg:Math.round(x.per*x.n*100)/100 }, idem:`rp-fix-${r.id}-${uid()}` });
-    if (!res || res.ok === false) fail.push(`${r.bean}: ${res?.message||""}`);
+    if (res?.ok !== true) { fail.push(`${r.bean}: ${res?.message||"계획 정정 미확인"}`); continue; }
+    corrected.add(r.id);
+    applied.plans.push(snap.plans.find(v=>v.id===r.id));
+    applied.lines.push(...snap.lines.filter(v=>v.plan_id===r.id));
+    roastFixSnapSave(applied);
     await roastLinesKg(r, x.per);
   }
-  let delN = 0; for (const o of ords) { const r = await mesDeleteOrder({ order_id:o.id, idem:`od-fix-${o.id}-${uid()}` }); if (r && r.ok) delN++; }
+  const removed = await removeCancelledBatchOrders(ords, targets, cancelled, "od-fix", o=>{
+    applied.orders.push(o);
+    roastFixSnapSave(applied);
+  });
+  if (removed.size < ords.length) fail.push(`작업지시 삭제 미처리 ${ords.length-removed.size}건 — 작업 현황 확인`);
   busy(); if (sb) await reloadDB({ silent:true });
   renderAll(); setInBean(""); 
-  ask(`정정했습니다 — 계획 ${bad.length}건 · 입고 취소 ${undone}배치${delN?` · 작업지시 ${delN}건 삭제`:""}${fail.length?`\n\n미처리 항목: ${fail.join(", ")}`:""}\n\n입고 확인에서 배치별 계량 kg 을 확인한 후 [입고] → 생산계획에서 작업지시를 다시 생성하십시오.`, { title:"로스팅 1배치 kg 정정", yes:"확인", only:true });
+  ask(`계획 정정 ${corrected.size}건 · 입고 취소 ${cancelled.size}배치 · 작업지시 삭제 ${removed.size}건${fail.length?`\n\n미처리 항목: ${fail.join(", ")}`:"\n\n입고 확인에서 배치별 계량 kg을 확인한 후 다시 입고하고 작업지시를 생성하십시오."}`, { title:"로스팅 1배치 kg 정정", yes:"확인", only:true });
 }
 /* ★ 2026-11-04 [1배치 kg 바로잡기] 되돌리기 (Lee "되돌리기 기능 있을까?") — 마지막 바로잡기 한 번만 (이 기기에 저장) */
 const ROAST_FIX_KEY = "roastFixUndo";
@@ -21309,7 +21344,10 @@ const batchUntouched = m => !CONSL().some(c=>c.mms_id===m.id) && !DB.usages.some
 async function unreceiveBatch(id, opt={}){
   if (!(await requireUser({ ask:"입고 취소" }))) return false;
   const m = DB.mms.find(x=>x.id===id); if (!m) return false;
-  if (!batchUntouched(m)) return ask("이 배치는 이미 생산·사용·실측 기록이 있어 입고를 취소할 수 없습니다.\n해당 기록을 먼저 취소하십시오.", { title:"입고 취소", yes:"확인", only:true });
+  if (!batchUntouched(m)) {
+    await ask("이 배치는 이미 생산·사용·실측 기록이 있어 입고를 취소할 수 없습니다.\n해당 기록을 먼저 취소하십시오.", { title:"입고 취소", yes:"확인", only:true });
+    return false;
+  }
   if (!opt.quiet && !(await ask(`배치 ${batchShort(m)} (${batchFull(m)}) · ${m.bean} ${fmt(m.stock_kg)}kg\n\n입고 전 상태로 복원합니다 — 배치와 입고 수불이 삭제되고, 로스팅 행이 다시 \"입고 예정 배치\" 에 표시됩니다.`, { title:"입고 취소", yes:"입고 취소", danger:true }))) return false;
   const r = await rpc("unreceive_batch", { p_mms_id:id, p_idempotency:`unrcv-${id}-${uid()}` }, () => {
     const l = DB.roast_lines.find(x=>x.mms_id===id);
@@ -21320,7 +21358,10 @@ async function unreceiveBatch(id, opt={}){
     logAudit("원두 입고 취소", m.bean, `${batchFull(m)} · ${fmt(m.in_kg||m.stock_kg)}kg`);
     return { ok:true };
   });
-  if (!r || r.ok === false) { const mm = r?.message||""; return ask(/unreceive_batch|schema cache|function/i.test(mm) ? "서버에 이 기능이 설치되지 않았습니다.\n\nSupabase SQL Editor 에서 057_unreceive_batch.sql 을 실행한 후 다시 시도하십시오." : mm, { title:"입고 취소", yes:"확인", only:true }); }
+  if (r?.ok !== true) {
+    await ask(r?.message || "입고 취소 결과를 확인하지 못했습니다. 입고 현황을 다시 확인하십시오.", { title:"입고 취소", yes:"확인", only:true });
+    return false;
+  }
   if (opt.quiet) return true;
   if (sb) await reloadDB({ silent:true });
   renderAll(); toast(`${m.bean} ${batchShort(m)} 입고를 취소했습니다 — 입고 예정 배치로 복원되었습니다`);
@@ -21667,16 +21708,19 @@ async function unreceiveAll(day, onlyBean){
   }
   const list = all.filter(m=>pick.includes(m.bean));
   const keys = new Set(list.map(m=>batchFull(m) + "|" + m.bean));
-  const ords = DB.orders.filter(o=>o.status==="대기" && !(Number(o.qty_done)>0) && batchParts(o.batch_plan).some(b=>keys.has(b.full + "|" + (prodById(o.product_id)?.bean||""))));
+  const ords = DB.orders.filter(o=>o.status==="대기" && !(Number(o.qty_done)>0) && batchParts(o.batch_plan).some(b=>keys.has(b.full + "|" + (prodById(o.product_id)?.bean||"")))).map(o=>({...o}));
   if (!(await ask(`${pick.join(" · ")} — ${list.length}배치를 입고 전 상태로 복원합니다.\n배치와 입고 수불이 삭제되고, 입고 확인에 "입고 예정 배치" 로 다시 표시됩니다 (kg 수정 후 다시 [입고]).` +
       (ords.length ? `\n\n이 배치에 배정된 대기 작업지시 ${ords.length}건도 삭제합니다 (생산계획에서 다시 생성하십시오).` : ""), { title:"전체 입고 취소", yes:`${list.length}배치 입고 취소`, danger:true }))) return;
   await autoSnap(`전체 입고 취소 전 (${list.length}배치)`);
-  const busy = setBusy(`취소 중… (${list.length}배치)`); let ok = 0, fail = [];
-  for (const m of list) { const r = await askOnce(()=>unreceiveBatch(m.id, { quiet:true })); if (r === true) ok++; else fail.push(batchFull(m)); }
-  let delN = 0; for (const o of ords) { const r = await mesDeleteOrder({ order_id:o.id, idem:`od-unr-${o.id}-${uid()}` }); if (r && r.ok) delN++; }
+  const busy = setBusy(`취소 중… (${list.length}배치)`); const cancelled = new Set();
+  for (const m of list) {
+    if (await askOnce(()=>unreceiveBatch(m.id, { quiet:true })) === true) cancelled.add(m.id);
+  }
+  const removed = await removeCancelledBatchOrders(ords, list, cancelled, "od-unr");
   busy(); if (sb) await reloadDB({ silent:true });
   renderAll();
-  toast(`${ok}배치를 입고 전 상태로 복원했습니다${delN?` · 작업지시 ${delN}건 삭제`:""}${fail.length?` · 미처리 ${fail.length}`:""} — 입고 확인에서 kg 를 수정한 후 다시 입고하십시오`);
+  const pending = list.length - cancelled.size, kept = ords.length - removed.size;
+  toast(`입고 취소 ${cancelled.size}배치${pending?` · 취소 미확인 ${pending}배치`:""}${removed.size?` · 작업지시 ${removed.size}건 삭제`:""}${kept?` · 작업지시 삭제 미처리 ${kept}건`:""} — ${pending || kept ? "입고·작업 현황을 확인하십시오" : "입고 확인에서 kg를 수정한 후 다시 입고하십시오"}`);
 }
 /* ★ 2026-11-01 — 받은 배치가 있는 로스팅 계획 지우기 (Lee "삭제하려고 하는데 어디에 어떻게 있는지 몰라")
    전: 서버가 "이미 입고한 배치줄이 있는 계획" 이라고만 해서 어느 배치인지, 어디서 풀어야 하는지 몰랐다.
@@ -21702,7 +21746,7 @@ async function roastPlanUnblock(planId){
       { title:"입고 취소 후 계획 삭제", yes:"취소 후 삭제", danger:true }))) return false;
   for (const x of freeL) {
     const ok = await askOnce(()=>unreceiveBatch(x.m.id, { quiet:true }));
-    if (!ok) { await ask(`배치 ${batchShort(x.m)} 입고를 취소하지 못했습니다 — 서버에 057_unreceive_batch.sql 이 적용되어 있는지 확인하십시오.`, { title:"삭제 중단", yes:"확인", only:true }); if (sb) await reloadDB({ silent:true }); renderAll(); return false; }
+    if (!ok) { await ask(`배치 ${batchShort(x.m)}의 입고 취소가 확인되지 않아 계획 삭제를 중단했습니다. 입고 현황을 다시 확인하십시오.`, { title:"삭제 중단", yes:"확인", only:true }); if (sb) await reloadDB({ silent:true }); renderAll(); return false; }
   }
   /* 배치가 이미 지워진 줄 — 서버(059)가 계획 삭제 때 받기 전으로 보고 같이 지운다 · 화면에서는 표시만 (roast_lines 는 화면에서 직접 못 씀) */
   for (const x of goneL) { x.l.done = false; x.l.mms_id = null; x.l.received_by = null; x.l.received_at = null; if (!sb) save("roast_lines", x.l); }
