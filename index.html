@@ -43701,6 +43701,13 @@ function uxMore(){ document.body.classList.toggle("uxmore"); }
 #decOps .dec-hist{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #decOps summary{cursor:pointer;font-weight:700}
 #decStatus{font-size:13px;border-top:1px solid var(--line);border-bottom:0;color:var(--soft)}
+#decOps .jan-brief{margin:10px 0 13px;font-size:13px}
+#decOps .jan-brief small{color:var(--soft);line-height:1.6}
+#decOps .jan-scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:6px;margin:6px 0}
+#decOps .jan-scope button{background:transparent;color:var(--ink);padding:9px 11px;text-align:left;font:inherit;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#decOps .jan-scope button:hover,#decOps .jan-scope button[aria-pressed="true"]{border-color:var(--blue);background:rgba(80,135,236,.08)}
+#decOps .jan-scope span{float:right}
+#decOps .jan-scope small{display:block;clear:both;margin-top:4px}
 #decOps .jan-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px}
 #decOps .jan-files .dec-card{margin:0;padding:10px}
 #decOps .jan-files input[hidden]{display:none!important}
@@ -44169,21 +44176,62 @@ function decCloseHTML(day){
 
 // JAN-PROD-BEGIN
 // 작업일의 양품 생산실적과 완료 지시를 각자 합산한다. 수령·출고·재작업 수량은 더하지 않는다.
-function janProduction(day){
+function janProduction(day,snapshot=null){
   const warnings=[],rows=[];
   if(!roastDateValid(day)||day>today())return {rows,warnings:["생산실적은 오늘까지의 유효한 작업일을 선택하세요."]};
-  if(typeof DATA_FROM!=="undefined"&&DATA_FROM&&day<DATA_FROM)
+  if(!snapshot&&typeof DATA_FROM!=="undefined"&&DATA_FROM&&day<DATA_FROM)
     return {rows,warnings:["생산실적에서 해당 작업일 자료를 먼저 조회하세요. 현재 조회 시작일 "+DATA_FROM]};
+  const src=snapshot||DB;
+  if(snapshot&&![src.products,src.orders,src.logs,src.order_events].every(Array.isArray))
+    return {rows,warnings:["생산실적·작업지시·검수 이력 조회 미확인 · 생산 대조 보류"]};
   const text=x=>String(x??"").trim(), prods=new Map(), codes=new Map(), groups=new Map();
   const whole=v=>/^\d+(?:\.0+)?$/.test(text(v))&&Number.isSafeInteger(Number(v))&&Number(v)>0;
-  for(const p of DB.products){
+  for(const p of src.products){
     prods.set(p.id,p);
     const code=text(p.code).toUpperCase();
     if(code)codes.set(code,(codes.get(code)||0)+1);
   }
   const voided=new Set(), live=new Map(), completed=new Map(), ordersByLog=new Map(), byOrder=new Map();
   let cancelled=0,reverse=0,rework=0,unfinished=0,removed=0;
-  for(const l of DB.logs)if(l.void_of)voided.add(l.void_of);
+  const logsById=new Map(),qcLatest=new Map();
+  for(const l of src.logs){
+    if(l.void_of)voided.add(l.void_of);
+    if(snapshot&&!logsById.has(l.id))logsById.set(l.id,l);
+  }
+  // planMadeValid와 동일한 반려 후 재생산 판정. 마감 서버 자료와 기기 캐시를 섞지 않는다.
+  function validOrder(o){
+    if(!snapshot)return planMadeValid(o);
+    if(o.status==="폐기")return false;
+    const note=String(o.note||"");
+    if(!note.startsWith("[반려 삭제"))return true;
+    const l=logsById.get(o.log_id);
+    return note.startsWith("[반려 삭제 → 다시 생산]")&&o.log_id&&Number(o.qty_done)>0&&
+      ["생산완료","검수완료","출고완료"].includes(o.status)&&!!l&&!l.voided_at&&!l.void_of&&
+      l.status!=="void"&&!voided.has(l.id)&&l.product_id===o.product_id&&!!l.order_id&&
+      (l.order_id===o.id||l.order_id===o.split_from)&&Number(l.qty_ea)>=Number(o.qty_done);
+  }
+  // 검수 수량 확인 요청은 현장이 응답할 때까지 실적·지시 수량에 나타나지 않는다.
+  const tracked=new Set(["qc_qty_diff","qc_qty_ack","qc_qty_cancel","qc_pass","qc_reject","qc_resubmit"]);
+  for(const e of src.order_events||[]){
+    if(!e?.order_id||!tracked.has(e.event))continue;
+    const prev=qcLatest.get(e.order_id);
+    if(!prev||((Number(e.seq)||0)-(Number(prev.seq)||0)||String(e.at).localeCompare(String(prev.at)))>=0)
+      qcLatest.set(e.order_id,e);
+  }
+  function checkQC(o,g){
+    const e=qcLatest.get(o.id);
+    if(o.status!=="생산완료"||e?.event!=="qc_qty_diff")return;
+    let j;
+    try{j=JSON.parse(e.note);}catch(_){j=null;}
+    const count=n=>["number","string"].includes(typeof n)&&/^[0-9]+(?:\.0+)?$/.test(text(n))&&Number.isSafeInteger(Number(n));
+    if(!j||!count(j.received)||(j.produced!==undefined&&(!count(j.produced)||Number(j.produced)!==Number(o.qty_done)))){
+      mark(g,"검수 수량 요청 이력 확인",o);return;
+    }
+    const f=qtyFlag(o,{order_events:[e]});
+    if(!f){mark(g,"검수 수량 요청 이력 확인",o);return;}
+    mark(g,"검수 수량 차이 · 현장 확인 대기",o);
+    g.notes.add("생산 "+f.produced+"개 · 검수 "+f.received+"개");
+  }
   function group(x){
     const id=x.product_id,p=id?prods.get(id):null,code=text(p?.code||x.product_code);
     const key=id?"id."+id:"unknown."+(code||x.id);
@@ -44217,7 +44265,7 @@ function janProduction(day){
     }else g[k]=(g[k]??0)+Number(value);
     return true;
   }
-  for(const l of DB.logs){
+  for(const l of src.logs){
     if(l.work_date!==day)continue;
     if(l.void_of){reverse++;continue;}
     if(l.voided_at||l.cancelled_at||l.status==="void"||voided.has(l.id)){cancelled++;continue;}
@@ -44232,9 +44280,9 @@ function janProduction(day){
       }else byOrder.set(l.order_id,l);
     }
   }
-  for(const o of DB.orders){
+  for(const o of src.orders){
     if(o.work_date!==day)continue;
-    if(o.cancelled_at||o.status==="취소"||!planMadeValid(o)){removed++;continue;}
+    if(o.cancelled_at||o.status==="취소"||!validOrder(o)){removed++;continue;}
     if(!["생산완료","검수완료","출고완료"].includes(o.status)){
       if(Number(o.qty_done)>0||o.log_id){
         unfinished++;mark(group(o),o.split_from?"부분 반려 미완료":"미완료 지시 확인",o);
@@ -44243,6 +44291,7 @@ function janProduction(day){
     }
     if(!add(o,completed,"work",o.qty_done))continue;
     const g=group(o),l=live.get(o.log_id);
+    checkQC(o,g);
     if(!l){mark(g,"유효 실적 미연결",o);continue;}
     if(l.product_id!==o.product_id){
       mark(g,"지시·실적 품목 불일치",o);mark(group(l),"지시·실적 품목 불일치",l);continue;
@@ -44275,9 +44324,14 @@ function janProduction(day){
 
 // JAN-STOCK-BEGIN
 // 첫 마감 비교 전용. 출고장 수량과 품목상 현재고, 자재 실물과 LOT 배정량을 이중으로 더하지 않는다.
-function janStock(day){
+function janStock(day,snapshot=null){
   const rows=[],warnings=[];
   if(day!==today())return {rows,warnings:["장부 대조는 오늘만 가능합니다. 과거·미래 수량은 현재고로 추정하지 않습니다."]};
+  // 서버 응답을 비교할 때는 빈 배열도 유효한 응답이다. 누락된 표를 이 기기의 자료로 채우지 않는다.
+  const fresh=snapshot!==null;
+  if(fresh&&["products","materials","beans","mms","cfe_lots"].some(k=>!Array.isArray(snapshot[k])))
+    throw Error("마감 재고 자료가 일부 누락됐습니다. 다시 조회하세요.");
+  const data=fresh?snapshot:DB;
   const clean=x=>String(x??"").trim(),key=x=>codeKey(clean(x));
   const warn=(r,s)=>{r.issue=r.issue?r.issue+" · "+s:s;};
   const emit=(kind,code,name,unit,qty,issue="",aliases=[])=>{
@@ -44309,12 +44363,12 @@ function janStock(day){
     }
     return sums;
   }
-  const yard=YARD_OK===true;
+  const yard=fresh||YARD_OK===true;
   if(!yard)warnings.push("출고장 조회 미확인 · 완제품 대조 보류");
-  const cfe=group(yard?YARD_LOTS:[],"product_id","left_qty",1,l=>
+  const cfe=group(fresh?data.cfe_lots:yard?YARD_LOTS:[],"product_id","left_qty",1,l=>
     !!l.product_id&&(!l.in_date||(roastDateValid(l.in_date)&&l.in_date<=day))&&!l.cancelled_at);
   const pids=new Set();
-  for(const p of DB.products){
+  for(const p of data.products){
     pids.add(p.id);
     const a=cfe.get(p.id);
     if(p.off&&!a?.n&&!a?.bad)continue;
@@ -44323,23 +44377,42 @@ function janStock(day){
   }
   for(const [id,a] of cfe)if(!pids.has(id)&&(a.n||a.bad))
     emit("완제품","","미연결 LOT "+clean(id),"개",a.bad?null:a.n,"출고장 품목 연결 확인");
-  const active=DB.materials.filter(stockVisible);
+  // stockOldRoll은 전역 목록을 참조하므로 구 장부 판정은 같은 응답 안에서 끝낸다.
+  const legacy=m=>m.kind==="풀패키지"&&m.code==="CFE0004F"&&m.unit!=="m";
+  const hasMeter=data.materials.some(stockMeterLedger);
+  const active=[];
   let hidden=0;
-  for(const m of DB.materials)if(!stockVisible(m)&&Number(m.stock)!==0)hidden++;
+  for(const m of data.materials){
+    if(matActive(m)&&!m.merged_into&&!(hasMeter&&legacy(m)))active.push(m);
+    else if(scaled(m.stock,1000)!==0)hidden++;
+  }
   if(hidden)warnings.push("종료·병합·이전 단위 자재 중 장부 확인 필요 "+hidden+"건은 활성 자재에서 제외했습니다.");
   for(const m of active){
-    const pack=stockPack(m),codes=stockCode(m).split("/").map(clean).filter(Boolean);
+    // 이전 장부만 남은 경우 EA를 m로 계산하지 않는다. 표시 코드와 규격 판단만 재현한다.
+    let pack;
+    if(legacy(m)){
+      const grams=matSpecGrams(m),p=STOCK_PACK.find(x=>x.code==="CFP0105");
+      pack=p&&grams&&(!grams.length||grams.includes(specGramsOf(p.spec)[0]))?p:null;
+    }else pack=stockPack(m);
+    const codes=String(pack?.code||m.code||"").split("/").map(clean).filter(Boolean);
     const c=codes[0]||"",raw=clean(unitOf(m)),unit=({EA:"개","개":"개","장":"장",M:"m",KG:"kg"})[clean(stockUnit(m)).toUpperCase()];
     const meter=stockMeterLedger(m),roll=stockRoll(m)||key(c)==="CFP0105";
     const bad=!unit||(roll&&!meter)||(!meter&&unit==="m")||(stockPouch(m)&&!/^EA$|^장$|^개$/i.test(raw));
     const f=unit==="m"||unit==="kg"?1000:1,n=scaled(m.stock,f);
     const issue=bad?"단위 확인 ("+(raw||"미지정")+")":n==null?(Number(m.stock)<0?"음수 장부 확인":"자재 수량 확인"):"";
-    emit("부자재",c,stockName(m),unit||"개",bad||n==null?null:n/f,issue,[pack?.excel,...codes.slice(1)]);
+    emit("부자재",c,pack?.name||m.name,unit||"개",bad||n==null?null:n/f,issue,[pack?.excel,...codes.slice(1)]);
   }
-  const valid=mmsLotCheck(day);
-  const beans=group(DB.mms,"bean","stock_kg",1000,m=>valid(m)&&Number.isInteger(+m.batch)&&+m.batch>=1&&+m.batch<=99);
+  // mmsLotCheck와 같은 전체 로스팅일·순번을 사용하되 조회 자료끼리만 중복을 판단한다.
+  const batchKey=m=>m.bean+"|"+batchFull(m),seen=new Set(),duplicates=new Set();
+  for(const m of data.mms){
+    const k=batchKey(m);
+    if(seen.has(k))duplicates.add(k);
+    seen.add(k);
+  }
+  const beans=group(data.mms,"bean","stock_kg",1000,m=>!duplicates.has(batchKey(m))&&
+    mmsDateOK(m,day)&&Number.isInteger(+m.batch)&&+m.batch>=1&&+m.batch<=99);
   const byName=new Map();
-  for(const b of DB.beans){
+  for(const b of data.beans){
     if(beanOff(b)&&!beans.get(b.name)?.n&&!beans.get(b.name)?.bad)continue;
     if(!byName.has(b.name))byName.set(b.name,[]);
     byName.get(b.name).push(b);
@@ -44388,7 +44461,7 @@ function janQty(v,u){
   const factor=10**scale,n=Number(whole)*factor+Number(fraction.slice(0,scale).padEnd(scale,"0"));
   return Number.isSafeInteger(n)&&Number.isFinite(n/factor)&&Math.round(n/factor*factor)===n?n/factor:null;
 }
-function janCompare(day,local,foreign){
+function janCompare(day,local,foreign,historical=false){
   const clean=x=>String(x??"").trim(),idx=(k,c)=>k+"|"+codeKey(clean(c));
   const alias=new Map(),ambiguous=new Set(),records=[],outside=new Map();
   const make=x=>({...x,src:{MES:[],ERP:[]},flags:x.issue?[x.issue]:[]});
@@ -44413,7 +44486,7 @@ function janCompare(day,local,foreign){
       if(!r){
         const unique=!goodKind||!c?sys+"#"+i:key;
         if(!outside.has(unique)){
-          const next=make({kind,code:c,name,unit:unit||u,qty:null,issue:ambiguous.has(key)?"코드 중복":!goodKind?"구분 확인":!c?"코드 누락":"자체 자료 없음"});
+          const next=make({kind,code:c,name,unit:unit||u,qty:null,issue:ambiguous.has(key)?"코드 중복":!goodKind?"구분 확인":!c?"코드 누락":historical&&kind!=="생산실적"?"해당일 장부 조회 불가":"자체 자료 없음"});
           outside.set(unique,next);records.push(next);
         }
         r=outside.get(unique);
@@ -44425,12 +44498,17 @@ function janCompare(day,local,foreign){
       if(!unit||!(unit===r.unit||r.unit==="장"&&u.toUpperCase()==="EA"))err.push("단위 확인");
       if(!v)err.push("수량 미입력");else if(n==null)err.push("수량 형식 확인");
       if(!seen.has(sys))seen.set(sys,new Set());
-      if(goodKind&&goodDate&&v)seen.get(sys).add(kind);
+
       const refs=r.src[sys];
       refs.push({n,name,raw:v,unit:u,code:c,date,line:i+1,ok:!err.length});
       if(refs.length>1)r.flags.push(sys+" 중복 후보");
       for(const f of err)r.flags.push(sys+" "+f);
     }
+  }
+  for(const r of records)for(const sys of janSources){
+    const a=r.src[sys];
+    if(a.length===1&&a[0].ok&&r.qty!=null&&!r.flags.includes(sys+" 품목명 확인")&&!r.flags.some(f=>f.includes("코드 중복")))
+      seen.get(sys).add(r.kind);
   }
   for(const r of records){
     if(r.kind==="생산실적"&&r.qty!=null&&r.work!=null&&r.qty!==r.work)r.flags.push("지시와 실적 차이");
@@ -44465,42 +44543,150 @@ function janDelta(r,sys){
 // JAN-MATCH-END
 
 // 외부 파일은 이 창에서만 읽는다. 외부 시스템에 접속하거나 원장 데이터를 갱신하지 않는다.
-function janLocal(day){
-  const a=janProduction(day),b=janStock(day);
-  return {rows:a.rows.concat(b.rows),warnings:a.warnings.concat(b.warnings)};
+// JAN-READ-BEGIN
+// 마감용 별도 조회. 전역 캐시나 사용자가 작성 중인 실사, 수불, LOT는 갱신하지 않는다.
+const janFields={
+  products:"id,code,name,off", orders:"id,work_date,order_no,product_id,product_name,product_code,status,log_id,qty_done,split_from,note",
+  logs:"id,work_date,product_id,product_name,product_code,order_id,serial,qty_ea,status,qty_diff,received_qty,void_of,voided_at,rework,source",
+  order_events:"id,order_id,seq,event,at,note",beans:"id,name,mms_code,end_date",
+  materials:"id,code,name,kind,spec,unit,pack_qty,stock,active,merged_into",
+  mms:"id,bean,batch,stock_kg,roast_date,in_date",cfe_lots:"id,product_id,left_qty,in_date"
+};
+async function janFetch(client,day){
+  if(!client||!roastDateValid(day)||day>today())throw Error("날짜와 연결 확인");
+  const now=today();
+  async function read(t,filter=q=>q,columns=janFields[t]){
+    const rows=[],ids=new Set();
+    let expected;
+    do{
+      const start=rows.length;
+      const {data,count,error}=await filter(client.from(tb(t)).select(columns,{count:"exact"})).order("id").range(start,start+999);
+      if(error||!Array.isArray(data)||!Number.isSafeInteger(count)||count<0||count>100000||
+        expected!==undefined&&expected!==count||start+data.length>count||!data.length&&start<count)throw Error("마감 자료 조회 확인");
+      expected=count;
+      for(const r of data){
+        if(!r?.id||ids.has(r.id))throw Error("자료 변경 중");
+        ids.add(r.id);rows.push(r);
+      }
+    }while(rows.length<expected);
+    return rows;
+  }
+  async function batches(ids,get){
+    const rows=[];
+    for(let i=0;i<ids.length;i+=75)rows.push(...await get(ids.slice(i,i+75)));
+    return rows;
+  }
+  const byDay=q=>q.eq("work_date",day);
+  const prod=async()=>{
+    const [logs,orders]=await Promise.all([read("logs",byDay),read("orders",byDay)]);
+    const [events,voids]=await Promise.all([
+      batches(orders.filter(x=>x.status==="생산완료").map(x=>x.id),ids=>read("order_events",q=>q.in("order_id",ids)
+        .in("event",["qc_qty_diff","qc_qty_ack","qc_qty_cancel","qc_pass","qc_reject","qc_resubmit"]))),
+      batches(logs.filter(x=>!x.void_of).map(x=>x.id),ids=>read("logs",q=>q.in("void_of",ids),"id,work_date,void_of"))
+    ]);
+    return {orders,logs:logs.concat(voids.filter(x=>x.work_date!==day)),order_events:events};
+  };
+  const [products,work,materials,beans,mms,cfe_lots]=await Promise.all([
+    read("products"),prod(),...(day===now?[read("materials"),read("beans"),read("mms"),
+      read("cfe_lots",q=>q.or("left_qty.neq.0,left_qty.is.null"))]:[[],[],[],[]])
+  ]);
+  if(now!==today()||now!==decKst().slice(0,10))throw Error("한국 기준일 변경");
+  return {products,...work,materials,beans,mms,cfe_lots};
 }
+function janPending(day){
+  if(day!==today())return [];
+  const e=cntAll()[day]||{}, has=v=>v!=null&&String(v).trim()!=="";
+  const pending=k=>Object.keys(e[k]||{}).filter(id=>has(e[k][id]));
+  const materials=new Set([...pending("mat"),...pending("meters")]);
+  const n=materials.size+pending("cfe").length;
+  const held=Object.values(e.matBatch||{}).filter(v=>v?.state==="hold").length;
+  return [n?"이 기기 미반영 실사 "+n+"건":"",held?"실사 처리 결과 확인 대기 "+held+"건":""].filter(Boolean);
+}
+function janLocal(day,snapshot=null){
+  const a=janProduction(day,snapshot),b=janStock(day,snapshot),pending=janPending(day);
+  return {rows:a.rows.concat(b.rows),warnings:a.warnings.concat(b.warnings,pending),pending};
+}
+async function janReadLocal(client,day){
+  const local=janLocal(day,await janFetch(client,day));
+  return {local,readAt:decKst(),currentDay:today()};
+}
+// JAN-READ-END
+
+// JAN-STATUS-BEGIN
+const janBases=["자체 프로그램","MES","ERP"];
+const janBoth=v=>Array.isArray(v)&&v.length===2&&v.every(x=>janBases.includes(x));
+function janBasisOf(events){
+  const records=events.filter(e=>e.kind==="recon"&&e.title==="입력 기준"&&janBoth(e.basis));
+  if(!records.length)return null;
+  // 같은 이전 기록을 보고 두 명이 기준을 바꿨다면 시각이나 임의 ID 순으로 덮어쓰지 않는다.
+  const used=new Set(records.flatMap(e=>Array.isArray(e.prior)?e.prior:[]));
+  const tips=records.filter(e=>!used.has(e.id));
+  const same=tips.length>0&&tips.every(e=>e.basis.join()===tips[0].basis.join());
+  return {ids:tips.map(x=>x.id).sort(),basis:same?tips[0].basis.slice():null};
+}
+function janProgress(day,report,state,events){
+  const reasons=[],ref=janBasisOf(events);
+  if(!state.verified)reasons.push("서버 재조회 필요");
+  if(day!==today())reasons.push("과거일은 생산실적만 대조");
+  if(ref&&!ref.basis)reasons.push("입력 기준 상충");
+  else if(!janBoth(state.choice))reasons.push("입력 기준 미정");
+  else if(!ref||state.choice.join()!==ref.basis.join())reasons.push("입력 기준 미기록");
+  const lines=janKinds.map(kind=>{
+    const subset=report.records.filter(r=>r.kind===kind),local=subset.filter(r=>r.qty!=null);
+    const seen=janSources.map(s=>local.filter(r=>r.src[s].length===1&&r.src[s][0].ok).length);
+    const bad=subset.filter(r=>r.flags.length).length;
+    const passed=subset.filter(r=>r.status==="양쪽 일치").length;
+    return {kind,n:local.length,seen,bad,passed,complete:local.length>0&&subset.length===passed};
+  });
+  const pending=state.localData.pending||[];
+  if(pending.length)reasons.push(...pending);
+  if(state.localData.warnings.some(x=>/활성 자재에서 제외|미완료 지시|미조회|조회 미확인/.test(x)))reasons.push("자체 자료 확인");
+  if(report.counts["확인"])reasons.push("확인 "+report.counts["확인"]+"건");
+  const incomplete=lines.filter(l=>!l.complete&&(day===today()||l.kind==="생산실적"));
+  if(incomplete.length)reasons.push(incomplete.map(x=>x.kind).join("·")+" 대조 미완료");
+  return {lines,reasons,label:reasons.length?"점검 중":"전체 대조 일치"};
+}
+// JAN-STATUS-END
+function janCsvCheck(raw){
+  const width=raw[0]?.length;
+  if(![5,6].includes(width)||raw.slice(1).some(row=>row.some(x=>String(x).trim())&&
+    (row.length!==width||width===6&&/^\d{1,3}$/.test(row[4].trim())&&/^\d{3}$/.test(row[5].trim()))))
+    throw Error('CSV 열 수와 수량의 쉼표를 확인하세요. 1,234는 1234 또는 "1,234"로 작성하세요.');
+}
+
 const janAccess=()=>!isFloor()&&can("stock")&&(can("plan")||can("order_make")||can("base"));
 const janSafe=()=>janAccess()&&decState.tab==="recon"&&$("decOps").open&&$("janHere")&&decState.viewer===LOGIN_USER;
 const janSourceText=opts=>"생산실적 입력 "+opts[0]+" · 재고 입력 "+opts[1];
 function janPage(day){
   if(!janAccess())return "";
   if(day>today())return '<p class="dec-empty">마감일은 오늘까지 선택할 수 있습니다.</p>';
-  const state=decState.check,host=state||{data:{MES:[],ERP:[]},choice:["미정","미정"],note:"",kind:"전체",only:false,rev:0};
-  decState.check=host;
-  const owner=(i,name)=>`<label>${name} 입력 기준<select id="janBasis${i}" onchange="janBasis(${i},this.value)">${["미정","자체 프로그램","MES","ERP"].map(x=>`<option ${host.choice[i]===x?"selected":""}>${x}</option>`).join("")}</select></label>`;
+  const host=decState.check||(decState.check=janInit(null));
+  const owner=(i,name)=>`<label>${name} 입력 기준<select id="janBasis${i}" onchange="janBasis(${i},this.value)">${["미정",...janBases].map(x=>`<option ${host.choice[i]===x?"selected":""}>${x}</option>`).join("")}</select></label>`;
   return `<div id="janHere">
   <div class="dec-tools"><strong>${day} 마감 대조</strong>${owner(0,"생산실적")}${owner(1,"재고")}
+  ${decWriteOK()?' <button class="btn" onclick="janSaveBasis()">이 날짜 기준 기록</button>':""}
   <button class="btn" onclick="janExport(true)">입력 양식</button><button class="btn" onclick="janExport(false)">대조표 엑셀</button></div>
-  <p class="dec-note">입력 기준은 담당자가 정합니다. 이 화면에서는 시스템별 합계를 대조하고, 선택한 기준과 결과 요약만 점검 기록으로 남길 수 있습니다. 전표 생성이나 재고 반영은 하지 않습니다.</p>
+  <p class="dec-note">시스템별 합계를 대조합니다. 날짜별 입력 기준과 결과 요약만 공유하며, 외부 전송·전표 생성·재고 반영은 없습니다.</p>
+  <div id="janSummary" aria-live="polite"></div>
   <div class="jan-files">${janSources.map(sys=>`<div class="dec-tools dec-card"><b>${sys}</b><span id="janN${sys}"></span>
   <button class="btn" onclick="janEdit('${sys}')">표 입력·붙여넣기</button>
   <button class="btn" onclick="$('janFile${sys}').click()">엑셀·CSV 선택</button>
   <input type="file" id="janFile${sys}" hidden accept=".xlsx,.xls,.csv" onchange="janFile('${sys}',this)">
   <button class="btn" onclick="janReset('${sys}')">비우기</button></div>`).join("")}</div>
   <p class="dec-note">${janHead.join(" · ")} 순서로 시스템별 품목 합계를 넣으세요. 수량을 비운 행은 확인 대상입니다. 마감일은 YYYY-MM-DD 형식입니다. 중복 행은 합산하지 않습니다. 비교한 외부 원본은 창을 벗어나면 사라집니다.</p>
-  <div class="dec-tools"><label>구분<select onchange="decState.check.kind=this.value;janRender()">${["전체",...janKinds].map(x=>`<option ${host.kind===x?"selected":""}>${x}</option>`).join("")}</select></label>
-  <label><input type="checkbox" ${host.only?"checked":""} onchange="decState.check.only=this.checked;janRender()">확인 필요만</label>
+  <div class="dec-tools"><label>구분<select id="janKind" onchange="decState.check.kind=this.value;janRender()">${["전체",...janKinds].map(x=>`<option ${host.kind===x?"selected":""}>${x}</option>`).join("")}</select></label>
+  <label><input type="checkbox" id="janOnly" ${host.only?"checked":""} onchange="decState.check.only=this.checked;janRender()">확인 필요만</label>
   <button class="btn" onclick="janRecalc()">입력 유지하고 다시 대조</button></div>
   <div id="janReport"></div>
   ${decWriteOK()?`<div class="dec-tools"><label style="flex:1">마감 메모<input style="flex:1" id="janNote" maxlength="250" value="${xh(host.note)}" oninput="decState.check.note=this.value;decState.dirty=true" placeholder="차이 원인 · 후속 확인 대상"></label>
-  <button type="button" class="btn primary" onclick="janRecord()">전체 대조 요약 저장</button></div>`:""}
+  <button type="button" class="btn primary" onclick="janRecord()" id="janSave">점검 요약 저장</button></div>`:""}
   </div>`;
 }
 function janBasis(i,v){
-  decState.check.choice[i]=v;decState.dirty=true;
+  decState.check.choice[i]=v;decState.dirty=true;janRender();
 }
 function janReset(sys){
-  if(!janSafe()||!decState.check.data[sys].length||!confirm(sys+" 비교표만 비울까요?"))return;
+  if(!janIdle()||!decState.check.data[sys].length||!confirm(sys+" 비교표만 비울까요?"))return;
   janReplace(sys,[]);
 }
 function janReplace(sys,rows){
@@ -44509,20 +44695,21 @@ function janReplace(sys,rows){
   decMsg(sys+" 비교표 "+rows.length+"행 · 현재 창에서만 대조합니다.");
 }
 async function janEdit(sys){
-  if(!janSafe())return;
+  if(!janIdle())return;
   const st=decState.check,rev=st.rev;
-  const result=await mesRowsDialog({title:sys+" 마감 합계",submit:"대조표에 표시",maxRows:2000,fixedOrder:true,
+  st.editing=true;
+  let result;
+  try{result=await mesRowsDialog({title:sys+" 마감 합계",submit:"대조표에 표시",maxRows:2000,fixedOrder:true,
     hint:decState.day+" · "+janHead.join(" / ")+"\n구분은 생산실적, 완제품, 부자재, 원두 중 선택하세요. 엑셀 표를 바꿀 때는 [표로 교체]를 사용하세요.",
     rows:st.data[sys],columns:janHead.map((label,i)=>({label,list:i===1?janKinds:i===3?["개","장","m","kg","EA"]:null,placeholder:i===0?decState.day:""})),
-    mapPaste:janColumns,validate:rows=>{try{janColumns(rows);}catch(e){return e.message;}return "";}});
+    mapPaste:janColumns,validate:rows=>{try{janColumns(rows);}catch(e){return e.message;}return "";}});}finally{st.editing=false;}
   if(!result||!janSafe()||st!==decState.check||rev!==st.rev)return;
   janReplace(sys,janColumns(result));
 }
 async function janFile(sys,el){
   const file=el.files?.[0];el.value="";
-  if(!file||!janSafe())return;
+  if(!file||!janIdle())return;
   const st=decState.check,rev=st.rev;
-  if(st.loading){decMsg("먼저 선택한 파일을 읽고 있습니다. 잠시 뒤 선택하세요.",true);return;}
   st.loading=true;
   const current=()=>janSafe()&&st===decState.check&&rev===st.rev&&!decState.busy;
   try{
@@ -44547,6 +44734,7 @@ async function janFile(sys,el){
     }else if(/\.csv$/i.test(file.name)){
       const text=await file.text();if(text.includes("\uFFFD"))throw Error("UTF-8 CSV로 저장하거나 표를 복사해 주세요.");
       raw=mesDelimited(text.replace(/^\uFEFF/,""),",");
+      janCsvCheck(raw);
     }else throw Error("엑셀 또는 CSV 파일을 선택하세요.");
     if(!current()){if(st===decState.check)decMsg("입력 중 비교표가 바뀌어 파일을 적용하지 않았습니다.",true);return;}
     if(String(raw[0]?.[0]||"").trim()!=="마감일")throw Error("첫 행에 마감 대조 양식의 열 제목이 필요합니다.");
@@ -44564,13 +44752,22 @@ function janText(r,sys){
   return x.ok?janNumber(x.n)+(delta?" ("+(delta>0?"+":"")+janNumber(delta)+")":""):"확인";
 }
 function janInfo(r){
-  return janSources.flatMap(s=>r.src[s].filter(x=>r.flags.length||x.code!==r.code).map(x=>s+" "+x.line+"행 "+x.date+" "+x.code+" "+(x.name||"")+" "+(x.raw||"빈칸")+" "+x.unit)).join(" / ");
+  return janSources.flatMap(s=>r.src[s].filter(x=>r.flags.length||x.code!==r.code).map(x=>s+" 입력 "+x.line+"번째 "+x.date+" "+x.code+" "+(x.name||"")+" "+(x.raw||"빈칸")+" "+x.unit)).join(" / ");
 }
 function janRender(){
   if(!janSafe())return;
-  const st=decState.check,local=janLocal(decState.day);
-  const out=janCompare(decState.day,local.rows,st.data);
-  st.local=local.rows;st.last=settingSig(local);st.report=out;st.warnings=local.warnings;st.time=decKst();
+  const st=decState.check,local=st.localData;
+  const out=janCompare(decState.day,local.rows,st.data,decState.day!==today());
+  if(!st.verified){
+    for(const r of out.records){
+      if(r.status!=="확인"){out.counts[r.status]--;out.counts["확인"]++;}
+      r.status="확인";r.flags.unshift("서버 미확인");
+    }
+  }
+  st.local=local.rows;st.last=settingSig(local);st.report=out;st.warnings=local.warnings;st.time=st.verified?.readAt||"";
+  st.progress=janProgress(decState.day,out,st,decState.events);
+  $("janSummary").innerHTML=janBrief(st);
+  if($("janSave"))$("janSave").textContent=st.progress.reasons.length?"점검 중으로 요약 저장":"일치 결과 요약 저장";
   for(const sys of janSources)$("janN"+sys).textContent=st.data[sys].length+"행";
   const all=out.records.filter(r=>st.kind==="전체"||r.kind===st.kind),rows=all.filter(r=>!st.only||r.flags.length);
   const status=["확인","양쪽 일치","한쪽 일치","미대조"];
@@ -44583,37 +44780,106 @@ function janRender(){
       ${info?`<details><summary>내역</summary><div class="jan-detail">${xh(info)}</div></details>`:""}</td></tr>`;
   };
   $("janReport").innerHTML=`<div class="dec-stat">${status.map(s=>`<span>${label(s)}<b>${all.filter(x=>x.status===s).length}건</b></span>`).join("")}</div>
-    <div class="dec-note">${st.time.slice(11)} 대조 · ${out.scope.join(" / ")} · ${rows.length}행 표시</div>
+    <div class="dec-note">${out.scope.join(" / ")} · ${rows.length}행 표시</div>
     <p class="dec-note">생산은 신규 양품, 완제품은 출고장 잔량, 부자재는 장부 수량, 원두는 보류 포함 잔량입니다. 괄호 안은 자체 수량 대비 차이입니다. ‘—’는 미확인 또는 해당 없음입니다. 누락 후보는 같은 구분을 입력한 시스템에서만 표시합니다.</p>
     ${local.warnings.length?`<div class="dec-note">${local.warnings.map(xh).join(" · ")}</div>`:""}
     ${rows.length?`<div class="dec-scroll"><table class="dec-table"><thead><tr>${["코드 · 품목","구분","단위","지시 완료","자체","MES","ERP","대조 결과"].map(x=>"<th>"+x+"</th>").join("")}</tr></thead><tbody>${rows.map(fmtRow).join("")}</tbody></table></div>`:'<div class="dec-empty">선택한 조건의 행이 없습니다.</div>'}`;
 }
-async function janRecalc(){
-  if(!janSafe())return;
-  const st=decState.check;
-  if(st.loading||st.rechecking||decState.busy)return decMsg("조회 또는 입력이 끝난 후 다시 대조하세요.",true);
-  st.rechecking=true;
-  try{
-    if(decState.day===today()&&sb){
-      decMsg("출고장 잔량을 다시 확인하고 있습니다.");
-      await loadYard();
-    }
-    if(janSafe()&&st===decState.check&&!decState.busy){
-      janRender();
-      if(decState.day===today()&&YARD_OK!==true)decMsg("출고장 잔량을 불러오지 못해 완제품 대조를 보류했습니다.",true);
-      else decMsg("현재 프로그램에 조회된 자료로 다시 대조했습니다.");
-    }
-  }finally{st.rechecking=false;}
+function janInit(verified){
+  const ref=janBasisOf(decState.events);
+  return {data:{MES:[],ERP:[]},choice:ref?.basis||["미정","미정"],note:"",kind:"전체",only:false,rev:0,verified,
+    localData:verified?.local||janLocal(decState.day)};
 }
-function janCurrent(){
+function janIdle(){
   if(!janSafe())return false;
   const st=decState.check;
-  if(st.loading||st.rechecking){decMsg("비교표를 읽거나 잔량을 조회 중입니다. 완료 후 다시 진행하세요.",true);return false;}
-  if(st.last===settingSig(janLocal(decState.day)))return true;
-  janRender();decMsg("대조 중 자체 자료가 변경됐습니다. 새 결과를 확인하고 다시 진행하세요.",true);return false;
+  if(decState.busy||st.editing||st.rechecking||st.loading){
+    decMsg("비교표 입력 또는 조회가 끝난 뒤 진행하세요.",true);return false;
+  }
+  return true;
 }
-function janExport(blank){
-  if(!janCurrent())return;
+function janBrief(st){
+  const p=st.progress,verified=st.verified;
+  const stamp=verified?"서버 조회 "+st.time.replace("T"," ")+" (한국)":"서버 미확인 · 기기 자료 참고용";
+  const reasons=p.reasons.length?p.reasons.join(" / "):"입력 기준 기록과 네 구분의 양쪽 수량 대조가 끝났습니다.";
+  const style=p.reasons.length?"dec-warn":"dec-ok";
+  return `<div class="jan-brief">
+    <div class="dec-tools"><b class="${style}">${p.label}</b><span>${xh(reasons)}</span><span style="margin-left:auto">${xh(stamp)}</span></div>
+    <div class="jan-scope">${p.lines.map(l=>`<button type="button" aria-pressed="${st.kind===l.kind}" onclick="janFilter('${l.kind}')">
+      <b>${l.kind}</b> <span class="${l.bad?"dec-warn":l.complete?"dec-ok":""}">${l.bad?"확인 "+l.bad+"건":!l.n?"자료 없음":l.complete?"양쪽 일치":"대조 중"}</span>
+      <small>${l.kind!=="생산실적"&&decState.day!==today()?"당일 장부만 조회 가능":"자체 "+l.n+" · MES "+l.seen[0]+" · ERP "+l.seen[1]}</small></button>`).join("")}</div>
+    <small>각 구분의 유효 품목 수입니다. 전체 일치에는 0인 품목도 양쪽 표에 0을 입력해야 합니다. 빈칸은 미입력으로 남습니다.</small>
+  </div>`;
+}
+function janFilter(k){
+  const st=decState.check;
+  st.kind=st.kind===k?"전체":k;st.only=false;
+  $("janKind").value=st.kind;$("janOnly").checked=false;janRender();
+}
+async function janSaveBasis(){
+  if(!janIdle()||!decWriteOK())return;
+  const st=decState.check,ref=janBasisOf(decState.events);
+  if(!janBoth(st.choice))return decMsg("생산실적과 재고를 입력할 시스템을 모두 선택하세요.",true);
+  if(ref?.basis?.join()===st.choice.join())return decMsg("이미 기록된 기준입니다.");
+  if(!confirm(decState.day+"의 입력 기준을 공유 기록으로 남길까요?\n"+janSourceText(st.choice)+"\n기존 기록은 유지되며 시스템 전환이나 재고 반영은 없습니다."))return;
+  await decSave({kind:"recon",title:"입력 기준",basis:st.choice.slice(),prior:ref?.ids||[],text:janSourceText(st.choice)});
+}
+async function janRecalc(){
+  if(!janIdle())return;
+  const st=decState.check,epoch=decState.epoch,day=decState.day;
+  if(!decOnline())return decMsg("연결 후 다시 조회하세요.",true);
+  st.rechecking=true;
+  const current=()=>janSafe()&&decOnline()&&epoch===decState.epoch&&st===decState.check;
+  decMsg("입력한 표를 유지하고 생산실적·검수 이력·장부와 점검 기록을 조회합니다.");
+  try{
+    const [events,verified]=await Promise.all([decRead(sb,"recon",day),janReadLocal(sb,day)]);
+    if(!current())return;
+    const old=janBasisOf(decState.events),ref=janBasisOf(events),changed=settingSig(old)!==settingSig(ref);
+    if(changed&&(!janBoth(st.choice)&&st.choice.every(x=>x==="미정")||st.choice.join()===old?.basis?.join())){
+      st.choice=ref?.basis||["미정","미정"];
+    }
+    decState.events=events;decState.ready=true;
+    st.verified=verified;st.localData=verified.local;decDraw();
+    decMsg(changed?"입력 기준 기록이 바뀌었습니다. 기준과 이력을 확인하세요.":"입력한 표와 메모를 유지하고 서버 자료로 다시 대조했습니다.",changed);
+  }catch(e){
+    if(!current())return;
+    st.verified=null;janRender();
+    decMsg("재조회 실패 · 기존 표를 유지했습니다. 연결 후 다시 조회하세요.",true);
+  }finally{st.rechecking=false;}
+}
+// 저장·내려받기 직전에 서버를 다시 읽되 변경된 자료를 자동 승인하지 않는다.
+async function janVerify(){
+  if(!janSafe()||!decOnline())return false;
+  const st=decState.check,day=decState.day,epoch=decState.epoch;
+  const current=()=>janSafe()&&decOnline()&&epoch===decState.epoch&&st===decState.check;
+  if(!st.verified||st.rechecking||st.loading||st.editing){
+    decMsg("서버 조회 완료 후 다시 진행하세요.",true);return false;
+  }
+  st.rechecking=true;decMsg("서버 수량과 검수 상태를 다시 확인하고 있습니다.");
+  try{
+    const [verified,events]=await Promise.all([janReadLocal(sb,day),decRead(sb,"recon",day)]);
+    if(!current())return false;
+    const moved=st.last!==settingSig(verified.local)||verified.currentDay!==st.verified.currentDay;
+    const shared=settingSig(events)!==settingSig(decState.events);
+    st.localData=verified.local;st.verified=verified;
+    if(shared||moved){
+      if(shared){decState.events=events;decDraw();}else janRender();
+      decMsg("자료 또는 점검 기록이 바뀌어 중단했습니다. 입력한 표는 유지됩니다. 새 결과와 기준을 확인하세요.",true);
+      return false;
+    }
+    janRender();decMsg("서버 자료를 다시 확인했습니다.");return true;
+  }catch(e){
+    if(current()){
+      st.verified=null;janRender();
+      decMsg("서버 확인 실패 · 저장과 내려받기를 중단했습니다. 입력을 유지하고 다시 조회하세요.",true);
+    }
+    return false;
+  }finally{st.rechecking=false;}
+}
+
+async function janExport(blank){
+  if(!janIdle())return;
+  if(!await janVerify())return;
   const {report,choice,time,warnings}=decState.check,d=decState.day;
   let header,rows,name;
   if(blank){
@@ -44621,23 +44887,24 @@ function janExport(blank){
     rows=decState.check.local.filter(r=>r.code&&!r.issue?.includes("코드 중복")).map(r=>[d,r.kind,r.code,r.unit,"",r.name]);
   }else{
     name="마감_대조결과_"+d;
-    header=["마감일","구분","품목코드","품목명","단위","지시 완료","자체","MES","ERP","MES 차이(자체 대비)","ERP 차이(자체 대비)","판정","상세","검토 내역","입력 기준","대조 시각","조회 범위"];
-    rows=report.records.map(r=>[d,r.kind,r.code,r.name,r.unit,r.work??"",r.qty??"",...janSources.map(s=>r.src[s].length===1&&r.src[s][0].ok?r.src[s][0].n:janText(r,s)),janDelta(r,"MES")??"",janDelta(r,"ERP")??"",r.status,r.flags.join(" · "),[r.detail,janInfo(r)].filter(Boolean).join(" / "),janSourceText(choice),time.replace("T"," "),warnings.join(" · ")]);
+    const progress=decState.check.progress;
+    header=["마감일","구분","품목코드","품목명","단위","지시 완료","자체","MES","ERP","MES 차이(자체 대비)","ERP 차이(자체 대비)","판정","상세","검토 내역","입력 기준","대조 시각","조회 범위","전체 상태","미완료 사유"];
+    rows=report.records.map(r=>[d,r.kind,r.code,r.name,r.unit,r.work??"",r.qty??"",...janSources.map(s=>r.src[s].length===1&&r.src[s][0].ok?r.src[s][0].n:janText(r,s)),janDelta(r,"MES")??"",janDelta(r,"ERP")??"",r.status,r.flags.join(" · "),[r.detail,janInfo(r)].filter(Boolean).join(" / "),janSourceText(choice),time.replace("T"," "),warnings.join(" · "),progress.label,progress.reasons.join(" · ")]);
   }
   const a=document.createElement("a");a.href=URL.createObjectURL(XL.blob(name,header,rows,{noTitle:true}));a.download=name+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 async function janRecord(){
-  if(!janCurrent()||!decWriteOK())return;
+  if(!janIdle()||!decWriteOK())return;
   const st=decState.check,out=st.report;
-  if(decState.busy)return;
+  if(!st.verified)return decMsg("서버를 다시 조회하고 진행하세요.",true);
   if(!janSources.some(s=>st.data[s].length))return decMsg("MES 또는 ERP의 비교표를 먼저 입력하세요.",true);
-  const text=[janSourceText(st.choice),out.scope.join(" / "),Object.entries(out.counts).map(([k,v])=>k+" "+v+"건").join(" · "),...st.warnings,st.note.trim()].filter(Boolean).join(" · ");
+  const text=[st.progress.label,st.progress.reasons.join(" / "),janSourceText(st.choice),out.scope.join(" / "),Object.entries(out.counts).map(([k,v])=>k+" "+v+"건").join(" · "),...st.warnings.filter(x=>!st.progress.reasons.includes(x)),st.note.trim()].filter(Boolean).join(" · ");
   if(decState.events.some(e=>e.text===text))return decMsg("같은 요약이 이미 있습니다. 점검 메모에 변경 내용을 남겨 주세요.",true);
   await decSave({kind:"recon",title:"마감 대조",text});
 }
 
 const decKinds={
-  recon:["마감 대조"],
+  recon:["마감 대조","입력 기준"],
   bridge:["장부·실사 차이","출고 후 잔량","익일 배정","부분 입고","추가 로스팅"],
   close:["작업 순서","규격 변경","휴식·비가동","원두 지연","마감 오차","단독근무 점검"],
   quality:["후면 인쇄 대조","X-ray 재가동","부적합 확인"],
@@ -44742,7 +45009,11 @@ function decMsg(s,bad=false){
   $("decStatus").textContent=s;$("decStatus").dataset.bad=bad?"1":"0";
 }
 function decDiscard(){
-  if(decState.busy||decState.dirty&&!confirm("작성 중인 점검 내용을 저장하지 않고 이동할까요?"))return false;
+  if(decState.busy)return false;
+  const ch=decState.check;
+  if(ch&&(ch.rechecking||ch.editing||ch.loading)){decMsg("비교표 처리 후 다시 진행하세요.",true);return false;}
+  const warn=ch&&(ch.data.MES.length||ch.data.ERP.length)?"창을 벗어나면 입력한 원본 표가 사라집니다. 필요한 대조표를 내려받으셨나요? 이동하려면 확인을 누르세요.":"작성 중인 점검 내용을 저장하지 않고 이동할까요?";
+  if(decState.dirty&&!confirm(warn))return false;
   decState.dirty=false;return true;
 }
 function decClose(force=false){
@@ -44815,6 +45086,10 @@ async function decRead(client,tab,day){
 }
 async function decSwitch(tab,day,reload=false){
   const s=decState,view=decViews[tab];
+  if(tab==="recon"&&s.tab===tab&&s.day===day&&s.check&&janSafe()){
+    if(decOnline())return janRecalc();
+    if(s.check.data.MES.length||s.check.data.ERP.length)return decMsg("입력을 유지했습니다. 서버 연결 후 다시 조회하세요.",true);
+  }
   if(!view?.[2]()||!roastDateValid(day)||!decDiscard()){
     $("decDay").value=s.day;if(!roastDateValid(day))decMsg("날짜를 확인하세요.",true);return;
   }
@@ -44826,12 +45101,15 @@ async function decSwitch(tab,day,reload=false){
   $("decBody").scrollTop=0;$("decBody").innerHTML='<p class="dec-note">점검 자료를 불러오는 중입니다.</p>';decMsg("");
   const online=decOnline()&&!isFloor();
   try{
-    const [events]=await Promise.all([online?decRead(sb,tab,day).catch(()=>null):null,
-      (tab==="bridge"||tab==="recon"&&day===today())&&(reload||YARD_OK!==true)?loadYard():null]);
+    const [events,,verified]=await Promise.all([online?decRead(sb,tab,day).catch(()=>null):null,
+      tab==="bridge"&&(reload||YARD_OK!==true)?loadYard():null,
+      tab==="recon"&&online&&day<=today()?janReadLocal(sb,day).catch(()=>null):null]);
     if(s.epoch!==epoch)return;
     if(s.viewer!==LOGIN_USER||s.client!==sb||!view[2]()||online&&!decOnline())return decClose(true);
     s.events=events||[];s.ready=!!events;
+    if(tab==="recon"&&day<=today())s.check=janInit(verified);
     decDraw();
+    if(tab==="recon"&&day<=today()&&!verified)return decMsg("서버 대조 미확인 · 화면 참고용입니다. 연결 후 다시 조회하세요.",true);
     if(!s.ready)decMsg("공유 점검 기록 미조회 · 현재 화면 자료만 표시합니다. 빈칸은 미기록으로 단정할 수 없습니다.",online);
     else if(!decWriteOK())decMsg(day>today()?"예정일은 조회만 가능합니다.":"조회 전용 · 기록은 공용 설정을 불러온 로스팅 또는 기준정보 담당자가 남길 수 있습니다.");
     else decMsg("점검 기록만 공유합니다. 장부·LOT·작업지시·검수 상태는 변경되지 않습니다.");
@@ -44860,13 +45138,18 @@ async function decSave(item){
       if(e.rows.some(x=>{const r=rows.get(x.ref);return !r||r.invalid||x.label!==r.label||
         settingSig(x.parents)!==settingSig(r.parents)||settingSig(x.times.slice(0,-1))!==settingSig(r.times.slice(0,e.stage));}))throw Error("배치 변경");
     }
-    if(tab==="recon"&&!janCurrent())return;
+    if(tab==="recon"&&item.title==="마감 대조"){
+      if(!await janVerify()||!same())return;
+    }
     sent=true;
     await rpc("set_setting",{p_key:key,p_value:e,p_user_name:e.by},()=>({ok:false}),{noRetry:true,quiet:true});
     if(!same())throw Error("세션 변경");
     const after=await decRead(client,tab,day);
     if(!same()||!after.some(x=>settingSig(x)===settingSig(e))||before.some(x=>!after.some(y=>x.id===y.id)))throw Error("저장 미확인");
-    s.events=after;s.dirty=false;decDraw();
+    s.events=after;
+    s.dirty=!!(tab==="recon"&&s.check&&(s.check.data.MES.length||s.check.data.ERP.length||s.check.note));
+    decDraw();
+    if(tab==="recon"&&item.title==="입력 기준"&&!janBasisOf(after)?.basis)return decMsg("서로 다른 입력 기준이 동시에 기록됐습니다. 이력을 확인하고 기준을 다시 기록하세요.",true);
     const conflict=tab==="qc"&&s.list.some(r=>r.conflict);
     decMsg(conflict?"기록은 보존했습니다. 상충한 배치는 이전 이력을 대조하고 정정하세요.":"점검 기록을 저장하고 서버에서 확인했습니다.",conflict);
   }catch(_){
