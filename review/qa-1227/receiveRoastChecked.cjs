@@ -91,6 +91,27 @@ async function verify(db){
   -- 조건부 update 로 중복 입고를 막는다 (동시에 눌러도 한 번만 통과)
   update momos_roasting set done = true where id=p_plan_id;
   return '{"ok":true}'::jsonb; end $f$;`);
+  await db.exec(`
+    create table momos_consumptions(mms_id uuid,cancelled_at timestamptz);
+    create table momos_usages(mms_id uuid,cancelled_at timestamptz);
+    create table momos_holds(mms_id uuid);
+  `);
+  await db.exec(process.env.ROAST_QA_UNDO?read(process.env.ROAST_QA_UNDO):`
+    create function unreceive_batch(uuid,text) returns jsonb language plpgsql set search_path=public as $test$
+    declare l momos_roast_lines%rowtype;
+    begin
+      if not may('roast') or exists(select 1 from momos_consumptions where mms_id=$1 and cancelled_at is null)
+         or exists(select 1 from momos_usages where mms_id=$1 and cancelled_at is null) then
+        return '{"ok":false}'::jsonb;
+      end if;
+      select * into strict l from momos_roast_lines where mms_id=$1;
+      delete from momos_stock_moves where mms_id=$1;
+      delete from momos_mms where id=$1;
+      update momos_roast_lines set done=false,mms_id=null where id=l.id;
+      update momos_roasting set done=false,received_kg=received_kg-l.kg where id=l.plan_id;
+      return jsonb_build_object('ok',true,'line_id',l.id);
+    end $test$;
+  `);
   const original=await snap();
   await db.exec(check);
   a.deepEqual(await snap(),original,'install does not edit existing data');
@@ -173,6 +194,44 @@ async function verify(db){
   const r2=await receive(y);a.equal(r2.ok,true,JSON.stringify(r2));a.equal(+r2.kg,55.5);
   await show(108.75,108.75,[],true);
   a.equal((await lines())[1].green_kg,61.8);
+  // Correction runs as a single call. The receipt may fail after cancellation.
+  const previous={...expected(x),previous_mms_id:r1.mms_id,actual_kg:52.75,actual_no:6};
+  await reject(()=>receive(x,previous,'correction'),'receipt-only role');
+  await db.exec("set test.allow='roast'");
+  await reject(()=>receive(x,previous,'correction'),'edit-only role');
+  await db.exec("set test.allow='roast,roast_in'");
+  for (const delta of [{previous_mms_id:null},{previous_mms_id:r2.mms_id},{kg:51},{green_kg:55},
+    {actual_date:inDay},{actual_kg:100},{actual_no:y.batch_no},{actual_kg:x.kg,actual_no:x.batch_no}]){
+    await reject(()=>receive(x,{...previous,...delta},'correction'),'invalid correction '+JSON.stringify(delta));
+  }
+  for(const table of ['momos_holds','momos_consumptions','momos_usages']){
+    await rows('insert into '+table+'(mms_id) values ($1)',[r1.mms_id]);
+    await reject(()=>receive(x,previous,'correction'),'protected '+table);
+    await rows('delete from '+table+' where mms_id=$1',[r1.mms_id]);
+  }
+  for(const edit of ['stock_kg=2','hold=true']){
+    await rows('update momos_mms set '+edit+' where id=$1',[r1.mms_id]);
+    await reject(()=>receive(x,previous,'correction'),'protected '+edit);
+    await rows('update momos_mms set stock_kg=in_kg,hold=false where id=$1',[r1.mms_id]);
+  }
+  await db.exec(`create function qa_move_failed() returns trigger language plpgsql as $test$
+    begin new.qty:=new.qty+0.5;return new;end $test$;
+    create trigger qa_move_failed before insert on momos_stock_moves for each row execute function qa_move_failed()`);
+  await reject(()=>receive(x,previous,'correction'),'failure after nested cancellation must restore the full original receipt');
+  await db.exec('drop trigger qa_move_failed on momos_stock_moves');
+  const corrected=await receive(x,previous,'correction');
+  a.equal(corrected.ok,true,JSON.stringify(corrected));
+  a.notEqual(corrected.mms_id,r1.mms_id);
+  await show(108.25,108.25,[],true);
+  const [newX]=await lines();a.equal(newX.batch_no,6);
+  await reject(()=>receive(x,previous,'correction'),'retry old receipt after lost response');
+  await reject(()=>receive(x,previous,'another-correction'),'other worker with previous id');
+  const next={...expected(newX),previous_mms_id:corrected.mms_id,actual_no:x.batch_no};
+  await reject(()=>receive(newX,next,'correction'),'key from different correction');
+  const renumbered=await receive(newX,next,'renumber');
+  a.equal(renumbered.ok,true,JSON.stringify(renumbered));a.equal((await lines())[0].batch_no,x.batch_no);
+  await show(108.25,108.25,[],true);
+  console.log('PASS correction, renumber, permission, hold, usage, stale receipt and post-cancel rollback');
   // Ecount can supply a different confirmed output. Only the incremental
   // difference belongs on the parent, even if a user adjusted the line first.
   await db.exec("set test.allow='roast,roast_in'");

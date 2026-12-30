@@ -14,6 +14,8 @@ declare
   result jsonb;
   mid uuid;
   target numeric;
+  correction boolean := coalesce(p_expected ? 'previous_mms_id',false);
+  prior public.momos_mms%rowtype;
 begin
   if public.may('roast_in') is not true then return public.deny_err('roast_in'); end if;
   if p_line_id is null or p_in_date is null or nullif(btrim(p_idempotency),'') is null
@@ -21,9 +23,16 @@ begin
      or not (p_expected ?& array['plan_id','bean','roast_date','batch_no','kg','green_kg']) then
     raise exception '확인한 원두와 배치 정보가 필요합니다.';
   end if;
+  -- A receipt correction, unlike a new receipt, also requires edit permission.
+  -- Lock the exact previous stock first, in the same order as unreceive_batch.
+  if correction then
+    if public.may('roast') is not true then return public.deny_err('roast'); end if;
+    select * into prior from public.momos_mms where id=(p_expected->>'previous_mms_id')::uuid for update;
+    if not found then raise exception '이전 입고가 변경됐습니다. 다시 입고하지 말고 새로고침하세요.'; end if;
+  end if;
   select * into l from public.momos_roast_lines where id=p_line_id for update;
   if not found then raise exception '입고 예정 배치가 없습니다. 다시 확인하세요.'; end if;
-  if coalesce(l.done,false) or l.mms_id is not null then
+  if not correction and (coalesce(l.done,false) or l.mms_id is not null) then
     return jsonb_build_object('ok',false,'code','already_received','message','이미 입고된 배치입니다. 추가로 입고하지 않았습니다.');
   end if;
   if l.plan_id is distinct from (p_expected->>'plan_id')::uuid or l.bean is distinct from p_expected->>'bean'
@@ -47,6 +56,26 @@ begin
      and public.may('roast') is not true then return public.deny_err('roast'); end if;
   -- Match the receipt routine's line, bean/day and parent lock order.
   perform pg_advisory_xact_lock(hashtext('mms|'||l.bean||'|'||d::text));
+  if correction then
+    if l.done is not true or l.mms_id is distinct from prior.id or prior.hold is true
+       or prior.bean is distinct from l.bean or prior.roast_date is distinct from l.roast_date
+       or prior.batch is distinct from l.batch_no or prior.in_date is distinct from p_in_date
+       or prior.in_kg is distinct from l.kg or prior.stock_kg is distinct from l.kg
+       or d is distinct from l.roast_date or (n=l.batch_no and v_kg=l.kg)
+       or exists(select 1 from public.momos_holds where mms_id=prior.id)
+       or exists(select 1 from public.momos_roast_lines where id<>l.id and mms_id=prior.id)
+       or (select count(*) from public.momos_stock_moves where mms_id=prior.id)<>1
+       or not exists(select 1 from public.momos_stock_moves where mms_id=prior.id and ref_id=l.id
+            and ref_type='roast_line' and reason='입고' and qty=l.kg) then
+      raise exception '기존 배치의 입고 내역, 보류 또는 잔량을 확인하세요. 정정하지 않았습니다.';
+    end if;
+    -- Nested cancellation and receipt are one transaction. Any later error rolls both back.
+    result:=public.unreceive_batch(prior.id,null);
+    if result->'ok' is distinct from 'true'::jsonb or (result->>'line_id')::uuid is distinct from l.id
+       or exists(select 1 from public.momos_mms where id=prior.id) then
+      raise exception '%',coalesce(result->>'message','기존 배치의 입고를 확인하지 못했습니다.');
+    end if;
+  end if;
   select * into p from public.momos_roasting where id=l.plan_id for no key update;
   if not found or coalesce(p.done,false) or p.bean is distinct from l.bean then
     raise exception '로스팅 계획이 변경되었거나 이미 마감됐습니다.';

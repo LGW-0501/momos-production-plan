@@ -22918,6 +22918,21 @@ async function reReceive(m, kg, newNo){
   if(issue)return {ok:false,message:issue};
   if(DB.roast_lines.some(x=>x.id!==lid&&!x.done&&x.bean===m.bean&&x.roast_date===m.roast_date&&+x.batch_no===+nextNo))
     return {ok:false,message:"입고 예정에 같은 배치 번호가 있습니다. 번호를 확인하세요."};
+  // 서버 정정은 이전 배치가 맞을 때만 취소와 재입고를 같은 트랜잭션에서 처리한다.
+  if(sb){
+    if(!l.done||live.hold||live.in_date!==m.in_date||!live.in_date||l.bean!==live.bean||
+       l.roast_date!==live.roast_date||+l.batch_no!==+live.batch||+l.kg!==+live.in_kg)
+      return {ok:false,message:"입고 내역 또는 보류 상태가 바뀌었습니다. 새로고침 후 확인하세요."};
+    const expected={previous_mms_id:m.id,plan_id:l.plan_id,bean:l.bean,roast_date:l.roast_date,
+      batch_no:l.batch_no,kg:l.kg,green_kg:l.green_kg??null};
+    let result;
+    try{
+      result=await mesReceiveLine({line_id:lid,kg,batch_no:nextNo,roast_date:l.roast_date,in_date:inD,
+        expected,idem:"rl-correct-"+lid+"-"+uid()});
+    }catch(_){}
+    if(result?.ok===true&&result.mms_id&&result.mms_id!==m.id&&+result.kg===kg)return result;
+    return {ok:false,message:result?.message||"정정 결과를 확인하지 못했습니다. 다시 입고하지 말고 새로고침하세요."};
+  }
   const ok = await askOnce(()=>unreceiveBatch(m.id, { quiet:true })); if (ok !== true) return { ok:false, message:"입고를 취소하지 못했습니다" };
   if (sb) { try { await pullWhere("roast_lines","id",lid); } catch(_){ errQuiet(_); } }
   const l2 = DB.roast_lines.find(x=>x.id===lid) || l;
