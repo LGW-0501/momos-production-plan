@@ -42666,29 +42666,58 @@ const BULK_DEFS = {
     cols:[ { k:"kind", l:"구분", w:100, sel:MAT_KINDS, def:"봉투" }, { k:"name", l:"자재명", w:220, req:true }, { k:"code", l:"코드", w:100 },
            { k:"spec", l:"규격", w:110 }, { k:"unit", l:"단위", w:60, ph:"EA" }, { k:"pack_qty", l:"1묶음", w:70, num:true },
            { k:"safety", l:"안전재고", w:80, num:true }, { k:"stock", l:"초기재고", w:80, num:true }, { k:"lot", l:"LOT", w:120, ph:"박스 LOT" } ],
+    quantity(v){
+      if(!String(v.stock??"").trim())return 0;
+      return miReadQty({...v,unit:v.unit||MAT_UNIT[v.kind]||"EA"},v.stock);
+    },
     validate(v, i, all){
       if (!v.name) return "자재명 없음"; if (!MAT_KINDS.includes(v.kind)) return "구분 없음";
       { const d = DB.materials.find(M=>matActive(M) && matNorm(M.name)===matNorm(v.name) && M.kind===v.kind); if (d) return `이미 등록된 자재입니다 — ${d.code||""} ${d.name} (${d.kind} · 1묶음 ${fmt(d.pack_qty||1)}) · 기존 자재를 사용하십시오`; }
       if (all.some((o,j)=>j<i && matNorm(o.name)===matNorm(v.name) && o.kind===v.kind)) return "위 행과 중복";
+      if(this.quantity(v)==null)return miQtyError(v);
+      if(v.lot && !matHasLot(v))return "LOT를 사용하지 않는 자재입니다. LOT 칸을 비우세요.";
+      if(v.lot && !this.quantity(v))return "LOT를 입력하면 초기재고 수량도 필요합니다.";
       return ""; },
-    async save(v){
-      const k = v.kind || "봉투";
-      const m = { id:uid(), code:v.code||"", name:v.name.trim(), kind:k, spec:v.spec||"", unit:v.unit||MAT_UNIT[k]||"EA",
+    // 응답이 유실되어도 같은 자재를 새 ID로 재생성하지 않는다. insert만 사용하며 기존 행은 갱신하지 않는다.
+    pendingIds:new Map(),
+    async save(v,ctx){
+      const issue=this.validate(v,0,[v]);
+      if(issue || !ctx?.valid())return {ok:false,message:issue||"작업자, 연결 또는 입력이 바뀌었습니다."};
+      const k=v.kind, q=this.quantity(v), lot=String(v.lot||"").trim();
+      if(q>0 && (!canMatIn() || (ctx.client && lot && !sharedSettingsLoaded)))
+        return {ok:false,message:"입고 권한과 LOT 연결 상태를 확인하세요."};
+      const key=JSON.stringify([k,matNorm(v.name)]);
+      const m = { id:this.pendingIds.get(key)||uid(), code:v.code||"", name:v.name.trim(), kind:k, spec:v.spec||"", unit:v.unit||MAT_UNIT[k]||"EA",
         pack_qty: Number(v.pack_qty) || (k==="라벨" ? PACK_DEFAULT : 1), stock:0, safety:Number(v.safety)||0, note:"", last_in:null, last_use:null };
-      const r = await saveRowAsync("materials", m); if (!r.ok) return r;
-      DB.materials.push(m);
-      const q = Math.round(Number(v.stock)||0);
-      if (q > 0) {
-        const mv = await mesMoveMaterial({ material_id:m.id, kind:"입고", qty:q, note:`초기재고${v.lot?` · LOT ${v.lot}`:""}`, idem:`bk-${m.id}` });
-        if (!mv || !mv.ok) return { ok:false, message:`자재는 생성되었으나 초기재고를 등록하지 못함 — ${mv?.message||""}` };
-        if (v.lot && matHasLot(m)) {
-          const first={lot:String(v.lot).trim(),qty:q,date:today(),at:nowISO(),by:CURRENT_USER||""};
-          if(!miMoveMatches(mv,0,q) || !await miWriteLotRows(m.id,[],[first],mv.after))
-            return {ok:false,message:"자재와 초기재고 등록 완료 · LOT 미확인. 다시 입고하지 말고 기존 재고에서 LOT를 확인하세요."};
-        }
-        if (v.lot && matHasLot(m)) logAudit("부자재 LOT 입고", m.name, `LOT ${String(v.lot).trim()} · ${fmt(q)} (일괄 입력 초기재고)`);
-      }
-      return { ok:true }; } },
+      if(matById(m.id) || (matLots()[m.id]||[]).length)return {ok:false,message:"이미 등록된 자재입니다. 장부를 확인하세요."};
+      this.pendingIds.set(key,m.id);
+      const r=await saveRowAsync("materials",m);
+      if(!r?.ok)return {ok:false,message:"자재 등록 미확인 · 초기재고 미전송. 재등록 전 목록을 새로고침하세요. "+(r?.message||"")};
+      const changed={ok:false,message:"자재만 등록됨 · 초기재고 미전송. 재등록하지 말고 부자재 입고에서 확인하세요."};
+      if(!ctx.valid())return changed;
+      this.pendingIds.delete(key);
+      if(!matById(m.id))DB.materials.push(m);
+      if(!q)return {ok:true};
+      const valid=()=>{
+        const row=matById(m.id);
+        return ctx.valid() && canMatIn() && matActive(row) && !row.merged_into &&
+          row.name===m.name && row.code===m.code && row.kind===m.kind && row.unit===m.unit &&
+          (!ctx.client || !lot || sharedSettingsLoaded);
+      };
+      if(!valid() || Number(matById(m.id).stock)!==0 || (matLots()[m.id]||[]).length)return changed;
+      const first=lot?{lot,qty:q,date:today(),at:nowISO(),by:ctx.worker}:null;
+      const note=lot?`초기재고 · LOT ${lot}`:"초기재고", atomic=!!(ctx.client && lot);
+      const mv=atomic ? await miMoveWithLot(m.id,[],0,[first],0,q,"입고",note,ctx.worker,valid) :
+        await mesMoveMaterial({material_id:m.id,kind:"입고",qty:q,note,idem:`bk-${m.id}`});
+      if(mv?.notSent)return changed;
+      if(!miMoveMatches(mv,0,q) || !valid())
+        return {ok:false,message:"자재 등록 완료 · 초기재고 결과 미확인. 재입고하지 말고 새로고침 후 장부와 LOT를 확인하세요."};
+      if(atomic && !await miMoveRefresh(m.id,valid))
+        return {ok:false,message:"자재·입고·LOT 등록 완료 · 조회 미확인. 다시 입고하지 말고 새로고침하세요."};
+      if(lot && !atomic && !await miWriteLotRows(m.id,[],[first],mv.after))
+        return {ok:false,message:"자재와 초기재고 등록 완료 · LOT 미확인. 다시 입고하지 말고 기존 재고에서 LOT를 확인하세요."};
+      if(lot && valid())logAudit("부자재 LOT 입고",m.name,`LOT ${lot} · ${miFmt(m,q)} (일괄 입력 초기재고)`);
+      return {ok:true}; } },
   machines: { title:"설비 일괄 입력", table:"machines", tab:"mach",
     hint:"설비명은 필수 · 규격별 EA/h 는 해당 설비의 시간당 포장 수량 (0 이면 해당 규격 불가)",
     cols:[ { k:"name", l:"설비명", w:140, req:true }, { k:"workers", l:"인원", w:60, num:true, def:1 }, { k:"hours", l:"가동(h)", w:70, num:true, def:7 },
@@ -43231,7 +43260,17 @@ function bulkRows(){
   });
 }
 async function bulkSave(){
+  if(bulkT!=="materials")return bulkSaveRows();
+  if(bulkSave.matPending)return;
+  bulkSave.matPending=true;
+  try{return await bulkSaveRows();}
+  finally{bulkSave.matPending=false;}
+}
+async function bulkSaveRows(){
   const def = BULK_DEFS[bulkT]; if (!def) return;
+  const materials=bulkT==="materials",client=materials && sb,account=client && LOGIN_USER;
+  const connected=()=>client===sb && can(TCAP.materials||"base") &&
+    (client ? LOGIN_USER===account && sharedLoginReady() : dbMode==="local");
   const countPaste = bulkT === "cntpaste";
   const countSheet=countPaste || bulkT==="cfecount" || bulkT==="cfestock";
   const sheetDay=countSheet?cntDayOf():null, sheetBody=$("bkTbl").querySelector("tbody");
@@ -43240,7 +43279,9 @@ async function bulkSave(){
     $("bkTbl").querySelector("tbody")===sheetBody &&
     (!countSheet || (cntDayOf()===sheetDay && JSON.stringify(cntAll()[sheetDay])===draftVersion));
   if (!countPaste && !(await requireUser(bulkT === "cfecount" || bulkT === "cfestock" ? { ask:"실사 입력", station:"ship" } : bulkT === "roastin" ? { ask:"입고 예정 배치 붙여넣기" } : undefined))) return;
-  if(!sameSheet())return toast("입력창 또는 실사 내용이 바뀌었습니다. 다시 확인하세요.");
+  const worker=materials && CURRENT_USER;
+  const matCurrent=()=>sameSheet() && connected() && worker && CURRENT_USER===worker;
+  if(!sameSheet() || (materials && !matCurrent()))return toast("입력창 또는 연결 상태가 바뀌었습니다. 다시 확인하세요.");
   const rows = bulkRows().filter(r=>r.filled);
   rows.forEach(r=>{ r.tr.className = ""; r.tr.querySelector(".why").textContent = ""; });
   if (!rows.length) return toast("입력된 행이 없습니다");
@@ -43315,13 +43356,29 @@ async function bulkSave(){
     const jobs=good.filter(c=>c.plan?.kind==="new").map(({r:{v}})=>({bean:v.bean.trim(),date:v.roast_date,no:+v.batch}));
     if(!(await rcvConfirmNew(jobs)))return;
   }
-  if(!sameSheet() || !sameLedger() || (orderInput&&orderDay!==BULK_ORD_DAY()) || JSON.stringify(bulkRows().filter(r=>r.filled).map(r=>r.v))!==(inputSnapshot??JSON.stringify(vals)))
+  if((materials && !matCurrent()) || !sameSheet() || !sameLedger() || (orderInput&&orderDay!==BULK_ORD_DAY()) || JSON.stringify(bulkRows().filter(r=>r.filled).map(r=>r.v))!==(inputSnapshot??JSON.stringify(vals)))
     return toast("확인 중 입력 내용이나 재고가 바뀌어 저장하지 않았습니다. 다시 확인하세요.");
   const okRows = [], fails = []; let doneNew = 0, doneUpd = 0, doneSame = 0;
   /* ★ 2026-11-30 한 줄씩 차례로 → 한 번에 (작업지시는 saveAll · 배치 재고는 여섯 줄씩 동시에 · 다시 받기는 끝에 한 번) */
   const busy = setBusy(`저장 중… (${good.length}줄)`), F = BULK_FAST = sb ? {} : null; let results = [];
   try {
-    if (def.saveAll) results = await def.saveAll(good.map(c=>c.r.v));
+    if(materials){
+      // 초기재고는 행별로 확인한다. 앞 행의 결과나 작업자가 달라지면 나머지는 보내지 않는다.
+      const oldInert=sheetBody.inert;
+      sheetBody.inert=true;
+      try{
+        for(const {r} of good){
+          const valid=()=>matCurrent() && r.tr.parentNode===sheetBody &&
+            def.cols.every(c=>String(r.tr.querySelector(`[data-bk="${c.k}"]`)?.value??"").trim()===r.v[c.k]);
+          const res=await def.save(r.v,{valid,client,worker});
+          results.push(res);
+          if(!res?.ok || !valid())break;
+        }
+      }catch(e){errQuiet(e);results.push({ok:false,message:"저장 결과 미확인. 새로고침 후 확인하세요."});}
+      finally{sheetBody.inert=oldInert;}
+      while(results.length<good.length)results.push({ok:false,message:"저장 중단 · 이 행은 전송하지 않았습니다."});
+    }
+    else if (def.saveAll) results = await def.saveAll(good.map(c=>c.r.v));
     else if (def.par && sb) { const seen = new Set(), first = [], later = [];                 // 같은 것을 가리키는 줄이 또 있으면 그 행은 뒤에 차례로 (뒤에 적은 값이 남게)
       good.forEach((c, i)=>{ const k = def.key ? def.key(c.r.v) : String(i); (seen.has(k) ? later : first).push(i); seen.add(k); });
       const r1 = await poolRun(first, 6, i=>def.save(good[i].r.v)); first.forEach((i, k)=>{ results[i] = r1[k]; });
@@ -43330,6 +43387,7 @@ async function bulkSave(){
     else results = await poolRun(good, 1, c=>def.save(c.r.v));
   } catch(e){ console.warn(e); }
   finally { BULK_FAST = null; try { await bulkPullFlush(F); } catch(_){ errQuiet(_); } busy(); }
+  if(materials && !matCurrent())return toast("작업자 또는 연결 변경으로 중단했습니다. 재등록 전 자재와 입고 내역을 확인하세요.");
   for (let gi = 0; gi < good.length; gi++) { const c = good[gi];
     const res = results[gi] || { ok:false, message:"저장 결과를 받지 못함 — 목록에서 확인하십시오" };
     if (res && res.ok) { c.r.tr.className = "ok"; c.r.tr.querySelector(".why").innerHTML = `<span class="ok">${res.same ? "변경된 칸 없음" : res.upd ? "변경됨" : "저장됨"}</span>`; okRows.push(c.r); c.r.isNew = !res.same && !res.upd; res.same ? doneSame++ : res.upd ? doneUpd++ : doneNew++; }
@@ -43348,8 +43406,9 @@ async function bulkSave(){
       : `저장 결과 — 성공 ${okRows.length}건${fails.length||bad.length ? ` · 실패 ${fails.length + bad.length}건` : ""}`) +
     (fails.length ? `\n\n${countSheet?"실사 임시 저장 실패":"저장 실패 (서버)"}:\n${fails.map(f=>`· ${nm(f.r)} — ${f.m}`).join("\n")}` : "") +
     (bad.length ? `\n\n제외 (입력 오류):\n${bad.slice(0,10).map(c=>`· ${nm(c.r)} — ${c.err}`).join("\n")}` : "") +
-    (fails.length || bad.length ? `\n\n실패한 행은 표에 남아 있습니다 — 수정한 후 다시 [저장]을 누르십시오.` : ""),
+    (fails.length || bad.length ? `\n\n${materials?"행별 상태를 확인하세요. 이미 생성된 자재는 재등록하지 말고 부자재 입고에서 확인하세요.":"실패한 행은 표에 남아 있습니다 — 수정한 후 다시 [저장]을 누르십시오."}` : ""),
     { title: fails.length || bad.length ? "일부 실패" : "저장 완료", yes:"확인" });
+  if(materials && !matCurrent())return;
   /* 성공한 줄은 지운다 — 실패한 줄만 남겨서 고치게 */
   okRows.forEach(r=>r.tr.remove());
   const tb_ = $("bkTbl").querySelector("tbody"); [...tb_.rows].forEach((r,i)=>r.cells[0].textContent = i+1);
