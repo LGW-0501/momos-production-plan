@@ -141,6 +141,10 @@ def main():
             roll_races(*connections)
             from rework_race import rework_races
             rework_races(*connections)
+            from roast_race import roast_races
+            roast_races(*connections)
+            from material_pair_race import material_pair_races
+            material_pair_races(*connections)
         finally:
             try:
                 for conn in connections:
