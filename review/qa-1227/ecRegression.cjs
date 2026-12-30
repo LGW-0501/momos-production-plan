@@ -10,7 +10,7 @@ function fn(name){
 const day='2026-12-30',bean='가상',sku='가상 200g';
 const DB={beans:[{name:bean,mms_code:'MMS1111'}],roast_lines:[],mms:[],products:[{id:'p',name:sku,code:'CFE1111'}]};
 const logs=[];
-const c={DB, fmt:String, matchBean:t=>t.includes(bean)?bean:"", matchProduct:t=>t.includes(sku)?DB.products[0]:null,
+const c={DB, today:()=>day,fmt:String, matchBean:t=>t.includes(bean)?bean:"", matchProduct:t=>t.includes(sku)?DB.products[0]:null,
   bulkPlanDate:v=>"2026-"+v.replace('/','-'),batchUntouched:()=>false,uid:()=>'fake',
   ask:async()=>true,sb:true,autoSnap:async()=>{},setBusy:()=>()=>{},toast:()=>{},renderAll:()=>{},reloadDB:()=>{},
   mesReceiveLine:async a=>{logs.push(['receive',a.line_id]);return {ok:true};},
@@ -19,7 +19,7 @@ const c={DB, fmt:String, matchBean:t=>t.includes(bean)?bean:"", matchProduct:t=>
     assert.deepEqual([t,col,id],['roast_lines','plan_id','expected']);
     DB.roast_lines.push({...line,id:'unrelated',plan_id:'other'}, {...line,id:'correct',plan_id:id});
   }};
-vm.runInNewContext(['ecBeanOf','ecParse','ecPlan','ecDoneParse','roastDateValid'].map(fn).join('\n')+'\nasync '+fn('ecApply'),c);
+vm.runInNewContext(['rcvInputIssue','ecBeanOf','ecParse','ecPlan','ecDoneParse','roastDateValid'].map(fn).join('\n')+'\nasync '+fn('ecApply'),c);
 const line={id:'l',plan_id:'p',roast_date:day,bean,batch_no:5,kg:9,done:false};
 function incoming(text){const rows=c.ecParse(text,day);assert.equal(rows.length,1,text);return rows[0];}
 for(const txt of [

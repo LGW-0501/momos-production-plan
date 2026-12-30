@@ -9,6 +9,7 @@ function segment(start,end){
 const fn=signature=>segment(signature,'\n}')+'\n}';
 const script=new vm.Script([
  segment('function stockCountNumber(','async function mesUseBean('),
+ fn('function rcvInputIssue('), fn('function roastDateValid('),
  fn('async function mesCountProductStock('), fn('async function reReceive('), fn('function ecPlan('),
  segment('const beanCountInputs=','async function commitCnt('),
  segment('const cntNoteOf =','async function addBatchQuick('),

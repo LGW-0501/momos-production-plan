@@ -11,7 +11,7 @@ function take(start, stop, src=html) {
 const inbound=take('function ecBeanOf(','async function ecApply(');
 const done=take('function ecDoneParse(','async function ecDoneApply(');
 assert.doesNotMatch(inbound+done, /<textarea|ecTxt|edTxt/);
-const code=[take('function mesNode(','let mesFieldSeq',common),inbound,done,take('function roastDateValid(','function orderBatchKey(')].join('\n');
+const code=[take('function rcvInputIssue(','function rcvLineIssue('),take('function mesNode(','let mesFieldSeq',common),inbound,done,take('function roastDateValid(','function orderBatchKey(')].join('\n');
 const ids=new Map(), applied=[];
 let allowed=true, loggedIn=true, denied=0, workerStopped=0, released=0;
 let recognized='', clipboard='';
@@ -52,7 +52,7 @@ class El {
 }
 const body=new El('body'), id=x=>x;
 const env=vm.createContext({
-  DB:db, $, document:{body,createElement:tag=>new El(tag)}, navigator:{clipboard:{readText:async()=>clipboard}},
+  DB:db, today:()=>date, $, document:{body,createElement:tag=>new El(tag)}, navigator:{clipboard:{readText:async()=>clipboard}},
   requireUser:async()=>loggedIn, can:()=>allowed, deny:()=>{denied++;}, beanCmp:()=>0, natCmp:()=>0, codeOrd:id, fmt:String, numOf:Number,
   isSmallBatch:()=>false, batchUntouched:()=>false, batchExpKg:b=>b==='샘플'?10.5:12,
   matchBean:()=> '샘플', prodById:x=>db.products.find(p=>p.id===x), orderBatchKey:o=>date+'-'+o.serial.slice(2), batchParts:()=>[],orderLotCheck:()=>null,

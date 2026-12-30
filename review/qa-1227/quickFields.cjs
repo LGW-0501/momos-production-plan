@@ -11,7 +11,9 @@ function part(start,end) {
 const script = new vm.Script([
   part('const USE_REASONS = [','];')+'];',
   part('async function assignUse(bean, suggestKg){','async function delUse(id){'),
-  part('async function receive(id, edited){','function csvNeed(){')
+  part('function roastDateValid(','function orderBatchKey('),
+  part('function rcvInputIssue(','function rcvLineIssue('),
+  part('function rcvWholeIssue(','function csvNeed(){')
 ].join('\n'));
 const D='2026-12-30', bean='시험 원두';
 const copy=x=>JSON.parse(JSON.stringify(x));
