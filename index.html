@@ -38495,9 +38495,13 @@ async function confirmShipSelection(id,channels,stamp,quiet){
   if (blocked) return shipStop(quiet,shipBlockMsg(blocked));
   if (selected.length!==channels.length) return shipStop(quiet);
   const ch=channels[0], left=ps.filter(x=>!x.shipped_at && !channels.includes(x.ch));
-  const unchanged=()=>can("ship") && !channels.some(shipBlocked) && shipReview(ordById(id))?.stamp===stamp;
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
+  let worker=CURRENT_USER;
+  const actorCurrent=()=>sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker;
+  const unchanged=()=>actorCurrent() && can("ship") && !channels.some(shipBlocked) && shipReview(ordById(id))?.stamp===stamp;
   if (!quiet) {
     if (!(await requireUser({ask:"확인 완료",station:shipStation(ch)}))) return {ok:false};
+    worker=CURRENT_USER;
     if (!unchanged()) return shipStop(false);
     const msg=chName(ch)+" · "+(o.product_name||prodById(o.product_id).name)+" "+fmt(selected[0].qty)+"개 확인 완료로 처리합니다."+
       (left.length ? "\n잔여 출고처 "+left.map(x=>chName(x.ch)+" "+fmt(x.qty)+"개").join(" · ")+" 확인 후 출고장에 일괄 반영됩니다."
@@ -38518,6 +38522,7 @@ async function confirmShipSelection(id,channels,stamp,quiet){
     let r;
     try { r=await mesShipOrder({order_id:id,idem}); }
     catch(e){errQuiet(e);}
+    if (!actorCurrent() && r?.ok!==true) return {...shipStop(quiet,"처리 중 작업자가 변경됐습니다. 출고 이력을 확인하세요."),code:"verify"};
     if (sb && (!r || (r.ok!==true && r.ok!==false) || ["network","uncertain","verify"].includes(r.code))) {
       r=await readShipReceipt(before,idem);
       if (!r) {
@@ -38532,9 +38537,9 @@ async function confirmShipSelection(id,channels,stamp,quiet){
     if (r?.ok===true) {
       let checked=false;
       try {
-        if(!r.replayed && !r.bufferPending)yardLocalIn(current);
+        if(actorCurrent() && !r.replayed && !r.bufferPending)yardLocalIn(current);
         await loadYard();
-        if(!r.bufferPending)checked=(await yardAutoBuf(before,r))!==false;
+        if(actorCurrent() && !r.bufferPending)checked=(await yardAutoBuf(before,r))!==false;
         if (!quiet && checked) await loadYard();
       }catch(e){errQuiet(e);}
       if(!checked){
@@ -38581,16 +38586,22 @@ async function shipRun(items, title){
     group.channels.push(x.ch); group.items.push(x); groups.set(x.id,group);
   }
   for (const id of groups.keys()) shipConfirmBusy.add(id);
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
   let busy;
   try {
     if (!(await requireUser({ ask:"확인 완료", station: items.some(x=>shipByQc(x.ch)) ? "qc" : "ship" }))) return;
+    const worker=CURRENT_USER, actorCurrent=()=>sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker;
+    if(!actorCurrent())return toast("작업자 또는 연결이 변경되었습니다. 다시 확인하세요.");
     const q=items.reduce((t,x)=>t+x.qty,0);
     if (!(await ask(`${title}\n\n${items.slice(0,12).map(x=>`· ${chName(x.ch)} — ${x.name} ${fmt(x.qty)}개 (${x.serial||""})`).join("\n")}${items.length>12?`\n… 외 ${items.length-12}건`:""}\n\n합계 ${items.length}건 · ${fmt(q)}개 — 지시별 마지막 출고처 확인 시 출고장 재고에 반영됩니다.`, { title:"전량 확인 완료", yes:"전체 확인 완료" }))) return;
     busy=setBusy(`확인 완료 처리 중… (${items.length}건)`);
     const fail=[],pending=[],bufferPending=[];
     for (const [id,g] of groups) {
       let r;
-      try { r=await confirmShipSelection(id,g.channels,g.stamp,true); }
+      try {
+        r=actorCurrent() ? await confirmShipSelection(id,g.channels,g.stamp,true) :
+          {ok:false,message:"작업자 또는 연결이 변경되어 이 지시는 처리하지 않았습니다."};
+      }
       catch(e){ errQuiet(e); }
       if (r?.ok===true) {
         if(r.bufferPending) bufferPending.push(g.items[0].name+" "+(g.items[0].serial||id));
@@ -38647,6 +38658,8 @@ async function shipBack(id,shown){
   const o = ordById(id); if(!o) return;
   shipBackBusy.add(id);
   try {
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
+  const worker=CURRENT_USER;
   const view=shipBackReview(o);
   const stale=async()=>{
     if(sb)try{await Promise.all([pullOrder(id),pullWhere("shipments","order_id",id)]);await loadYard();quickRender();}catch(e){errQuiet(e);}
@@ -38658,6 +38671,7 @@ async function shipBack(id,shown){
   const why = await askText("취소 사유 (미입력 시 \"사유 미기재\" 로 기록됩니다)", "", "출고 취소");
   if (why === null) return;
   /* ★ 2026-11-02 서버는 취소 사유가 꼭 있어야 한다 (shipments_cancel_reason_req) — 비우면 막히던 것 */
+  if(!(sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker))return toast("작업자 또는 연결이 변경되었습니다. 다시 확인하세요.");
   if(shipBackReview(ordById(id))?.stamp!==view.stamp)return await stale();
   if(sb){
     let row;
@@ -38667,6 +38681,7 @@ async function shipBack(id,shown){
     }catch(e){errQuiet(e);}
     if(shipBackReview(row)?.stamp!==view.stamp || shipBackReview(ordById(id))?.stamp!==view.stamp)return await stale();
   }
+  if(!(sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker))return toast("작업자 또는 연결이 변경되었습니다. 다시 확인하세요.");
   const r = await mesUnshipOrder({ order_id:id, reason:String(why).trim() || `사유 미기재 (${CURRENT_USER||"—"} 출고 취소)`,
                                    idem:`unship13:${view.sid}:${o.product_id}:${view.qty}:${uid()}` });
   if(r?.code==="shipment_changed" || r?.code==="replay_reshipped")return await stale();
@@ -40893,7 +40908,9 @@ async function yardDispatch(){
   finally { yardDispatchBusy=false; }
 }
 async function yardDispatchOnce(){
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
   if (!(await requireUser({ ask:"출고", station:"ship" }))) return;
+  const worker=CURRENT_USER;
   const d = $("yardDay")?.value || today();
   if (YARD_OK!==true) return toast("출고장 재고를 다시 불러온 뒤 확정하세요.");
   const selection = () => yardRows(d).map(r=>({ r, q: YARD_EDIT[`${d}|${r.p.id}`] != null ? YARD_EDIT[`${d}|${r.p.id}`] : r.plan })).filter(x=>x.q > 0);
@@ -40910,6 +40927,7 @@ async function yardDispatchOnce(){
   if (expect.some(x=>!Number.isSafeInteger(x.order) || x.order<0)) return toast("주문 집계 수량을 확인한 뒤 다시 확정하세요.");
   const sh = items.filter(x=>x.q > x.r.ship);
   if (!(await ask(`${d} 출고 확정 — 제조일자가 빠른 순으로 차감합니다.\n\n${items.slice(0,14).map(x=>`· ${x.r.p.name} ${fmt(x.q)}개${x.q>x.r.ship?` (출고 가능 ${fmt(x.r.ship)}${x.r.exp?` · 상미 초과 ${fmt(x.r.exp)}개 제외`:""} — ${fmt(x.q-x.r.ship)}개 부족)`:""}`).join("\n")}${items.length>14?`\n… 외 ${items.length-14}`:""}\n\n합계 ${fmt(items.reduce((t,x)=>t+x.q,0))}개${sh.length?`\n※ 부족한 ${sh.length}품목은 보유 수량만큼만 차감됩니다`:""}`, { title:"오늘 출고 확정", yes:"확정" }))) return;
+  if(!(sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker))return toast("작업자 또는 연결이 변경되었습니다. 다시 확인하세요.");
   if (YARD_OK!==true || d!==($("yardDay")?.value||today()) ||
       expect.some(x=>yardDoneOf(d,x.product_id)!==x.done) || stamp(selection())!==reviewed) {
     try { renderYard(); } catch(e){ errQuiet(e); }
@@ -41089,6 +41107,7 @@ async function mesLotOut(a){
     return { ok:true, qty:q, batch_id:batch, left:l.left_qty }; }, {quiet:true});
 }
 async function yardProdDlg(pid){
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
   const p = prodById(pid); if (!p) return;
   if (YARD_OK !== true) { try { await loadYard(); } catch(_){ errQuiet(_); } if (YARD_OK !== true) return toast("출고장 재고를 사용하는 동안에만 열 수 있습니다"); }
   let ov = document.getElementById("yardDlg"); if (ov) ov.remove();
@@ -41105,17 +41124,22 @@ async function yardProdDlg(pid){
     if (yardLotBusy.has(lotId)) return toast("이미 이 묶음을 처리하고 있습니다.");
     yardLotBusy.add(lotId);
     try {
-      const q=numOf(ov.querySelector(`.ylQ[data-id="${lotId}"]`)?.value);
+      const quantity=()=>numOf(ov.querySelector(`.ylQ[data-id="${lotId}"]`)?.value);
+      const q=quantity();
       if (!Number.isSafeInteger(q) || q<=0 || q>expected) return toast("잔량 이내에서 처리할 수량을 정수로 입력하세요.");
-      const note=String(ov.querySelector("#ylNote")?.value || "").trim();
+      const memo=()=>String(ov.querySelector("#ylNote")?.value || "").trim();
+      const note=memo(), day=today();
       if (!(await requireUser())) return;
+      if(ov.isConnected===false || client!==sb || account!==(typeof LOGIN_USER==="undefined"?null:LOGIN_USER))
+        return toast("작업 화면 또는 계정이 바뀌었습니다. 출고장 묶음을 다시 여세요.");
+      if(day!==today() || q!==quantity() || note!==memo())return toast("일자 또는 입력값이 변경됐습니다. 출고 수량과 메모를 다시 확인하세요.");
       const l=YARD_LOTS.find(x=>x.id===lotId);
       if (YARD_OK!==true || !l || l.product_id!==pid || Number(l.left_qty)!==expected ||
-          !!l.is_buf!==buf || (l.shipment_id||null)!==sid) {
+          !!l.is_buf!==buf || (l.shipment_id||null)!==sid || l.mfg_date!==seen.mfg || l.serial!==seen.serial) {
         qv[lotId]=""; await after(); return toast("묶음 구분과 잔량을 다시 확인하세요. 처리하지 않았습니다.");
       }
       let r;
-      try { r=await mesLotOut({ lot_id:lotId, qty:q, kind, expected_left:expected, is_buf:buf, shipment_id:sid, date:today(),
+      try { r=await mesLotOut({ lot_id:lotId, qty:q, kind, expected_left:expected, is_buf:buf, shipment_id:sid, date:day,
         note:note || (kind==="use" ? "사용 완료 (묶음 지정)" : "출고 (묶음 지정)") }); }
       catch(e){ errQuiet(e); }
       if (!r || r.ok!==true || Number(r.qty)!==q || !r.batch_id || r.left==null || Number(r.left)!==expected-q) {
@@ -41170,7 +41194,7 @@ async function yardProdDlg(pid){
       </tbody></table></div>`}</div>`;
     ov.querySelector("#ylClose").onclick = close;
     ov.querySelectorAll(".ylQ").forEach(el=>el.oninput = () => { qv[el.dataset.id] = el.value; });
-    const shown=new Map(lots.map(l=>[l.id,{left:Number(l.left_qty),buf:!!l.is_buf,sid:l.shipment_id||null}]));
+    const shown=new Map(lots.map(l=>[l.id,{left:Number(l.left_qty),buf:!!l.is_buf,sid:l.shipment_id||null,mfg:l.mfg_date,serial:l.serial}]));
     ov.querySelectorAll(".ylShip").forEach(b=>b.onclick = () => act(b.dataset.id, "dispatch",shown.get(b.dataset.id)));
     ov.querySelectorAll(".ylUse").forEach(b=>b.onclick = () => act(b.dataset.id, "use",shown.get(b.dataset.id)));
     ov.querySelectorAll(".ylUndo").forEach(b=>b.onclick = () => undo(b.dataset.b));
@@ -41179,7 +41203,9 @@ async function yardProdDlg(pid){
   document.body.appendChild(ov); draw();
 }
 async function yardLotAct(lotId){
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
   if (!(await requireUser())) return;
+  const worker=CURRENT_USER;
   const l = YARD_LOTS.find(x=>x.id===lotId); if (!l) return;
   const to = !l.is_buf, expected=Number(l.left_qty), sid=l.shipment_id||null;
   const n = await askNum(to ? "여유분으로 이동" : "필요분으로 이동", `${l.product_name} · 제조 ${l.mfg_date||"—"}${l.serial?` · ${l.serial}`:""}<br>현재 <b>${l.is_buf?"여유분":"필요분"} ${fmt(l.left_qty)}개</b> — 이 중 <b>${to?"여유분":"필요분"}</b>으로 이동하시겠습니까?`, Number(l.left_qty),
@@ -41187,6 +41213,7 @@ async function yardLotAct(lotId){
   if (n === null) return;
   const q=Number(n);
   if(!Number.isSafeInteger(q) || q<=0 || q>expected) return toast("표시된 잔량 이내로 입력하세요.");
+  if(!(sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker))return toast("작업자 또는 연결이 변경되었습니다. 다시 확인하세요.");
   const r=await yardMark(lotId,q,to,expected,sid);
   await loadYard(); renderYard(); try { renderCount(); } catch(_){ errQuiet(_); }
   if (r?.ok!==true || Number(r.moved)!==q)
@@ -41194,13 +41221,16 @@ async function yardLotAct(lotId){
   toast(`${l.product_name} ${fmt(q)}개 → ${to?"여유분":"필요분"}`);
 }
 async function yardBackfill(){
+  const client=sb, account=typeof LOGIN_USER==="undefined"?null:LOGIN_USER;
   if (!(await requireUser())) return;
+  const worker=CURRENT_USER;
   const y = (()=>{ const d = new Date(); d.setDate(d.getDate()-1); return ymdLocal(d); })();
   const dd=await mesWorkDate("포장일로 불러오기","포장일",
     "073 SQL 적용 전에 출고를 완료하고 출고장에 반영하지 않은 건만 불러옵니다.",y,"반영 구분 선택");
   if(!dd) return;
   const pick = await ask(`${dd} 포장분의 반영 구분을 선택하십시오.`, { title:"필요분 / 여유분", choices:[ { v:"buf", label:"전량 여유분", cls:"primary" }, { v:"need", label:"전량 필요분" }, { v:null, label:"취소" } ] });
   if (!pick) return;
+  if(!(sb===client && account===(typeof LOGIN_USER==="undefined"?null:LOGIN_USER) && CURRENT_USER===worker))return toast("작업자 또는 연결이 변경되었습니다. 다시 확인하세요.");
   const r = await rpc("cfe_backfill", { p_work_date:dd, p_buf:pick==="buf", p_user_name:CURRENT_USER }, () => {
     let n = 0, q = 0; DB.orders.filter(o=>o.work_date===dd && o.status==="출고완료" && !YARD_LOTS.some(l=>l.order_id===o.id)).forEach(o=>{ yardLocalIn(o); const l = YARD_LOTS[YARD_LOTS.length-1]; if (l) { l.is_buf = pick==="buf"; l.order_id = o.id; } n++; q += Number(o.qty_done||0); });
     return { ok:true, rows:n, qty:q }; });

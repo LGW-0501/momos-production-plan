@@ -58,6 +58,20 @@ async function run(){
   await test(tag+'/unrelated typed',async()=>{
     const a=await fixture(phone,remote);a.set('A',4);a.set('B',3);await a.act(kind);assert.equal(a.field('B').value,'3');await a.act(kind,'B');assert.deepEqual(a.left(),[16,8]);
   });
+  for(const which of ['account','client','day','quantity','serial','mfg'])await test(tag+'/changed '+which,async()=>{
+    const a=await fixture(phone,remote);a.set('A',4);
+    a.c.requireUser=async()=>{
+      if(which==='account')a.c.LOGIN_USER={id:'other'};
+      if(which==='client')a.c.sb={};
+      if(which==='day')a.c.today=()=>'2026-12-29';
+      if(which==='quantity')a.set('A',3);
+      if(which==='serial')a.c.YARD_LOTS[0].serial='NEW';
+      if(which==='mfg')a.c.YARD_LOTS[0].mfg_date='2026-12-27';
+      return true;
+    };
+    await a.act(kind);
+    assert.equal(a.calls.length,0);assert.deepEqual(a.left(),[20,11]);assert.equal(a.c.YARD_OUTS.length,0);
+  });
   if(remote)for(const mode of ['stale','lost','reject'])await test(tag+'/'+mode,async()=>{
     const a=await fixture(phone,remote,mode);a.set('A',4);await a.act(kind);await a.act(kind);assert.equal(a.calls.length,1);assert.deepEqual(a.left(),[mode==='stale'?18:mode==='lost'?16:20,11]);assert.equal(a.messages.length,1);
   });
