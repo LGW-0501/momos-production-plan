@@ -12393,7 +12393,7 @@ function patchReset(el){
 })();
 function render(s){ try { normUsages(); } catch(e){ errQuiet(e); }
   keepScrollX(()=>renderOne(s));
-  if (typeof applyRoleLock === "function") applyRoleLock();
+  if (typeof applyRoleLock === "function") applyRoleLock(s);
 }
 function renderOne(s){
   ({ dash:renderDash, plan:renderPlan, roast:renderRoast, req:renderReq, log:renderLog,
@@ -12431,17 +12431,42 @@ const prodCmp = (a, b) => beanCmp(a.bean||"", b.bean||"") || SPEC_ORD(a.spec_g) 
   || (GRINDS.indexOf(a.grind||"홀빈") - GRINDS.indexOf(b.grind||"홀빈")) || (CHANNELS.indexOf(a.channel||"일반") - CHANNELS.indexOf(b.channel||"일반"))
   || natCmp(codeOrd(a.code), codeOrd(b.code)) || natCmp(a.name, b.name);
 /* 자재 — 구분 순 → 품목(라벨·풀패키지)이면 그 품목 순서 → 코드 */
-function matOrdKey(M){
-  const p = DB.products.find(q=>q.label_id===M.id) || DB.products.find(q=>isFullPack(q) && (String(M.code||"").split(" / ").includes(q.code) || String(M.name).trim()===String(q.name).trim()));
-  return p;
-}
 function sortMasters(){
-  if (Array.isArray(DB.products)) DB.products.sort(prodCmp);
-  if (Array.isArray(DB.beans))    DB.beans.sort((a,b)=>beanCmp(a.name, b.name));
-  if (Array.isArray(DB.materials)) { const pk = new Map(DB.materials.map(M=>[M.id, matOrdKey(M)]));
-    DB.materials.sort((a,b)=>(MAT_KINDS.indexOf(a.kind) - MAT_KINDS.indexOf(b.kind)) || ((x,y)=> x && y ? prodCmp(x, y) : (x?-1:0) - (y?-1:0))(pk.get(a.id), pk.get(b.id)) || natCmp(codeOrd(a.code), codeOrd(b.code)) || natCmp(a.name, b.name)); }
-  if (Array.isArray(DB.roasters)) DB.roasters.sort((a,b)=>roasterRank(a.name)-roasterRank(b.name) || natCmp(a.name, b.name));
-  if (Array.isArray(DB.mms))      DB.mms.sort((a,b)=>beanCmp(a.bean, b.bean) || natCmp(a.roast_date, b.roast_date) || (Number(a.batch)||0)-(Number(b.batch)||0));
+  // 제품·원두·배치 정렬 한 번에만 순위를 보관한다. 다음 수신 때는 바뀐 기준정보를 다시 읽는다.
+  const keys=new Map();
+  const key=n=>{
+    if(!keys.has(n))keys.set(n,[beanRank(n),codeOrd(mmsCodeOf(n))]);
+    return keys.get(n);
+  };
+  const byBean=(a,b)=>{
+    if(a===b)return 0;
+    const x=key(a),y=key(b);
+    return x[0]-y[0] || natCmp(x[1],y[1]) || natCmp(a,b);
+  };
+  const product=(a,b)=>byBean(a.bean||"",b.bean||"") || prodCmp(a,b);
+  if (Array.isArray(DB.products)) DB.products.sort(product);
+  if (Array.isArray(DB.beans)) DB.beans.sort((a,b)=>byBean(a.name,b.name));
+  if (Array.isArray(DB.materials)) {
+    // 기존 find 우선순위 유지. 라벨 연결 먼저, 복수 코드·이름 후보는 정렬된 제품 중 먼저 나온 것.
+    const labels=new Map(),codes=new Map(),names=new Map(),pk=new Map();
+    const first=(map,k,v)=>{if(!map.has(k))map.set(k,v);};
+    DB.products.forEach((p,i)=>{
+      first(labels,p.label_id,p);
+      if(isFullPack(p)){first(codes,p.code,i);first(names,String(p.name).trim(),i);}
+    });
+    for(const m of DB.materials){
+      let p=labels.get(m.id);
+      if(!p){
+        let i=names.get(String(m.name).trim())??Infinity;
+        for(const code of String(m.code||"").split(" / "))i=Math.min(i,codes.get(code)??Infinity);
+        if(i!==Infinity)p=DB.products[i];
+      }
+      pk.set(m.id,p);
+    }
+    DB.materials.sort((a,b)=>(MAT_KINDS.indexOf(a.kind) - MAT_KINDS.indexOf(b.kind)) || ((x,y)=> x && y ? product(x,y) : (x?-1:0) - (y?-1:0))(pk.get(a.id), pk.get(b.id)) || natCmp(codeOrd(a.code), codeOrd(b.code)) || natCmp(a.name,b.name));
+  }
+  if (Array.isArray(DB.roasters)) DB.roasters.sort((a,b)=>roasterRank(a.name)-roasterRank(b.name) || natCmp(a.name,b.name));
+  if (Array.isArray(DB.mms)) DB.mms.sort((a,b)=>byBean(a.bean,b.bean) || natCmp(a.roast_date,b.roast_date) || (Number(a.batch)||0)-(Number(b.batch)||0));
 }
 /* 조회 표는 go()로 열 때 최신 자료로 다시 그린다. 초기 설정과 현재 화면은 유지한다. */
 const REPORT_ON_OPEN = new Set(["find","capa","trace","matuse","stock","cal","log"]);
@@ -12449,6 +12474,15 @@ let pasteResuming=false;
 const pasteDrawingPaused = () => $("overlay")?.style?.display==="block";
 const pauseHiddenDraw = () => Date.now() - LAST_TYPE_AT < 1200 || !!$("miLotDlg") || pasteDrawingPaused();
 let RALL_JOB = null, RALL_READY = false;
+// 저장·실시간·계획이 겹쳐도 대기 중인 동일 화면만 한 번 그린다. 각 작업의 완료 처리와 전용 화면은 유지한다.
+const pendingDraws=new Map();
+function mergeDraws(source,rest,visible){
+  const newer=new Set(rest);
+  if(visible)newer.add(visible);
+  for(const old of pendingDraws.values())
+    for(let i=old.length-1;i>=0;i--)if(newer.has(old[i]))old.splice(i,1);
+  pendingDraws.set(source,rest);
+}
 function renderAll(options){
   if(pasteResuming && !pasteDrawingPaused()){
     clearTimeout(RT_TIMER); RT_TIMER=null; RT_PENDING=false; pasteResuming=false;
@@ -12470,11 +12504,12 @@ function renderAll(options){
   if (SPEED.all && typeof curScreen === "function" && typeof idle === "function") {
     const cur = curScreen(); if (RALL_JOB) RALL_JOB.cancel = true;
     const job = RALL_JOB = { cancel:false }, rest = RALL.filter(x=>x !== cur && !(SPEED.bg && BG_SKIP.has(x)));
+    mergeDraws("all",rest,RALL.includes(cur)?cur:null);
     if (RALL.includes(cur)) renderOne(cur);
     const step = () => { if (job.cancel || !rest.length) return; if (pauseHiddenDraw()) { setTimeout(step, 500); return; }
       try { const next = rest.shift(); if (next !== curScreen()) renderOne(next); } catch(e){ console.warn(e); } idle(step); };
     idle(step);
-  } else RALL.forEach(renderOne);
+  } else { mergeDraws("all",RALL.slice(),null); RALL.forEach(renderOne); }
   RALL_READY = true;
   syncUserUI();
   try { stationRender(); const st = document.querySelector(".screen.on")?.id?.replace("s-",""); if (STATION_SCREENS[st] && stationWho(st)) stationApply(st); } catch(e){ console.warn(e); }
@@ -17293,6 +17328,7 @@ let PLAN_TM = null, PLAN_REST = null;
 function renderRestIdle(cur){
   if (PLAN_REST) PLAN_REST.cancel = true;
   const job = { cancel:false }, rest = bgScreens(cur); PLAN_REST = job;
+  mergeDraws("plan",rest,cur);
   const step = () => { if (job.cancel) return; if (!rest.length) return; if (pauseHiddenDraw()) { setTimeout(step, 500); return; }      // ★ 치는 중에는 뒤 화면을 그리지 않는다
     try { const next = rest.shift(); if (next !== curScreen()) renderOne(next); } catch(e){ console.warn(e); } idle(step); };
   idle(step);
@@ -18130,24 +18166,47 @@ function renderRoastInner(){
   const tBeans = [...new Set(todayIn.map(m=>m.bean))].sort(beanCmp);
   if (RCV_BEAN && !tBeans.includes(RCV_BEAN)) RCV_BEAN = "";
   if(typeof uxRoInbound==="function")uxRoInbound(receiptReview,partialIds,checkIds,todayIn,inDay,today());
-  if ($("unrcvAllBtn")) { const nU = DB.mms.filter(m=>m.in_date===inDay && batchUntouched(m)).length;
-    $("unrcvAllBtn").innerHTML = `<button class="btn" style="height:30px;margin-left:8px;font-weight:800;border-color:var(--pri,#2b50d8);color:var(--pri,#2b50d8)" onclick="openEcIn('${inDay}')" title="이카운트 창고이동현황 표를 복사하여 붙여넣거나 캡처 사진을 등록하면 배치번호·kg 를 일괄 대조 · [+ 행 추가] 로 직접 입력 가능">📋 이카운트 표 일괄 입고</button><button class="btn" style="height:30px;margin-left:6px;font-weight:800" onclick="openEcIn('${inDay}','')" title="원두 배치 직접 입력 입고">+ 배치 추가</button><button class="btn primary" id="rkSaveAll" style="height:30px;margin-left:8px;background:var(--ok);border-color:var(--ok);${rkPending().length?"":"display:none"}" onclick="rkSaveAll()">변경 kg ${rkPending().length}개 일괄 저장</button>` + (nU ? `<button class="btn primary" style="height:30px;margin-left:8px" onclick="fixReceivedKgBean('${inDay}')">원두별 kg 일괄 입력</button>` : "") + (nU ? `<button class="btn" style="height:30px;color:var(--bad);font-weight:800;margin-left:6px" onclick="unreceiveAll('${inDay}')">전체 입고 취소 ${nU}</button>` : ""); }
+  // 한 번의 렌더에서만 계산한다. 저장 시에는 반드시 현재 DB의 batchUntouched를 다시 확인한다.
+  const usedByMms=new Map(), touchedMms=new Set(), receiptByMms=new Map(), moveByMms=new Map();
+  const greenByMms=new Map(), perByMms=new Map();
+  for(const c of DB.consumptions) if(consLive(c)){
+    touchedMms.add(c.mms_id);
+    usedByMms.set(c.mms_id,(usedByMms.get(c.mms_id)??0)+Number(c.used_kg||0));
+  }
+  for(const u of DB.usages) if(useLive(u))touchedMms.add(u.mms_id);
+  for(const x of DB.stock_moves||[]){
+    if(!["roast_line","roast_plan","mms_manual"].includes(x.ref_type))touchedMms.add(x.mms_id);
+    if(x.reason==="입고" && !moveByMms.has(x.mms_id))moveByMms.set(x.mms_id,x);
+  }
+  for(const l of DB.roast_lines){
+    if(!receiptByMms.has(l.mms_id))receiptByMms.set(l.mms_id,l);
+    if(l.done&&l.mms_id&&l.green_kg>0)greenByMms.set(l.mms_id,Number(l.green_kg));
+  }
+  const untouchedHere=m=>!touchedMms.has(m.id);
+  const receivedBy=m=>receiptByMms.get(m.id)?.received_by || moveByMms.get(m.id)?.user_name || "";
+  const perHere=m=>{
+    if(!perByMms.has(m.id))perByMms.set(m.id,planPerOfLine(receiptByMms.get(m.id)));
+    return perByMms.get(m.id);
+  };
+  const smallHere=m=>isSmallBatch(m.bean,m.in_kg??m.stock_kg,perHere(m));
+  const draftCount=todayIn.filter(rkDraft).length;
+  if ($("unrcvAllBtn")) { const nU = DB.mms.filter(m=>m.in_date===inDay && untouchedHere(m)).length;
+    $("unrcvAllBtn").innerHTML = `<button class="btn" style="height:30px;margin-left:8px;font-weight:800;border-color:var(--pri,#2b50d8);color:var(--pri,#2b50d8)" onclick="openEcIn('${inDay}')" title="이카운트 창고이동현황 표를 복사하여 붙여넣거나 캡처 사진을 등록하면 배치번호·kg 를 일괄 대조 · [+ 행 추가] 로 직접 입력 가능">📋 이카운트 표 일괄 입고</button><button class="btn" style="height:30px;margin-left:6px;font-weight:800" onclick="openEcIn('${inDay}','')" title="원두 배치 직접 입력 입고">+ 배치 추가</button><button class="btn primary" id="rkSaveAll" style="height:30px;margin-left:8px;background:var(--ok);border-color:var(--ok);${draftCount?"":"display:none"}" onclick="rkSaveAll()">변경 kg ${draftCount}개 일괄 저장</button>` + (nU ? `<button class="btn primary" style="height:30px;margin-left:8px" onclick="fixReceivedKgBean('${inDay}')">원두별 kg 일괄 입력</button>` : "") + (nU ? `<button class="btn" style="height:30px;color:var(--bad);font-weight:800;margin-left:6px" onclick="unreceiveAll('${inDay}')">전체 입고 취소 ${nU}</button>` : ""); }
   /* ★ 2026-11-02 원두별로 (Lee "원두별로 볼 수 있게") — 위 버튼으로 원두 하나만 · 원두마다 요약 줄(누르면 펼침) */
-  const greenByMms=new Map(DB.roast_lines.filter(l=>l.done&&l.mms_id&&l.green_kg>0).map(l=>[l.mms_id,Number(l.green_kg)]));
   const card = m=>`<div class="nb${isHeld(m)?" held":""}">
-         <div class="no" style="display:flex;flex-direction:column;align-items:center;gap:4px">${batchShort(m)}${batchUntouched(m) ? `<button class="btn" style="height:24px;padding:0 6px;font-size:11px;font-weight:600" onclick="fixBatchNo('${m.id}')">번호 변경</button>` : ""}</div>
-         <div class="dt"><b>${m.bean}</b><br><span>${batchFull(m)} · ${greenByMms.has(m.id)?`생두 ${fmt(greenByMms.get(m.id))}kg → 배출 ${fmt(m.in_kg)}kg · `:""}${fmt(m.stock_kg)}kg 잔여${mmsInBy(m) ? ` · 입고 ${xh(mmsInBy(m))}` : ""}</span><br>
-           <span style="display:inline-flex;gap:4px;align-items:center;margin:4px 0"><input type="text" inputmode="decimal" id="rk-${m.id}" value="${xh(rkDraft(m)?.value ?? (m.in_kg ?? m.stock_kg))}" oninput="rkDirty('${m.id}',this.value)" style="width:60px;${rkDraft(m)?"background:var(--d-warn-soft,#FFF4E5);":""}height:30px;text-align:right;font-weight:700;${mmsSmall(m)?"border-color:var(--bad);color:var(--bad)":""}" onkeydown="if(event.key==='Enter')fixReceivedKg('${m.id}')">kg <button class="btn primary" style="height:30px;padding:0 7px" onclick="fixReceivedKg('${m.id}')" title="입고 kg 수정">수정</button></span><br>
+         <div class="no" style="display:flex;flex-direction:column;align-items:center;gap:4px">${batchShort(m)}${untouchedHere(m) ? `<button class="btn" style="height:24px;padding:0 6px;font-size:11px;font-weight:600" onclick="fixBatchNo('${m.id}')">번호 변경</button>` : ""}</div>
+         <div class="dt"><b>${m.bean}</b><br><span>${batchFull(m)} · ${greenByMms.has(m.id)?`생두 ${fmt(greenByMms.get(m.id))}kg → 배출 ${fmt(m.in_kg)}kg · `:""}${fmt(m.stock_kg)}kg 잔여${receivedBy(m) ? ` · 입고 ${xh(receivedBy(m))}` : ""}</span><br>
+           <span style="display:inline-flex;gap:4px;align-items:center;margin:4px 0"><input type="text" inputmode="decimal" id="rk-${m.id}" value="${xh(rkDraft(m)?.value ?? (m.in_kg ?? m.stock_kg))}" oninput="rkDirty('${m.id}',this.value)" style="width:60px;${rkDraft(m)?"background:var(--d-warn-soft,#FFF4E5);":""}height:30px;text-align:right;font-weight:700;${smallHere(m)?"border-color:var(--bad);color:var(--bad)":""}" onkeydown="if(event.key==='Enter')fixReceivedKg('${m.id}')">kg <button class="btn primary" style="height:30px;padding:0 7px" onclick="fixReceivedKg('${m.id}')" title="입고 kg 수정">수정</button></span><br>
            ${isHeld(m)
              ? `<span class="tag bad">보류 — ${m.hold_why||""}</span> <button class="btn" onclick="freeBatch('${m.id}')">해제</button>`
-             : `<button class="btn" onclick="holdBatch('${m.id}')">보류</button>`}${batchUntouched(m) ? ` <button class="btn" style="color:var(--bad)" onclick="unreceiveBatch('${m.id}')" title="오입고 시 — 입고 전 상태로 복원합니다">입고 취소</button>` : ""}</div></div>`;
+             : `<button class="btn" onclick="holdBatch('${m.id}')">보류</button>`}${untouchedHere(m) ? ` <button class="btn" style="color:var(--bad)" onclick="unreceiveBatch('${m.id}')" title="오입고 시 — 입고 전 상태로 복원합니다">입고 취소</button>` : ""}</div></div>`;
   const tShown = RCV_BEAN ? [RCV_BEAN] : tBeans, tOne = tShown.length === 1;
   const esc1 = b => String(b).replace(/'/g,"\\'");
   if ($("todayIn")) $("todayIn").innerHTML = todayIn.length
     ? (tBeans.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">` + [`<button class="btn ${!RCV_BEAN?"primary":""}" style="height:32px" onclick="setRcvBean('')">전체 ${todayIn.length}</button>`,
         ...tBeans.map(b=>{ const ms = todayIn.filter(m=>m.bean===b); return `<button class="btn ${RCV_BEAN===b?"primary":""}" style="height:32px" onclick="setRcvBean('${esc1(b)}')"><b>${b}</b> ${ms.length} <span style="opacity:.75;font-size:11.5px">· ${fmt(Math.round(ms.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}kg</span></button>`; })].join("") + `</div>` : "")
       + tShown.map(b=>{ const ms = todayIn.filter(m=>m.bean===b), open = tOne || RCV_OPEN.has(b);
-          const kgs = ms.map(m=>Number(m.in_kg ?? m.stock_kg)), small = ms.filter(mmsSmall).length, typ = Math.max(...ms.map(m=>batchExpKg(m.bean, planPerOfLine(DB.roast_lines.find(x=>x.mms_id===m.id))))) || 0;
+          const kgs = ms.map(m=>Number(m.in_kg ?? m.stock_kg)), small = ms.filter(smallHere).length, typ = Math.max(...ms.map(m=>batchExpKg(m.bean, perHere(m)))) || 0;
           return `<div style="border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--d-tint,#EEF1F8);cursor:pointer" onclick="if(event.target.closest('button,input'))return;rcvFold('${esc1(b)}')">
               <span style="width:14px">${open?"▾":"▸"}</span><b style="font-size:16px">${b}</b>
@@ -18157,7 +18216,7 @@ function renderRoastInner(){
               <span style="flex:1"></span>
               <button class="btn" style="height:30px;font-weight:800" onclick="openEcIn('${inDay}','${esc1(b)}')" title="누락된 배치 직접 입력 입고">+ 배치 추가</button>
               <button class="btn primary" style="height:30px" onclick="fixReceivedKgBean('${inDay}','${esc1(b)}')">이 원두 kg 일괄 입력</button>
-              ${ms.some(batchUntouched) ? `<button class="btn" style="height:30px;color:var(--bad)" onclick="unreceiveAll('${inDay}','${esc1(b)}')">이 원두 입고 취소</button>` : ""}</div>
+              ${ms.some(untouchedHere) ? `<button class="btn" style="height:30px;color:var(--bad)" onclick="unreceiveAll('${inDay}','${esc1(b)}')">이 원두 입고 취소</button>` : ""}</div>
             ${open ? `<div class="newbatch" style="padding:8px">${ms.map(card).join("")}</div>` : ""}</div>`; }).join("")
     : `<div class="hint" style="padding:12px 2px">${inDay===today()?"오늘":inDay} 입고 배치가 없습니다.</div>`;
 
@@ -18169,18 +18228,18 @@ function renderRoastInner(){
       offLive.map(m=>{ const b = beanInfo(m.bean), st = shelfState(m.roast_date, m.bean);
         return `<tr style="opacity:.75"><td class="l"><b>${batchLabel(m)}</b></td><td class="c"><b>${batchShort(m)}</b></td><td class="l">${m.bean} <span class="tag">사용 중단</span></td>
           <td class="c">${m.roast_date}</td><td><b>${fmt(m.stock_kg)}</b></td><td class="c">${b?.end_date||"—"}</td><td class="c ${st}">${shelfLabel(m.roast_date, m.bean)}</td>
-          <td class="c" style="white-space:nowrap"><button class="btn" onclick="holdBatch('${m.id}')">보류</button> <button class="btn" onclick="fixBatchQty('${m.id}')">수정</button>${batchUntouched(m)?` <button class="btn" onclick="fixBatchNo('${m.id}')" title="배치번호 변경">번호</button>`:""}${can("base")?` <button class="btn" style="color:var(--bad)" onclick="delBatchOne('${m.id}')">삭제</button>`:""}${b?` <button class="btn" onclick="toggleBeanOff('${b.id}')">원두 사용 재개</button>`:""}</td></tr>`; }),
+          <td class="c" style="white-space:nowrap"><button class="btn" onclick="holdBatch('${m.id}')">보류</button> <button class="btn" onclick="fixBatchQty('${m.id}')">수정</button>${untouchedHere(m)?` <button class="btn" onclick="fixBatchNo('${m.id}')" title="배치번호 변경">번호</button>`:""}${can("base")?` <button class="btn" style="color:var(--bad)" onclick="delBatchOne('${m.id}')">삭제</button>`:""}${b?` <button class="btn" onclick="toggleBeanOff('${b.id}')">원두 사용 재개</button>`:""}</td></tr>`; }),
       `<td colspan="4" class="c">합 계 · ${offLive.length}배치</td><td>${fmt(offLive.reduce((s,m)=>s+Number(m.stock_kg||0),0))}</td><td colspan="3"></td>`); }
   const planRs = planRows(); planBatches(planRs);
   const resv = {};
   planRs.forEach(r=>r.picks.forEach(x=>{ resv[x.b.id] = (resv[x.b.id]||0) + x.kg; }));
   /* 아직 손대지 않은 배치는 [받기 되돌리기] (로스팅 줄로 돌아감) · 그 외는 [삭제] */
   const delBtn = m => !can("base") ? ""
-    : batchUntouched(m) && DB.roast_lines.some(l=>l.mms_id===m.id) ? ` <button class="btn" style="color:var(--bad)" onclick="unreceiveBatch('${m.id}')" title="오입고 시 — 배치를 삭제하고 로스팅 행을 '입고 예정 배치'로 복원합니다">입고 취소</button>`
+    : untouchedHere(m) && receiptByMms.has(m.id) ? ` <button class="btn" style="color:var(--bad)" onclick="unreceiveBatch('${m.id}')" title="오입고 시 — 배치를 삭제하고 로스팅 행을 '입고 예정 배치'로 복원합니다">입고 취소</button>`
     : ` <button class="btn" style="color:var(--bad)" onclick="delBatchOne('${m.id}')" title="이 배치를 삭제합니다 — 생산에 사용한 배치는 관리자만 가능 (사유 기록)">삭제</button>`;
   tbl("liveTbl", ["배치","현장번호","원두","로스팅일","잔여(kg)","계획 사용(kg)","사용(kg)","상미 잔여","상태",'<span class="fix">보류</span>','<span class="fix">수정 · 이동 · 삭제</span>'],
     live.map(m=>{ const st=shelfState(m.roast_date, m.bean), h=isHeld(m);
-      const used = DB.consumptions.filter(c=>consLive(c) && c.mms_id===m.id).reduce((s,c)=>s+Number(c.used_kg||0),0);
+      const used = usedByMms.get(m.id) ?? 0;
       return `<tr class="${h?"heldrow":""}"><td class="l"><b>${batchLabel(m)}</b></td>
         <td class="c" title="${batchTip(m)}"><b style="font-size:15px;letter-spacing:-.5px">${batchShort(m)}</b></td>
         <td class="l">${m.bean}</td><td class="c">${m.roast_date}</td>
@@ -23093,7 +23152,15 @@ function rkDraft(m){
   return draft && draft.valid() && draft.m.bean===m.bean && draft.m.in_date===m.in_date && rkVisible(m)?draft:null;
 }
 function rkPending(){
-  return Object.keys(RK_DIRTY).map(id=>DB.mms.find(m=>String(m.id)===id)).filter(Boolean).map(rkDraft).filter(Boolean);
+  const ids=Object.keys(RK_DIRTY);
+  if(!ids.length)return [];
+  const rows=new Map();
+  for(const m of DB.mms){
+    const key=String(m.id);
+    if(Object.hasOwn(RK_DIRTY,key) && !rows.has(key))rows.set(key,m);
+    if(rows.size===ids.length)break;
+  }
+  return ids.map(id=>rows.get(id)).filter(Boolean).map(rkDraft).filter(Boolean);
 }
 function rkDirty(id, v){
   const m = DB.mms.find(x=>x.id===id); if (!m || !rkVisible(m)) return;
@@ -32195,17 +32262,23 @@ async function loadTablesRun(onProgress, full){
   const loaded = {}; LOAD_SKIP.forEach(t => loaded[t] = []);
   const auSince = addDaysStr(today(), -AUDIT_DAYS);
   let auAll = false;                                                                                 // 최근 것만 받기가 실패하면 전처럼 전부 받는다 — 앱이 열리지 않는 일은 없게
-  const getT = t => t === "audit" ? fetchQ("audit", q=>q.gte("at", auSince + "T00:00:00+09:00")).catch(e=>{ console.warn("[MES] 변경 이력 최근 것만 받기 실패 — 전부 받습니다", e); auAll = true; return fetchTable(t); })      // ★ 2026-12-20 변경 이력은 최근 것만
+  const recentAudit=()=>fetchQ("audit",q=>q.gte("at",auSince+"T00:00:00+09:00"));
+  const getT = t => t === "audit" ? recentAudit().catch(async e=>{
+      if(isLoadNetErr(e)){await netWait(900);return recentAudit();}
+      console.warn("[MES] 변경 이력 최근 것만 받기 실패 — 전부 받습니다", e); auAll = true; return fetchTable(t); })      // ★ 2026-12-20 변경 이력은 최근 것만
     : full ? fetchTable(t)
     : WIN_COL[t] ? fetchQ(t, q=>q.gte(WIN_COL[t], since))
     : WIN_TS[t] ? fetchQ(t, q=>q.gte(WIN_TS[t], ts))
     : t === "rework_in" ? Promise.resolve([])                // 아래에서 재작업 건에 맞춰 받는다
     : fetchTable(t);
-  let next = 0, done = 0; const stat = [];
+  let next = 0, done = 0, stopped=false; const stat = [];
   const worker = async () => {
-    while (next < list.length) {
+    // 다른 작업이 실패해 재시도로 넘어가면, 이전 작업에서 새 표 요청을 보내지 않는다.
+    while (!stopped && next < list.length) {
       const t = list[next++], tt = performance.now();
-      loaded[t] = await getT(t); stat.push({ t, ms:Math.round(performance.now() - tt), rows:(loaded[t] || []).length });
+      try{loaded[t]=await getT(t);}catch(e){stopped=true;throw e;}
+      if(stopped)return;
+      stat.push({ t, ms:Math.round(performance.now() - tt), rows:(loaded[t] || []).length });
       done++; if (onProgress) onProgress(done, list.length);
     }
   };
@@ -32353,18 +32426,54 @@ async function traceSearch(){
   renderTrace();
 }
 async function reloadDB(opt = {}){
-  if (!sb) { renderAll(); if (!opt.silent) toast("로컬 모드 — 화면만 갱신했습니다 (DB 미연결)"); return; }
-  try {
-    /* ★ 1000행씩 끝까지 받습니다 — 처음 불러올 때와 같게 (전에는 1000행에서 잘렸습니다) */
-    const loaded = await loadTables();
-    TABLES.forEach(t => {
-      /* 기본 로스터기는 화면에서 채운 것이라 빈 표로 덮지 않는다 (initDB 와 같은 규칙) */
-      if (t === "roasters" && !loaded[t].length && DB.roasters?.length) return;
-      DB[t] = loaded[t];
-    });
-    DB.materials = DB.materials.filter(matActive);
-    if (opt.silent) liveRender(); else { renderAll(); toast("모든 화면을 최신 데이터로 갱신했습니다"); }
-  } catch(e){ console.warn(e); if (!opt.silent) toast("불러오기 실패 — 연결을 확인하십시오"); }
+  if (!sb) { renderAll(); if (!opt.silent) toast("로컬 모드 — 화면만 갱신했습니다 (DB 미연결)"); return false; }
+  const client=sb, user=LOGIN_USER, active=reloadDB.task;
+  if(active){
+    if(active.client!==client || active.user!==user)return false;
+    // 복귀·재연결은 진행 중인 조회를 기다린다. 저장 후 조회는 뒤에 한 번 더 받아야 한다.
+    if(!opt.background)active.again=true;
+    if(!opt.silent)active.notify=true;
+    return active.done;
+  }
+  const task={client,user,notify:!opt.silent};
+  reloadDB.task=task;
+  task.done=(async()=>{
+    try{
+      do{
+        task.again=false;
+        const touched=new Map();
+        (rtApply.readers ||= new Set()).add(touched);
+        let loaded;
+        try{loaded=await loadTables();}
+        finally{rtApply.readers.delete(touched);}
+        if(client!==sb || user!==LOGIN_USER)return false;
+        if(task.again)continue;
+        // 조회 중 실시간으로 추가·수정·삭제된 행은 늦게 도착한 목록으로 덮지 않는다.
+        for(const [t,{key,ids}] of touched){
+          if(!Array.isArray(loaded[t]))continue;
+          const keep=new Map(DB[t].filter(x=>ids.has(x[key])).map(x=>[x[key],x]));
+          loaded[t]=loaded[t].filter(x=>!ids.has(x[key]) || keep.has(x[key])).map(x=>{
+            const fresh=keep.get(x[key]);if(!fresh)return x;
+            keep.delete(x[key]);return fresh;
+          });
+          for(const row of keep.values())loaded[t].push(row);
+        }
+        TABLES.forEach(t=>{
+          if(t==="roasters" && !loaded[t].length && DB.roasters?.length)return;
+          DB[t]=loaded[t];
+        });
+        DB.materials=DB.materials.filter(matActive);
+        if(task.notify){renderAll();toast("모든 화면을 최신 데이터로 갱신했습니다");}
+        else liveRender();
+        return true;
+      }while(task.again);
+    }catch(e){
+      console.warn(e);
+      if(task.notify && client===sb && user===LOGIN_USER)toast("불러오기 실패 — 연결을 확인하십시오");
+      return false;
+    }finally{reloadDB.task=null;}
+  })();
+  return task.done;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -32404,7 +32513,6 @@ function liveRender(){
   RT_TIMER = setTimeout(()=>{
     // 입고 창은 화면 바깥에 열린다. 자료 수신은 유지하고 정렬·표 갱신만 닫을 때 모아서 실행한다.
     if(pasteDrawingPaused() || ($("miLotDlg") && curScreen()==="matin")){ RT_TIMER=null; RT_PENDING=true; return; }
-    sortMasters();
     const cur = curScreen(), a = document.activeElement;
     const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "button"
                    && !(a.dataset && a.dataset.live)                  // ★ 2026-11-18 검색 칸(다시 그려지지 않는 자리)은 치는 중이어도 화면을 새로 받는다
@@ -32412,10 +32520,12 @@ function liveRender(){
     if (typing) { RT_TIMER = null; RT_PENDING = true; return; }
     RT_TIMER = null; RT_PENDING = false;
     const t0 = performance.now();
+    sortMasters();
     keepFocus(()=>{ fillBeanList(); render(cur); });
     try { menuBadges(); } catch(_){ errQuiet(_); }      // ★ 2026-12-01 다른 화면을 보고 있어도 메뉴의 빨간 숫자(반려 · 품질관리 · 검수)는 바로 변경된다
     if (RT_REST) RT_REST.cancel = true;                // 앞에 남은 뒷작업은 버린다 — 새 데이터로 다시
     const job = { cancel:false }, rest = cur==="matin" ? [] : bgScreens(cur); RT_REST = job;
+    mergeDraws("live",rest,cur);
     const step = () => {
       if (job.cancel) return;
       if (!rest.length) { try { syncUserUI(); } catch(_){ errQuiet(_); } return; }
@@ -32429,11 +32539,18 @@ function liveRender(){
 }
 let RT_PENDING = false;
 document.addEventListener("focusout", ()=>{ if (RT_PENDING && !pasteDrawingPaused()) setTimeout(()=>{ if (RT_PENDING && !RT_TIMER) liveRender(); }, 60); });
-function rtApply(t, ev, row, old){
+function rtApply(t, ev, row, old, index){
   if (!Array.isArray(DB[t])) DB[t] = [];
   const key = (row && row.id != null) || (old && old.id != null) ? "id"
             : (row && row.key != null) || (old && old.key != null) ? "key" : null;
   if (!key) { reloadDB({ silent:true }); return; }   // 기본키가 id 가 아닌 표 — 통째로 다시
+  if(rtApply.readers?.size){
+    const id=ev==="DELETE"?old?.[key]:row?.[key];
+    if(id!=null)for(const changes of rtApply.readers){
+      if(!changes.has(t))changes.set(t,{key,ids:new Set()});
+      changes.get(t).ids.add(id);
+    }
+  }
   if (ev === "DELETE") {
     const id = old && old[key]; if (id == null) return;
     const i = DB[t].findIndex(x => x[key] === id);
@@ -32442,7 +32559,7 @@ function rtApply(t, ev, row, old){
   }
   if (!row) return;
   if (t === "materials" && row.active === false) { const j = DB.materials.findIndex(x=>x.id===row.id); if (j >= 0) DB.materials.splice(j, 1); return; }
-  const cur = DB[t].find(x => x[key] === row[key]);
+  const cur = index ? index.get(row[key]) : DB[t].find(x => x[key] === row[key]);
   const prev = cur ? { ...cur } : null;
   if(cur&&t==="roast_lines"&&typeof receiptEdits!=="undefined"&&receiptEdits.has(cur)){
     const draft=receiptEdits.get(cur);
@@ -32450,7 +32567,7 @@ function rtApply(t, ev, row, old){
     if(!Object.keys(draft).length)receiptEdits.delete(cur);
   }
   if (cur) Object.assign(cur, row);       // 같은 객체를 고쳐 쓴다 — 다른 곳이 잡고 있는 참조도 함께 변경된다
-  else DB[t].push(row);
+  else {DB[t].push(row);if(index)index.set(row[key],row);}
   try { notifyChange(t, prev, cur || row, ev); } catch(e){ console.warn("알림", e); }
 }
 /* ★ 처리 직후 그 줄을 서버에서 다시 받는다 — 실시간이 늦거나 끊겨도 화면이 서버와 같게
@@ -32512,7 +32629,7 @@ function startRealtime(){
     })
     .subscribe(st => {
       if (st === "SUBSCRIBED") {
-        if (RT_WAS_DOWN) reloadDB({ silent:true });   // 끊긴 사이 놓친 변경 받기
+        if (RT_WAS_DOWN) reloadDB({ silent:true,background:true });   // 끊긴 사이 놓친 변경 받기
         RT_WAS_DOWN = false; RT_STATE = "on";
       } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") {
         RT_WAS_DOWN = true; RT_STATE = "down";
@@ -32522,7 +32639,7 @@ function startRealtime(){
   /* 화면을 오래 내려 뒀다 돌아오면(태블릿 잠금 등) 한 번 새로 받는다 */
   document.addEventListener("visibilitychange", ()=>{
     if (document.hidden) { RT_HIDDEN_AT = Date.now(); return; }
-    if (RT_HIDDEN_AT && Date.now() - RT_HIDDEN_AT > 60000) reloadDB({ silent:true });
+    if (RT_HIDDEN_AT && Date.now() - RT_HIDDEN_AT > 60000) reloadDB({ silent:true,background:true });
     RT_HIDDEN_AT = 0;
   });
   /* 로그인 토큰이 갱신되면 실시간 연결에도 알려 준다 */
@@ -32558,30 +32675,46 @@ async function pullLive(){
     /* ★ 2026-12-11 최근 입고된 원두 배치도 함께 받는다 (Lee "원두 입고 처리를 했는데 원두가 없다고 뜨네") — 다른 기기에서 입고한 배치는 실시간 알림으로만 들어와, 알림을 놓치면 10분마다의 전체 수신 전까지 현장 카드가 「배치 입고 전」 으로 남았다 */
     ["mms",           q => q.or(`in_date.gte.${since},roast_date.gte.${since}`)],
   ];
-  const res = await Promise.all(jobs.map(([t, f]) => f(sb.from(tb(t)).select("*")).limit(1000).then(r => [t, r], e => [t, { error:e }])));
+  const user=LOGIN_USER, client=sb, touched=new Map();
+  let orders=DB.orders;
+  const current=()=>client===sb && user===LOGIN_USER && !reloadDB.task && DB.orders===orders;
+  (rtApply.readers ||= new Set()).add(touched);
+  let res;
+  try{res=await Promise.all(jobs.map(([t,f])=>f(client.from(tb(t)).select("*")).limit(1000).then(r=>[t,r],e=>[t,{error:e}])));}
+  finally{rtApply.readers.delete(touched);}
+  if(!current())return -1;
   let changed = 0, failed = 0;
   for (const [t, r] of res) {
     if (!r || r.error || !Array.isArray(r.data)) { failed++; continue; }
-    const key = "id";
-    r.data.forEach(row => { const cur = DB[t].find(x => x[key] === row[key]);
-      if (cur && !autoRowDiff(cur, row)) return;
-      try { rtApply(t, cur ? "UPDATE" : "INSERT", row, null); changed++; } catch(_){ errQuiet(_); } });
+    // 한 표당 한 번만 색인을 만들고 실시간으로 받은 행은 건너뛴다.
+    const index=new Map(), newer=touched.get(t)?.ids;
+    if(r.data.length)for(const x of DB[t])index.set(x.id,x);
+    r.data.forEach(row=>{
+      if(newer?.has(row.id))return;
+      const cur=index.get(row.id);
+      if(cur && !autoRowDiff(cur,row))return;
+      try{rtApply(t,cur?"UPDATE":"INSERT",row,null,index);changed++;}catch(e){failed++;errQuiet(e);}
+    });
     /* 서버에서 지워진 작업지시 — 두 번 연속으로 안 보이면 화면에서도 뺀다 (방금 만든 것을 실수로 지우지 않게 두 번 확인) */
     if (t === "orders" && r.data.length < 1000) {
       const got = new Set(r.data.map(x => x.id)), miss = new Set();
+      if(newer)for(const id of newer)got.add(id);
       DB.orders.filter(o => (["대기","생산중","생산완료"].includes(o.status) || String(o.work_date||"") >= since) && !got.has(o.id)).forEach(o => miss.add(o.id));
-      const gone = [...miss].filter(id => AUTO_MISS.has(id));
-      if (gone.length) { DB.orders = DB.orders.filter(o => !gone.includes(o.id)); changed += gone.length; }
-      AUTO_MISS = new Set([...miss].filter(id => !gone.includes(id)));
+      const gone=new Set([...miss].filter(id=>AUTO_MISS.has(id)));
+      if(gone.size){orders=DB.orders=DB.orders.filter(o=>!gone.has(o.id));changed+=gone.size;}
+      AUTO_MISS=new Set([...miss].filter(id=>!gone.has(id)));
     }
   }
-  if (failed === res.length) return -1;
+  if(failed){if(changed)liveRender();return -1;}
   /* ★ 2026-11-18 변경 표시 확인 기록 — 실시간 연결이 끊겨 있어도 같은 아이디의 다른 기기에서 누른 [확인] 을 받는다 */
   /* ★ 2026-12-15 작업 순서(다음 예정)도 1분 자동 갱신에 포함 — 실시간 연결이 끊긴 기기도 다른 기기에서 변경한 순서를 1분 안에 받는다 (그전에는 10분마다의 전체 수신 때까지 예전 순서) */
   try { const r = await sb.from(tb("settings")).select("key,value").eq("key", WKV_KEY).limit(1);
+    if(!current())return -1;
     if (r && !r.error && r.data && r.data[0] && JSON.stringify(SETTINGS[WKV_KEY] || null) !== JSON.stringify(r.data[0].value)) { applySetting(WKV_KEY, r.data[0].value); changed++; } } catch(_){ errQuiet(_); }
   try { const k = chgSrvKey(); if (k) { const r = await sb.from(tb("settings")).select("key,value").eq("key", k).limit(1);
+    if(!current())return -1;
     if (r && !r.error && r.data && r.data[0] && JSON.stringify(SETTINGS[k] || null) !== JSON.stringify(r.data[0].value)) { applySetting(k, r.data[0].value); changed++; } } } catch(_){ errQuiet(_); }
+  if(!current())return -1;
   AUTO_OK_AT = new Date();
   return changed;
 }
@@ -32600,42 +32733,60 @@ async function autoTick(force){
     if (!AUTO_SCREENS.includes(curScreen())) return;
     if (Date.now() - AUTO_LAST < (AUTO_STAMP_OK === false ? AUTO_FALLBACK : AUTO_EVERY) - 200) return;
   }
+  const client=sb, user=LOGIN_USER, current=()=>client===sb && user===LOGIN_USER;
+  const failed=()=>{
+    if(current()){
+      AUTO_STAMP=null;
+      AUTO_LAST=Date.now()+(AUTO_STAMP_OK===false?0:AUTO_FALLBACK-AUTO_EVERY);
+      autoStamp('<span class="dot r"></span>자동 새로고침 실패 — 연결을 확인하세요.');
+    }
+    return false;
+  };
   AUTO_BUSY = true; AUTO_LAST = Date.now();
   try {
-    if (!force && Date.now() - AUTO_FULL > 600000 && !autoBlocked()) {         // 10분마다 전체
-      AUTO_FULL = Date.now(); await reloadDB({ silent:true }); AUTO_OK_AT = new Date(); AUTO_PULL_AT = Date.now(); autoStamp(); return; }
+    if(reloadDB.task || (!force && Date.now()-AUTO_FULL>600000 && !autoBlocked())){
+      const ok=await reloadDB({silent:true,background:true});
+      if(!current())return false;
+      if(!ok){AUTO_FULL=Date.now()-540000;return failed();}
+      AUTO_FULL=AUTO_PULL_AT=Date.now();AUTO_OK_AT=new Date();autoStamp();return true;
+    }
     /* ① 변경 도장만 먼저 — 안 바뀌었으면 아무것도 받지 않는다 */
     let need = force || Date.now() - AUTO_PULL_AT > 60000;
     if (AUTO_STAMP_OK !== false) {
       let st = null, err = null;
       try { const r = await sb.rpc("live_stamp"); st = r.data; err = r.error; } catch(e){ err = e; }
+      if(!current())return false;
       if (err) {
         const m = String(err.message || err);
         if (/live_stamp|schema cache|does not exist|PGRST202|404/i.test(m)) { AUTO_STAMP_OK = false; need = true; }     // 서버에 아직 없음 → 직접 받는 방식
         else if (!force) { autoStamp(`<span class="dot r"></span>자동 새로고침 실패 — 인터넷 확인`); return; }
       } else {
-        AUTO_STAMP_OK = true; AUTO_OK_AT = new Date();
+        AUTO_STAMP_OK = true;
         if (st !== AUTO_STAMP) { need = true; }
-        if (!need) { autoStamp(); return; }
+        if (!need) { AUTO_OK_AT=new Date();autoStamp();return true; }
         AUTO_STAMP = st;
       }
     } else need = true;
     /* ② 바뀌었으면 받는다 */
-    const n = await pullLive(); AUTO_PULL_AT = Date.now();
-    if (n < 0) { AUTO_STAMP = null; autoStamp(`<span class="dot r"></span>자동 새로고침 실패 — 인터넷 확인`); return; }
+    if(reloadDB.task)return false;
+    const n=await pullLive();
+    if(n<0 || !current())return failed();
+    AUTO_PULL_AT=Date.now();
     if (AUTO_MISS.size) AUTO_STAMP = null;        // 지워진 것 같은 지시가 있으면 다음 번(3초 뒤)에 한 번 더 받아 확인한다
     if (n > 0) liveRender();
-    autoStamp();
-  } catch(e){ console.warn("[MES] 자동 새로고침", e); }
+    autoStamp();return true;
+  } catch(e){ console.warn("[MES] 자동 새로고침", e);return failed(); }
   finally { AUTO_BUSY = false; }
 }
 async function manualRefresh(){
   const cur = curScreen();
   if (!sb) { render(cur); return toast("로컬 모드 — 화면만 갱신했습니다 (DB 미연결)"); }
+  if(AUTO_BUSY)return toast("이미 데이터를 갱신하고 있습니다.");
   autoStamp("수신 중…");
-  await autoTick(true);
-  try { render(cur); } catch(_){ errQuiet(_); }
-  toast(AUTO_OK_AT && Date.now() - AUTO_OK_AT.getTime() < 5000 ? "최신 데이터로 갱신했습니다" : "갱신하지 못했습니다 — 인터넷 연결을 확인하십시오");
+  const ok=await autoTick(true);
+  if(cur!==curScreen())return;
+  if(ok)try { render(cur); } catch(_){ errQuiet(_); }
+  toast(ok ? "최신 데이터로 갱신했습니다" : "갱신하지 못했습니다 — 인터넷 연결을 확인하십시오");
 }
 let grindCalendarDay=today();
 function syncGrindDay(){
@@ -45590,8 +45741,9 @@ function guard(names, k){
 }
 /* 내 역할이 못 고치는 버튼·입력칸을 잠근다 */
 const ROLE_LOCK_MEMO = new Map();
-function lockActionControls(root){
-  root.querySelectorAll("[onclick],[oninput],[onchange]").forEach(el=>{
+function lockActionControls(root,visibleOnly=false){
+  const selector=visibleOnly ? ":is([onclick],[oninput],[onchange]):not(.screen:not(.on) *)" : "[onclick],[oninput],[onchange]";
+  root.querySelectorAll(selector).forEach(el=>{
     const h = (el.getAttribute("onclick")||"") + (el.getAttribute("oninput")||"") + (el.getAttribute("onchange")||"");
     /* ★ 2026-11-19 같은 버튼 · 입력칸은 한 번만 판정한다 — 전에는 그릴 때마다 화면 전체의 버튼 수천 개를 권한 목록 전체와 하나씩 대조했다 (모든 화면에서 그리기 시간의 절반) */
     let k = SPEED.lock ? ROLE_LOCK_MEMO.get(h) : undefined;
@@ -45612,12 +45764,30 @@ function lockActionControls(root){
     else if (el.title && el.title.includes("수정할 수 없습니다")) el.removeAttribute("title");
   });
 }
-function applyRoleLock(){
+// 별도 팝업과 공통 버튼은 항상 확인한다. 권한·계정 변경과 전체 갱신은 숨긴 화면까지 다시 확인한다.
+let lockedView=null;
+function lockCurrentView(screen){
+  const here=typeof screen==="string" && $("s-"+screen);
+  const mask=JSON.stringify(CAP[ROLE]||{});
+  const same=lockedView && lockedView.role===ROLE && lockedView.actor===LOGIN_USER &&
+    lockedView.worker===CURRENT_USER && lockedView.viewer===VIEW_AS && lockedView.mask===mask;
+  lockedView=null;
+  const visibleOnly=!!(same && here && here.classList.contains("on") && here.classList.contains("screen") &&
+    typeof CSS!=="undefined" && CSS.supports?.("selector(:is(input,button):not(.screen:not(.on) *))"));
+  lockActionControls(document,visibleOnly);
+  return {role:ROLE,actor:LOGIN_USER,worker:CURRENT_USER,viewer:VIEW_AS,mask,visibleOnly};
+}
+function applyRoleLock(screen){
   if($("decOps")&&typeof decVisibility==="function")decVisibility();
-  lockActionControls(document);
+  const checked=lockCurrentView(screen);
   syncInboundAccess();
   // 기준정보 표의 입력칸
-  document.querySelectorAll("[data-t][data-id][data-k]").forEach(el=>{ el.disabled = !can(el.dataset.t==="roasting"?"roast":"base"); });
+  const fields="[data-t][data-id][data-k]"+(checked.visibleOnly?":not(.screen:not(.on) *)":"");
+  document.querySelectorAll(fields).forEach(el=>{
+    const blocked=!can(el.dataset.t==="roasting"?"roast":"base");
+    if(el.disabled!==blocked)el.disabled=blocked;
+  });
+  lockedView=checked;
   // 메뉴 — 전부 보이되, 내가 사용할 수 있는 화면만 또렷하게
   /* 현장 작업자 계정은 자기 화면만 보인다 (메뉴 22개 → 6개) — 나머지 역할은 전부 보이되 쓸 수 있는 것만 또렷하게 */
   /* ★ 2026-12-01 자기 화면만 보이는 역할(현장 작업자 · 출고팀)도 다른 화면을 볼 수는 있게 (Lee "다른 사람들은 아예 화면을 안 보이게 해놨네? 보이게는 해주면 좋을 거 같은데 숨겨 두더라도")
