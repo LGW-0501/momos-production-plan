@@ -7,7 +7,7 @@ const c=vm.createContext({sessionStorage:{getItem:()=>null,setItem:()=>{}},DB:{o
 vm.runInContext(code+'\nglobalThis.planRows=planRows;',c);
 
 const assert=require('node:assert/strict');
-const more=[part('function tpCompare(R)','function tpOpenOrders('),part('function apPanelHTML()','function renderApPanel('),part('function ordStaleFp(','async function addOrder('),part('async function syncOrdersToPlan(', 'async function planSyncAfterDelete('),part('function reqFromPlan()', '/* ══'),part('async function ndSend()', 'async function ndCloseMark(')].join('\n');
+const more=[part('function tpCompare(R)','function planCfgTidy('),part('function apPanelHTML()','function renderApPanel('),part('function ordStaleFp(','async function addOrder('),part('async function syncOrdersToPlan(', 'async function planSyncAfterDelete('),part('function reqFromPlan()', '/* ══'),part('async function ndSend()', 'async function ndCloseMark(')].join('\n');
 let prompts=[], notices=[], moved=[], loaded=[], yes=false, change, role=true;
 Object.assign(c,{requireUser:async()=>true,ndCanSend:()=>true,planSettingPending:()=>false,can:()=>role,isManager:()=>role,
   prodById:id=>p,fmt:String,xh:v=>String(v).replace(/</g,'&lt;'),errQuiet:e=>{throw e},toast:v=>notices.push(v),

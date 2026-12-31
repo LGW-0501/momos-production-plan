@@ -1899,34 +1899,8 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
   #menuDlg .mf .btn{flex:1; height:40px;}
   @media(max-width:760px){ #menuDlg{padding:10px;} #menuDlg .mbox{max-height:calc(var(--vhz,100dvh) - 20px);} }
 
-  /* ★ 2026-11-17 변경 표시 — 다른 사람이 변경한 내용: 메뉴에 파란 숫자 · 화면 위 변경 목록 · 바뀐 줄/카드 빨간 테두리, [확인] 을 누를 때까지 (Lee) */
-  #menu button[data-s] .cbadge{position:absolute; top:6px; left:10px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:var(--blue-600); color:#fff;
-    font-size:10.5px; font-weight:800; line-height:17px; text-align:center;}
-  .chgbar{border:2px solid var(--bad); border-radius:10px; background:var(--bad-soft,#FDECEC); margin:0 0 14px; overflow:hidden;}
-  .chgbar .ch{display:flex; align-items:center; gap:10px; padding:9px 12px; flex-wrap:wrap;}
-  .chgbar .ch b{color:var(--bad); font-size:14px; font-weight:800; white-space:nowrap;}
-  .chgbar .ch span{flex:1; min-width:120px; font-size:12px; color:var(--soft); font-weight:600;}
-  .chgbar .ch .btn{height:34px; padding:0 18px; font-weight:800;}
-  .chgbar .cl{background:var(--card,#fff); border-top:1px solid var(--line);}
-  .chgbar .cl > div{display:flex; gap:8px; align-items:baseline; padding:6px 12px; border-bottom:1px solid var(--line); font-size:12.5px; line-height:1.5;}
-  .chgbar .cl > div:last-child{border-bottom:none;}
-  .chgbar .tm{color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; font-size:11.5px;}
-  .chgbar .who{white-space:nowrap; font-weight:800;}
-  .chgbar .tx{flex:1; min-width:0; overflow-wrap:anywhere;}
-  .chgbar .tx i{font-style:normal; color:var(--soft);}
-  .chgbar .more{display:block; width:100%; border:none; border-top:1px solid var(--line); background:var(--card,#fff); padding:8px; font:inherit; font-size:12px; font-weight:800;
-    color:var(--blue-600); cursor:pointer;}
-  .wc.chg, .qcc.chg, .rc .item.chg{outline:3px solid var(--bad); outline-offset:-1px;}
-  tr.chg > td{background:var(--bad-soft,#FDECEC) !important;}
-  tr.chg > td:first-child{box-shadow:inset 4px 0 0 var(--bad);}
-  @media print{ .chgbar{display:none;} }
   #woTbl td input.num{min-width:64px;}                          /* 세 자리 수량이 칸에서 잘리던 것 */
   #woTbl td select{min-width:92px;}
-  @media(max-width:760px){
-    body .gnb #menu button[data-s] .cbadge{top:8px; left:auto; right:34px;}
-    #mNav .cbadge{position:absolute; top:5px; right:calc(50% + 7px); min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:var(--blue-600); color:#fff;
-      font-size:10.5px; font-weight:800; font-style:normal; display:flex; align-items:center; justify-content:center;}
-  }
 
   /* ★ 2026-11-17 생산분석 — 채널별 출고 */
   #capaCh .chsum{display:flex; gap:26px; padding:12px 18px; border-bottom:1px solid var(--line); align-items:baseline; flex-wrap:wrap;}
@@ -2243,12 +2217,12 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 #s-plan .tpHelp b{color:var(--ink)}
 #s-plan.tpAdmin #planCfgMenu[open]{z-index:78}
 #s-plan.tpAdmin .tpDate,#s-plan.tpAdmin #tpDay{font-variant-numeric:tabular-nums}
-#s-plan.tpAdmin #tpUpload{padding:0 16px;height:36px}
+#s-plan.tpAdmin>.cond>#tpShipSource{padding:0 16px;height:36px}
 #s-plan.tpAdmin #tpReview{color:var(--soft)}
 #s-plan.tpAdmin #tpReview b{color:var(--ink)}
 @media(max-width:760px){
 #s-plan.tpAdmin>.cond{padding:10px 12px;display:flex!important;gap:7px}
-#s-plan.tpAdmin #tpUpload{flex:0 0 auto!important;width:auto!important;padding:0 10px}
+#s-plan.tpAdmin>.cond>#tpShipSource{flex:0 0 auto!important;width:auto!important;padding:0 10px}
 #s-plan.tpAdmin .tpDate{margin:0;font-size:13px}
 #s-plan.tpAdmin .tpLead{order:4;width:100%}
 #s-plan.tpAdmin .tpGroup .btn{font-size:12.5px!important}
@@ -3394,7 +3368,6 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 2. 생산계획 ══════ -->
 <section class="screen" id="s-plan">
   <div class="cond">
-    <button type="button" class="btn primary tpOnly" id="tpUpload" hidden onclick="tpOpenOrders()" title="출고지시서를 주문 집계로 등록합니다. 재고나 출고 기록은 변하지 않습니다.">출고지시서 등록</button>
     <button class="tpOnly tpDate" type="button" id="tpWhen" hidden onclick="tp4ViewPart('day')" title="집계 날짜와 차수·채널 변경"></button>
     <span class="tpOnly tpLead" hidden>주문 집계용 · 실제 출고는 출고 화면에서 처리합니다.</span>
     <span id="tpOldLead" class="hint" style="padding:0"><b>집계 · 부자재를 정하는 화면</b> — 설비 배정과 작업지시 생성은 <b>작업지시</b> 화면에서 합니다</span>
@@ -3405,7 +3378,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button type="button" hidden class="btn dec-open" data-dec="bridge" onclick="decOpen('bridge',tallyDay())">재고·이월 대조</button>
     <details class="toolMenu" id="planToolMenu"><summary class="btn" title="가끔 사용하는 기능">도구 ▾</summary><div class="tm">
       <button type="button" class="btn" data-rwt="master" hidden onclick="uxRoastRoute('batch')">원두·기기별 투입·배출 기준</button>
-      <button class="btn" id="tpShipSource" onclick="openPaste('ship')" title="출고지시서의 품목·수량을 주문 집계로 등록합니다 — 재고 · 출고 기록은 바뀌지 않습니다">출고지시서 붙여넣기</button>
+      <button type="button" class="btn" id="tpShipSource" onclick="openPaste('ship')" title="출고지시서의 품목·수량을 주문 집계로 등록합니다 — 재고 · 출고 기록은 바뀌지 않습니다">출고지시서 붙여넣기</button>
       <button class="btn" onclick="resetPlan()">부족수량 재조회</button>
       <button class="btn" onclick="backToTally()" title="수동으로 수정한 계획을 집계 기준으로 복원합니다">집계 기준 복원</button>
       <button class="btn" onclick="csvPlan()">계획표 엑셀 다운로드</button>
@@ -3417,7 +3390,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button class="subtab on" data-p="tally">집계</button>
     <button class="subtab" data-p="mat">부자재 · 라벨</button>
     <button class="subtab tpOnly" data-p="buf" id="tpWeek" hidden title="같은 요일에 반복 적용할 품목별 여유분을 확인합니다">요일별 여유분</button>
-    <button class="btn" style="margin-left:auto;height:32px;font-weight:800;color:var(--blue-600)" onclick="go('order');setOrdTab('grid')" title="설비(리팩 · 수동 · 이카) 배정과 작업지시 생성은 작업지시 화면에서 합니다">다음 단계 — 설비 배정 · 작업지시 ›</button>
+    <button class="btn" style="margin-left:auto;height:32px;font-weight:800;color:var(--blue-600)" onclick="go('order','grid')" title="설비(리팩 · 수동 · 이카) 배정과 작업지시 생성은 작업지시 화면에서 합니다">다음 단계 — 설비 배정 · 작업지시 ›</button>
   </div>
   <div class="body">
     <h2 class="page">생산계획<small id="asof-plan"></small></h2>
@@ -3555,7 +3528,6 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <section class="screen" id="s-roast">
   <div class="cond">
     <button type="button" class="btn primary" data-rwt="new" onclick="rwOpen('new')">배치별 계획 추가</button>
-    <button type="button" class="btn mkeep" data-rwt="master" onclick="uxRoastRoute('batch')">원두·기기별 투입·배출 기준</button>
     <button type="button" hidden class="btn dec-open" data-dec="qc" onclick="decOpen('qc',ROAST_DAY)">QC·인계</button>
     <span class="hint" style="padding:0">필요 MMS − 현재고 = 부족 → 로스팅 요청 → 입고처리 시 배치 자동 등록</span>
     <span style="margin-left:auto"></span>
@@ -3753,7 +3725,6 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 로스팅 요청서 ══════ -->
 <section class="screen" id="s-req">
   <div class="cond">
-    <button type="button" class="btn mkeep" data-rwt="master" onclick="uxRoastRoute('batch')">원두·기기별 투입·배출 기준</button>
     <label>요청일</label><input type="date" id="rqDate">
     <label>희망 로스팅일</label><input type="date" id="rqWant" onchange="renderReq()">
     <button class="btn" onclick="$('rqWant').value=today();renderReq()" title="당일 로스팅">오늘</button>
@@ -6310,7 +6281,7 @@ function setSort(id, col){
   const next = (!cur || cur.col !== col) ? { col, dir:1 } : cur.dir === 1 ? { col, dir:-1 } : null;
   try { next ? localStorage.setItem(sortKey(id), JSON.stringify(next)) : localStorage.removeItem(sortKey(id)); } catch(_){ errQuiet(_); }
   const sc = SORT_SCREEN[id];
-  keepFocus(()=>{ if (!sc) renderBase(); else renderOne(sc); if (id==="tallyLog" || id==="tallyTbl") renderTally(); });
+  keepFocus(()=>{ if (!sc) renderBase(); else renderOne(sc); });
   sortHeads(id);
   toast(next ? `${SORT_NAME[id]||""} ${next.dir===1?"오름차순":"내림차순"} 정렬` : "기본 순서로");
 }
@@ -10788,7 +10759,10 @@ function go(s, planTarget){
       if (c === "save") { if (await baseSave() !== false) go(s, planTarget); } else if (c === "drop") { for (const k in BASE_PEND) delete BASE_PEND[k]; baseSaveBarUpdate(); renderBase(); go(s, planTarget); } })();
     return;
   }
+  if (s==="order" && ["grid","order","list"].includes(planTarget)) setOrdTab(planTarget,true);
   if (s==="stock"&&planTarget==="@compare") uxStock.mode="legacy";
+  if (s==="stock" && ["manager","board","batch"].includes(planTarget?.stockMode)) uxStock.mode=planTarget.stockMode;
+  if (s==="find" && ["prod","bean","mat","adj"].includes(planTarget?.findTab)) fdTab=planTarget.findTab;
   const prevScr = document.querySelector(".screen.on")?.id || "";
   if (s==="plan" && typeof tp4Enter==="function") tp4Enter(prevScr,planTarget);
   if (prevScr && prevScr !== "s-" + s) closeFloatDlgs();      // ★ 2026-12-09 다른 화면으로 옮기면 떠 있던 창을 닫는다 — 창이 화면을 따라오던 것 (Lee "화면 이동할때 같이 움직이는게 있어")
@@ -10877,8 +10851,11 @@ function goFav(k){
   const f = favList().find(x=>x.k===k); if (!f) return;
   const mb = document.querySelector(`#menu button[data-s="${f.s}"]`);
   if (mb && mb.style.display === "none") return toast("이 계정으로는 조회할 수 없는 화면입니다");
-  if (f.s === "plan"  && f.tab) setPlanTab(f.tab);
-  if (f.s === "order" && f.tab) setOrdTab(f.tab);
+  if (f.s === "plan" && ["grid","order"].includes(f.tab)) {
+    if(!uxMenuAllowed("order"))return toast("이 계정으로는 조회할 수 없는 화면입니다");
+    go("order",f.tab); closeNav(); return;
+  }
+  if (f.s === "plan" && f.tab) setPlanTab(f.tab,true);
   if (f.s === "roast" && f.tab) setRoastTab(f.tab);
   if (f.s === "base"  && f.tab) document.querySelector(`#baseTabs [data-p="${f.tab}"]`)?.click();
   if (f.s === "work" && typeof setWkMach === "function") { wkMach = f.tab || ""; try { localStorage.setItem("momos.wkMach", wkMach); } catch(_){ errQuiet(_); } }
@@ -11586,7 +11563,7 @@ function accApply(){
   document.body.classList.toggle("navhide", pc && NAV_HIDE);
   const hb = document.querySelector(".topbar .hamb");
   if (hb) { hb.title = pc ? (NAV_HIDE ? "왼쪽 메뉴 펼치기" : "왼쪽 메뉴 접기 — 화면을 넓게 사용합니다") : "메뉴";
-    const tot = pc && NAV_HIDE ? [...menu.querySelectorAll("button[data-s]")].filter(menuShown).reduce((t,b)=>t + (parseInt(b.querySelector(".badge")?.textContent, 10) || 0) + (parseInt(b.querySelector(".cbadge")?.textContent, 10) || 0), 0) : 0;
+    const tot = pc && NAV_HIDE ? [...menu.querySelectorAll("button[data-s]")].filter(menuShown).reduce((t,b)=>t + (parseInt(b.querySelector(".badge")?.textContent, 10) || 0), 0) : 0;
     if (tot) { if (hb.dataset.n !== String(tot)) hb.dataset.n = tot > 99 ? "99+" : String(tot); } else if (hb.dataset.n) delete hb.dataset.n; }
 
 }
@@ -11624,8 +11601,8 @@ function paneToggle(){
 }
 /* 화면을 열 때 자동으로 올리는 탭 — 계속 쌓이지 않게 가장 오래된 탭부터 정리한다 */
 function paneAutoTab(s){ if (PANE.tabs.includes(s)) return; PANE.tabs.push(s); while (PANE.tabs.length > PANE_MAX_TABS) PANE.tabs.splice(PANE.tabs.findIndex(x=>x !== s), 1); }
-function paneTabsFix(){
-  const all = paneScreens().map(x=>x.s), cur = mainScr(); if (!all.length) return;        // 메뉴가 아직 준비되지 않았으면 건드리지 않는다
+function paneTabsFix(screens=paneScreens()){
+  const all = screens.map(x=>x.s), cur = mainScr(); if (!all.length) return;        // 메뉴가 아직 준비되지 않았으면 건드리지 않는다
   PANE.tabs = PANE.tabs.filter(x=>all.includes(x));
   if (PANE.mode === "full") { if (all.includes(cur)) { paneAutoTab(cur); PANE.cur = cur; } return; }
   if (!PANE.tabs.length) PANE.tabs = ["qc","work","ship","order","mt","grind"].filter(x=>all.includes(x) && x !== cur).slice(0, 2);
@@ -11635,6 +11612,8 @@ function paneTabsFix(){
 /* 화면이 바뀔 때마다 (go) — [크게]에서는 그 화면을 탭에 올리고 지금 탭으로 표시한다 */
 function paneNote(s){
   if (EMBED || !PANE || !PANE.on || PANE.mode !== "full") return;
+  // go → render → applyRoleLock에서 탭을 적용한 경우 저장만 한다.
+  if (PANE.cur === s && PANE.tabs.includes(s) && $("tabBar") && menuBtn(s) && menuShown(menuBtn(s))) { paneSave(); return; }
   if (paneScreens().some(x=>x.s === s)) {
     paneAutoTab(s); PANE.cur = s; paneSave(); }
   paneApply();
@@ -11696,8 +11675,8 @@ try {
     if (e.type === "pointerup" && D.to) paneMoveTab(D.x, D.to, D.after); };
   document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
 } catch(_){ errQuiet(_); }
-function paneHeadHTML(){
-  const all = paneScreens(), by = {}; all.forEach(x=>by[x.s] = x);
+function paneHeadHTML(all=paneScreens()){
+  const by = {}; all.forEach(x=>by[x.s] = x);
   const rest = all.filter(x=>!PANE.tabs.includes(x.s)), full = PANE.mode === "full", one = full && PANE.tabs.length < 2;
   return `${PANE.mode === "float" ? `<span class="pgrip" title="여기를 잡고 끌어서 창을 이동합니다">⠿</span>` : ""}<div class="pt">${PANE.tabs.map(x=>{ const m = by[x] || { n:x, ico:"", bd:"" };
       return `<button class="ptab ${x === PANE.cur ? "on" : ""}" data-t="${x}" onclick="paneGo('${x}')" title="${m.n} — 끌어서 순서를 변경할 수 있습니다"><span class="ico">${m.ico}</span><span class="nm">${m.n}</span>${m.bd ? `<i class="bd">${m.bd}</i>` : ""}${one ? "" : `<i class="x" onclick="event.stopPropagation();paneCloseTab('${x}')" title="이 탭 닫기">✕</i>`}</button>`; }).join("")}
@@ -11712,7 +11691,8 @@ function paneHeadHTML(){
 function paneApply(){
   if (EMBED) return; paneInit();
   const B = document.body, show = PANE.on && paneOk(), st = document.documentElement.style;
-  if (show) paneTabsFix();
+  const screens=show ? paneScreens() : [];
+  if (show) paneTabsFix(screens);
   const full = show && PANE.mode === "full", pane = show && PANE.mode !== "full" && PANE.tabs.length > 0;
   B.classList.toggle("paneon", pane); B.classList.toggle("panefull", full); B.classList.toggle("panesplit", pane && PANE.mode === "split"); B.classList.toggle("paneleft", pane && PANE.mode === "split" && PANE.side === "left");
   const pb = $("paneBtn"); if (pb) { pb.classList.toggle("on", show); pb.title = show ? "탭 줄 끄기" : "탭 줄 켜기 — 메뉴로 연 화면을 탭으로 두고 바꿔 봅니다 · 두 화면 나란히 보기"; }
@@ -11721,7 +11701,7 @@ function paneApply(){
   if (!full) { if (bar) bar.remove(); st.removeProperty("--tabh"); }
   else { if (!bar) { bar = document.createElement("div"); bar.id = "tabBar"; bar.innerHTML = `<div class="ph"></div>`; (document.querySelector(".topbar") || B).appendChild(bar); }
     else if (bar.parentNode === B && document.querySelector(".topbar")) document.querySelector(".topbar").appendChild(bar);
-    const h = paneHeadHTML(), ph = bar.querySelector(".ph"); if (ph.dataset.h !== h) { ph.innerHTML = h; ph.dataset.h = h; }
+    const h = paneHeadHTML(screens), ph = bar.querySelector(".ph"); if (ph.dataset.h !== h) { ph.innerHTML = h; ph.dataset.h = h; }
     const hh = bar.offsetHeight; if (hh > 0) st.setProperty("--tabh", hh + "px"); }
   /* ── [나란히] · [작은 창] : 두 번째 화면(칸) */
   let el = $("pane");
@@ -11742,7 +11722,7 @@ function paneApply(){
     const bx = Math.min(W - bw - 8, Math.max(8, b.x != null ? Number(b.x) : W - bw - 24)), by = Math.min(H - 52, Math.max(tb + 4, b.y != null ? Number(b.y) : H - bh - 20));
     el.style.left = bx + "px"; el.style.top = by + "px"; el.style.width = bw + "px"; el.style.height = PANE.min ? "" : bh + "px"; }
   else { el.style.left = el.style.top = el.style.width = el.style.height = ""; }
-  const html = paneHeadHTML(), ph = el.querySelector(".ph"); if (ph.dataset.h !== html) { ph.innerHTML = html; ph.dataset.h = html; }
+  const html = paneHeadHTML(screens), ph = el.querySelector(".ph"); if (ph.dataset.h !== html) { ph.innerHTML = html; ph.dataset.h = html; }
   /* 칸 안의 화면 — 앱은 한 번만 띄우고, 탭을 바꾸면 주소 끝(#pane=화면)만 바꾼다 */
   const fr = $("paneFrame"), want = "pane=" + PANE.cur;
   if (!fr.dataset.on) { fr.dataset.on = "1"; fr.src = location.href.split("#")[0] + "#" + want; }
@@ -11980,109 +11960,8 @@ function menuCfgMove(s, dir){
 function menuCfgReset(){ saveMenuPref(null); toast("메뉴를 기본값으로 복원했습니다"); }
 document.addEventListener("keydown", e=>{ if (e.key === "Escape") closeMenuCfg(); });
 
-/* ══════════════════════════════════════════════════════════════
-   ★ 2026-11-17 변경 표시 (Lee "변경 이력이 있으면 검수처럼 모든 메뉴에 숫자 · 들어가면 빨갛게 · 확인할 때까지")
-   · 근거 = 변경이력(DB.audit) 중 내가 마지막으로 [확인] 한 뒤에 "다른 사람"이 남긴 것
-   · 메뉴에 파란 숫자(빨간 숫자 = 해야 할 일과 구분) · 화면 위에 누가·언제·무엇을 · 해당 줄/카드는 빨간 테두리
-   · [확인] 을 눌러야 사라진다 · 확인 시각은 계정별로 서버에 저장 — 같은 아이디로 켠 다른 기기와 같이 쓴다 (2026-11-18 · 전에는 이 기기에만) · 주요 화면 6개부터 (현장 작업 · 작업지시 · 생산계획 · 라벨작업 · 검수 · 출고)
-   ══════════════════════════════════════════════════════════════ */
-const CHG_SCREENS = {
-  work:  { ord:true, re:/^(작업지시|작업 시작|작업 중단|생산 완료|부적합|재작업|조치 후 재검수|검수 수량|검수 반려|출고 반려)/ },
-  order: { ord:true, re:/^(작업지시|작업 시작|작업 중단|생산 완료|부적합 등록|검수 완료|출고 완료)/ },   // 원두 이동으로 줄거나 취소된 지시는 "작업지시 수정 · 취소" 로 잡힌다
-  qc:    { re:/검수|^생산 완료|^출고 반려/ },
-  ship:  { re:/출고|^검수 완료/ },
-  plan:  { re:/집계|계획|자동 ?배정|출고지시|여유분|안전재고|^작업지시 생성/ },
-  mt:    { re:/부자재 작업|라벨작업|라벨 자동생성|라벨 변경/ },
-};
-const CHG_MORE = new Set(), CHG_TC = new WeakMap();
-const chgKey = () => "momos.chgack." + ((LOGIN_USER && (LOGIN_USER.login_id || LOGIN_USER.id)) || "device");
-/* ★ 2026-11-18 확인 기록을 같은 아이디의 다른 기기와 같이 쓴다 (Lee "연동을 같이 해줬으면 — 동일한 아이디 한정으로")
-   서버 공용 설정의 chgack.<계정 id> 줄 (서버 083 set_chg_ack) · 화면별로 이 기기 값과 서버 값 중 더 늦은 시각을 쓴다 · 서버에 083 이 없으면 전처럼 이 기기에만 */
+// 설정 동기화에서는 이전 계정별 확인 키를 계속 구분한다.
 const chgSrvKey = () => (sb && LOGIN_USER && LOGIN_USER.id) ? "chgack." + LOGIN_USER.id : null;
-let CHG_SYNC_WARN = false;
-function chgAckMap(){
-  let m = {}; try { m = JSON.parse(localStorage.getItem(chgKey()) || "{}") || {}; } catch(_){ m = {}; }
-  const k = chgSrvKey(), sv = k && SETTINGS[k];
-  if (sv && typeof sv === "object") Object.keys(sv).forEach(sc=>{ const v = Number(sv[sc]) || 0; if (v > (Number(m[sc]) || 0)) m[sc] = v; });
-  return m;
-}
-function chgAckPush(ack, warn){
-  const k = chgSrvKey(); if (!k) return;
-  const out = {}; Object.keys(ack||{}).forEach(sc=>{ const v = Number(ack[sc]); if (v > 0 && /^[a-z_]{1,20}$/.test(sc)) out[sc] = v; });
-  if (!Object.keys(out).length) return;
-  applySetting(k, { ...((SETTINGS[k] && typeof SETTINGS[k] === "object") ? SETTINGS[k] : {}), ...out });
-  rpc("set_chg_ack", { p_ack: out }, ()=>({ ok:true }), { quiet:true }).then(r=>{
-    if (r && r.ok && r.ack && typeof r.ack === "object") { applySetting(k, r.ack); return; }
-    if (warn && r && r.ok === false && !CHG_SYNC_WARN) { CHG_SYNC_WARN = true;       // 직접 [확인] 을 눌렀을 때만 · 한 번만 알린다
-      toast("확인 기록을 이 기기에만 저장했습니다 — 다른 기기와 맞추려면 서버에 000_install_all.sql 을 다시 실행하십시오"); }
-  }).catch(()=>{});
-}
-function chgAckSave(m){ try { localStorage.setItem(chgKey(), JSON.stringify(m)); } catch(_){ errQuiet(_); } }
-const chgT = a => { let t = CHG_TC.get(a); if (t === undefined) { t = Date.parse(a.at); if (isNaN(t)) t = 0; CHG_TC.set(a, t); } return t; };
-const chgMine = a => (!!a.user_id && !!LOGIN_USER && a.user_id === LOGIN_USER.id && !(typeof isSharedLogin === "function" && isSharedLogin())) || (!!a.user && a.user === me());
-const chgEsc = v => String(v ?? "").replace(/[<>&"]/g, c=>({ "<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;" }[c]));
-function chgEntries(sc, byNo){
-  const cfg = CHG_SCREENS[sc]; if (!cfg) return [];
-  const ack = chgAckMap();
-  if (ack[sc] == null) {                   // 처음 사용하는 기기 · 계정 — 지금까지의 이력은 확인한 것으로 본다
-    ack[sc] = DB.audit.reduce((m,a)=>Math.max(m, chgT(a)), 0) || Date.now(); chgAckSave(ack);
-    if (SETTINGS_SERVER === true) chgAckPush({ [sc]: ack[sc] });     // 같은 아이디의 다른 기기도 같은 시점부터 보게 한다 (서버 설정을 받은 뒤에만)
-    return []; }
-  const t0 = Number(ack[sc]) || 0;
-  return DB.audit.filter(a=>chgT(a) > t0 && !chgMine(a) && (cfg.re.test(String(a.action||"")) || (cfg.ord && byNo.has(a.target))))
-    .sort((a,b)=>chgT(b) - chgT(a));
-}
-/* 이 기기에만 있던 확인 기록(이 버전 전에 누른 것)을 서버로 한 번 올린다 — 서버 값보다 늦은 것만 */
-let CHG_MIG = "";
-function chgAckMigrate(){
-  const k = chgSrvKey(); if (!k || SETTINGS_SERVER !== true || CHG_MIG === k) return; CHG_MIG = k;
-  let loc = {}; try { loc = JSON.parse(localStorage.getItem(chgKey()) || "{}") || {}; } catch(_){ errQuiet(_); }
-  const sv = (SETTINGS[k] && typeof SETTINGS[k] === "object") ? SETTINGS[k] : {}, out = {};
-  Object.keys(loc).forEach(sc=>{ if (Number(loc[sc]) > (Number(sv[sc]) || 0)) out[sc] = Number(loc[sc]); });
-  if (Object.keys(out).length) chgAckPush(out);
-}
-/* ★ 2026-12-01 "변경 N건 — 다른 사람이 변경한 내용입니다 [확인]" 띠 · 메뉴의 변경 숫자 · 빨간 테두리를 모든 화면에서 없앴다 (Lee "변경이력 확인하는거 이거는 없애버리자 모든 곳에")
-   변경 내용 자체는 전처럼 기록된다 — 조회 › 변경이력 · 작업 이력에서 본다 */
-const CHG_OFF = true;
-function chgApply(){
-  if (CHG_OFF) { document.querySelectorAll(".chgbar").forEach(e=>e.remove()); document.querySelectorAll("#menu .cbadge").forEach(e=>e.remove()); document.querySelectorAll(".screen .chg").forEach(e=>e.classList.remove("chg")); return; }
-  if (sb && !LOGIN_USER) return;           // 로그인 전에는 계산하지 않는다
-  try { chgAckMigrate(); } catch(_){ errQuiet(_); }
-  const byNo = new Map(); DB.orders.forEach(o=>{ if (o.order_no) byNo.set(o.order_no, o); });
-  Object.keys(CHG_SCREENS).forEach(sc=>{
-    const es = chgEntries(sc, byNo), n = es.length, mb = menuBtn(sc);
-    if (mb) { let el = mb.querySelector(".cbadge");
-      if (!n) { if (el) el.remove(); }
-      else { if (!el) { el = document.createElement("span"); el.className = "cbadge"; mb.appendChild(el); }
-        el.textContent = n > 99 ? "99+" : String(n); el.title = `다른 사람이 변경한 내용 ${n}건 — 화면에서 [확인]을 누르면 사라집니다`; } }
-    const sec = $("s-" + sc), body = sec && sec.querySelector(".body"); if (!body) return;
-    sec.querySelectorAll(".chg").forEach(e=>e.classList.remove("chg"));
-    let bar = [...body.children].find(e=>e.classList.contains("chgbar"));
-    if (!n) { if (bar) bar.remove(); return; }
-    const ids = new Set(es.map(a=>byNo.get(a.target)?.id).filter(Boolean));
-    if (ids.size) sec.querySelectorAll("[data-co],[data-oid]").forEach(e=>{ if (ids.has(e.dataset.co || e.dataset.oid)) e.classList.add("chg"); });
-    if (sc === "mt") { const txt = es.map(a=>`${a.target||""} ${a.detail||""}`);
-      sec.querySelectorAll("[data-cn]").forEach(e=>{ const nm = e.dataset.cn; if (nm && txt.some(t=>t.includes(nm))) e.classList.add("chg"); }); }
-    if (!bar) { bar = document.createElement("div"); bar.className = "chgbar";
-      const h2 = [...body.children].find(e=>e.matches("h2.page")); if (h2) h2.insertAdjacentElement("afterend", bar); else body.prepend(bar); }
-    const all = CHG_MORE.has(sc), show = all ? es.slice(0, 100) : es.slice(0, 4);
-    const html = `<div class="ch"><b>변경 ${fmt(n)}건</b><span>다른 사람이 변경한 내용입니다 — 내용을 확인한 후 [확인]을 누르십시오${ids.size ? " (해당 항목은 빨간 테두리)" : ""}</span>
-        <button class="btn primary" onclick="chgAckNow('${sc}')">확인</button></div>
-      <div class="cl">${show.map(a=>{ const o = byNo.get(a.target), p = o && prodById(o.product_id);
-        const tg = o ? `${p?.name || o.product_name || ""}${o.serial ? ` (${o.serial})` : ""}` : (a.target || "");
-        return `<div><span class="tm">${fmtDT(a.at)}</span><span class="who">${chgEsc(a.user || "—")}</span><span class="tx"><b>${chgEsc(a.action)}</b>${tg ? ` · ${chgEsc(tg)}` : ""}${a.detail ? ` <i>— ${chgEsc(String(a.detail).slice(0, 80))}</i>` : ""}</span></div>`; }).join("")}</div>
-      ${n > 4 ? `<button class="more" onclick="chgMoreToggle('${sc}')">${all ? "접기 ▴" : `전체 ${fmt(n)}건 보기 ▾`}</button>` : ""}`;
-    if (bar.dataset.h !== html) { bar.innerHTML = html; bar.dataset.h = html; }
-  });
-}
-function chgAckNow(sc){
-  const byNo = new Map(); DB.orders.forEach(o=>{ if (o.order_no) byNo.set(o.order_no, o); });
-  const es = chgEntries(sc, byNo), ack = chgAckMap();
-  ack[sc] = es.reduce((m,a)=>Math.max(m, chgT(a)), Number(ack[sc]) || 0); chgAckSave(ack);
-  chgAckPush({ [sc]: ack[sc] }, true);          // 같은 아이디로 켠 다른 기기에서도 사라지게
-  CHG_MORE.delete(sc); applyRoleLock(); toast(`변경 ${fmt(es.length)}건을 확인했습니다`);
-}
-function chgMoreToggle(sc){ if (CHG_MORE.has(sc)) CHG_MORE.delete(sc); else CHG_MORE.add(sc); chgApply(); }
 
 const MNAV_PREF = { floor:["work","mt","pqc"], qc:["qc","ship","pqc"], lead:["work","mt","order"], admin:["work","qc","plan"] };
 const menuBtn = s => document.querySelector(`#menu button[data-s="${s}"]`);
@@ -12093,12 +11972,9 @@ function renderMNav(){
   const mp = menuPref();
   const items = ["home", ...menuTabsOf(mp).filter(s=>menuOk(s) && !mp.hide.includes(s)).slice(0,3)];
   const html = items.map(s=>{ const b = menuBtn(s); if (!b) return "";
-      const bd = b.querySelector(".badge")?.textContent || "", cb = b.querySelector(".cbadge")?.textContent || "";
-      return `<button class="${cur===s?"on":""}" onclick="mNavGo('${s}')"><span class="ico">${b.querySelector(".ico")?.textContent||""}</span><span>${s==="home" ? "요약" : (b.querySelector(".lb")?.textContent.trim().replace(/\s*\(.*$/,"") || s)}</span>${bd?`<i class="badge">${bd}</i>`:""}${cb?`<i class="cbadge">${cb}</i>`:""}</button>`; }).join("")
-    + (()=>{ /* 탭에 없는 화면의 변경 건수는 [전체] 에 합쳐서 표시 */
-        const rest = [...document.querySelectorAll("#menu button[data-s] .cbadge")].filter(e=>!items.includes(e.parentElement.dataset.s) && e.parentElement.style.display !== "none" && !e.parentElement.classList.contains("uhide"))
-          .reduce((t,e)=>t + (parseInt(e.textContent, 10) || 0), 0);
-        return `<button class="${items.includes(cur)?"":"on"}" onclick="toggleNav()"><span class="ico">☰</span><span>전체</span>${rest ? `<i class="cbadge">${rest > 99 ? "99+" : rest}</i>` : ""}</button>`; })();
+      const bd = b.querySelector(".badge")?.textContent || "";
+      return `<button class="${cur===s?"on":""}" onclick="mNavGo('${s}')"><span class="ico">${b.querySelector(".ico")?.textContent||""}</span><span>${s==="home" ? "요약" : (b.querySelector(".lb")?.textContent.trim().replace(/\s*\(.*$/,"") || s)}</span>${bd?`<i class="badge">${bd}</i>`:""}</button>`; }).join("")
+    + `<button class="${items.includes(cur)?"":"on"}" onclick="toggleNav()"><span class="ico">☰</span><span>전체</span></button>`;
   if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
 }
 function mNavGo(s){ closeNav(); go(s); window.scrollTo(0, 0); }
@@ -12215,6 +12091,7 @@ try { if (window.visualViewport) { window.visualViewport.addEventListener("resiz
    처음 열 때 화면이 1100px 보다 좁으면(태블릿) 저절로 켠다. */
 function applyMobile(on){
   document.body.classList.toggle("mobile", !!on);
+  if(typeof uxWide==="function")uxWide();
   const gm = $("gnbMob"); if (gm) gm.querySelector(".lb").textContent = on ? "PC 보기" : "모바일 보기";
   const b = $("mobBtn"); if (b) { b.classList.toggle("primary", !!on); b.textContent = on ? "📱 모바일 켬" : "📱 모바일"; }
   if (!on) closeNav();
@@ -12299,12 +12176,15 @@ function ordSplitInit(){
   g.insertBefore(bar, g.firstChild);
   return true;
 }
-function setOrdTab(t){
+function setOrdTab(t, preparing=false){
   if (!ordSplitInit()) return;
   ordTab = ["list","grid","order"].includes(t) ? t : "list"; try { localStorage.setItem("momos.ordTab", ordTab); } catch(_){ errQuiet(_); }
   document.querySelectorAll("#ordTabs .subtab").forEach(x=>x.classList.toggle("on", x.dataset.p===ordTab));
   $("op-list").classList.toggle("on", ordTab==="list"); $("pp-grid").classList.toggle("on", ordTab==="grid"); $("pp-order").classList.toggle("on", ordTab==="order");
-  if (ordTab !== "list") { try { renderPlan(); } catch(e){ errQuiet(e); } }
+  if (!preparing && ordTab !== "list" && $("s-order").classList.contains("on")) {
+    try { renderPlan(); } catch(e){ errQuiet(e); }
+    applyRoleLock("order");
+  }
   if (typeof updateFavBtn === "function") updateFavBtn();
 }
 /* 설비 배정 탭 머리 — 어느 날짜 계획인지 · 작업일과 다르면 맞추기 · 바꾼 배정 적용 */
@@ -12315,12 +12195,18 @@ function ordPlanBarDraw(manN){
     (wd !== d ? ` <span class="tag warn">작업일(${wd})과 다릅니다</span> <button class="btn" style="height:28px" onclick="setTallyDate('${wd}'); if($('tallyDateIn')) $('tallyDateIn').value='${wd}';">작업일 계획 보기</button>` : "") +
     ` ${planMachBar(d)} ` + (manN ? `<span class="tag warn">수동 수정 품목 ${manN}건</span>` : `<span class="tag ok">전체 자동 배정</span>`);
 }
-function setPlanTab(t){
-  if($("s-plan")?.classList?.contains("tp4Simple") && typeof tp4Apply==="function"){tp4Prefer=false;tp4Apply();}
-  if (t === "grid" || t === "order") { go("order"); setOrdTab(t); return; }   // 즐겨찾기 · 옛 링크
+function setPlanTab(t, preparing=false){
+  const wasSimple=$("s-plan")?.classList?.contains("tp4Simple");
+  const changed=planTab!==t || wasSimple;
+  if(wasSimple && typeof tp4Apply==="function"){tp4Prefer=false;tp4Apply();}
+  if (t === "grid" || t === "order") { go("order",t); return; }   // 즐겨찾기 · 옛 링크
   planTab = t; try { localStorage.setItem("momos.planTab", t); } catch(_){ errQuiet(_); }
   document.querySelectorAll("#planTabs .subtab").forEach(x=>x.classList.toggle("on", x.dataset.p===t));
   document.querySelectorAll("#s-plan .subpane").forEach(x=>x.classList.toggle("on", x.id==="pp-"+t));
+  if (!preparing && changed && $("s-plan").classList.contains("on")) {
+    withPlanView(()=>renderPlanTables(t,lastPlanRows));
+    applyRoleLock("plan");
+  }
   if (typeof updateFavBtn === "function") updateFavBtn();
 }
 /* ★ 2026-11-19 기준정보 탭 13개 → 묶음 4개 (Lee "기준 정보가 복잡해 조금 더 쉽게" · "정리안대로 4묶음")
@@ -12551,9 +12437,12 @@ const pauseHiddenDraw = () => movingTable() || Date.now() - LAST_TYPE_AT < 1200 
 let RALL_JOB = null, RALL_READY = false;
 // 저장·실시간·계획이 겹쳐도 대기 중인 동일 화면만 한 번 그린다. 각 작업의 완료 처리와 전용 화면은 유지한다.
 const pendingDraws=new Map();
+// 작업지시의 설비 배정·작업 순서 탭은 renderOrder에서 생산계획을 함께 갱신한다.
+const orderDrawsPlan = screen => screen==="order" && typeof ordTab!=="undefined" && (ordTab==="grid" || ordTab==="order");
 function mergeDraws(source,rest,visible){
   const newer=new Set(rest);
   if(visible)newer.add(visible);
+  if(orderDrawsPlan(visible))newer.add("plan");
   for(const old of pendingDraws.values())
     for(let i=old.length-1;i>=0;i--)if(newer.has(old[i]))old.splice(i,1);
   pendingDraws.set(source,rest);
@@ -12573,6 +12462,7 @@ function renderAll(options){
   const activeTab = document.querySelector(".screen.on")?.id?.replace(/^s-/, "");
   const RALL = ["dash","plan","roast","req","log","stock","pqc","cal","loss","base",
    "work","qc","ship","order","trace","rw","mt","close","count","help","home"]
+    .filter(x=>x!=="plan" || !orderDrawsPlan(activeTab))
     .filter(x=>!activeTab || x===activeTab || (!RALL_READY && x!=="base") || !REPORT_ON_OPEN.has(x))
     // 계획 화면에서 집계·계획을 등록했다면 바로 이어지는 go("plan")에서 한 번만 그린다.
     .filter(x=>!(x==="plan" && activeTab==="plan" && options?.deferPlanToGo===true));
@@ -12726,22 +12616,6 @@ function gauge(pct, color, nm, de, sub, chips){
       "#D93B4C"?'bad':'warn'}">${nm}</div>
     <div class="de">${de}</div>
     ${chips?`<div class="chips" style="justify-content:center">${chips}</div>`:""}
-  </div>`;
-}
-function gaugeOld(pct, color, nm, de, sub, chips){
-  const p = Math.max(0, Math.min(100, Number(pct)||0));
-  const R = 40, C = 2*Math.PI*R;
-  return `<div class="gauge">
-    <div class="ring">
-      <svg width="94" height="94" viewBox="0 0 94 94">
-        <circle cx="47" cy="47" r="${R}" fill="none" style="stroke:var(--line)" stroke-width="9"/>
-        <circle cx="47" cy="47" r="${R}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round"
-          stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p/100)}"/>
-      </svg>
-      <div class="pct">${fmt(p)}%${sub?`<span>${sub}</span>`:""}</div>
-    </div>
-    <div class="info"><div class="nm">${nm}</div><div class="de">${de}</div>
-      ${chips?`<div class="chips">${chips}</div>`:""}</div>
   </div>`;
 }
 const chip = (t, cls="") => `<span class="tag ${cls}">${t}</span>`;
@@ -12932,7 +12806,7 @@ const tallyRoundOpts = (d, cur, more) => { const rs = new Set(TALLY_ROUNDS); (DB
 let tallyDate = "";                    // "" = 오늘
 let tallyRound = "1차";
 const tallyDay = () => tallyDate || today();
-const talliesOf = d => DB.tallies.filter(t=>t.date===(d||tallyDay()));
+const talliesOf = d => { const day=d||tallyDay(), v=talliesOf.view; return v && v.day===day && v.source===DB.tallies ? v.entries : DB.tallies.filter(t=>t.date===day); };
 /* 그 날 실제로 쓰인 차수 — 순서대로 */
 const roundsOf = d => [...new Set(talliesOf(d).map(t=>t.round))]
   .sort((a,b)=>tallyRank(a)-tallyRank(b) || String(a).localeCompare(String(b)));
@@ -13130,7 +13004,7 @@ function renderAtoday(){
     const det = `<table><tr><th>설비</th><th>상태</th><th>발행 배정<br><span style="font-weight:500">(작업지시 기준)</span></th><th>계획 배정<br><span style="font-weight:500">(집계 계획 기준)</span></th><th>계획 시간</th></tr>
       ${ms.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.state || "생산대기")}</td><td>${fmt(issEA(m))}개</td><td>${fmt(planEA(m))}개</td><td>${used(m) == null ? "—" : atDur(used(m))} / ${atDur(cap(m))}</td></tr>`).join("")}</table>
       <div class="hint" style="padding:0">발행 배정 = 이미 만든 작업지시의 수량 · 계획 배정 = 집계로 계산한 오늘 계획의 설비 배정 — 기준이 달라 숫자가 다를 수 있습니다. 시간에는 작업 순서 · 규격 변경 · 휴식이 들어 있지 않습니다.</div>
-      <div class="atLinks">${link("작업지시 › 설비 배정", "go('order');setOrdTab('grid')")}${link("작업지시 › 설비별 작업 순서", "go('order');setOrdTab('order')")}${link("대시보드 › 설비 상태 (상태 바꾸기)", "go('dash')")}</div>
+      <div class="atLinks">${link("작업지시 › 설비 배정", "go('order','grid')")}${link("작업지시 › 설비별 작업 순서", "go('order','order')")}${link("대시보드 › 설비 상태 (상태 바꾸기)", "go('dash')")}</div>
       ${why(["발행 배정 = 대시보드 「설비 상태 › 오늘 배정」과 같은 식 (오늘 지시의 설비 · 수량)", "계획 배정 · 계획 시간 = 생산계획 설비 배정(planRows · allocate)의 배정 수량과 사용 시간 — 「오늘 생산 준비」 ④ 와 같은 자료", "분쇄 실측 속도 입력 화면은 아직 없음 (IN2 결정 — 값 대기)"])}`;
     H.push(card("mach", "④", "설비별 일정", face, det)); }
   /* ⑤ 채널별 진척 */
@@ -13494,32 +13368,6 @@ function nextBatchNo(bean, d){
   DB.orders.filter(o=>o.work_date===d && (prodById(o.product_id)||{}).bean===bean).forEach(o=>{
     String(o.batch_plan||"").split(/[+,]/).forEach(t=>{ const m = t.match(/(\d{8})/); if (m && m[1].startsWith(key)) n = Math.max(n, Number(m[1].slice(6))||0); }); });
   return n;
-}
-/* 이미 만들어진 지시(대기)를 1배치 kg 단위로 가른다 — 428kg → 57kg × 7 + 29kg */
-function kgCutOf(o){
-  const p = prodById(o.product_id); if (!p) return null;
-  const per = virtBatchKg(p.bean), kg = needKg(p, o.qty_plan);
-  if (!(per > 0) || kg <= per + 0.0001 || batchParts(o.batch_plan).length > 1) return null;
-  const d = o.work_date, n = Math.max(0, Math.round(Number(o.qty_plan)||0));
-  const perEa = Math.max(1, Math.floor(per / (Number(p.std_g||0)/1000 * (1 + lossPctOf(p)/100))));
-  let no = nextBatchNo(p.bean, d), left = n; const cut = [];
-  while (left > 0) { const ea = Math.min(perEa, left); left -= ea; no++;
-    const vb = { bean:p.bean, roast_date:d, batch:no };
-    cut.push({ ea, text:`${batchLabel(vb)} ${fmt(needKg(p, ea))}kg`, short:batchShort(vb), full:batchFull(vb), per }); }
-  return cut.length > 1 ? cut : null;
-}
-async function splitOrderByKg(id, quiet){
-  const o = ordById(id); if (!o) return false;
-  if (o.status !== "대기") { if (!quiet) toast("이미 시작한 지시는 분할할 수 없습니다"); return false; }
-  const cut = kgCutOf(o); if (!cut) { if (!quiet) toast("1배치 미만이므로 분할 대상이 아닙니다"); return false; }
-  if (!quiet && !(await ask(`${o.product_name || prodById(o.product_id)?.name} ${fmt(o.qty_plan)}EA (${fmt(needKg(prodById(o.product_id), o.qty_plan))}kg) 를\n1배치 ${fmt(cut[0].per)}kg 기준 ${cut.length}건으로 분할합니다.\n\n` +
-    cut.map(x=>`· ${x.text} → ${fmt(x.ea)}EA · 일련번호 ${x.short}`).join("\n") + `\n\n현장 카드도 ${cut.length}장으로 분할됩니다.`, { title:"배치별 분할", yes:`${cut.length}건으로 분할` }))) return false;
-  const r = await mesSplitOrder({ order_id:id, idem:`osk-${id}-${uid()}`,
-    cut: cut.map(x=>({ ea:x.ea, batch_plan:x.text, serial:x.short, serial_full:x.full,
-      label_packs: labelNeed(prodById(o.product_id), x.ea, ordLabel(o)).bundles })) });
-  if (!r || !r.ok) { if (!quiet) toast(r?.message || "분할하지 못했습니다"); return false; }
-  await renumberOrders(o.work_date, o.machine||"");
-  return true;
 }
 /* 중복 지시 — 같은 날 · 같은 품목 · 같은 기계 · 같은 배치로 대기 중인 게 둘 이상이면 뒤의 것을 지운다 */
 function dupOrdersOf(d){
@@ -14595,13 +14443,16 @@ function renderTally(){
     $("tallyChIn").style.borderColor = tallyCh !== "일반" ? "var(--warn)" : ""; }
 
   const view=planTallyView(d), active=planProducts(d);
+  // 같은 집계 표의 본문과 합계는 품목별 계산 결과를 함께 쓴다.
+  const calculated=new Map();
+  const calc=p=>{if(!calculated.has(p))calculated.set(p,planCalc(p,d));return calculated.get(p);};
   renderPlanExcluded(d,view);
   const rounds = view.rounds, ps = sorted("tallyTbl", view.ps);
   const sum  = ps.reduce((t,p)=>t+tallyQty(p.id, undefined, d), 0);
   const made = ps.reduce((t,p)=>t+madeQty(p.id, d), 0);
-  const left = ps.reduce((t,p)=>t+planCalc(p, d).total, 0);
-  const bufT = active.reduce((t,p)=>t+planCalc(p, d).buf, 0);
-  const autoT = active.reduce((t,p)=>t+(p.id in planEA ? 0 : (planCalc(p, d).loss||0)), 0);
+  const left = ps.reduce((t,p)=>t+calc(p).total, 0);
+  const bufT = active.reduce((t,p)=>t+calc(p).buf, 0);
+  const autoT = active.reduce((t,p)=>t+(p.id in planEA ? 0 : (calc(p).loss||0)), 0);
   const manual = ps.filter(p=>p.id in planEA).length;
   if ($("tallySum")) $("tallySum").innerHTML = ps.length
     ? `<span class="tag">${d}</span> <span class="tag ok">${rounds.join(" + ")||"—"}</span>` +
@@ -14622,7 +14473,7 @@ function renderTally(){
        : ["No","CFE코드","품목명", ...rounds.map(r=>`<span class="fix">${r}</span>`),
      '<span class="fix">집계 합계</span>',"기생산 수량",'<span class="tag buf" title="선택한 집계 일자에만 저장됩니다. 비우면 요일별 기본값으로 돌아갑니다.">여유분 (선택일만)</span>','<span class="fix">잔여 계획</span>',"상태"],
     ps.map((p,i)=>{
-      const tot = tallyQty(p.id, undefined, d), mk = madeQty(p.id, d), pc = planCalc(p, d), lf = pc.total;
+      const tot = tallyQty(p.id, undefined, d), mk = madeQty(p.id, d), pc = calc(p), lf = pc.total;
       const over = mk > tot;
       if (CX) { const base = bufBase(p, d), ov = bufOverride(p, d), ea = bufEA(p, d);
         const edit = can("plan"), live = beanLive(p.bean);
@@ -14659,7 +14510,7 @@ function renderTally(){
           : '<span class="tag">생산 대기</span>'}</td></tr>`; }),
     ps.length ? `<td colspan="${CX?2:3}" class="c">합 계 · ${ps.length}품목</td>
       ${rounds.map(r=>`<td class="fix"><b>${fmt(ps.reduce((t,p)=>t+tallyQty(p.id,r,d),0))}</b></td>`).join("")}
-      <td class="fix"><b>${fmt(sum)}</b></td>${CX?"":`<td>${fmt(made)}</td>`}<td class="bufc">${(()=>{ const t = ps.reduce((a,p)=>a+planCalc(p, d).buf,0), u = ps.reduce((a,p)=>a+(planCalc(p, d).loss||0),0); return (t?`+${fmt(t)}`:"—") + (u?`<div class="abuf">로스 대비 ${fmt(u)}개분</div>`:""); })()}</td>
+      <td class="fix"><b>${fmt(sum)}</b></td>${CX?"":`<td>${fmt(made)}</td>`}<td class="bufc">${(()=>{ const t = ps.reduce((a,p)=>a+calc(p).buf,0), u = ps.reduce((a,p)=>a+(calc(p).loss||0),0); return (t?`+${fmt(t)}`:"—") + (u?`<div class="abuf">로스 대비 ${fmt(u)}개분</div>`:""); })()}</td>
       <td class="fix"><b>${fmt(left)}</b></td>${CX?"":"<td></td>"}` : null);
 
   /* 집계 입력 내역 */
@@ -14667,16 +14518,25 @@ function renderTally(){
   const log = sorted("tallyLog", view.entries.sort((a,b)=>
     (tallyRank(a.round)-tallyRank(b.round)) || String(a.at).localeCompare(String(b.at))));
   SHOWN.tallies = log.map(t=>t.id);
+  const roundHtml=new Map(), productHtml=new Map();
+  function roundOpts(round){
+    if(!roundHtml.has(round))roundHtml.set(round,tallyRoundOpts(d,round,false));
+    return roundHtml.get(round);
+  }
+  function prodOpts(id){
+    if(!productHtml.has(id))productHtml.set(id,active.map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${xh(p.name)}</option>`).join(""));
+    return productHtml.get(id);
+  }
   tbl("tallyLog", [selAllBox("tallies"),"차수","채널","품목","수량(EA)","비고","입력자","입력 시각",""],
     log.map((t,i)=>`<tr data-q="${xh([t.round, chName(tallyChOf(t)), tallyChOf(t), prodById(t.product_id)?.code, prodById(t.product_id)?.name || t.product_name, prodById(t.product_id)?.bean, t.note, t.user].filter(Boolean).join(" "))}" class="${SEL.tallies.has(t.id)?"selrow":""}"><td class="rowno" style="white-space:nowrap">${selBox("tallies",t.id,i)}${i+1}</td>
       <td class="c"><select data-t="tallies" data-id="${t.id}" data-k="round" style="font-weight:800"
           onchange="setTally('${t.id}','round',this.value)">
-        ${tallyRoundOpts(d, t.round, false)}</select></td>
+        ${roundOpts(t.round)}</select></td>
       <td class="c"><select onchange="setTally('${t.id}','channel',this.value)" style="${tallyChOf(t)!=="일반"?"font-weight:800;border-color:var(--warn)":""}" title="이 집계 행의 채널 — 작업지시가 채널별로 따로 생성됩니다">
         ${[...new Set([...CHANNELS, tallyChOf(t)])].map(c=>`<option value="${c}" ${c===tallyChOf(t)?"selected":""}>${chName(c)}</option>`).join("")}</select></td>
       <td class="l"><select onchange="setTally('${t.id}','product_id',this.value)" style="min-width:230px">
         ${active.some(p=>p.id===t.product_id) ? "" : `<option selected disabled value="${xh(t.product_id||"")}">${xh(t.product_name||prodById(t.product_id)?.name||"이전 품목")}</option>`}
-        ${active.map(p=>`<option value="${p.id}" ${p.id===t.product_id?"selected":""}>${xh(p.name)}</option>`).join("")}
+        ${prodOpts(t.product_id)}
         </select>${prodById(t.product_id)?"":`<br><span class="hint" style="padding:0;font-size:11px">이전 기록: ${t.product_name||""}</span>`}</td>
       <td><input class="cntin" type="text" inputmode="numeric" data-f="tl-${t.id}" value="${t.qty??""}"
         oninput="setTally('${t.id}','qty',this.value)"></td>
@@ -15682,12 +15542,14 @@ function tp4Apply(){
 function tp4ToggleView(){
  if(!isManager()||!can("plan"))return;
  const next=!$("s-plan").classList.contains("tp4Simple");
- if(next&&planTab!=="tally")setPlanTab("tally");
+ if(!next){setPlanTab("tally");return;}
+ if(planTab!=="tally")setPlanTab("tally",true);
  tp4Prefer=next;tp4Apply();
 }
 function tp4ViewPart(key){
  if(!isManager()||!can("plan"))return;
- tp4Prefer=false;tp4Apply();
+ if($("s-plan").classList.contains("tp4Simple"))setPlanTab("tally");
+ else {tp4Prefer=false;tp4Apply();}
  if(key==="day"){tpShowPlanPart(false);return;}
  if(key==="roast"){reqDraftShow();return;}
  const e=key==="why"&&$("teamPlanInfo")&&!$("teamPlanInfo").hidden?$("teamPlanInfo"):$("fsPanel");
@@ -15807,14 +15669,21 @@ function tpPlanContext(){
 }
 function tpPlanControls(){
   const screen=$("s-plan"),menu=$("planCfg");
-  if(!screen||!menu||!$("tpUpload"))return;
+  const upload=$("tpShipSource");
+  if(!screen||!menu||!upload)return;
   const manager=isManager()&&can("plan");
   screen.classList.toggle("tpAdmin",manager);
   for(const el of screen.querySelectorAll(".tpOnly"))el.hidden=!manager;
+  // 등록 버튼 하나를 권한에 따라 상단 또는 도구 메뉴에 둔다.
+  const atTop=manager&&can("order_make"), anchor=atTop?$("tpWhen"):$("planToolMenu").querySelector(".tm");
+  if(atTop && upload.parentNode!==anchor.parentNode)anchor.before(upload);
+  if(!atTop && upload.parentNode!==anchor)anchor.prepend(upload);
+  upload.classList.toggle("primary",atTop);
+  const label=atTop?"출고지시서 등록":"출고지시서 붙여넣기";
+  if(upload.textContent!==label)upload.textContent=label;
   $("tpOldLead").style.display=manager?"none":"";
   $("tpOldSpacer").style.display=manager?"none":"";
   if(!manager)return;
-  $("tpUpload").hidden=!can("order_make");
   tpPlanContext();
   if(menu.querySelector(".tpGroup"))return;
   const [safety,split,compact,rules,weekday]=menu.querySelectorAll("button");
@@ -15860,13 +15729,6 @@ function tpCompare(R){
     return '<span id="tpDiff" title="추천량은 비교용입니다. 추가 판매 예측과 자동 목표를 포함한 비교값입니다. 현재 계획에 더하지 않습니다.">현재 계획 '+fmt(current)+'개 · 추천과 비교 '+text+'</span> ';
   }catch(e){errQuiet(e);return "";}
 }
-// 도구의 기존 등록 버튼을 그대로 호출한다. 등록 처리와 권한 판정을 복제하지 않는다.
-function tpOpenOrders(){
-  const original=$("tpShipSource");
-  if(!isManager()||!can("plan")||!can("order_make")||!original||original.disabled)return;
-  original.click();
-}
-
 function planCfgTidy(){
   ["planCfgMenu","planToolMenu"].forEach(id=>{ const d = $(id); if (!d || d.dataset.w) return; d.dataset.w = "1";
     document.addEventListener("click", e=>{ const path = e.composedPath ? e.composedPath() : []; if (d.open && !d.contains(e.target) && !path.includes(d)) d.open = false; });   // 안의 버튼은 다시 그려져 떨어져 나가도 '안'으로 본다
@@ -15877,11 +15739,30 @@ function planCfgTidy(){
     const first = (h.textContent || "").trim().split(/(?<=다\.|니다|\.)\s|—/)[0].slice(0, 90);
     sm.innerHTML = `<span class="hint" style="padding:0">${xh(first)}… <b style="color:var(--pri,#1d4ed8)">설명 더 보기</b></span>`; h.parentNode.insertBefore(d, h); d.appendChild(sm); d.appendChild(h); });
 }
-function renderPlan(){return withReserve(()=>renderPlanInner());}
+// 이 동기 화면 갱신 안에서만 같은 날짜의 집계 내역을 재사용한다.
+function withPlanView(draw){
+  const prev=talliesOf.view, day=tallyDay(), source=DB.tallies;
+  talliesOf.view={day,source,entries:source.filter(t=>t.date===day)};
+  try { return withReserve(draw); }
+  finally { talliesOf.view=prev; }
+}
+function renderPlan(){
+  return withPlanView(renderPlanInner);
+}
+function renderPlanTables(tab,rows){
+  if(tab==="tally"){
+    // 다른 탭에서 여유분이나 집계가 바뀌어도 상세 보기를 열 때 최신 추천을 표시한다.
+    try { renderNdPanel(); } catch(e){ errQuiet(e); }
+    renderTally();
+    try { renderBeanUse("beanUseTally"); } catch(e){ console.warn(e); }
+  }else if(tab==="buf")renderBufPanel();
+  else if(tab==="mat"){renderMatNeed(rows);renderLabelNeed(rows);renderMtLink();}
+}
 function renderPlanInner(){
   document.body.classList.toggle("plancompact", isCompact());
-  if (!document.querySelector("#s-plan .subpane.on") || document.querySelector("#s-plan .subpane.on").id !== "pp-"+planTab) setPlanTab(planTab);
-  renderTally(); renderBufPanel();
+  if (document.querySelector("#s-plan .subpane.on")?.id !== "pp-"+planTab) setPlanTab(planTab,true);
+  const inPlan=$("s-plan").classList.contains("on");
+  const orderView=$("s-order").classList.contains("on") ? ordTab : "";
   const rows = planRows(), pool = allocate(rows);
   lastPlanRows = rows;
   planBatches(rows);
@@ -15889,20 +15770,16 @@ function renderPlanInner(){
   try { renderFsPanel(rows, pool); } catch(e){ errQuiet(e); }          // ★ 2026-12-20 초안 — 현장 아침 요약
   const manN = rows.filter(r=>r.manual).length;
   (()=>{ const tb = $("planTabs"); if (!tb) return;
-    const un = rows.reduce((s,r)=>s+(r.unalloc||0),0);
     const set = (k, txt) => { const b = tb.querySelector(`[data-p="${k}"]`); if (b) b.innerHTML = txt; };
     const listed=planTallyView(tallyDay()).ps.length;
     set("tally", `집계 ${listed ? `<span style="opacity:.8">· ${listed}품목</span>` : ""}`);
-    set("grid", `생산계획 · 설비 배정 <span style="opacity:.8">· ${rows.length}품목</span>${un>0?` <span class="tag bad" style="font-size:10px">미배정 ${fmt(un)}</span>`:""}`);
-    set("order", `설비별 작업 순서`);
     set("buf","요일별 여유분");
   })();
-  planAllocKeep(); try { ordPlanBarDraw(manN); } catch(e){ errQuiet(e); }
+  planAllocKeep(); try { if(orderView==="grid")ordPlanBarDraw(manN); } catch(e){ errQuiet(e); }
   /* ★ 2026-11-20 생산계획 위쪽 줄 간략하게 (Lee "이 한페이지에 선택하는게 너무 많고 복잡하고 중복도 있어 간략하게 해줘")
      평소에는 안내 한 줄 + (필요할 때만) 계획 동기화 안내 · 기준 6가지는 [계획 설정 ▾], 가끔 쓰는 버튼 5개는 [도구 ▾] 안으로 */
   if ($("planMode")) { const h = planSyncBar(tallyDay()) + carryBarHTML(tallyDay()) + finBarHTML(tallyDay()) + reqDraftBarHTML(tallyDay()); if ($("planMode").dataset.h !== h) { $("planMode").innerHTML = h; $("planMode").dataset.h = h; } }
   try { renderReqDraftPanel(); } catch(e){ errQuiet(e); }
-  try { renderNdPanel(); } catch(e){ errQuiet(e); }          // ★ 2026-12-20 초안 — 다음 가동일 준비
   planCfgTidy();
   if ($("planCfgSum")) $("planCfgSum").textContent = "계획 설정" + (safetyAuto() ? " · 안전재고 보충 켬" : "") + " ▾";
   if ($("planCfg") && !(document.activeElement && document.activeElement.tagName === "INPUT" && $("planCfg").contains(document.activeElement) && typingNow())) $("planCfg").innerHTML =
@@ -15923,6 +15800,14 @@ function renderPlanInner(){
   const strip=$("planMode");
   if(strip&&strip.children&&strip.classList)strip.classList.toggle("q4Alert",Array.from(strip.children).some(c=>!["finBar","reqDraftBar"].includes(c.id)));
   tp4Apply();
+  // 계산·작업 연동은 그대로 두고 현재 열린 표만 작성한다.
+  if (orderView==="grid") renderAllocGrid(rows,pool);
+  if (orderView==="order") renderPlanByMach(rows);
+  syncMatTasksSoon(rows, today());
+  if (inPlan && !$("s-plan").classList.contains("tp4Simple")) renderPlanTables(planTab,rows);
+  mtBadge();
+}
+function renderAllocGrid(rows,pool){
   const CX = isCompact();
   if (CX) tbl("planMach", ["설비","가용(h)","사용(h)","여유(h)","배정 EA"],
     DB.machines.map(m=>{
@@ -16013,13 +15898,6 @@ function renderPlanInner(){
        return `배치 ${n.size}개 사용` + (lack>0?` · 부족 ${fmt(lack)}kg`:""); })()}</td>`) +
      `${DB.machines.map(m=>`<td>${fmt(rows.reduce((s,r)=>s+(r.alloc[m.id]||0),0))}</td>`).join("")}
      <td>${fmt(rows.reduce((s,r)=>s+r.unalloc,0))}</td><td></td>`);
-
-  renderPlanByMach(rows);             // 기계별로 다시 세운 작업 순서
-  syncMatTasksSoon(rows, today());    // 계획이 변경되면 라벨 작업도 바로 따라 만든다
-  renderMatNeed(rows);                // 부자재 전체 — BOM 전개
-  renderLabelNeed(rows);              // 라벨만 따로 — 뭐가 부족한지
-  renderMtLink();                     // 라벨 작업이 몇 건 잡혔는지
-  mtBadge();
 }
 /* 생산계획 화면에서 "라벨 작업이 이만큼 잡혔습니다" */
 function renderMtLink(){
@@ -17496,21 +17374,6 @@ async function addTallyPick(){
   renderPlan(); renderRestIdle("plan");
   toast(`${tallyRound}${ch ? ` · ${ch}` : ""} 집계 ${got.length}건을 추가했습니다 — 합계 ${fmt(got.reduce((s,x)=>s + x.v.qty, 0))}개`);
 }
-async function addTallyRows(btn){
-  const before = new Set(DB.tallies.map(t=>t.id));
-  await addMulti(addTallyRow, btn);
-  const added = DB.tallies.filter(t=>!before.has(t.id));
-  if (added.length < 2) return;
-  renderPlan();
-  requestAnimationFrame(()=>{
-    const trs = [...document.querySelectorAll("#tallyLog tbody tr")], mine = trs.filter(tr=>added.some(t=>tr.innerHTML.includes(`'${t.id}'`)));
-    mine.forEach(tr=>tr.classList.add("justadded"));
-    const first = mine[0]; if (!first) return;
-    try { first.scrollIntoView({ block:"center", behavior:"smooth" }); } catch(e){ first.scrollIntoView(); }
-    const inp = first.querySelector("input.cntin"); if (inp && !inp.disabled) { try { inp.focus({ preventScroll:true }); inp.select(); } catch(e){} }
-  });
-  toast(`${tallyRound}${tallyCh !== "일반" ? ` · ${tallyCh}` : ""} ${added.length}행을 추가했습니다 — 맨 위 행부터 품목과 수량을 입력하십시오`);
-}
 function setTally(id, k, v){
   const t = DB.tallies.find(x=>x.id===id); if(!t) return;
   if (k==="qty") { if (halfTyped(v)) return; t.qty = Math.max(0, Math.round(numOf(v))); }
@@ -18825,11 +18688,6 @@ async function miLotDo(kind, id){
     if(refresh && parent && $("miLotDlg")===parent && matById(id)) miLotView(id);
   } catch(e){ errQuiet(e); toast("처리 결과를 확인하지 못했습니다. 장부와 이력을 다시 확인하세요."); }
 }
-async function miMenu(id, group){ const M = matById(id); if (!M) return; const ids = String(group || id).split(",").filter(Boolean), multi = ids.length > 1, ed = canMatIn(), u = unitOf(M);
-  const ch = [ { v:"view", label:"LOT 현황 · 입고 내역", cls:ed ? "" : "primary" } ]; if (ed) ch.unshift({ v:"in", label:"입고", cls:"primary" });
-  if (ed && !multi && matHasLot(M)) ch.push({ v:"lot", label:stockMeterLedger(M)?"기존 재고 LOT 연결":"LOT 등록" }); if (ed && !multi) ch.push({ v:"fix", label:"실사 보정" }); ch.push({ v:null, label:"닫기" });
-  const v = await ask(`${M.name}\n보유 ${miFmt(M,M.stock)}${u}${multi ? `\n\n같은 자재가 ${ids.length}행으로 등록되어 있습니다 — 실사 보정 · LOT 등록은 [병합] 후에 할 수 있습니다` : ""}`, { title:"LOT 현황 및 입고", choices:ch });
-  if (v === "in") return miIn(id); if (v === "lot") return miLot(id); if (v === "fix") return miFix(id); if (v === "view" || v === true) return miLotView(group || id); }
 async function miFix(id){
   if(!canMatIn()) return toast("실사 보정은 재고 · 현장 생산 권한이 있는 계정만 할 수 있습니다");
   if(miFix.busy || MI_NEW.busy) return toast("저장 중입니다. 잠시 후 다시 확인하세요.");
@@ -19181,39 +19039,9 @@ async function sheetUpload(filesIn){
    생산계획의 [집계] 업로드에 쓴 엑셀 파일의 「마스터파일」 시트를 그대로 집계 저장소(ship_sheet)에도 넣는다 — 같은 날짜 · 차수는 교체(두 번 세지 않음)
    날짜 · 차수는 파일 이름에서 읽는다 (…_2026(11-02)-1차.xlsx) · 붙여넣기(파일 없음)는 저장하지 않는다 */
 let P_FILE = { name:"", grid:null };
-const sheetWithin = (pr, ms, what) => Promise.race([Promise.resolve(pr), new Promise((_, rej)=>setTimeout(()=>rej(new Error(what + " 응답이 " + (ms / 1000) + "초 안에 오지 않았습니다")), ms))]);
 const SHEET_AUTO_KEY = "momos.sheet.auto";
 const sheetAutoLog = () => { try { const v = JSON.parse(localStorage.getItem(SHEET_AUTO_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch(_){ return []; } };
 const SHEET_ST = { "new":["신규 저장", "ok"], replace:["기존 자료 교체", ""], fail:["저장 실패", "bad"], skip:["저장 안 함", "warn"] };
-function sheetAutoGrab(){ const x = P_FILE; P_FILE = { name:"", grid:null }; return x && x.name ? x : null; }
-async function sheetAutoSave(x){
-  if (!x) return null; const R = { at:nowISO(), file:x.name, date:"", round:0, status:"fail", msg:"", kg:0, by:CURRENT_USER || "" }, fail = m => { R.status = "fail"; R.msg = m; };
-  try {
-    if (!x.grid) { R.status = "skip"; R.msg = "「마스터파일」 시트가 없는 파일입니다"; }
-    else { const key = sheetFileKey(x.name);
-      if (!key) fail("파일 이름에서 날짜 · 차수를 읽지 못했습니다 (없는 날짜 · 1~20차 밖 포함 · 예: …_2026(11-02)-1차.xlsx)");
-      else { R.date = key.date; R.round = key.round;
-        if (!(isManager() || ROLE === "lead")) fail("출고지시서 저장은 관리자 · 현장 관리자 계정에서 가능합니다");
-        else { /* ★ 2026-12-08 가볍게 — 누적 자료 전체를 불러오지 않는다: 그 날짜 · 차수가 이미 있는지만 한 줄 조회하고, 저장 뒤에도 전체를 다시 받지 않는다 (집계 화면을 열 때 받는다) */
-          const P = sheetParse(x.grid);
-          if (!P || !P.rows.length) fail("원두(CFE) 행을 찾지 못했습니다");
-          else { let had = false;
-            if (sb && SHEET_OK !== true) { const q = await sheetWithin(sb.from(tb("ship_sheet")).select("id").eq("ship_date", key.date).eq("round", key.round).limit(1), 8000, "출고지시서 조회"); if (q.error) { if (/does not exist|schema cache|PGRST205|42P01/i.test(String(q.error.message || q.error.code || ""))) throw new Error("집계 저장 표가 없습니다 — Supabase 에서 115_ship_sheet.sql 실행이 필요합니다"); throw q.error; } had = !!(q.data && q.data.length); }
-            else had = sheetAll().some(r=>r.ship_date === key.date && Number(r.round) === key.round);
-            const r = await sheetWithin(mesSheetUpload({ ...key, file:x.name, rows:P.rows }), 20000, "출고지시서 집계 저장");
-            if (r && r.ok) { R.status = had ? "replace" : "new"; R.kg = Math.round(P.rows.reduce((t, q)=>t + (Number(q.kg) || 0), 0));
-              if (sb && SHEET_OK === true) { const same = v => v.ship_date === key.date && Number(v.round) === key.round, add = P.rows.map(v=>({ ...v, id:uid(), ship_date:key.date, round:key.round, file_name:x.name, by_name:CURRENT_USER || "", at:nowISO() }));
-                SHEET = SHEET.filter(v=>!same(v)).concat(add); SHEET_M = SHEET_M.filter(v=>!same(v)).concat(add.map(v=>({ ship_date:v.ship_date, round:v.round, platform:v.platform, orders:v.orders, qty:v.qty, bean_qty:v.bean_qty, kg:v.kg, by_name:v.by_name, at:v.at }))); } }
-            else fail((r && r.message) || "서버가 저장을 거절했습니다"); } } } }
-  } catch(e){ errQuiet(e); fail(String(e && e.message || e).slice(0, 80)); }
-  try { localStorage.setItem(SHEET_AUTO_KEY, JSON.stringify([R, ...sheetAutoLog()].slice(0, 20))); } catch(_){}
-  const lab = SHEET_ST[R.status][0], what = R.date ? `${R.date.slice(5).replace("-", "/")} ${R.round}차` : x.name;
-  try { logAudit("출고지시서 집계 저장", what, `${lab}${R.kg ? ` · 원두 ${fmt(R.kg)}kg` : ""}${R.msg ? ` · ${R.msg}` : ""}`); } catch(_){}
-  try { if (curScreen() === "agg") renderAgg(); } catch(_){}
-  if (R.status === "fail") ask(`생산계획에는 반영되었지만, 생산 · 출고 집계에는 저장하지 못했습니다.\n\n파일: ${x.name}\n사유: ${R.msg}\n\n생산 · 출고 집계 화면의 [출고지시서 올리기]로 다시 올릴 수 있습니다.`, { title:"출고지시서 집계 저장 실패", yes:"확인", only:true });
-  else setTimeout(()=>toast(R.status === "skip" ? `집계 저장 안 함 — ${R.msg}` : `집계 저장: ${lab} — ${what} · 원두 ${fmt(R.kg)}kg`), 1500);
-  return R;
-}
 /* 저장 현황 — 월별 저장 기간 · 누락 날짜(평일) · 이전 기준으로 저장된 날짜 */
 function sheetStatusData(){
   const by = new Map(); sheetAll().forEach(r=>{ const d = String(r.ship_date); let o = by.get(d); if (!o) by.set(d, o = { d, rounds:new Set(), kg:0, old:false, at:"" });
@@ -20841,27 +20669,6 @@ const labelText = (p, ea, lid) => { const x = labelNeed(p, ea, lid);
   return x.L ? `${x.bundles}묶음(${x.open}장)${x.left?` · ${x.left}장 잔여`:""}`
              : (packState(p, lid)==="풀패키지" ? PACK_FULL : ""); };
 
-/* 라벨 움직임 한 줄 */
-/* ⚠ 옛 경로입니다 (2026-10-18).
-   라벨만이 아니라 부자재 전체의 수불을 처리하던 함수인데,
-   material_moves 만 남기고 stock_moves 를 안 만들어 두 원장이 어긋났습니다.
-   지금은 mesMoveMaterial() 을 쓰고, 이 함수는 부르는 데가 없습니다. */
-function labelMove(L, kind, qty, note, ref){
-  console.warn("labelMove 는 더 이상 사용하지 않습니다 — mesMoveMaterial 을 쓰세요");
-  return null;
-}
-/* 생산이 끝나면 그만큼 라벨이 빠진다 */
-/* ⚠ 더 이상 쓰지 않습니다 (2026-10-17 라벨 이중차감 수정).
-   라벨은 materials.consume_at='label_task' 에 따라
-   라벨작업 완료에서만 빠집니다. 생산 시점에 또 빼던 것이 이 함수였습니다. */
-function useLabels(p, qty, ref, note, lid){
-  console.warn("useLabels 는 더 이상 사용하지 않습니다 — 라벨은 라벨작업에서만 빠집니다");
-}
-/* 실적을 지우면 라벨도 돌려놓는다 */
-/* ⚠ useLabels 의 짝 — 같이 쓰지 않습니다 */
-function backLabels(p, qty, ref, lid){
-  console.warn("backLabels 는 더 이상 사용하지 않습니다");
-}
 /* ══ 부자재 기준정보는 하나 — 같은 자재 열쇠 = 자재명(공백·대소문자 무시) + 구분 + 1묶음 (041) ══ */
 /* ★ 2026-11-01 — 자재 이름 비교를 더 느슨하게 (Lee "중복도 너무 많아 · LOT 번호가 달라도 같은 자재")
    띄어쓰기 · 괄호 · 앞의 "원두" · 뒤의 "라벨/봉투/스티커" 같은 구분 말 · 대소문자 · 1kg=1000g · LOT 표기 를 무시한다.
@@ -22791,48 +22598,6 @@ function syncInboundAccess(){
     });
   }
 }
-/* ══ ★ 2026-12-17 입고 확인 — 엑셀 붙여넣기 (Lee "여기에 엑셀 붙여넣기 기능 만들어 줄래?") ══
-   로스팅팀 표(엑셀)를 복사해 붙여넣으면 입고 예정 배치가 한 번에 만들어진다. 한 줄 = 한 배치(또는 [배치 수] 열이 있으면 그 수만큼).
-   · 열은 제목 줄로 알아본다(원두 · MMS 코드 · 로스팅일 · 입고일 · 로스터기 · 배치번호 · 배치 수 · kg) — 제목 줄이 없으면 내용으로(날짜 · 원두 이름/코드 · 로스터기 이름 · 숫자)
-   · 여기서는 입고 예정 배치만 만든다 — 실제 입고는 지금처럼 번호 · 일자 · kg 를 확인한 뒤 [입고]
-   · 저장은 기존 경로 그대로: 로스팅 계획(upsert_roast_plan) → 배치 줄 kg · 번호(edit_roast_line). 서버 변경 없음 */
-function inPasteParse(text){
-  const G = parseTSV(String(text || "")).map(r=>r.map(c=>String(c ?? "").trim())).filter(r=>r.some(c=>c));
-  const rst = (typeof RSTS === "function" ? RSTS() : (DB.roasters || [])).map(r=>r.name).filter(Boolean), rstOf = v => { const k = String(v || "").replace(/\s+/g, "").toUpperCase(); return k ? rst.find(n=>String(n).replace(/\s+/g, "").toUpperCase() === k) || null : null; };
-  const H = { bean:/원두|품목|품명|상품|이름|bean|blend/i, code:/mms|코드|code/i, ind:/입고\s*(일|날)/, date:/로스팅\s*(일|날)|배전일|일자|날짜|date/i, rst:/로스터|roaster|설비|머신/i, cnt:/배치\s*수|배치수|횟수|batch(es)?\s*(수|count)/i, no:/배치|현장\s*번호|번호|순번|^no\.?$|^#$/i, kg:/kg|중량|무게|수량|입고량|배출|생산량/i };
-  let hi = -1, col = {};
-  for (let i = 0; i < Math.min(G.length, 6) && hi < 0; i++){ const c = {}; G[i].forEach((v, j)=>{ if (!v || /\d{4}[-./]\d/.test(v) || numLike(v)) return; for (const k of ["code","ind","date","rst","cnt","kg","no","bean"]) if (c[k] == null && H[k].test(v)) { c[k] = j; break; } });
-    if ((c.bean != null || c.code != null) && (c.kg != null || c.cnt != null || c.no != null || c.date != null)) { hi = i; col = c; } }
-  function numLike(v){ return /^-?[\d,]+(\.\d+)?\s*(kg)?$/i.test(String(v).trim()); }
-  const num = v => { const n = Number(String(v || "").replace(/,/g, "").replace(/kg/i, "").trim()); return isFinite(n) ? n : NaN; };
-  const beanOf = v => { if (!v) return null; const bc = beanByCode(v); if (bc) return { bean:bc.name }; const m = matchBean(v); if (m) return { bean:m }; const nb = nearBean(v); return nb ? { bean:nb.bean, near:nb.score } : null; };
-  const T0 = today(), rows = [], bad = [];
-  G.forEach((r, i)=>{ if (i === hi) return; const raw = r.filter(Boolean).join(" · "); let bean = null, date = null, ind = null, roaster = null, no = null, cnt = 1, kg = null, shortNo = null;
-    if (hi >= 0) { bean = beanOf(r[col.code]) || beanOf(r[col.bean]); date = col.date != null ? readDateCell(r[col.date]) : null; ind = col.ind != null ? readDateCell(r[col.ind]) : null; roaster = col.rst != null ? rstOf(r[col.rst]) : null;
-      if (col.no != null && r[col.no]) { const t = String(r[col.no]).replace(/\D/g, ""); if (t.length >= 3) shortNo = t.slice(-4); else if (t) no = Number(t); }
-      if (col.cnt != null && r[col.cnt]) cnt = Math.max(1, Math.round(num(r[col.cnt])) || 1); if (col.kg != null) kg = num(r[col.kg]); }
-    else { const nums = [];
-      r.forEach(v=>{ if (!v) return; const d = /^\d{4}[-./]\s*\d{1,2}[-./]\s*\d{1,2}|^\d{1,2}\/\d{1,2}$|월/.test(v) ? readDateCell(v) : null;      /* 12.17 같은 점 표기는 kg 와 구분할 수 없어 제목 줄이 있을 때만 날짜로 본다 */ if (d && !date) { date = d; return; } if (d && !ind) { ind = d; return; }
-        const rr = rstOf(v); if (rr && !roaster) { roaster = rr; return; }
-        if (numLike(v)) { nums.push(v); return; } if (!bean) bean = beanOf(v); });
-      /* 숫자 — 소수점이 있거나 큰 값 = kg · 1~99 정수 = 배치번호 · 세~네 자리 정수(0 으로 시작하거나 kg 가 따로 있을 때) = 현장번호 */
-      const ns = nums.map(v=>({ v, n:num(v), int:/^\d+$/.test(v.replace(/,/g, "")) }));
-      const kgC = ns.find(x=>!x.int) || (ns.length === 1 ? ns[0] : ns.filter(x=>x.n >= 100).sort((a, b)=>a.n - b.n)[0]) || ns.slice().sort((a, b)=>b.n - a.n)[0];
-      if (kgC) kg = kgC.n; ns.filter(x=>x !== kgC && x.int).forEach(x=>{ const t = x.v.replace(/\D/g, ""); if (t.length >= 3 && shortNo == null) shortNo = t.slice(-4); else if (x.n >= 1 && x.n <= 99 && no == null) no = x.n; }); }
-    if (shortNo) { no = Number(shortNo.slice(-2)) || null; if (!date && shortNo.length === 4) { const dd = Number(shortNo.slice(0, 2)); if (dd >= 1 && dd <= 31) { const t = new Date(T0); if (dd > t.getDate() + 3) t.setMonth(t.getMonth() - 1); date = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`; } } }
-    if (!bean && !(kg > 0)) { if (raw && hi < 0 && i === 0) return; bad.push({ raw, why:"원두 · kg 를 알아보지 못함" }); return; }
-    if (!bean) return void bad.push({ raw, why:"원두를 알아보지 못함 (기준정보의 원두 이름 또는 MMS 코드와 맞지 않음)" });
-    if (!(kg > 0)) return void bad.push({ raw, why:"kg 가 없음" });
-    if (no != null && !(no >= 1 && no <= 99)) no = null;
-    for (let k = 0; k < cnt; k++) rows.push({ bean:bean.bean, near:bean.near || 0, date:date || T0, noDate:!date, ind:ind || null, roaster, no:cnt === 1 ? no : null, kg:Math.round(kg * 100) / 100, raw }); });
-  /* 겹침 — 이미 입고된 배치 · 입고 예정에 있는 번호 · 붙여넣은 표 안에서 같은 번호 */
-  const seen = new Set();
-  rows.forEach(x=>{ if (x.no == null) return; const k = `${x.bean}|${x.date}|${x.no}`;
-    if (DB.mms.some(m=>m.bean === x.bean && m.roast_date === x.date && Number(m.batch) === x.no)) x.dup = "이미 입고된 배치";
-    else if (DB.roast_lines.some(l=>!l.done && l.bean === x.bean && l.roast_date === x.date && Number(l.batch_no) === x.no)) x.dup = "입고 예정에 이미 있는 번호";
-    else if (seen.has(k)) x.dup = "표 안에서 번호가 겹침"; seen.add(k); });
-  return { rows, bad, header:hi >= 0 };
-}
 /* ★ 2026-12-17 글상자 팝업 → 표(일괄 입력 창)로 (Lee "내가 원하는 게 2번 같은 엑셀 — 1번처럼 되어 있는 것은 다 변경") — 붙여넣으면 줄마다 칸에 들어가고, 줄별 상태를 보고 고친 뒤 [저장] */
 async function inPaste(){ try { const w = $("woDate"); if (w && !w.value) w.value = today(); } catch(e){} openBulk("roastin"); }
 /* ★ 2026-11-03 받기 전 배치 줄의 배치번호 바꾸기 (Lee "배치번호 수정은 여기서 안 되네") */
@@ -22864,14 +22629,6 @@ function setLine(id, k, v){
     l.batch_no = String(v).trim()==="" ? null : Math.round(numOf(v)); }
   else l[k] = v;
   typedRender("line", ()=>{ renderIn(); renderRoast(); });
-}
-/* 칸에서 손을 뗐을 때 한 번 보냅니다 */
-async function commitLine(id, k){
-  const l = DB.roast_lines.find(x=>x.id===id); if(!l) return;
-  const patch = {}; patch[k] = l[k];
-  const r = await mesEditRoastLine({ line_id:id, patch, idem:`rl-e-${id}-${k}-${uid()}` });
-  if (!r || !r.ok) toast(r?.message || "저장하지 못했습니다");
-  keepFocus(()=>{ renderIn(); renderRoast(); });
 }
 /* ══ ★ 2026-11-22 로스팅 입고가 늦게 잡히거나 안 잡히던 것 (Lee "로스팅 후 입고 시 느리게 잡히거나 안되는 현상 · 오류가 있네")
    원인 ① 서버에 입고를 보낸 뒤 새 배치를 다시 받아 오지 않고 실시간 알림만 기다렸다 — 알림이 늦거나 끊겨 있으면 화면에 그대로 "입고 예정"으로 남고,
@@ -26126,7 +25883,7 @@ function fsPanelHTML(d, rows, pool, brief){
        작업지시 발행 <b data-f="issuedEA">${fmt(A.issuedEA)}</b>개 (${A.ordN}건 · 진행 중 ${A.openN}건) · 포장 완료 <b data-f="doneEA">${fmt(A.doneEA)}</b>개<br>아직 발행하지 않은 수량 ${A.unissuedEA > 0 ? `<b data-f="unissuedEA" style="color:var(--bad)">${fmt(A.unissuedEA)}</b>개` : `<b data-f="unissuedEA">0</b>개`} <span class="aggMut" style="display:inline">품목 합계 기준 · 여유분 포함</span>
        <br>채널별 미발행 주문 ${A.chErr ? na("계산 불가") : Object.keys(A.chUn).length ? `<b data-f="chUn" style="color:var(--bad)">${xh(Object.keys(A.chUn).sort().map(c=>`${c} ${fmt(A.chUn[c])}`).join(" · "))}</b>` : `<b data-f="chUn">없음</b>`}
        <br><span class="aggMut" style="display:inline">설비 시간은 등록된 속도 · 가동 시간으로 나눈 값입니다 — 작업 순서 · 규격 변경 · 휴식은 들어 있지 않아 끝나는 시각은 알 수 없습니다</span>`,
-    `<button class="btn" style="height:26px;padding:0 8px" onclick="go('order');setOrdTab('grid')">설비 배정</button>`);
+    `<button class="btn" style="height:26px;padding:0 8px" onclick="go('order','grid')">설비 배정</button>`);
   if (sb && F.ageMin >= FS_STALE_MIN) F.warn.unshift({ k:"data", t:`자료를 받은 지 ${F.ageMin}분이 지났습니다 — 그 사이의 변경이 빠져 있을 수 있습니다. [새로고침] 뒤에 검토하십시오` });
   const sts = FS_STEPS.map(stOf), done = sts.filter(x=>x === "srv" || x === "leg").length, locN = sts.filter(x=>x === "loc").length, unsN = sts.filter(x=>x === "fail" || x === "denied" || x === "pending" || x === "sync").length, rdy = FS_STEPS.filter(k=>F.ready[k].s === "ok").length, wAll = F.warn.filter(w=>w.k !== "info");
   if(brief)brief(F,rows,sts,unsN,locN);
@@ -27674,7 +27431,7 @@ function renderReq(){
   const by = $("rqBy").dataset.touched ? $("rqBy").value : (workersABC().some(w=>w.name === CURRENT_USER) ? CURRENT_USER : $("rqBy").value);          // ★ 2026-12-20 초안 — 요청자 기본값을 로그인한 사람으로 (전에는 목록 첫 사람)
   $("rqBy").innerHTML = workersABC().map(w=>`<option ${w.name===by?"selected":""}>${w.name}</option>`).join("");
 
-  try { renderBeanUse(); } catch(e){ console.warn(e); }
+  try { renderBeanUse("beanUseReq"); } catch(e){ console.warn(e); }
   const all = reqRows.map(r=>({ r, c:reqCalc(r) }));
   const tN = all.reduce((s,x)=>s+x.c.n,0);
   const tG = all.reduce((s,x)=>s+x.c.green,0);
@@ -27862,12 +27619,12 @@ function prepCheckDlg(keep){ let ov = $("prepDlg"); if (ov) ov.remove(); if (!ke
       <table class="aggT" id="prepT" style="width:100%"><thead><tr><th class="l">원두 · 품목</th><th>표기 중량 (g)</th><th>계획 중량 (g)<span class="aggMut">봉당 계산 기준</span></th><th>적용 로스율<span class="aggMut">출처</span></th><th>포장 로스 대비<span class="aggMut">출처</span></th><th>기준 수량</th><th>정상품 (kg)</th><th>로스율 추가 (kg)</th><th>로스 대비 추가 (kg)</th><th>원두 준비량 (kg)</th><th class="l">확인</th></tr></thead><tbody>${body || `<tr><td colspan="11" class="c hint" style="padding:18px">해당하는 품목이 없습니다</td></tr>`}</tbody></table></div></div>`;
   document.body.appendChild(ov); ov.querySelector("#prepX").onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
   const Q = ov.querySelector("#prepQ"); Q.oninput = () => { PREP_Q = Q.value; const pos = Q.selectionStart; prepCheckDlg(true); const n = $("prepQ"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }; ov.querySelector("#prepDup").onchange = e => { PREP_DUP = e.target.checked; prepCheckDlg(true); }; }
-function renderBeanUse(){
+function renderBeanUse(id){
   const d = tallyDay(), rows = beanUseRows(d), edit = can("base") || can("roast");
   try { const BL = bwBeanLack(d); rows.forEach(r=>{ const bl = BL[r.b] || 0; if (bl > (r.lack || 0) + 0.005) { r.lackKg = r.lack || 0; r.lackBw = bl; r.lack = bl; } }); } catch(e){ errQuiet(e); }      // ★ IN16 (QA-BW-12) 로스팅 요청 초안 · 요청서와 같은 부족
   const sum = k => Math.round(rows.reduce((t,r)=>t+r[k],0)*100)/100;
-  ["beanUseTally","beanUseReq"].forEach(id=>{ if (!$(id)) return;
-    if ($(id+"Info")) $(id+"Info").textContent = `${d} 기준 · 원두 ${rows.length}종`;
+  if (!$(id)) return;
+  if ($(id+"Info")) $(id+"Info").textContent = `${d} 기준 · 원두 ${rows.length}종`;
     if (!rows.length) { $(id).innerHTML = `<tbody><tr><td class="c hint" style="padding:18px">${d} 생산 계획이 없습니다 — 집계를 입력하면 원두별 사용량이 표시됩니다</td></tr></tbody>`; return; }
     tbl(id, ["원두","주문분","요일별 여유분",'<span class="abuf" style="font-size:inherit">포장 로스 대비</span>','<span class="fix">원두 준비량</span>',"사용 가능 재고","재고 대비"],
       rows.map(r=>`<tr><td class="l"><b>${r.b}</b><div class="hint" style="padding:0;font-size:10.5px;white-space:normal">${r.parts.join(" · ")}</div></td>
@@ -27877,7 +27634,7 @@ function renderBeanUse(){
         <td class="fix"><b>${fmt(r.tot)} kg</b></td>
         <td>${fmt(r.have)} kg</td>
         <td>${r.lack > 0 ? `<b class="bad">${fmt(r.lack)} kg 부족</b> <span class="tag bad" style="font-size:10.5px">로스팅 요청</span>${r.lackBw ? `<div class="hint" data-k="bw" style="padding:0;font-size:10.5px;white-space:nowrap">배치 단위 부족 — 원두 합으로는 ${r.lackKg > 0 ? `${fmt(r.lackKg)} kg 부족` : `${fmt(r.rest)} kg 남음`} · 채널 잔량 확인 전 · 한 배치 한 중량</div>` : ""}` : `<span class="ok">${fmt(r.rest)} kg 남음</span>`}</td></tr>`),
-      `<td class="c">합 계 · ${rows.length}종</td><td>${fmt(sum("need"))} kg</td><td class="bufc">${sum("buf") ? `+${fmt(sum("buf"))} kg` : "—"}</td><td>${sum("auto") ? `+${fmt(sum("auto"))} kg` : "—"}</td><td class="fix"><b>${fmt(sum("tot"))} kg</b></td><td>${fmt(sum("have"))} kg</td><td>${sum("lack") ? `<b class="bad">${fmt(sum("lack"))} kg 부족</b>` : "—"}</td>`); });
+      `<td class="c">합 계 · ${rows.length}종</td><td>${fmt(sum("need"))} kg</td><td class="bufc">${sum("buf") ? `+${fmt(sum("buf"))} kg` : "—"}</td><td>${sum("auto") ? `+${fmt(sum("auto"))} kg` : "—"}</td><td class="fix"><b>${fmt(sum("tot"))} kg</b></td><td>${fmt(sum("have"))} kg</td><td>${sum("lack") ? `<b class="bad">${fmt(sum("lack"))} kg 부족</b>` : "—"}</td>`);
 }
 function renderBufBean(){
   if (!$("bufBeanTbl")) return;
@@ -27897,7 +27654,6 @@ function renderBufBean(){
 function renderBufPanel(){
   if (!$("bufTbl")) return;
   try { renderBufBean(); } catch(e){ console.warn(e); }
-  try { renderBeanUse(); } catch(e){ console.warn(e); }
   const c = bufCfg(), edit = can("plan") || can("base"), d = tallyDay(), today = dowOf(d);
   if ($("bufShelf")) $("bufShelf").textContent = shelfLife();
   if ($("bufState")) $("bufState").innerHTML = (!sb ? "로컬 모드"
@@ -28651,9 +28407,9 @@ function logToCapa(){ const d = $("fDate")?.value || today();
   renderCapa(); const pn = document.querySelector('#s-capa .csec[data-k="sum"]'); if (pn) { pn.classList.remove("fold"); setTimeout(()=>pn.scrollIntoView({ block:"start", behavior:"smooth" }), 60); } }
 /* ★ 2026-11-19 화면 중복 정리 ② — 생산분석의 건별 목록은 통합 조회의 생산 탭으로 (보고 있던 기간 그대로) */
 function capaToFind(){ const from = $("capaFrom")?.value || today(), to = $("capaTo")?.value || from;
-  fdTab = "prod"; go("find"); if ($("fdFrom")) $("fdFrom").value = from; if ($("fdTo")) $("fdTo").value = to; if ($("fdQ")) $("fdQ").value = "";
-  try { renderFind(); } catch(_){ errQuiet(_); } }
-function logToFind(){ fdTab = "prod"; go("find"); try { renderFind(); } catch(_){ errQuiet(_); } }
+  if ($("fdFrom")) $("fdFrom").value = from; if ($("fdTo")) $("fdTo").value = to; if ($("fdQ")) $("fdQ").value = "";
+  go("find",{findTab:"prod"}); }
+function logToFind(){ go("find",{findTab:"prod"}); }
 /* 설비별 · 규격별 · 품목별 · 분쇄도별 집계 — 생산분석의 기간(from~to) 실적으로 */
 function renderLogSum(logs){
   if (!$("byMach")) return;
@@ -30064,33 +29820,6 @@ function renderPqcList(){
         <td class="l" style="font-size:12.5px;white-space:normal;min-width:min(260px,50vw)">${what}</td>
         <td class="l" style="font-size:12px;white-space:normal">${state}${seen}</td><td class="c" style="white-space:nowrap">${btns}</td></tr>`; }));
   if ($("qListMore")) $("qListMore").textContent = !list.length ? (F === "new" ? "미확인 부적합이 없습니다" : F === "verify" ? "조치 확인을 기다리는 건이 없습니다" : "해당하는 기록이 없습니다") : list.length > show.length ? `${fmt(list.length)}건 중 최근 ${show.length}건 — 전체는 [엑셀 다운로드]` : "";
-}
-function renderPqcWork(){
-  const lim = dayAfter(-60);
-  const xHold = q => Number(q.hold_kg) > 0 && !q.hold_back_at;              // 원두를 빼 둔 채 선별을 기다리는 X-ray 건 — 조치를 적었어도 되돌릴 때까지 남는다
-  const open = PQCL().filter(q=>(!String(q.action||"").trim() || xHold(q)) && String(q.date||"") >= lim && !(qcSameAsRef(q) && pqcLive(qcRefOf(q).row)))
-    .sort((a,b)=>String(b.date+(b.created_at||"")).localeCompare(String(a.date+(a.created_at||""))));
-  if ($("qOpenWrap")) $("qOpenWrap").style.display = open.length ? "" : "none";
-  if ($("qOpenHead")) $("qOpenHead").textContent = `⚠ 부적합 — 조치 대기 ${open.length}건`;
-  if ($("qOpen")) tbl("qOpen", ["발생일","구분","품목","공정","수량","내용","등록",""],
-    open.map(q=>`<tr><td class="c">${q.date}</td><td class="c"><span class="tag ${isForeignNg(q)?"bad":"warn"}">${q.type}</span></td>
-      <td class="l">${prodById(q.product_id)?.name||q.product_name||"—"}</td><td class="c">${q.machine||"—"}</td><td><b>${fmt(q.qty)}</b></td>
-      <td class="l" style="font-size:12px;white-space:normal">${xh(pqcMemo(q) || "—")}${pqcHoldHTML(q)}${isQcDet(q) && qcResTag(q) ? " " + qcResTag(q) : ""}</td><td class="c" style="font-size:12px">${q.worker||"—"}<br><span class="hint" style="padding:0">${dtFull(q.created_at)}</span></td>
-      <td class="c" style="white-space:nowrap">${canPqcAct()?`${Number(q.hold_kg) > 0 && !q.hold_back_at ? `<button class="btn primary" onclick="xrayRelease('${q.id}')">선별 완료 · 원두 환원</button> ` : ""}${String(q.action||"").trim() ? "" : `<button class="btn ${Number(q.hold_kg) > 0 && !q.hold_back_at ? "" : "primary"}" onclick="pqcAct('${q.id}')">조치 등록</button>`}`:`<span class="hint" style="padding:0">관리자 조치 대기</span>`}</td></tr>`));
-  pqcBadge();
-  const rj = [...DB.qc_rejections].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,100);
-  if ($("qRej")) tbl("qRej", ["반려 일시","단계","품목","일련번호","수량","반려 사유 · 반려자","조치 (재포장 등)","조치자 · 일시","결과",""],
-    rj.map(r=>{ const o = ordById(r.order_id); const p = prodById(o?.product_id);
-      const rs = o ? DB.order_events.filter(e=>e.order_id===o.id && e.event==="qc_resubmit").sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0] : null;
-      const act = r.handling_note || (r.resolved ? "" : "");
-      return `<tr><td class="c" style="font-size:12px;white-space:nowrap">${dtFull(r.created_at)}</td>
-        <td class="c"><span class="tag">${r.stage==="ship"?"출고 반려":"검수 반려"}</span></td>
-        <td class="l">${p?.name||o?.product_name||"—"}</td><td class="c">${o?.serial||"—"}</td><td><b>${fmt(r.qty_affected||0)}</b></td>
-        <td class="l" style="font-size:12px">⛔ ${r.reason_note||"(사유 없음)"}<br><span class="hint" style="padding:0">${r.created_by_name||"—"}</span></td>
-        <td class="l" style="font-size:12px">${r.resolved ? `<b>${REJ_HANDLING[r.handling]||r.handling||""}</b>${act?` — ${act}`:""}${r.merged_batch?` (→ ${r.merged_batch})`:""}` : `<span class="bad">조치 전</span>`}</td>
-        <td class="c" style="font-size:12px;white-space:nowrap">${r.resolved ? `${r.resolved_by||rs?.user_name||"—"}<br>${dtFull(r.resolved_at||rs?.at)}` : "—"}</td>
-        <td class="c">${rejResult(r)}</td>
-        <td class="c">${o?`<button class="btn" onclick="showQcHistory('${o.id}')">이력</button>`:""}</td></tr>`; }));
 }
 const csvPqc = () => csv("품질기록",
   ["일자","구분","품목","공정","수량","내용","조치","원인","재발방지","조치자","조치일시","담당","취소여부","취소사유","취소자","취소시각"],
@@ -31517,22 +31246,32 @@ function renderBaseInner(){
   if ($("beanTab")) $("beanTab").innerHTML =
     [["live",`사용중 ${liveB.length}`],["off",`종료 ${offB.length}`],["all",`전체 ${DB.beans.length}`]]
       .map(([v,t])=>`<button class="btn ${beanView===v?"primary":""}" onclick="setBeanView('${v}')">${t}</button>`).join(" ") + " " + findBox("beans", "🔍 원두 검색 — 이름·MMS코드·머신 종류");
-  const bshow = sorted("tBeans", (beanView==="off" ? offB : beanView==="all" ? DB.beans : liveB).filter(b=>findHit(BASE_FIND.beans, b.name, b.mms_code, b.machine, b.color, b.report_no)));
-  SHOWN.beans = bshow.map(b=>b.id);
   const rAct = DB.roasters.filter(r=>r.active!==false);
+  // 사용 가능 잔량은 양수만, 표 하단 장부 합계는 음수까지 포함한다.
+  const stockByBean = new Map(), productsByBean = new Map();
+  for (const m of DB.mms) {
+    const r = stockByBean.get(m.bean) || {liveKg:0, count:0, total:0};
+    const kg = Number(m.stock_kg||0);
+    r.total += kg;
+    if (kg > 0) { r.liveKg += kg; r.count++; }
+    stockByBean.set(m.bean,r);
+  }
+  for (const p of DB.products) productsByBean.set(p.bean,(productsByBean.get(p.bean)||0)+1);
   /* 로스터기 칸이 끼어들어 정렬 칸 번호가 밀린다 — 그때그때 다시 잡는다 */
   { const n = rAct.length, base = { 1:b=>beanOff(b)?1:0, 2:b=>b.mms_code, 3:b=>b.machine, 4:b=>b.name };
     const tail = { 5:b=>b.color, 6:b=>b.report_no, 7:b=>b.compose, 8:b=>b.note, 9:b=>b.launch, 10:b=>b.end_date,
-      11:b=>DB.mms.filter(m=>m.bean===b.name && Number(m.stock_kg)>0).reduce((t,m)=>t+Number(m.stock_kg||0),0) };
+      11:b=>stockByBean.get(b.name)?.liveKg??0 };
     Object.keys(tail).forEach(k=>{ base[Number(k)+n] = tail[k]; });
     SORT_COLS.tBeans = base; }
+  const bshow = sorted("tBeans", (beanView==="off" ? offB : beanView==="all" ? DB.beans : liveB).filter(b=>findHit(BASE_FIND.beans, b.name, b.mms_code, b.machine, b.color, b.report_no)));
+  SHOWN.beans = bshow.map(b=>b.id);
   COL_DEFAULT.tBeans = [66,74,122,190,300, ...rAct.map(()=>118), 92,160,330,128,116,116,108,70,96,84,70];
   tbl("tBeans", [selAllBox("beans"),"상태","MMS 코드","머신 종류",'<span class="fixl">원두명</span>',
       ...rAct.map(r=>`${r.name}<br><span class="hint" style="padding:0;font-weight:600;font-size:10.5px">가능 · 1배치 kg</span>`),
       "컬러","품목보고번호","원산지",
       "적요","출시일","종료일","MMS 재고(kg)","배치 수","연결 완제품","처리",""],
     bshow.map((b,i)=>{
-      const live = DB.mms.filter(m=>m.bean===b.name && Number(m.stock_kg)>0);
+      const stock = stockByBean.get(b.name);
       const off = beanOff(b);
       const bad = !off && (!b.color || !b.report_no || !b.compose);
       return `<tr class="${bad?"heldrow":""}${SEL.beans.has(b.id)?" selrow":""}" style="${off?"opacity:.62":""}">
@@ -31554,18 +31293,18 @@ function renderBaseInner(){
         <td class="l wrap">${inp("beans",b.id,"note",b.note)}</td>
         <td class="l wrap">${inp("beans",b.id,"launch",b.launch)}</td>
         <td class="l wrap">${inp("beans",b.id,"end_date",b.end_date)}</td>
-        <td>${fmt(live.reduce((s,m)=>s+Number(m.stock_kg||0),0))}</td>
-        <td>${live.length||"—"}</td><td>${DB.products.filter(p=>p.bean===b.name).length||"—"}</td>
+        <td>${fmt(stock?.liveKg??0)}</td>
+        <td>${stock?.count||"—"}</td><td>${productsByBean.get(b.name)||"—"}</td>
         <td class="c"><button class="btn ${off?"primary":""}" onclick="toggleBeanOff('${b.id}')"
           title="${off?"종료일을 삭제하고 사용을 재개합니다":"최종 로스팅일을 입력하고 목록에서 제외합니다 — 기록은 유지"}">${off?"사용 재개":"종료"}</button></td>
         <td class="c"><button class="btn danger" onclick="delRow('beans','${b.id}')">삭제</button></td></tr>`; }),
     `<td colspan="${11+rAct.length}" class="c">${beanView==="off"?"종료":beanView==="all"?"전체":"사용중"} · ${bshow.length}종</td>
-     <td>${fmt(bshow.reduce((t,b)=>t+DB.mms.filter(m=>m.bean===b.name).reduce((s,m)=>s+Number(m.stock_kg||0),0),0))}</td>
+     <td>${fmt(bshow.reduce((t,b)=>t+(stockByBean.get(b.name)?.total??0),0))}</td>
      <td colspan="4"></td>`);
 
   $("tBeans")?.querySelectorAll('input[data-k="machine"]').forEach(mesMachineControl);
   selBar("products"); selBar("beans");
-  setTimeout(()=>{ selBar("materials"); selBar("mms"); });
+  setTimeout(()=>selBar("materials"));
 
   // ── 부자재 재고 ──
   const matOffView = matKindFilter === "__off";
@@ -31700,18 +31439,22 @@ function renderBaseInner(){
       : `<div class="hint" style="padding:14px 2px">품목을 먼저 등록하십시오.</div>`;
   }
 
-  const mmsList = sorted("tMms", DB.mms);
-  SHOWN.mms = mmsList.map(m=>m.id);
-  tbl("tMms", [selAllBox("mms"),"배치","원두","로스팅일","당일 순번","재고(kg)","상미 잔여",""],
-    mmsList.map((m,i)=>{ const st=shelfState(m.roast_date, m.bean), live=Number(m.stock_kg)>0;
-      return `<tr class="${SEL.mms.has(m.id)?"selrow":""}"><td class="rowno" style="white-space:nowrap">${selBox("mms",m.id,i)}${i+1}</td><td class="l"><b>${batchLabel(m)}</b></td>
-        <td class="l">${inp("mms",m.id,"bean",m.bean,"text",'list="beanDL" data-bean="1"')}</td>
-        <td class="c">${inp("mms",m.id,"roast_date",m.roast_date,"date")}</td>
-        <td>${inp("mms",m.id,"batch",m.batch,"number")}</td>
-        <td>${inp("mms",m.id,"stock_kg",m.stock_kg,"number",'step="0.01"')}</td>
-        <td class="c ${live?st:''}">${shelfLabel(m.roast_date, m.bean)}</td>
-        <td class="c"><button class="btn danger" onclick="delRow('mms','${m.id}')">삭제</button></td></tr>`; }),
-    `<td colspan="5" class="c">합 계</td><td>${fmt(DB.mms.reduce((s,m)=>s+Number(m.stock_kg||0),0))}</td><td colspan="2"></td>`);
+  // 예전 즐겨찾기로 MMS 편집 탭을 직접 연 경우에만 배치 전체를 표시한다.
+  if ($("p-mms")?.classList.contains("on")) {
+    const mmsList = sorted("tMms", DB.mms);
+    SHOWN.mms = mmsList.map(m=>m.id);
+    tbl("tMms", [selAllBox("mms"),"배치","원두","로스팅일","당일 순번","재고(kg)","상미 잔여",""],
+      mmsList.map((m,i)=>{ const st=shelfState(m.roast_date, m.bean), live=Number(m.stock_kg)>0;
+        return `<tr class="${SEL.mms.has(m.id)?"selrow":""}"><td class="rowno" style="white-space:nowrap">${selBox("mms",m.id,i)}${i+1}</td><td class="l"><b>${batchLabel(m)}</b></td>
+          <td class="l">${inp("mms",m.id,"bean",m.bean,"text",'list="beanDL" data-bean="1"')}</td>
+          <td class="c">${inp("mms",m.id,"roast_date",m.roast_date,"date")}</td>
+          <td>${inp("mms",m.id,"batch",m.batch,"number")}</td>
+          <td>${inp("mms",m.id,"stock_kg",m.stock_kg,"number",'step="0.01"')}</td>
+          <td class="c ${live?st:''}">${shelfLabel(m.roast_date, m.bean)}</td>
+          <td class="c"><button class="btn danger" onclick="delRow('mms','${m.id}')">삭제</button></td></tr>`; }),
+      `<td colspan="5" class="c">합 계</td><td>${fmt(DB.mms.reduce((s,m)=>s+Number(m.stock_kg||0),0))}</td><td colspan="2"></td>`);
+    setTimeout(()=>selBar("mms"));
+  }
 
   tbl("tMach", ["No","설비명","인원","가동시간(h)","인원비례","최소 투입(EA)","1품목 최대(EA)","1kg (EA/h)","500g","200g","100g·기타","라벨(초/EA)","가용(h)","분쇄가능","이카전용",""],
     sorted("tMach", DB.machines).map((m,i)=>`<tr><td class="rowno">${i+1}</td>
@@ -32685,7 +32428,8 @@ const SCREENS = ["dash","plan","roast","req","log","stock","pqc","cal","loss","b
 /* ★ 2026-11-19 조회 · 분석 화면은 뒤에서 미리 그리지 않는다 — 메뉴로 열 때(go) 어차피 새로 그린다 (마감 · 재고 실사 · 문의 · 결재와 같은 방식)
      자료가 쌓일수록 이 화면들이 가장 무거워서(통합 조회 · 생산분석 · 생산실적 · 로스관리 …), 누가 저장할 때마다 전부 다시 그리느라 입력이 끊겼다 */
 const BG_SKIP = new Set(["find","capa","loss","trace","log","matuse","ready","base","cal","stock","dash","rw","req"]);
-const bgScreens = cur => SCREENS.filter(x => x !== cur && !REPORT_ON_OPEN.has(x) && !(SPEED.bg && BG_SKIP.has(x)));
+const bgScreens = cur => SCREENS.filter(x => x !== cur && !(x==="plan" && orderDrawsPlan(cur))
+  && !REPORT_ON_OPEN.has(x) && !(SPEED.bg && BG_SKIP.has(x)));
 const curScreen = () => (document.querySelector(".screen.on")?.id || "s-dash").replace(/^s-/, "");
 const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout:600 }) : setTimeout(f, 30));
 let RT_REST = null;
@@ -34882,7 +34626,7 @@ async function applyPaste(){
       if (withQty && r.qty!=null) actual.mms[b.name] = r.qty;
     });
     closePaste(); renderAll();
-    if (withQty) { $("stType").value="mms"; renderStock(); go("stock","@compare"); return toast(`${n}개 MMS 코드 등록 · 수량은 재고 현황에서 대조`); }
+    if (withQty) { $("stType").value="mms"; go("stock","@compare"); return toast(`${n}개 MMS 코드 등록 · 수량은 재고 현황에서 대조`); }
     go("base"); return toast(`${n}개 MMS 코드 등록`);
   }
   if (mode==="cfecode") {
@@ -34906,7 +34650,7 @@ async function applyPaste(){
     if (mk) logAudit("품목 자동등록", `${mk}건`, `CFE코드 붙여넣기로 신규 품목 ${mk}건${nb?` · 신규 원두 ${nb}건`:""} 생성 (안전재고 0)`);
     closePaste(); renderAll();
     const add = mk ? ` · 신규 품목 ${mk}건${nb?`, 신규 원두 ${nb}건`:""} 생성` : "";
-    if (withQty) { $("stType").value="cfe"; renderStock(); go("stock","@compare"); return toast(`${n}개 CFE 코드 등록${add} · 수량은 재고 현황에서 대조`); }
+    if (withQty) { $("stType").value="cfe"; go("stock","@compare"); return toast(`${n}개 CFE 코드 등록${add} · 수량은 재고 현황에서 대조`); }
     go("base"); return toast(`${n}개 CFE 코드 등록${add}`);
   }
   if (mode==="cfe_lot") {
@@ -34942,7 +34686,7 @@ async function applyPaste(){
     logAudit("CFE 제조일자별 실재고", `조정 ${nFix} · 일치 ${nKeep}`, fail.length ? `실패 ${fail.length}` : "");
     closePaste(); if (sb) await reloadDB({ silent:true }); renderAll();
     if (fail.length) await ask(`조정 ${nFix} · 일치 ${nKeep} · 실패 ${fail.length}\n\n${fail.slice(0,10).join("\n")}`, { title:"CFE 제조일자별 실재고", yes:"확인", only:true });
-    go("stock","@compare"); $("stType").value="cfe"; renderStock();
+    $("stType").value="cfe"; go("stock","@compare");
     return toast(`품목 ${nFix+nKeep}개 제조일자별로 등록했습니다 (장부 조정 ${nFix})`);
   }
   if (mode==="mms_batch") {
@@ -34966,7 +34710,7 @@ async function applyPaste(){
     logAudit("MMS 배치별 무게 엑셀", `실측 ${nFix} · 신규 ${nNew}`, fail.length ? `실패 ${fail.length}` : "");
     closePaste(); if (sb) await reloadDB({ silent:true }); renderAll();
     if (fail.length) await ask(`실측 ${nFix}개 · 신규 등록 ${nNew}개 · 실패 ${fail.length}개\n\n${fail.slice(0,10).join("\n")}`, { title:"MMS 배치별 무게", yes:"확인", only:true });
-    go("stock","@compare"); $("stType").value="mms"; renderStock();
+    $("stType").value="mms"; go("stock","@compare");
     return toast(`배치 ${nFix}개 실측값으로 조정 · ${nNew}개 신규 등록`);
   }
   if (mode==="roast" || mode==="stock_mms") {
@@ -35708,14 +35452,6 @@ async function setOrd(id,k,v){
   if (!r || !r.ok) { const cur = ordById(id); if (cur) cur[k] = prev; toast(r?.message || "저장하지 못했습니다"); }
   renderOrder(); renderWork(); renderDash();
 }
-/* 칸에서 손을 뗐을 때 한 번 보냅니다 */
-async function commitOrd(id,k){
-  const o = ordById(id); if(!o) return;
-  const patch = {}; patch[k] = o[k];
-  const r = await mesEditOrder({ order_id:id, patch, idem:`oe-${id}-${k}-${uid()}` });
-  if (!r || !r.ok) toast(r?.message || "저장하지 못했습니다");
-  renderOrder(); renderWork(); renderDash();
-}
 async function delOrder(id){
   const o = ordById(id); if(!o) return;
   if (stIdx(o) >= 2) return toast("생산이 완료된 지시는 삭제할 수 없습니다 — 생산실적에서 취소하십시오");
@@ -36212,24 +35948,6 @@ async function mesStartWork(args){
   return { ok:true };
 }
 
-/* 봉투 LOT — 봉투 박스에 인쇄된 번호. 같은 봉투(라벨/풀패키지)로 오늘 먼저 적은 값을 기본으로 보여 준다 */
-function lastLotFor(o){
-  const key = ordLabel(o) || o.product_id;
-  const same = DB.orders.filter(x=>x.id!==o.id && x.lot && (ordLabel(x)||x.product_id)===key)
-    .sort((a,b)=>String(b.done_at||b.started_at||b.work_date||"").localeCompare(String(a.done_at||a.started_at||a.work_date||"")));
-  return same[0]?.lot || "";
-}
-async function setOrderLot(id){ return openOrderLots(id); }
-async function setOrderLotOld(id){
-  if (!(await requireUser())) return;
-  const o = ordById(id); if (!o) return;
-  const v = await askText(`${o.product_name||prodById(o.product_id)?.name||""}\n\n봉투에 인쇄된 LOT 번호 (통상 봉투 입고 시 입력한 번호가 자동으로 지정됩니다 — 다른 경우에만 수정하십시오)`, o.lot || autoLotOf(o), "봉투 LOT");
-  if (v === null) return;
-  const lot = String(v).trim();
-  const r = await mesEditOrder({ order_id:o.id, patch:{ lot }, idem:`lot-${o.id}-${uid()}` });
-  if (!r || !r.ok) return toast(r?.message || "LOT를 저장하지 못했습니다");
-  o.lot = lot; renderWork(); renderOrder(); toast(lot ? `봉투 LOT ${lot}` : "봉투 LOT를 삭제했습니다");
-}
 /* ══ 남은 원두 · 로스 — 생산 완료 때 묻고, 사슬로 이어 확정한다 ══
    ① 실제 투입 kg (기본: 지시의 배치 kg)  ② 남은 원두 kg  ③ 남은 원두 처리 (다음 생산에 합산 / 이 건의 로스 / 잔량 보관)
    ④ 같은 원두의 "다음 생산에 합산" 잔량이 기다리고 있으면 받았는지  ⑤ 확정 로스율 → 기준 ± 오차 판정 → 이상이면 사유 필수 */
@@ -37626,42 +37344,6 @@ function setBusy(text){
   el.textContent = text; el.className = "toast on busy";
   return () => { el.textContent = prev; el.className = cls; };
 }
-/* ⚠ 더 이상 쓰지 않습니다 (2026-10-17 RPC 전환)
-   생산완료는 finish_work RPC / finishWorkLocal 하나가 처리합니다.
-   이 함수는 orders·logs·mms·consumptions·products 를 직접 고치므로
-   다시 부르면 RPC 를 우회하게 됩니다. 참고용으로만 남겨 둡니다.
-   (지우지 않은 이유: 옛 동작과 비교할 일이 있을 수 있어서) */
-function logFromOrder(o, p, qty){
-  const date = o.work_date || today();
-  const input = needKg(p, qty);
-  const log = { id:uid(), work_date:date, serial:o.serial || makeSerial(date),
-    serial_full:o.serial_full||"", label_id:ordLabel(o), lot:o.lot||"",
-    product_id:p.id, ...pSnap(p), machine:o.machine, worker:CURRENT_USER,
-    qty_ea:qty, input_kg:input, leftover_kg:0, batch_codes:"",
-    entered_by:CURRENT_USER, created_at:nowISO(),
-    received_by:null, received_at:null, checked_by:null, checked_at:null,
-    status:"pending", received_qty:null, qty_diff:0, revision_note:"", order_id:o.id };
-  DB.logs.push(log);
-  p.cfe = Number(p.cfe||0) + qty; save("products",p);
-  let need = input, codes = [];
-  for (const b of freeBatches(p.bean)) {        // 보류 배치는 건너뛴다
-    if (need<=0) break;
-    const take = Math.min(need, Number(b.stock_kg||0)); if (take<=0) continue;
-    b.stock_kg = Math.round((Number(b.stock_kg)-take)*100)/100; need -= take; save("mms",b);
-    codes.push(`${batchLabel(b)}(${fmt(take)}kg)`);
-    const c = { id:uid(), log_id:log.id, work_date:date, product_id:p.id, ...pSnap(p), bean:p.bean,
-      mms_id:b.id, roast_date:b.roast_date, batch:b.batch, batch_code:batchLabel(b),
-      batch_full:batchFull(b), used_kg:Math.round(take*100)/100 };
-    DB.consumptions.push(c); save("consumptions",c);
-  }
-  log.batch_codes = codes.join(", ");
-  const sn1 = serialOfText(log.batch_codes);
-  if (sn1.short) { log.serial = sn1.short; log.serial_full = sn1.full; }
-  useLabels(p, qty, log.serial, "", log.label_id);   // 선택한 라벨에서 만든 수량만큼 빠진다
-  save("logs",log);
-  if (need>.01) toast(`${p.bean} 원두 ${fmt(need)}kg 부족 — 재고를 확인하십시오`);
-  return log;
-}
 /* ══ 생산시간 — 일시정지 · 재개 · 참여 작업자 (046) ══ */
 const PAUSE_REASONS = ["설비 이상","품목 변경","사이즈 변경","원두 대기","부자재 대기","검수 대기","작업자 이동","휴게","청소","기타 직접 입력"];
 const secOf = (a,b) => Math.max(0, (new Date(b) - new Date(a)) / 1000);
@@ -37966,7 +37648,6 @@ function bundleAbsorbScan(o, ms){
     (why ? no : ok).push(why ? { x, why } : x); });
   return { ok, no };
 }
-const bundleAbsorbCands = (o, ms) => bundleAbsorbScan(o, ms).ok;
 async function mesBundleOrders(a){
   return rpc("bundle_orders",
     { p_order_id:a.order_id, p_absorb:a.absorb, p_batch_plan:a.batch_plan, p_serial:a.serial, p_serial_full:a.serial_full, p_idempotency:a.idem },
@@ -38277,7 +37958,6 @@ async function saveShipSplit(o, list, quiet=false, whole=null, edit=null){
 }
 const shipGenSel = o => Array.isArray(o?.ship_split) && o.ship_split.some(x=>x && x.ch==="일반" && x.sel);
 /* 고른 출고처 목록 (일반 표시 포함) — 저장할 때 그대로 넘긴다 */
-const shipListOf = o => { const sp = shipSplitOf(o); return shipGenSel(o) ? [...sp, { ch:"일반", sel:true }] : sp; };
 // 출고처만 지정한 전량은 지시의 최종 수량을 따른다. 저장된 분할은 수량이 같아도 수기로 취급한다.
 const qcSplitSaving=new Set(),qcSplitUnknown=new Set();
 const qcPartsKey=sp=>JSON.stringify((sp||[]).map(x=>[x.ch,Number(x.qty),x.note||"",!!x.sel,x.shipped_at||"",x.shipped_by||""]));
@@ -38686,12 +38366,6 @@ async function setQcReturnApprover(userId, on){
   if (!r || r.ok === false) { ask(`저장하지 못했습니다 — ${r?.message || "연결을 확인하십시오"}${/schema cache|set_qc_return_approver|qc_return_ok/.test(r?.message || "") ? "\n(서버에 118_qc_separate.sql 실행 필요)" : ""}`, { title:"정상품 복귀 승인 담당자", yes:"확인", only:true }); return renderAccountManagement(); }
   try { if (sb) await reloadAppUsers(); } catch(e){ errQuiet(e); } renderAll(); toast(`${nm} — 정상품 복귀 승인 권한 ${on ? "부여" : "해제"}`);
 }
-const qcRetHTML = q => { const r = qcRetOf(q), left = (Number(q.qty) || 0) - r, okJ = /이물 아님/.test(qcJudgeOf(q)), want = String(q.action || "") === "정상품 복귀";
-  return (r ? `<br><span class="tag ok">정상품 복귀 ${fmt(r)}개</span>${left > 0 ? ` <span class="tag warn">분리 상태 ${fmt(left)}개</span>` : ""} <span class="hint" style="padding:0;font-size:11.5px">승인 ${xh(q.return_by || "")} · ${dtFull(q.return_at)}${q.return_reason ? ` · ${xh(q.return_reason)}` : ""}</span>` : "")
-    + (okJ && left > 0 && want && !r ? `<br><span class="tag warn">정상품 복귀 승인 대기</span> <span class="hint" style="padding:0;font-size:11.5px">승인 전에는 수량 · 재고가 변경되지 않습니다</span>` : "")
-    + (okJ && left > 0 && canQcReturn() ? `<br><button class="btn primary" style="height:30px;padding:0 10px;font-size:12.5px;margin-top:4px" onclick="qcSepReturn('${q.id}')" title="오검출로 판정된 수량 중 복귀를 승인하는 수량을 정상품 재고로 되돌립니다 — 최초 검출 · 분리 기록과 판정은 남습니다">정상품 재고 복귀 승인</button>` : ""); };
-const qcJudgeHTML = q => (!isQcDet(q) || q.cancelled_at ? "" : (qcJudgeHTML0(q) + (isQcDed(q) ? qcRetHTML(q) + qcLinkedHTML(q) : ""))) + qcUnlHTML(q);
-const qcJudgeHTML0 = q => qcJudgeOf(q) ? `<br><span class="tag ${/이물 확인/.test(qcJudgeOf(q)) ? "bad" : /아님/.test(qcJudgeOf(q)) ? "ok" : "warn"}">판정: ${xh(qcJudgeOf(q))}</span>` : `<br><span class="tag warn">판정 전</span> <span class="hint" style="padding:0;font-size:11.5px">검수에서 분리 · 이관 — [조치 등록]에서 이물 여부 · 최종 판정을 기록하십시오</span>`;
 const qcNgRows = (o,keepHold=false) => !o ? [] : DB.pqc.filter(q=>pqcLive(q) && QCNG_RE.test(String(q.note||"")) && !/수량 반영 없음/.test(String(q.note||"")) && ((q.order_id && q.order_id===o.id) || String(q.note||"").startsWith(`[품질관리] ${o.order_no} `)) && (q.id || q.order_id ? qcSepMatches(o,q,keepHold) : keepHold || DB.orders.filter(x=>x.order_no===o.order_no).length===1));
 const qcRetOf = q => Math.max(0, Math.min(Number(q?.qty) || 0, Number(q?.return_qty) || 0));                 /* 정상품 재고로 복귀한 수량 */
 const qcNgQty = o => qcNgRows(o).reduce((t, q)=>t + (Number(q.qty) || 0) - qcRetOf(q), 0);                   /* 분리되어 빠져 있는 수량(복귀분 제외) */
@@ -39033,8 +38707,6 @@ const qcSameAsRef = q => isQcSep(q) && isQcNoDed(q) && /최초 차감 기록 #\S
 /* ★ 2026-12-16 연결한 건과 최초 차감 기록의 판정 — 통계 · 복귀는 최초 차감 기록의 판정을 기준으로 한다. 두 기록의 판정이 다르면 어느 기록에 판정이 필요한지 양쪽 줄과 통계 표 아래에 표시 */
 const qcLinkedOf = r => !r ? [] : DB.pqc.filter(x=>pqcLive(x) && x.id !== r.id && qcSameAsRef(x) && qcRefOf(x).row.id === r.id);
 const qcJudgeDiff = () => DB.pqc.filter(x=>pqcLive(x) && qcSameAsRef(x)).map(x=>({ x, r:qcRefOf(x).row })).filter(v=>pqcLive(v.r) && qcJudgeOf(v.x) && qcJudgeOf(v.x) !== qcJudgeOf(v.r));
-function qcLinkedHTML(r){ const L = qcLinkedOf(r); if (!L.length) return ""; const mine = qcJudgeOf(r), diff = L.filter(x=>qcJudgeOf(x) && qcJudgeOf(x) !== mine);
-  return `<br><span class="tag" title="일련번호로 먼저 등록한 뒤 이 기록을 최초 차감 기록으로 지정하여 연결한 품질 건">연결된 품질 건 ${L.length}건</span>${diff.length ? ` <b class="bad" style="font-size:11.5px">연결한 건은 「${xh(qcJudgeOf(diff[0]))}」 로 판정됨 · 이 기록은 ${mine ? `「${xh(mine)}」` : "판정 전"} — 통계 · 정상품 복귀는 이 기록의 판정이 기준이므로 [조치 등록]에서 이 기록을 판정하십시오</b>` : ` <span class="hint" style="padding:0;font-size:11.5px">통계 · 정상품 복귀는 이 기록의 판정이 기준입니다</span>`}`; }
 /* 최초 차감 기록으로 이동 — 품질관리 목록에서 그 줄을 찾아 표시하고, 오검출로 판정되어 있고 승인 담당자이면 바로 복귀 수량 입력으로 */
 async function qcGoRef(pqcId, fromId){ const r = DB.pqc.find(x=>x.id === pqcId); if (!r) return toast("최초 차감 기록을 찾을 수 없습니다");
   PQC_KIND = ""; go("pqc"); pqcSetFilter("all"); await new Promise(z=>setTimeout(z, 120));
@@ -39045,14 +38717,6 @@ async function qcGoRef(pqcId, fromId){ const r = DB.pqc.find(x=>x.id === pqcId);
   if (!qcMis(r)) return toast(`표시한 줄이 최초 차감 기록입니다 — [조치 등록]에서 「이물 아님 (오검출)」 로 판정한 뒤 정상품 복귀를 승인하십시오${qcJudgeOf(r) ? ` (현재 판정: ${qcJudgeOf(r)})` : " (현재 판정 전)"}`);
   if (!canQcReturn()) return toast("표시한 줄이 최초 차감 기록입니다 — 정상품 복귀는 지정된 승인 담당자 계정에서 승인합니다");
   return qcSepReturn(pqcId); }
-function qcUnlHTML(q){ if (!isUnlinked(q) || q.cancelled_at) { if (!(isQcSep(q) && isQcNoDed(q)) || q.cancelled_at) return "";
-    const R = qcRefOf(q), btn = (id, t) => ` <button class="btn" style="height:28px;padding:0 8px;font-size:12px" onclick="qcGoRef('${id}','${q.id}')">${t}</button>`, mis = qcMis(q), H = t => ` <span class="hint" style="padding:0;font-size:11.5px">${t}</span>`;
-    const rj = R.kind === "pqc" ? qcJudgeOf(R.row) : "", myJ = qcJudgeOf(q);
-    const tail = R.kind === "pqc" ? H(`최초 차감 기록 — ${dtFull(R.row.created_at)} ${xh(R.row.worker || "")} ${fmt(R.row.qty)}개 · ${rj ? xh(rj) : "판정 전"}${mis && qcMis(R.row) ? " · 오검출: 정상품 복귀는 최초 차감 기록에서 승인합니다" : ""}`) + (myJ && myJ !== rj ? ` <b class="bad" style="font-size:11.5px">판정 필요 — 최초 차감 기록이 ${rj ? `「${xh(rj)}」` : "판정 전"}입니다. 통계 · 정상품 복귀는 최초 차감 기록의 판정이 기준이므로 그 기록에서 판정하십시오</b>` : "") + btn(R.row.id, mis && qcMis(R.row) ? "최초 차감 기록에서 복귀 승인" : myJ && myJ !== rj ? "최초 차감 기록으로 이동 · 판정" : "최초 차감 기록 보기") + H("통계는 최초 차감 기록으로 한 번만 집계")
-      : R.kind === "fix" ? H(`최초 차감 = 인수 수량 정정${mis ? ` · <b class="bad">오검출: 차감한 분리 기록이 없어 정상품 복귀 승인으로는 되돌릴 수 없습니다 — 관리자의 검수 수량 정정이 필요합니다</b>` : ""}`)
-      : H(`최초 차감 기록 미지정${mis ? " · 오검출: 정상품 복귀는 이 생산 기록에서 수량을 차감한 분리 기록에서 승인합니다" : ""}`) + (R.cands || []).slice(0, 3).map(c=>btn(c.id, `분리 기록 ${dtFull(c.created_at).slice(5)} ${fmt(c.qty)}개 보기`)).join("") + (mis && !(R.cands || []).length ? H(`<b class="bad">차감한 분리 기록이 없습니다 — 인수 수량 정정으로 차감된 경우 관리자 수량 정정이 필요합니다</b>`) : "");
-    return `<br><span class="tag" title="검수에서 이미 차감한 수량이라 연결할 때 수량을 다시 빼지 않았습니다">연결만 · 수량 반영 없음</span>${tail}`; }
-  return `<br><span class="tag bad">생산 기록 미연결</span> <span class="hint" style="padding:0;font-size:11.5px">일련번호 ${xh(unlSerial(q) || "—")}${unlMfg(q) ? ` · 제조일 ${unlMfg(q)}` : ""} — 판정 · 조치는 기록할 수 있습니다</span>${canQcLink() ? ` <button class="btn" style="height:28px;padding:0 8px;font-size:12px" onclick="qcLinkDlg('${q.id}')" title="생산실적이 올라왔으면 이 품질 건을 생산 기록에 연결합니다">생산 기록 연결</button>` : ""}`; }
 /* 일련번호 직접 등록 창 — 검수 화면 · 품질관리 화면 공용 */
 async function qcUnlinkedDlg(){
   if (!(await requireUser({ ask:"품질관리 이관", station:"qc" }))) return; if (!canPqcAct()) return toast("품질 권한이 있는 계정만 등록할 수 있습니다");
@@ -39138,7 +38802,6 @@ function repackDoneOf(o){ if (!o) return []; return DB.qc_rejections.filter(r=>/
     .map(r=>({ at:r.created_at, by:r.created_by_name || "", qty:Number(r.qty_affected) || 0, why:String(r.reason_note || "").replace(/^\[품질관리\] 재포장( — )?/, "") })).sort((a, b)=>String(a.at).localeCompare(String(b.at))); }
 async function repackDupOk(o, n, nm){ const prev = repackDoneOf(o); if (!prev.length) return true;
   return !!(await ask(`${nm}${o.serial ? ` · 일련번호 ${o.serial}` : ""}\n\n이 생산분에는 이미 재포장이 ${prev.length}번 · ${fmt(prev.reduce((t, x)=>t + x.qty, 0))}개 등록되어 있습니다.\n${prev.slice(-6).map(x=>`· ${dtFull(x.at)} ${x.by} — ${fmt(x.qty)}개${x.why ? ` (${x.why})` : ""}`).join("\n")}\n\n같은 봉투를 다시 등록하는 것이 아니라면 추가로 ${fmt(n)}개를 등록하십시오.\n누를 때마다 재검수 건이 새로 만들어지고 봉투 로스가 기록됩니다.`, { title:"이미 재포장이 등록된 생산분입니다", yes:`추가로 ${fmt(n)}개 등록`, no:"취소" })); }
-const repackTagHTML = o => { const prev = repackDoneOf(o); return prev.length ? `<br><span class="tag warn" title="${xh(prev.map(x=>`${dtFull(x.at)} ${x.by} ${fmt(x.qty)}개`).join(" / "))}">재포장 등록됨 ${prev.length}번 · ${fmt(prev.reduce((t, x)=>t + x.qty, 0))}개</span>` : ""; };
 /* 관리자 — 현장 확인을 기다리지 않고 검수 수량으로 고쳐 완료 (현장이 자리에 없을 때) */
 async function qcForceFix(id){
   if (!(await requireUser())) return;
@@ -39731,8 +39394,8 @@ const ordsOf = d => DB.orders.filter(o=>o.work_date===d).sort((a,b)=>(a.priority
 
 /* ══ 작업지시 (관리자) ══ */
 function renderOrder(){
-  if (ordSplitInit() && !document.querySelector("#ordTabs .subtab.on")) setOrdTab(ordTab);
-  if (ordTab !== "list" && typeof curScreen === "function" && curScreen() === "order") { try { renderPlan(); } catch(e){ errQuiet(e); } }
+  if (ordSplitInit() && !document.querySelector("#ordTabs .subtab.on")) setOrdTab(ordTab,true);
+  if (typeof curScreen === "function" && orderDrawsPlan(curScreen())) { try { renderPlan(); } catch(e){ errQuiet(e); } }
   if (!$("woDate").value) $("woDate").value = today();
   const d = $("woDate").value, list = ordsOf(d);
   try { ordDupBar("ordDupBar", d); } catch(e){ errQuiet(e); }
@@ -42301,17 +41964,21 @@ function renderTrace(){
   const mHit = m => [batchFull(m), batchNo(m), batchShort(m), batchLabel(m), m.roast_date, m.bean].some(has);
   let mms  = DB.mms.filter(mHit);
   const mSet = new Set(mms.map(m=>m.id));
-  const hit = l => [l.serial,l.lot,l.batch_codes,l.from_serials].some(has)
-    || CONSL().some(c=>c.log_id===l.id && (mSet.has(c.mms_id) || [c.batch_code,c.batch_full,c.roast_date].some(has)));
+  // 조회 한 번에 유효 수불을 한 번만 읽고, 다음 검색은 변경된 자료로 다시 만든다.
+  const uses=CONSL(), matched=new Set();
+  if(q) for(const c of uses) if(mSet.has(c.mms_id)||[c.batch_code,c.batch_full,c.roast_date].some(has))matched.add(c.log_id);
+  const hit = l => [l.serial,l.lot,l.batch_codes,l.from_serials].some(has) || matched.has(l.id);
   let logs = DB.logs.filter(l=>pid ? (l.product_id===pid && (!q || hit(l))) : hit(l));
-  const ords = DB.orders.filter(o=>(!pid || o.product_id===pid) && ((!!q && [o.order_no,o.serial,o.lot].some(x=>String(x||"").toLowerCase().includes(q))) || logs.some(l=>l.id===o.log_id)));
-  logs.push(...DB.logs.filter(l=>(!pid || l.product_id===pid) && ords.some(o=>o.log_id===l.id) && !logs.includes(l)));
+  const logIds=new Set(logs.map(l=>l.id)), initial=new Set(logs);
+  const ords = DB.orders.filter(o=>(!pid || o.product_id===pid) && ((!!q && [o.order_no,o.serial,o.lot].some(x=>String(x||"").toLowerCase().includes(q))) || logIds.has(o.log_id)));
+  const linked=new Set(ords.map(o=>o.log_id));
+  logs.push(...DB.logs.filter(l=>(!pid || l.product_id===pid) && linked.has(l.id) && !initial.has(l)));
   logs.sort((a,b)=>String(b.created_at||b.work_date).localeCompare(String(a.created_at||a.work_date)));
   /* 품목만 골랐을 때 — 그 생산들이 쓴 배치도 같이 */
-  if (pid && !q) { const used = new Set(CONSL().filter(c=>logs.some(l=>l.id===c.log_id)).map(c=>c.mms_id)); DB.mms.filter(m=>used.has(m.id) && !mms.includes(m)).forEach(m=>mms.push(m)); }
+  if (pid && !q) { const used = new Set(uses.filter(c=>logIds.has(c.log_id)).map(c=>c.mms_id)); DB.mms.filter(m=>used.has(m.id) && !mms.includes(m)).forEach(m=>mms.push(m)); }
   /* 부자재 LOT 로 찾기 — 그 LOT 가 어느 생산에 쓰였는지 */
   const lotHits = [];
-  DB.materials.forEach(M=>lotLedger(M).forEach(l=>{ if (has(l.lot)) lotHits.push({ M, l }); }));
+  if(q) DB.materials.forEach(M=>lotLedger(M).forEach(l=>{ if (has(l.lot)) lotHits.push({ M, l }); }));
   const lotHtml = lotHits.map(({M,l})=>`<div class="panel" style="margin-bottom:14px"><div class="panel-h">부자재 LOT ${l.lot} <span class="r hint">${M.kind} · ${M.name}</span></div>
       <div style="padding:10px 18px;font-size:13px">${l.date||"—"} 입고 <b>${fmt(l.qty)}</b>${unitOf(M)} · 사용 <b>${fmt(l.used)}</b> · 잔량 <b>${fmt(l.left)}</b> · <span class="tag ${l.st==="사용 중"?"ok":l.st==="소진"?"warn":""}">${l.st}</span> · 입력 ${l.by||"—"}
         ${l.moves.length ? `<div style="margin-top:8px">이 LOT 가 사용된 생산:<br>${l.moves.map(m=>{ const lg = lotRefLog(m);
@@ -42332,13 +41999,16 @@ function renderTrace(){
     ["생산 기록",fmt(logs.length),"건"],["원두 배치",fmt(mms.length),"건",mms.length>6?"상세는 앞 6건 표시":""],
     ["부자재 LOT",fmt(lotHits.length),"건"],["분쇄 기록",fmt(gHits.length),"건"]
   ]);
-  $("trOut").innerHTML = uxTraceCounts + lotHtml + gHtml + mms.slice(0,6).map(batchCard).join("") + traceLogList(logs);
+  $("trOut").innerHTML = uxTraceCounts + lotHtml + gHtml + mms.slice(0,6).map(batchCard).join("") + traceLogList(logs,uses);
 }
 /* ★ 2026-12-14 생산 기록은 목록 한 줄씩 — 줄을 누르면 ① ~ ⑤ 표가 새 창으로 뜬다 (Lee "창이 뜨게 해주면 좋을거 같아") */
-function traceLogList(logs){ if (!logs.length) return ""; const adm = canPurge();
+function traceLogList(logs,uses=CONSL()){ if (!logs.length) return ""; const adm = canPurge();
+  const firstOrder=new Map(), kgByLog=new Map();
+  for(const o of DB.orders)if(!firstOrder.has(o.log_id))firstOrder.set(o.log_id,o);
+  for(const c of uses)kgByLog.set(c.log_id,(kgByLog.get(c.log_id)??0)+(Number(c.used_kg)||0));
   const st = o => !o ? `<span class="tag">작업지시 없음</span>` : o.status === "출고완료" ? `<span class="tag ok">확인 완료</span>` : o.status === "검수완료" ? `<span class="tag warn">출고 확인 대기</span>` : o.status === "생산완료" ? `<span class="tag warn">검수 대기</span>` : `<span class="tag">${xh(o.status)}</span>`;
   return `<div class="panel" id="trLogs" style="margin-bottom:14px"><div class="panel-h">생산 기록 ${logs.length}건 <span class="r hint">줄을 누르면 사용한 원두 · 포장 생산 · 검수 · 출고 내역을 새 창으로 표시합니다</span></div>
-    <div class="panel-b" style="overflow-x:auto"><table id="trLogTbl" style="width:100%"><thead><tr>${adm ? "<th></th>" : ""}<th>생산일</th><th class="l">품목</th><th>일련번호</th><th>생산 수량</th><th>사용 원두</th><th class="l">작업자</th><th>생산 완료</th><th class="l">검수</th><th>상태</th></tr></thead><tbody>${logs.map(l=>{ const o = DB.orders.find(x=>x.log_id===l.id), kg = CONSL().filter(c=>c.log_id===l.id).reduce((t, c)=>t + (Number(c.used_kg) || 0), 0), qcBy = o?.qc_by || l.checked_by;
+    <div class="panel-b" style="overflow-x:auto"><table id="trLogTbl" style="width:100%"><thead><tr>${adm ? "<th></th>" : ""}<th>생산일</th><th class="l">품목</th><th>일련번호</th><th>생산 수량</th><th>사용 원두</th><th class="l">작업자</th><th>생산 완료</th><th class="l">검수</th><th>상태</th></tr></thead><tbody>${logs.map(l=>{ const o = firstOrder.get(l.id), kg = kgByLog.get(l.id)??0, qcBy = o?.qc_by || l.checked_by;
       return `<tr class="trLogRow" data-log="${l.id}" style="cursor:pointer" onclick="traceLogDlg('${l.id}')" title="누르면 이 생산의 상세 내역을 새 창으로 표시합니다">${adm ? `<td class="c" onclick="event.stopPropagation()">${!l.void_of ? `<input type="checkbox" class="selbox" ${TR_SEL.has("log:"+l.id)?"checked":""} onclick="trToggle('log:${l.id}',this.checked)" title="선택 일괄 삭제">` : ""}</td>` : ""}<td class="c">${xh(l.work_date || "—")}</td><td class="l"><b style="text-decoration:underline dotted;text-underline-offset:3px">${pName(l)}</b></td><td class="c"><b>${xh(l.serial || "—")}</b></td><td><b>${fmt(l.qty_ea)}EA</b></td><td>${kg ? `${fmt(kg)}kg` : "—"}</td><td class="l">${xh(l.worker || "—")}</td><td class="c">${o?.done_at || l.created_at ? dtFull(o?.done_at || l.created_at) : "—"}</td><td class="l">${qcBy ? `${xh(qcBy)} ${dtFull(o?.qc_at || l.checked_at)}` : "전"}</td><td class="c">${st(o)}</td></tr>`; }).join("")}</tbody></table></div></div>`; }
 function traceLogDlg(logId){ const l = DB.logs.find(x=>x.id===logId); if (!l) return; let ov = $("trLogDlg"); if (ov) ov.remove(); ov = document.createElement("div"); ov.id = "trLogDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:12px";
   ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--ink);border-radius:16px;width:min(980px,100%);max-height:92vh;overflow:auto;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="display:flex;align-items:center;gap:10px;margin:0 4px 10px"><div style="font-size:18px;font-weight:800">생산 기록 상세</div><span style="flex:1"></span><button class="btn primary" id="trLogX">닫기</button></div>${traceLogCard(l, true)}</div>`;
@@ -42605,7 +42275,7 @@ function renderFind(){
   else if (fdTab === "ng") tbl("fdTbl", ["일시","품목","규격","설비","유형","수량","조치","작업자","내용"],
       rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product,"l")}${td(r.spec,"c")}${td(r.machine,"c")}<td class="c"><span class="tag bad">${r.status}</span></td>${td(fmt(r.qty))}${td(r.handling,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
 }
-function openTraceQ(q){ go("trace"); $("trQ").value = q; renderTrace(); }
+function openTraceQ(q){ $("trQ").value = q; go("trace"); }
 function csvFind(){
   const rows = $("fdTbl") ? [...document.querySelectorAll("#fdTbl thead th")].map(th=>th.innerText) : [];
   const body = [...document.querySelectorAll("#fdTbl tbody tr")].map(tr=>[...tr.children].map(td=>td.innerText));
@@ -43252,8 +42922,6 @@ async function autoSnap(note){
   /* ★ 2026-11-30 큰 작업 전마다 저장하던 것을 껐다 (Lee "자동저장기능이 계속 수시로 저장되는게 있는거 같아 하루에 딱 2번 13시 한 번 오전 5시 한번 그 이후는 저장 할 필요없어")
        자동 저장은 서버의 05시 · 13시 두 번뿐 (099) · 손으로 누르는 [지금 저장]은 그대로 */
   return;
-  if (!sb) return;
-  try { const r = await mesSnapTake(note, "auto"); if (r && r.ok) { SNAPS_LOADED = false; toast(`복원할 수 있도록 현재 시점을 저장했습니다 (결재 › 시점 복원)`); } } catch(_){ errQuiet(_); }
 }
 /* ★ 2026-11-18 매일 오전 5시 기준 자동 저장 (서버 084) — Lee "시점 복원은 매일 오전 5시 기준으로 저장되었으면 해 · 2주치 정도만 … 복원기준으로만 · 안에 자료는 다 있어야해"
    서버 예약(pg_cron)이 05:00 에 저장한다. 예약이 없거나 실패한 날을 대비해, 켜져 있는 앱도 1분마다 "오늘(05시 기준) 저장본이 있는지"를 서버에 묻는다 —
@@ -43858,9 +43526,6 @@ const bulkTitle = def => typeof def.title === "function" ? def.title() : def.tit
    표: 품목(이름 또는 CFE 코드) · 수량 · 일련번호(선택) · 설비(선택) · 출고처(선택) — 엑셀에서 복사해 그대로 붙여넣고 [저장]
    · 날짜는 작업지시 화면에 골라 둔 날짜 · 일련번호를 적으면 그 원두의 그 배치를 잡는다 (현장번호 네 자리 2304 · 전체번호 모두) · 비우면 일련번호 없이 만들어 목록의 [변경]으로 정한다
    · 품목 이름은 조금 달라도 찾는다 ("에스쇼콜라 500g" → 원두 에스쇼콜라 500g) ══ */
-function bulkOrdProd(t){ const v = String(t||"").trim(); if (!v) return null; const ck = codeKey(v);
-  return PRODS().find(p=>p.name === v) || (ck && PRODS().find(p=>codeKey(p.code) === ck)) || PRODS().find(p=>normName(p.name) === normName(v)) || PRODS().find(p=>normName(p.name) === normName("원두 " + v))
-    || (()=>{ const m = matchProduct(v) || matchProduct("원두 " + v); return m && !m.off ? m : null; })() || null; }
 function bulkPlanDate(v, workDay){
   const t = String(v ?? "").trim();
   const md = t.match(/^(\d{1,2})\s*(?:월|\/|\.|-)\s*(\d{1,2})\s*일?$/);
@@ -43939,7 +43604,6 @@ function bulkPlanBeans(raw){
   for (const t of tries) { if (!t) continue; add(matchBean(t)); }
   for (const t of tries) { if (!t) continue; add(nearBean(t)?.bean); }
   return out; }
-function bulkPlanBean(raw){ return bulkPlanBeans(raw)[0] || ""; }
 /* 품목을 못 찾았을 때 — 왜 안 잡히는지(규격 · 원두 연결 · 사용 중지 · 사업자 · 통포장)를 등록된 품목에서 찾아 알려 준다 */
 function bulkPlanWhy(bean, g, biz){ const core = beanNrm(String(bean).replace(/\s*\[[^\]]*\]\s*/g, " ").replace(/정기/g, "")), code = (String(bean).match(/\[([^\]]+)\]/) || [])[1] || (DB.beans.find(b=>b.name === bean) || {}).mms_code || "";
   const rel = DB.products.filter(p=>p.bean === bean || (code && new RegExp(code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(`${p.name || ""} ${p.code || ""}`)) || (core.length >= 3 && beanNrm(p.name).includes(core)));
@@ -45976,8 +45640,8 @@ const CLOSE_DEFAULT = [
 ];
 /* 화면 + 탭까지 한 번에 — 체크리스트 바로가기 */
 function goTo(s, tab){
-  if (s === "plan"  && tab) setPlanTab(tab);
-  if (s === "order" && tab) setOrdTab(tab);
+  if (s === "plan" && ["grid","order"].includes(tab)) { go("order",tab); closeNav(); return; }
+  if (s === "plan" && tab) setPlanTab(tab,true);
   if (s === "roast" && tab) setRoastTab(tab);
   if (s === "base"  && tab) document.querySelector(`#baseTabs [data-p="${tab}"]`)?.click();
   if (s === "stock" && tab && $("stType")) { if(typeof uxStock!=="undefined")uxStock.mode="legacy"; $("stType").value = tab; }
@@ -46455,7 +46119,6 @@ function applyRoleLock(screen){
   applyGuide();
   roleBanner();
   if (!EMBED) { try { if (!sb || LOGIN_USER) paneApply(); else { document.body.classList.remove("paneon","panesplit","paneleft","panefull"); if ($("pane")) $("pane").remove(); if ($("tabBar")) $("tabBar").remove(); } } catch(e){ console.warn(e); } }   // ★ 2026-11-18 화면 하나 더 보기
-  try { chgApply(); } catch(e){ console.warn(e); }                      // ★ 2026-11-17 변경 표시 (파란 숫자 · 위쪽 목록 · 빨간 테두리)
   try { renderMNav(); kpiReopen(); } catch(e){ console.warn(e); }      // ★ 2026-11-17 휴대폰 하단 탭 · 펼친 숫자 상자 유지
 }
 /* 화면 맨 위에 "보기 전용" 띠 */
@@ -46599,7 +46262,7 @@ Object.assign(window, {
   toggleProdOff, snapReq, snapBean, beanCands, beanHelp, PRODS, pName,
   csvNeed, csvBatches, csvCons,
   addLog, delLog, gotoDay, csvLog, csvSerial, applyStock, applyAllStock, csvStock, stockMode, renderLoss, csvLoss,
-  delRow, addProduct, addBean, addBom, addMms, addMachine, addWorker, fillCodes, csvProducts, csvBeans,
+  delRow, addProduct, addBean, addBom, addMms, addMachine, addWorker, fillCodes, csvProducts,
   openPaste, closePaste, preview, applyPaste,
   addPqc, delPqc, csvPqc, moveMonth, addEvent, delEvent,
   toggleNav, closeNav,
@@ -46675,9 +46338,6 @@ initDB().then(()=>{ bootDone(); applyLoginChrome(); try { const st = bootStatSav
 </script>
 
 <script>
-</script>
-
-<script>
 /* ★ UX4 (시안) 관리자 PC 넓은 메뉴 — 버튼 순서 · 이름 · 권한은 그대로, 보이는 자리만 바꾼다 */
 /*ISC License
 
@@ -46746,8 +46406,14 @@ function uxModeMark(mode){
 }
 function uxShowStock(mode){
   if(!uxMenuAllowed("stock"))return;
-  if(!$("s-stock").classList.contains("on"))go("stock");
-  if($("s-stock").classList.contains("on")){uxStockMode(mode);window.scrollTo(0,0);}
+  const stock=$("s-stock");
+  if(stock.classList.contains("on"))uxStockMode(mode);
+  else {
+    go("stock",{stockMode:mode});
+    if(!stock.classList.contains("on"))return;
+    stock.querySelector(".body").scrollTop=0;
+  }
+  window.scrollTo(0,0);
 }
 function uxNavigate(s){
   if(s==="roast")return uxRoastRoute("in");
@@ -46788,7 +46454,7 @@ function uxNavItems(k,s){
   case "inbound":return [
     ["로스팅 입고","roast","uxRoastRoute('in')",allow("roast")],
     ["부자재 입고","matin",goScreen("matin"),allow("matin")],
-    [s==="matin"?"금일 입고 내역":"수불·사용 이력","history",s==="matin"?"uxFocus('miLog')":"uxRoastRoute('flow')"],
+    ["금일 입고 내역","history","uxFocus('miLog')",s==="matin"],
     ["주간 로스팅 계획","rplan",goScreen("rplan"),allow("rplan")],
     ["로스팅 기준","batch","uxRoastRoute('batch')",weekly]
   ];
@@ -46796,7 +46462,7 @@ function uxNavItems(k,s){
     ["부자재·라벨","mat","setCntType('mat');uxSync()",ROLE!=="ship"],
     ["원두 배치","bean","uxRoastRoute('stock')",allow("roast")],
     ["완제품","cfe","setCntType('cfe');uxSync()"],
-    ["재고조정 이력","history","go('find');setFdTab('adj')",allow("find")]
+    ["재고조정 이력","history","go('find',{findTab:'adj'})",allow("find")]
   ];
   case "report":return [
     ["채널별 진행","dash",goScreen("dash"),allow("dash")],
@@ -46805,9 +46471,9 @@ function uxNavItems(k,s){
     ["재고 확인","stock","uxShowStock('manager')",stock]
   ];
   case "lookup":return [
-    ["통합 조회","find","go('find');setFdTab('prod')",allow("find")],
-    ["원두 배치","bean","go('find');setFdTab('bean')",allow("find")],
-    ["부자재 수불","mat","go('find');setFdTab('mat')",allow("find")],
+    ["통합 조회","find","go('find',{findTab:'prod'})",allow("find")],
+    ["원두 배치","bean","go('find',{findTab:'bean'})",allow("find")],
+    ["부자재 수불","mat","go('find',{findTab:'mat'})",allow("find")],
     ["LOT 역추적","trace",goScreen("trace"),allow("trace")]
   ];
   case "loss":return [
@@ -46828,6 +46494,7 @@ function uxBasis(){
 }
 function uxSync(){
   if(!$("uxRail"))return;
+  uxWide();
   const section=document.querySelector(".screen.on"),s=section?.id.slice(2);
   const batch=s==="roast"&&["adjust","batch"].includes(roastTab);
   const k=batch?"week":Object.keys(uxSections).find(key=>uxSections[key][2].includes(s));
@@ -46910,9 +46577,7 @@ function uxWide(){ try { const on = (typeof ROLE !== "undefined" && ["admin","le
 (function(){ const m = document.getElementById("menu"); if (!m) return;
   m.querySelectorAll("button[data-s]").forEach(b=>{ const g = UX4_MAP[b.dataset.s]; if (g) b.dataset.ux = g; });
   m.insertAdjacentHTML("afterbegin", "<div class=\"uxh\" data-g=\"day\">매일</div><div class=\"uxh\" data-g=\"floor\">현장 화면</div><div class=\"uxh\" data-g=\"roast\">재고 · 로스팅</div><div class=\"uxh\" data-g=\"look\">조회 · 분석</div><div class=\"uxh\" data-g=\"mng\">관리</div><div class=\"uxh\" data-g=\"more\">기타</div>");
-  const sr = window.setRole; if (typeof sr === "function") window.setRole = function(){ const r = sr.apply(this, arguments); uxWide(); return r; };
-  const tm = window.toggleMobile; if (typeof tm === "function") window.toggleMobile = function(){ const r = tm.apply(this, arguments); uxWide(); return r; };
-  window.addEventListener("resize", uxWide); uxWide(); setInterval(uxWide, 1500); })();
+  window.addEventListener("resize", uxWide); uxWide(); })();
 </script>
 <style>
 #decOps{color:var(--ink);background:var(--bg);padding:0;border:1px solid var(--line-2);border-radius:14px;width:min(1240px,96vw);max-width:96vw;height:min(860px,92vh);max-height:95dvh;box-shadow:0 18px 60px #0004;margin:auto;overflow:hidden;font:inherit}
