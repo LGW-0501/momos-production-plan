@@ -29100,7 +29100,10 @@ function hsPivotSet(v){ HS_PIVOT = !!v; renderHoldHist(); }
 function stockBeanState(m,usableLot){
   return isHeld(m) ? "hold" : !usableLot(m) ? "dateCheck" : daysLeft(m.roast_date,m.bean)<0 ? "old" : "ok";
 }
-const stockBeanKgText=v=>Number(v).toLocaleString("ko-KR",{maximumFractionDigits:3});
+const stockBeanKgText=(()=>{
+  const kg=new Intl.NumberFormat("ko-KR",{maximumFractionDigits:3});
+  return v=>kg.format(Number(v));
+})();
 function holdPivot(bean){
   const T=$("hsTbl"), usableLot=mmsLotCheck(today()), cols=new Map(), seq=new Set(), f=stockBeanKgText;
   const total={kg:0,ok:0,hold:0,other:0}, live=[], names={hold:"보류",dateCheck:"확인 필요",old:"기한 초과",ok:"가용"};
