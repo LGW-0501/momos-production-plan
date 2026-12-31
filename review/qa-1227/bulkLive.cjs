@@ -14,7 +14,7 @@ function fixture(){
   const tasks=new Map(),draws=[],notices=[],events={};
   const channel={on(_,opts,fn){receive=fn;return this;},subscribe(){return this;}};
   const c=vm.createContext({
-    DB:{},LOGIN_USER:{},CURRENT_USER:'test',sb:{channel:()=>channel,auth:{onAuthStateChange(){}}},
+    DB:{},dbMode:'supabase',LOGIN_USER:{},CURRENT_USER:'test',sb:{channel:()=>channel,auth:{onAuthStateChange(){}}},
     TABLES:[...roast,'orders','workers','app_users','perms','holds','products','materials'],
     tb:t=>'mock_'+t,SETTINGS:{},applySetting:(k,v)=>{c.SETTINGS[k]=v;},notifySetting(){},
     document:{querySelector:()=>({id:'s-'+screen}),addEventListener:(name,fn)=>{events[name]=fn;}},
@@ -38,6 +38,12 @@ function fixture(){
   const send=(t,row,eventType='UPDATE')=>receive({table:c.tb(t),eventType,
     new:eventType==='DELETE'?null:row,old:eventType==='DELETE'?row:null});
   return {c,send,tick,draws,notices,tasks,events,go:s=>{screen=s;}};
+}
+{
+  const {c,send,tick,draws}=fixture();
+  c.dbMode='need_login';c.LOGIN_USER=null;
+  send('mms',{id:1,kg:15},'INSERT');tick(2000);
+  assert.equal(c.DB.mms,undefined);assert.deepEqual(draws,[]);
 }
 {
   const {c,send,tick,draws,notices,tasks}=fixture();

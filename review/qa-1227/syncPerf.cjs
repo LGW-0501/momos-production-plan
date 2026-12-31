@@ -26,7 +26,7 @@ function fixture(rows=0){
  }
  const f={DB,incoming,events,renders,toasts,notified,metrics:()=>({reads,full,max}),current:v=>tab=v};
  const client={
-   auth:{onAuthStateChange(){}},channel(){return {on(){return this;},subscribe(cb){channel=cb;return this;}};},
+   auth:{onAuthStateChange(fn){f.authChanged=fn;}},channel(){return {on(){return this;},subscribe(cb){channel=cb;return this;}};},
    rpc:async()=>({data:f.stamp||'ok'}),
    from:t=>({select(){return this},gte(){return this},or(){return this},eq(){return this},
      async limit(){
@@ -38,6 +38,7 @@ function fixture(rows=0){
  let clock=2000000000000;
  class SimDate extends Date{static now(){return clock;}}
  const ctx={Date:SimDate,DB,TABLES:tables,sb:client,dbMode:'supabase',LOGIN_USER:{id:'QA'},RT_SKIP:[],RT_CH:null,RT_STATE:'off',RT_HIDDEN_AT:0,RT_WAS_DOWN:false,
+   lockMesLogin(){ctx.LOGIN_USER=null;ctx.dbMode='need_login';},
    rtBadge(){},tb:x=>x,console:{warn(){}},$(){},errQuiet(){},SETTINGS:{},WKV_KEY:'fixture',chgSrvKey:()=>'',ymd:()=> '2020-01-01',
    AUTO_MISS:new Set(),curScreen:()=>tab,render:t=>renders.push(t),liveRender:()=>renders.push('live'),renderAll:()=>renders.push('all'),toast:m=>toasts.push(m),
    matActive:x=>!!x,notifyChange:(t,a,b)=>notified.push([t,a,b]),navigator:{onLine:true},window:{addEventListener(){}},
@@ -57,6 +58,22 @@ function fixture(rows=0){
 let checked=0,failed=0;
 async function test(name,fn){checked++;try{await fn()}catch(e){failed++;console.error('FAIL',name,e.message.slice(0,155));}}
 (async()=>{
+ for(const [event,session] of [['SIGNED_OUT',null],['SIGNED_IN',{user:{id:'other'}}]]){
+   await test('session change blocks stale reload '+event,async()=>{
+     const f=fixture(1),gate=defer();f.ctx.startRealtime();
+     f.authChanged('TOKEN_REFRESHED',{user:{id:'QA'}});
+     assert.equal(f.ctx.dbMode,'supabase');
+     f.pause=[gate];const p=f.ctx.reloadDB({silent:true});await tick();
+     f.DB.orders[0].value=99;f.authChanged(event,session);gate.resolve();
+     assert.equal(await p,false);assert.equal(f.ctx.dbMode,'need_login');
+     assert.equal(f.DB.orders[0].value,99);assert.equal(await f.ctx.reloadDB(),false);
+   });
+ }
+ await test('inaccessible account does not turn inventory into zero',async()=>{
+   const f=fixture(1);f.ctx.loadTables=async()=>({app_users:[],orders:[],mms:[],materials:[]});
+   assert.equal(await f.ctx.reloadDB({silent:true}),false);assert.equal(f.ctx.dbMode,'need_login');
+   assert.equal(f.DB.orders.length,1);assert.equal(f.DB.mms.length,1);
+ });
  await test('linear poll work on unchanged tail',async()=>{
    const f=fixture(3500);const n=await f.ctx.pullLive();
    assert.equal(n,0);console.log('poll id reads (5 × 3500 local, 5 × 1000 incoming)',f.metrics().reads);

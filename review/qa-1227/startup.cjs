@@ -8,6 +8,8 @@ function part(a,b){
   return html.slice(i,j);
 }
 const code=[
+  part('const MES_LOGIN_OK_KEY =','let LOGIN_USER = null;'),
+  part('async function connLogout(){','async function devSave(){'),
   part('const SHELF_LIFE_DEF =','/* ── 연결설정 화면'),
   part('async function initDB(){','\n}\n')+'\n}',
   part('const SETTINGS = {};','/* ═════'),
@@ -22,9 +24,11 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const start={ [safe]:false,[shelf]:{life:7,warn:2},[yard]:6,[buf]:{[today]:{a:4}} };
 function mock(opts={}){
   const db=clone(start), cache=clone(start), calls=[], notes=[], audits=[], timers=new Map(), actions=[];
+  const prefs=opts.prefs||new Map(),tab=new Map(),authEvents=[];
   let id=0;
   const nop=()=>{}, client={
-    auth:{getSession:async()=>({data:{session:opts.session===false?null:{}}}),getUser:async()=>({data:{user:{id:'u'}}}),signOut:async()=>{}},
+    auth:{getSession:async()=>({data:{session:opts.session===false?null:{user:{id:opts.user||'u'}}}}),
+      getUser:async()=>({data:{user:{id:opts.serverUser||'u'}}}),signOut:async o=>{authEvents.push(o?.scope)}},
     rpc:async name=>{actions.push(name);return{data:{ok:true}};},
     from:()=>({select:(cols,optsQuery)=>{
       const read=keys=>({data:keys.filter(k=>k in db).map(k=>({key:k,value:clone(db[k])})),error:opts.readError||null});
@@ -34,12 +38,15 @@ function mock(opts={}){
     }})
   };
   const elem={classList:{add:nop},style:{},value:''};
-  const c={db,cache,calls,notes,audits,timers,actions,opts,sb:client,dbMode:'supabase',LOGIN_USER:{id:'u'},CURRENT_USER:'test',verified:true,
-    hasMesLoginVerified:()=>c.verified,clearMesLoginVerified:()=>c.verified=false,can:()=>!opts.deny,requireUser:async()=>true,
+  const c={db,cache,calls,notes,audits,timers,actions,opts,sb:client,dbMode:'supabase',LOGIN_USER:{id:'u'},CURRENT_USER:'test',
+    prefs,tab,authEvents,location:{reload:nop},can:()=>!opts.deny,requireUser:async()=>true,
     tb:x=>x,tallyDay:()=>today,dayAfter:()=> '2026-12-20',beanLive:()=>true,numOf:Number,
     keepFocus:f=>f(),renderPlan:nop,renderAll:nop,toast:x=>notes.push(x),logAudit:(...a)=>audits.push(a),ask:async()=>c.answers.shift(),answers:['8','1'],
     mesRowsDialog:async o=>{assert.equal(o.columns.length,2);const rows=[c.answers.splice(0,2)];assert.equal(o.validate(rows),'');return rows;},
-    console:{warn:nop,info:nop},errQuiet:nop,localStorage:{getItem:()=>JSON.stringify(cache),setItem:(_,s)=>Object.assign(cache,JSON.parse(s))},
+    console:{warn:nop,info:nop},errQuiet:nop,
+    sessionStorage:{getItem:k=>tab.get(k)||null,setItem:(k,s)=>tab.set(k,s),removeItem:k=>tab.delete(k)},
+    localStorage:{getItem:k=>k==='momos.settings'?JSON.stringify(cache):prefs.get(k)||null,
+      setItem:(k,s)=>k==='momos.settings'?Object.assign(cache,JSON.parse(s)):prefs.set(k,s),removeItem:k=>prefs.delete(k)},
     rpc:async(name,{p_key:k,p_value:v})=>{
       assert.equal(name,'set_setting');calls.push([k,clone(v)]);
       if(opts.rpc)return opts.rpc(k,v,c);
@@ -54,6 +61,8 @@ function mock(opts={}){
     runTimers:async()=>{for(const [n,t] of timers){timers.delete(n);if(t.ms<4000) await t.f();} await new Promise(r=>setImmediate(r));}
   };
   vm.runInNewContext(code,c,{timeout:3000,contextCodeGeneration:{strings:false,wasm:false}});
+  Object.defineProperty(c,'verified',{get:()=>c.hasMesLoginVerified(),set:on=>on?c.markMesLoginVerified('u'):c.clearMesLoginVerified()});
+  c.verified=true;
   return c;
 }
 let ok=0;
@@ -61,6 +70,31 @@ async function test(name,f,opts={}){
  const c=mock(opts);await c.loadSettings();await f(c);console.log('PASS',name);ok++;
 }
 (async()=>{
+ await test('new tab cannot terminate an existing session',async c=>{
+   const d=mock({prefs:c.prefs});d.LOGIN_USER=null;d.verified=false;await d.initDB();
+   assert.equal(d.dbMode,'need_login');assert.deepEqual(d.authEvents,[]);assert(c.verified);
+ });
+ await test('opt-in, new tab, opt-out, explicit logout',async c=>{
+   const input={checked:true};await c.toggleMesLogin(input);assert(c.remembersMesLogin('u'));
+   assert.deepEqual([...c.prefs.values()],['u']);
+   const d=mock({prefs:c.prefs});d.LOGIN_USER=null;d.verified=false;await d.initDB();
+   assert.equal(d.dbMode,'supabase');assert.equal(d.LOGIN_USER.id,'u');assert(d.verified);
+   input.checked=false;await d.toggleMesLogin(input);assert(!c.remembersMesLogin('u'));assert(d.verified);
+   c.finishMesLogin({user:{id:'u'}},true);await c.connLogout();
+   assert(!c.verified&&!c.remembersMesLogin('u'));assert.deepEqual(c.authEvents,['local']);
+ });
+ for(const mode of [{session:false},{user:'other'},{serverUser:'other'},{inactive:true}]){
+   await test('remembered session still requires matching active account '+JSON.stringify(mode),async c=>{
+     c.finishMesLogin({user:{id:'u'}},true);c.verified=false;c.LOGIN_USER=null;
+     await c.initDB();await c.runTimers();
+     assert.equal(c.dbMode,'need_login');assert(!c.verified);assert.equal(c.LOGIN_USER,null);
+     assert.deepEqual(c.authEvents,[]);assert.equal(c.calls.length,0);
+   },mode);
+ }
+ await test('existing tab upgrade without enabling other devices',async c=>{
+   c.tab.set('momos_mes_login_verified_v61','1');c.LOGIN_USER=null;await c.initDB();
+   assert(c.verified);assert.equal(c.dbMode,'supabase');assert(!c.remembersMesLogin('u'));
+ });
  for(const mode of ['no session','unverified','inactive']){
   await test(mode,async c=>{
     c.LOGIN_USER=null;c.verified=mode!=='unverified';await c.initDB();await c.runTimers();
@@ -131,7 +165,7 @@ async function test(name,f,opts={}){
  for(const change of ['worker','account','client']){
    const swap=c=>{
      if(change==='worker')c.CURRENT_USER='other';
-     if(change==='account')c.LOGIN_USER={id:'other'};
+     if(change==='account'){c.LOGIN_USER={id:'other'};c.markMesLoginVerified('other');}
      if(change==='client')c.sb={...c.sb};
    };
    await test('debounce actor '+change,async c=>{
