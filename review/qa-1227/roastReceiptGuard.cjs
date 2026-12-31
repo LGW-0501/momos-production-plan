@@ -5,7 +5,7 @@ const text=fs.readFileSync(process.argv[2]||'index.html','utf8');
 const get=name=>{
   const m=text.match(new RegExp('^(?:async )?function '+name+'\\([^\\n]*?\\{[\\s\\S]*?^\\}', 'm'));a(m,name);return m[0];
 };
-const script=new vm.Script(text.slice(text.indexOf('const receiptEdits='),text.indexOf('async function takeLineSend('))+('roastDateValid receiptBeanResolver pendingNos rcvInputIssue rcvLineIssue rcvReview takeLineCheck takeLineSend takeLine takeMany takeAll rcvWholeIssue ecPlan reReceive mesAddMms setLine').split(' ').map(get).join('\n'));
+const script=new vm.Script(text.slice(text.indexOf('const receiptEdits='),text.indexOf('async function takeLineSend('))+('roastDateValid receiptBeanResolver pendingNos rcvInputIssue rcvLineIssue rcvReview takeLineCheck takeLineSend takeLine takeMany takeAll takeSel takeManyTell rcvWholeIssue ecPlan reReceive mesAddMms setLine').split(' ').map(get).join('\n'));
 const date='2026-12-30',future='2026-12-31',bean='가상 원두';
 function fixture(){
   const p={id:'p',bean,plan_date:date,roaster:'S70',plan_kg:100,batch_kg:50,batches:2};
@@ -23,7 +23,7 @@ function fixture(){
     }
     p.received_kg=lines.reduce((v,l)=>v+(l.done?l.kg:0),0);p.done=lines.every(l=>l.done);
   };
-  const c={DB,openLines:()=>rows,today:()=>date,CURRENT_USER:'QA',sb:{},can:()=>true,requireUser:async()=>true,
+  const c={DB,LOGIN_USER:{id:'tester'},beginBulkLive:()=>()=>{},errQuiet:()=>{},openLines:()=>rows.filter(x=>!x.l.done),today:()=>date,CURRENT_USER:'QA',sb:{},can:()=>true,requireUser:async()=>true,
     MES_ERR:(code,message)=>({ok:false,code,message}),toast:t=>msg.push(t),uid:()=>1,
     isSmallBatch:()=>false,isBigBatch:()=>false,planPerOfLine:()=>50,fmt:String,batchShort:x=>x.batch||'?',renderAll(){},
     IN_SEL:new Set(),setBusy:()=>()=>{},pullAfterReceive,batchUntouched:()=>true,
@@ -31,7 +31,15 @@ function fixture(){
     unreceiveBatch:async()=>{sync.push('unreceive');return true},
     mesEditRoastLine:async x=>{sync.push(['edit',x]);return {ok:true}},
     mesReceiveLine:async x=>{sync.push(['receive',x]);received.set(x.line_id,x);return {ok:true,mms_id:x.line_id}},
-    rpc:async(name,p)=>{sync.push([name,p]);return {ok:true}}};
+    rpc:async(name,p,local,opt)=>{
+      sync.push([name,p,opt]);
+      a.equal(name,'receive_roast_bulk_checked');a.equal(opt.noRetry,true);
+      return {ok:true,items:p.p_items.map(x=>{
+        const e=x.p_expected,id=x.p_line_id;
+        received.set(id,{batch_no:e.actual_no,kg:e.actual_kg,roast_date:e.actual_date,in_date:x.p_in_date});
+        return {ok:true,mms_id:id,line_id:id};
+      })};
+    }};
   script.runInNewContext(c);return {c,DB,p,rows,lines,sync,msg,unchanged:()=>a.equal(before,JSON.stringify([[DB.mms[0]],DB.lots]))};
 }
 (async()=>{
@@ -61,7 +69,8 @@ function fixture(){
     lines[0].green_kg=75;lines[0].kg=71;
     lines[1].green_kg=null;lines[1].kg=56;
     a.equal(c.pendingNos(lines).l1,2);a.equal((await c.takeMany(rows)).ok,2);
-    a.deepEqual(sync.filter(x=>x[0]==='receive').map(x=>[x[1].batch_no,x[1].kg]),[[2,71],[1,56]]);unchanged();
+    a.equal(sync.length,1);a.equal(sync[0][0],'receive_roast_bulk_checked');
+    a.deepEqual(Array.from(sync[0][1].p_items,x=>[x.p_expected.actual_no,x.p_expected.actual_kg]),[[2,71],[1,56]]);unchanged();
   }
   {
     const {lines,c,sync,rows,DB}=fixture();lines[0].green_kg=null;lines[0].kg=71;
@@ -124,6 +133,42 @@ function fixture(){
     c.can=()=>true;lines[0].green_kg=null;c.setLine('l1','kg','39.7');
     await c.takeLine('l1');const e=sync[1][1].p_expected;
     a.deepEqual([e.green_kg,e.kg,e.actual_kg],[null,41,39.7]);unchanged();
+  }
+  {
+    const {c,rows,lines,sync,unchanged}=fixture();
+    lines[1].kg=0;c.IN_SEL=new Set(lines.map(l=>l.id));const prompts=[];
+    c.ask=async t=>{prompts.push(t);return true;};
+    await c.takeSel();
+    a.match(prompts[0],/1개 배치 · 합계 41kg/);a.match(prompts[0],/입고 제외 1건/);
+    a.equal(sync.length,1);a.equal(lines[0].done,true);a.equal(lines[1].done,false);
+    a(c.IN_SEL.has('l2'));a.match(prompts.at(-1),/입고 제외·실패 1건/);unchanged();
+  }
+  {
+    const {c,rows,lines,unchanged}=fixture();const real=c.rpc;
+    c.IN_SEL=new Set(['l1','l2']);
+    c.rpc=async(n,p,l,opt)=>{
+      const r=await real(n,{p_items:[p.p_items[1]]},l,opt);
+      r.items.unshift({line_id:'l1',ok:false,code:'busy',message:'처리 중'});return r;
+    };
+    const result=await c.takeMany(rows);
+    a.equal(result.ok,1);a.equal(result.failed.length,1);a.match(result.failed[0],/1번 · 처리 중/);
+    a.equal(lines[0].done,false);a.equal(lines[1].done,true);a.deepEqual([...c.IN_SEL],['l1']);
+    a.equal(c.receiptWaiting(bean),false);unchanged();
+  }
+  for(const bad of ['lost','truncated','reversed','dup','invalid']){
+    const {c,rows,unchanged}=fixture();let n=0;
+    c.rpc=async()=>{n++;if(bad==='lost')throw Error('lost');
+      const items=[{ok:true,line_id:'l1',mms_id:'m1'},{ok:true,line_id:'l2',mms_id:'m2'}];
+      if(bad==='truncated')items.pop();if(bad==='reversed')items.reverse();
+      if(bad==='dup')items[1].mms_id='m1';if(bad==='invalid')delete items[0].ok;
+      return {ok:true,items};};
+    const r=await c.takeMany(rows);a.equal(r.ok,0);a.equal(r.unknown.length,2);a(c.receiptWaiting(bean));
+    await c.takeMany(rows);a.equal(n,1);unchanged();
+  }
+  {
+    const {c,rows,unchanged}=fixture();let n=0;const real=c.rpc;
+    c.rpc=async(...args)=>{n++;c.CURRENT_USER='changed';return real(...args)};
+    const r=await c.takeMany(rows);a.equal(n,1);a(r.fail.some(x=>x.includes('접속')));unchanged();
   }
   console.log('PASS roasting receipt — dates and actual weights, no partial preflight writes, reserved numbers, stale previews, no duplicate retry, Ecount, quick and corrected receipts, unchanged stock and LOT fixtures');
 })().catch(e=>{console.error(e);process.exitCode=1});

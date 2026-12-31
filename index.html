@@ -16515,9 +16515,8 @@ async function labelBagRequest(t,name,params){
     }
     try{
       const bags=params.p_material_id?[params.p_material_id]:r.bag_ids||[];
-      await Promise.all([pullWhere("material_tasks","id",t.id),pullWhere("materials","id",t.material_id),
-        pullWhere("material_moves","ref",t.id),pullWhere("material_moves","ref","bl:mt:"+t.id),
-        ...bags.map(id=>pullWhere("materials","id",id))]);
+      await Promise.all([pullWhere("material_tasks","id",t.id),pullRelatedRows("materials","id",[t.material_id,...bags]),
+        pullRelatedRows("material_moves","ref",[t.id,"bl:mt:"+t.id])]);
     }catch(e){errQuiet(e);}
     labelPending.delete(key);
     clearLabelPending(t.id);
@@ -18542,7 +18541,7 @@ async function doRework(){
   if(!pending){
     if(invalidOrigin())return staleOrigin();
     const lacking=()=>[...totals].filter(([pid,n])=>n>Number(prodById(pid)?.cfe||0));
-    if(sb && lacking().length) await Promise.all(lacking().map(([pid])=>pullWhere("products","id",pid)));
+    if(sb && lacking().length) await pullRelatedRows("products","id",lacking().map(([pid])=>pid));
     const short=lacking();
     if(short.length){
       renderAll();
@@ -18577,7 +18576,7 @@ async function doRework(){
   }
   if(sb && r && (r.ok || ["stock_short","duplicate_serial","stale_rework"].includes(r.code))){
     try{
-      const pulls=[...new Set([...totals.keys(),op.id])].map(pid=>pullWhere("products","id",pid));
+      const pulls=[pullRelatedRows("products","id",[...totals.keys(),op.id])];
       if(r.rework_id)pulls.push(pullWhere("rework","id",r.rework_id),pullWhere("rework_in","rework_id",r.rework_id));
       pulls.push(r.log_id?pullWhere("logs","id",r.log_id):pullWhere("logs","serial",serial));
       await Promise.all(pulls);
@@ -18619,12 +18618,12 @@ async function undoRework(id){
     }
     const ref="bl:rw:"+w.serial;
     try{
-      const pulls=[...new Set([w.product_id,...ins.map(x=>x.product_id)])].map(pid=>pullWhere("products","id",pid));
+      const pulls=[pullRelatedRows("products","id",[w.product_id,...ins.map(x=>x.product_id)])];
       pulls.push(pullWhere("rework","id",id),pullWhere("logs","void_of",w.log_id));
       if(w.serial)pulls.push(pullWhere("material_moves","ref",ref));
       await Promise.all(pulls);
       const moves=w.serial?DB.material_moves.filter(m=>m.ref===ref):[];
-      await Promise.all([...new Set(moves.map(m=>m.material_id))].map(mid=>pullWhere("materials","id",mid)));
+      await pullRelatedRows("materials","id",moves.map(m=>m.material_id));
       if(w.cancelled_at)back=moves.filter(m=>m.at===w.cancelled_at && Number(m.qty)>0 &&
         (m.kind==="사용취소" || (m.kind==="폐기" && /^봉투 로스 취소/.test(m.note||"")))).reduce((sum,m)=>sum+Number(m.qty),0);
     }catch(e){errQuiet(e);}
@@ -22785,18 +22784,32 @@ function setLine(id, k, v){
   else l[k] = v;
   typedRender("line", ()=>{ renderIn(); renderRoast(); });
 }
-/* ══ ★ 2026-11-22 로스팅 입고가 늦게 잡히거나 안 잡히던 것 (Lee "로스팅 후 입고 시 느리게 잡히거나 안되는 현상 · 오류가 있네")
-   원인 ① 서버에 입고를 보낸 뒤 새 배치를 다시 받아 오지 않고 실시간 알림만 기다렸다 — 알림이 늦거나 끊겨 있으면 화면에 그대로 "입고 예정"으로 남고,
-            다시 누르면 "이미 입고된 줄입니다" 오류가 났다 (보류 입고는 배치를 못 찾아 보류가 안 걸렸다)
-        ② 입고 표에서 바꾼 로스팅일 · 화면에 보이는 배치 번호가 서버에 저장되지 않은 채 입고됐다 — 화면과 다른 번호로 잡히거나 "이미 있습니다"로 막혔다
-        ③ 여러 배치를 받을 때 한 배치마다 화면 전체를 다시 그렸다
-   이제  ① 입고 직후 그 줄 · 계획 · 새 배치를 바로 받아 온다  ② 입고 직전에 kg · 로스팅일 · 화면의 번호를 서버 줄에 맞춘다 (번호가 겹치면 입고를 멈추고 확인)
-        ③ 여러 배치는 4개씩 나란히 보내고 끝에 한 번만 받아 와 그린다  ④ 다른 기기에서 이미 받은 줄이면 오류 대신 화면을 맞춘다 ══ */
+// 같은 저장에서 바뀐 행만 모아 읽는다. 응답 전 수신한 실시간 변경과 다른 작업자의 세션은 덮어쓰지 않는다.
+async function pullRelatedRows(t,col,values){
+  const ids=[...new Set(values.filter(x=>x!=null&&x!==""))];
+  if(!sb||!ids.length)return;
+  const client=sb,user=LOGIN_USER,worker=CURRENT_USER,table=DB[t],touched=new Map();
+  const current=()=>client===sb&&user===LOGIN_USER&&worker===CURRENT_USER&&table===DB[t];
+  (rtApply.readers ||= new Set()).add(touched);
+  try{
+    const rows=await fetchIn(t,col,ids,current);
+    if(!current()||!rows.length)return;
+    const index=new Map((table||[]).map(x=>[x.id,x])),newer=touched.get(t)?.ids;
+    for(const row of rows){
+      if(!row?.id||newer?.has(row.id))continue;
+      // 같은 계획의 다른 입고 대기 행에 입력 중인 실측값을 보존한다.
+      if(t==="roast_lines"&&!row.done&&!row.mms_id&&receiptEdits.has(index.get(row.id)))continue;
+      rtApply(t,"UPDATE",row,null,index);
+    }
+  }catch(e){errQuiet(e);}
+  finally{rtApply.readers.delete(touched);}
+}
 async function pullAfterReceive(lines, mmsIds){
-  if (!sb) return;
-  const plans = [...new Set((lines||[]).map(l=>l.plan_id).filter(Boolean))], loose = (lines||[]).filter(l=>!l.plan_id);
-  try { await Promise.all([ ...plans.flatMap(pid=>[pullWhere("roast_lines", "plan_id", pid), pullWhere("roasting", "id", pid)]), ...loose.map(l=>pullWhere("roast_lines", "id", l.id)),
-    ...[...new Set((mmsIds||[]).filter(Boolean))].flatMap(id=>[pullWhere("mms", "id", id), pullWhere("stock_moves", "mms_id", id)]) ]); } catch(_){ errQuiet(_); }
+  if(!sb)return;
+  const plans=(lines||[]).map(l=>l.plan_id),loose=(lines||[]).filter(l=>!l.plan_id).map(l=>l.id);
+  await Promise.all([pullRelatedRows("roast_lines","plan_id",plans),pullRelatedRows("roasting","id",plans),
+    pullRelatedRows("roast_lines","id",loose),pullRelatedRows("mms","id",mmsIds||[]),
+    pullRelatedRows("stock_moves","mms_id",mmsIds||[])]);
 }
 // 입고 확정용 검사. 계획일은 미래여도 되며, 실측한 배치별 투입량이 기준값보다 우선한다.
 function rcvInputIssue(bean,rd,day,no,weight,line,plan){
@@ -22832,19 +22845,27 @@ function rcvLineIssue(l,no){
   return "";
 }
 function rcvReview(rows){
-  const nos=pendingNos(openLines().map(x=>x.l)),who=CURRENT_USER,client=sb;
+  const nos=pendingNos(openLines().map(x=>x.l)),who=CURRENT_USER,client=sb,account=LOGIN_USER;
   const stamp=l=>JSON.stringify([l.id,l.bean,l.plan_id,l.roast_date,l.in_date||today(),+l.batch_no,+l.kg,+l.green_kg,l.done,l.mms_id]);
   const saved=rows.map(({l})=>({l,no:nos[l.id],before:stamp(l)}));
-  return {nos,check(only){
-    const current=pendingNos(openLines().map(x=>x.l));
+  function issues(lines){
+    const current=pendingNos(openLines().map(x=>x.l)),byId=new Map(DB.roast_lines.map(x=>[x.id,x]));
+    const selected=lines&&new Set(lines.map(l=>l.id)),out=new Map();
     for(const {l,no,before} of saved){
-      if(only&&l.id!==only)continue;
-      const live=DB.roast_lines.find(x=>x.id===l.id);
-      if(who!==CURRENT_USER||client!==sb||!live||stamp(live)!==before||stamp(l)!==before||current[l.id]!==no)
-        return "작업자 또는 입고 예정 배치가 변경됐습니다. 다시 확인하세요.";
-      const why=rcvLineIssue(l,no);
-      if(why)return l.bean+" "+l.roast_date+" "+no+"번 · "+why;
+      if(selected&&!selected.has(l.id))continue;
+      const live=byId.get(l.id);
+      if(who!==CURRENT_USER||client!==sb||account!==LOGIN_USER||!live||stamp(live)!==before||stamp(l)!==before||current[l.id]!==no)
+        out.set(l.id,"작업자 또는 입고 예정 배치가 변경됐습니다. 다시 확인하세요.");
+      else{
+        const why=rcvLineIssue(l,no);
+        if(why)out.set(l.id,why);
+      }
     }
+    return out;
+  }
+  return {nos,issues,check(only){
+    const problems=issues(only?[{id:only}]:null);
+    for(const {l,no} of saved)if(problems.has(l.id))return l.bean+" "+l.roast_date+" "+no+"번 · "+problems.get(l.id);
     return "";
   }};
 }
@@ -22911,15 +22932,105 @@ async function receiptSync(tickets){
   }
   return missing;
 }
+// 선택 확인 전에 입력 오류만 분리한다. 확인 뒤 바뀐 작업자·세션·배치에 대한 검사는 그대로 유지한다.
+function receiptSelection(rows){
+  const nos=pendingNos(openLines().map(x=>x.l)),valid=[],fail=[];
+  for(const row of rows){
+    const l=row.l,no=nos[l.id],why=rcvLineIssue(l,no);
+    if(why)fail.push(l.bean+" "+l.roast_date+" "+(no||"미지정")+"번 · "+why);
+    else valid.push(row);
+  }
+  return {valid,fail,note:fail.length?"\n\n입고 제외 "+fail.length+"건\n"+fail.map(x=>"· "+x).join("\n"):""};
+}
+function receiptSendIssue(l,ticket,expected){
+  if(!can("roast_in"))return "입고 권한이 없습니다.";
+  if(sb&&!can("roast")&&(!(Number(l.batch_no)>0)||ticket.no!==+l.batch_no||
+      expected.roast_date!==ticket.day||+expected.kg!==ticket.kg))
+    return "배치번호와 중량을 로스팅 담당자에게 확인하세요.";
+  if(sb&&receiptChecks.has(l.id))return "직전 입고를 확인 중입니다. 새로고침 후 다시 확인하세요.";
+  return "";
+}
+// 한 요청의 응답이 모호하면 단건 재전송하지 않는다. 서버에서 확인된 실패만 다시 선택할 수 있다.
+async function receiveSelected(lines,nos,review){
+  const client=sb,account=LOGIN_USER,worker=CURRENT_USER,dbLines=DB.roast_lines;
+  const current=()=>client===sb&&account===LOGIN_USER&&worker===CURRENT_USER&&dbLines===DB.roast_lines;
+  const fail=[],tickets=[],unknown=[],failed=[],sent=[];
+  const label=t=>t.bean+" "+t.day+" "+t.no+"번";
+  const end=beginBulkLive(["roast_lines","roasting","mms","stock_moves","audit"]);
+  const release=setBusy(lines.length+"배치 일괄 입고 중…");
+  let drawn=false;
+  try{
+    for(let i=0;i<lines.length;i+=100){
+      if(!current()){
+        fail.push("작업자 또는 접속이 변경되어 남은 입고를 중단했습니다.");
+        break;
+      }
+      const part=lines.slice(i,i+100),requests=[],batch=[];
+      const issues=review.issues(part);
+      for(const l of part){
+        const t=receiptTicket(l,nos[l.id]),expected=receiptExpected(l);
+        const why=issues.get(l.id)||receiptSendIssue(l,t,expected);
+        if(why){failed.push(label(t)+" · "+why);continue;}
+        const p_expected={...expected,actual_no:t.no,actual_date:t.day,actual_kg:t.kg};
+        requests.push({p_line_id:t.id,p_expected,p_in_date:t.inD,p_idempotency:"rl-"+t.id+"-"+uid()});
+        batch.push(t);
+      }
+      if(!batch.length)continue;
+      batch.forEach(t=>receiptChecks.set(t.id,t));
+      sent.push(...batch);
+      let res;
+      try{res=await rpc("receive_roast_bulk_checked",{p_items:requests},null,{quiet:true,noRetry:true});}
+      catch(e){errQuiet(e);}
+      const rejected=res?.ok===false&&["forbidden","bad_input"].includes(res.code);
+      const items=res?.items;
+      const good=res?.ok===true&&Array.isArray(items)&&items.length===batch.length&&
+        batch.every((t,k)=>items[k]?.line_id===t.id&&(items[k].ok===false||
+          (items[k].ok===true&&typeof items[k].mms_id==="string"&&!!items[k].mms_id)))&&
+        new Set(items.filter(x=>x.ok).map(x=>x.mms_id)).size===items.filter(x=>x.ok).length;
+      if(!good&&!rejected){
+        unknown.push(...batch.map(label));
+        if(i+100<lines.length)fail.push("응답 확인이 필요하여 나머지 "+(lines.length-i-100)+"배치는 전송하지 않았습니다.");
+        break;
+      }
+      for(let k=0;k<batch.length;k++){
+        const t=batch[k],r=rejected?res:items[k];
+        if(r.ok===true){t.mid=r.mms_id;tickets.push(t);}
+        else{
+          if(receiptChecks.get(t.id)===t)receiptChecks.delete(t.id);
+          failed.push(label(t)+" · "+(r.code==="already_received"?"이미 입고되어 추가하지 않았습니다.":r.message||"입고 내역을 확인하세요."));
+        }
+      }
+      if(rejected){
+        if(i+100<lines.length)fail.push("남은 "+(lines.length-i-100)+"배치는 전송하지 않았습니다.");
+        break;
+      }
+    }
+    if(current()&&sent.length){
+      await pullAfterReceive(sent,tickets.map(t=>t.mid));
+      if(current()){
+        const ids=new Set(DB.mms.map(m=>m.id)),checked=new Set(sent.map(t=>t.id));
+        const extra=DB.roast_lines.filter(l=>checked.has(l.id)&&l.mms_id&&!ids.has(l.mms_id)).map(l=>l.mms_id);
+        if(extra.length)await pullAfterReceive([],extra);
+      }
+      if(current()){
+        const missing=await receiptSync(tickets);
+        for(const t of missing)fail.push(label(t)+" · 저장 완료, 재고 조회 미확인. 재입고하지 말고 새로고침하세요.");
+      }
+    }
+    if(current()){
+      for(const t of tickets)IN_SEL.delete(t.id);
+      for(const l of lines)if(l.done||l.mms_id)IN_SEL.delete(l.id);
+      renderAll();drawn=true;
+    }else fail.push("접속 또는 자료가 바뀌었습니다. 재입고 전 새로고침하고 이력을 확인하세요.");
+    return {ok:tickets.length,fail,failed,unknown};
+  }finally{release();end(drawn);}
+}
 async function takeLineSend(l,no){
   const issue=rcvLineIssue(l,no);
   if(issue)return MES_ERR("review",issue);
-  if(!can("roast_in"))return MES_ERR("forbidden","입고 권한이 없습니다.");
   const ticket=receiptTicket(l,no),expected=receiptExpected(l);
-  if(sb&&!can("roast")&&(!(Number(l.batch_no)>0)||+no!==+l.batch_no||
-      expected.roast_date!==ticket.day||+expected.kg!==ticket.kg))
-    return MES_ERR("review","배치번호와 중량을 로스팅 담당자에게 확인하세요.");
-  if(sb&&receiptChecks.has(l.id))return MES_ERR("review","직전 입고를 확인 중입니다. 새로고침 후 다시 확인하세요.");
+  const why=receiptSendIssue(l,ticket,expected);
+  if(why)return MES_ERR(can("roast_in")?"review":"forbidden",why);
   if(sb)receiptChecks.set(l.id,ticket);
   try{
     const res=await mesReceiveLine({line_id:l.id,kg:ticket.kg,batch_no:ticket.no,roast_date:ticket.day,
@@ -22964,22 +23075,34 @@ async function takeLine(id){
   toast(`${l.bean} 배치 ${res.batch_full} 입고${inD!==l.roast_date?` (입고일 ${inD.slice(5)})`:""} — 즉시 생산에 사용할 수 있습니다`);
   return res;
 }
-/* 여러 배치 받기 — 확인 창은 먼저 차례로, 서버에는 4개씩 나란히, 화면은 끝에 한 번 */
-async function takeMany(rows,review=rcvReview(rows)){
-  const issue=review.check();
-  if(issue)return {ok:0,fail:[issue]};
-  const ls = rows.map(x=>x.l).filter(l=>l && !l.done), nos = pendingNos(openLines().map(x=>x.l)), go = [];
-  for (const l of ls) { if (!(await takeLineCheck(l))) return {ok:0,fail:[]};go.push(l); }
+/* 여러 배치 받기 — 중량 경고 확인 후 일괄 전송한다. 단건과 오프라인은 기존 경로를 사용한다. */
+async function takeMany(rows,review=rcvReview(rows),partial=false){
+  const nos=review.nos,go=[],excluded=[];
+  const problems=review.issues(rows.map(x=>x.l));
+  if(!partial&&problems.size)return {ok:0,fail:[...problems.values()]};
+  for(const {l} of rows){
+    if(problems.has(l.id)){
+      excluded.push(l.bean+" "+l.roast_date+" "+nos[l.id]+"번 · "+problems.get(l.id));
+      continue;
+    }
+    if(!(await takeLineCheck(l)))return {ok:0,fail:[]};
+    go.push(l);
+  }
+  if(!go.length)return {ok:0,fail:[],failed:excluded};
+  if(sb&&(go.length>1||partial)){
+    const r=await receiveSelected(go,nos,review);
+    r.failed=excluded.concat(r.failed);
+    return r;
+  }
   const changed=review.check();
   if(changed)return {ok:0,fail:[changed]};
-  if (!go.length) return { ok:0, fail:[] };
   const busy = setBusy(`입고 중… (${go.length}배치)`), got = [], fail = [], tickets = []; let i = 0, ok = 0;
   const work = async () => { while (i < go.length) { const l = go[i++]; let r;
     const changedLine=review.check(l.id);
     if(changedLine){fail.push(changedLine);continue;}
     try { r = await takeLineSend(l, nos[l.id] ?? l.batch_no ?? null); } catch(e){ r = { ok:false, message:String(e?.message||e) }; }
     if (r && r.ok) { ok++; got.push(r.mms_id);tickets.push(r.ticket); } else if (r && r.code === "already_received") fail.push(`${l.bean} ${nos[l.id]}번 · 이미 입고되어 추가 입고하지 않았습니다.`); else fail.push(`${l.bean} ${batchShort({ roast_date:l.roast_date, batch:nos[l.id] })} — ${r?.message || "입고하지 못했습니다"}`); } };
-  try { await Promise.all(Array.from({ length: sb ? Math.min(4, go.length) : 1 }, work)); await pullAfterReceive(go, got);
+  try { await work(); await pullAfterReceive(go, got);
     if (sb) { const more = go.map(l=>DB.roast_lines.find(x=>x.id===l.id)?.mms_id).filter(id=>id && !DB.mms.some(m=>m.id===id)); if (more.length) await pullAfterReceive([], more);
       const missing=await receiptSync(tickets);
       if(missing.length)fail.push("입고 저장 후 재고 조회 미확인 "+missing.length+"건 · 다시 입고하지 말고 새로고침하세요.");
@@ -22988,9 +23111,12 @@ async function takeMany(rows,review=rcvReview(rows)){
   go.forEach(l=>IN_SEL.delete(l.id)); renderAll();
   return { ok, fail };
 }
-const takeManyTell = r => { if (!r.ok && !r.fail.length) return;
-  r.fail.length ? ask(`${r.ok}개 배치 입고 저장 · 확인 필요 ${r.fail.length}건\n\n${r.fail.slice(0,12).map(x=>"· " + x).join("\n")}${r.fail.length > 12 ? `\n… 외 ${r.fail.length-12}개` : ""}\n\n응답을 확인하지 못한 경우 재입고 전에 새로고침하고 재고와 입고 이력을 확인하세요.`, { title:"입고 결과", yes:"확인", only:true })
-    : toast(`${r.ok}개 배치 입고 완료 — 즉시 생산에 사용할 수 있습니다`); };
+function takeManyTell(r){
+  const groups=[["입고 제외·실패",r.failed],["응답 미확인 · 재입고하지 말고 새로고침 후 이력 확인",r.unknown],["확인 필요",r.fail]];
+  const details=groups.filter(([,xs])=>xs?.length).map(([title,xs])=>title+" "+xs.length+"건\n"+xs.map(x=>"· "+x).join("\n"));
+  if(details.length)return ask("입고 저장 확인 "+r.ok+"배치\n\n"+details.join("\n\n"),{title:"입고 결과",yes:"확인",only:true});
+  if(r.ok)toast(r.ok+"개 배치 입고 완료 — 즉시 생산에 사용할 수 있습니다");
+}
 
 /* ★ 2026-11-02 입고 확인 — 여러 줄 골라 받은 날짜 한 번에 · 고른 줄만 받기 (Lee "일요일에 로스팅했는데 월요일에 받을 수 있잖아") */
 var IN_SEL = new Set();
@@ -23025,14 +23151,17 @@ async function inDaySel(){
 }
 async function takeSel(){
   if (!(await requireUser({ ask:"원두 입고" }))) return;
-  const rows = openLines().filter(x=>IN_SEL.has(x.l.id));
-  if (!rows.length) return toast("왼쪽 체크박스로 입고할 배치를 선택하십시오");
-  const noKg = rows.filter(x=>!(Number(x.l.kg)>0)); if (noKg.length) return toast(`입고 kg 이 입력되지 않은 배치가 ${noKg.length}개 있습니다`);
+  const chosen=openLines().filter(x=>IN_SEL.has(x.l.id));
+  if(!chosen.length)return toast("왼쪽 체크박스로 입고할 배치를 선택하십시오");
+  const {valid:rows,fail,note}=receiptSelection(chosen);
+  if(!rows.length)return takeManyTell({ok:0,failed:fail});
   const byDay = {}; rows.forEach(({l})=>{ const d = l.in_date || today(); byDay[d] = (byDay[d]||0) + 1; });
   const review=rcvReview(rows),issue=review.check();
   if(issue)return toast(issue);
-  if (!(await ask(`${rows.length}개 배치 · 합계 ${fmt(rows.reduce((t,x)=>t+Number(x.l.kg),0))}kg 을 입고합니다.\n\n입고 일자: ${Object.entries(byDay).map(([d,n])=>`${d} ${n}개`).join(" · ")}`, { title:"선택한 배치 입고", yes:`${rows.length}개 입고` }))) return;
-  takeManyTell(await takeMany(rows,review));
+  if (!(await ask(`${rows.length}개 배치 · 합계 ${fmt(rows.reduce((t,x)=>t+Number(x.l.kg),0))}kg 을 입고합니다.\n\n입고 일자: ${Object.entries(byDay).map(([d,n])=>`${d} ${n}개`).join(" · ")}${note}`, { title:"선택한 배치 입고", yes:`${rows.length}개 입고` }))) return;
+  const result=await takeMany(rows,review,!!sb&&chosen.length>1);
+  result.failed=fail.concat(result.failed||[]);
+  takeManyTell(result);
 }
 /* 계획에 달린 줄을 다 받았으면 계획을 닫는다 */
 function gotoIn(){
@@ -23688,9 +23817,11 @@ async function deleteAllRoastPlans(){
 async function takeAll(){
   if (!(await requireUser({ ask:"원두 입고" }))) return;
   const all=openLines(), day=today();
-  const rows=all.filter(({l})=>!(roastDateValid(l.roast_date)&&l.roast_date>day || roastDateValid(l.in_date)&&l.in_date>day));
-  const later=all.length-rows.length;
-  if(!rows.length)return toast(later?"오늘까지 입고할 배치가 없습니다. 미래 일정은 입고 예정으로 유지합니다.":"입고 예정 배치가 없습니다");
+  const chosen=all.filter(({l})=>!(roastDateValid(l.roast_date)&&l.roast_date>day || roastDateValid(l.in_date)&&l.in_date>day));
+  const later=all.length-chosen.length;
+  if(!chosen.length)return toast(later?"오늘까지 입고할 배치가 없습니다. 미래 일정은 입고 예정으로 유지합니다.":"입고 예정 배치가 없습니다");
+  const {valid:rows,fail,note}=receiptSelection(chosen);
+  if(!rows.length)return fail.length===1?toast(fail[0]):takeManyTell({ok:0,failed:fail});
   const nos = pendingNos(openLines().map(x=>x.l));
   const list = rows.slice(0,12).map(({l})=>
     `· ${batchShort({roast_date:l.roast_date,batch:nos[l.id]})}  ${l.bean}  ${fmt(l.kg)}kg`);
@@ -23698,9 +23829,11 @@ async function takeAll(){
   if(issue)return toast(issue);
   if (!(await ask(`${rows.length}개 배치 · 합계 ${fmt(rows.reduce((t,x)=>t+Number(x.l.kg),0))}kg 을 입고합니다.\n\n` +
     `${list.join("\n")}${rows.length>12?`\n… 외 ${rows.length-12}개`:""}\n\n` +
-    `${later?"미래 일정 "+later+"개는 제외합니다.\n":""}실측량이 다른 배치는 먼저 수정하세요.`, {title:"오늘까지 입고", yes:rows.length+"개 입고"}))) return;
+    `${later?"미래 일정 "+later+"개는 제외합니다.\n":""}실측량이 다른 배치는 먼저 수정하세요.${note}`, {title:"오늘까지 입고", yes:rows.length+"개 입고"}))) return;
   await autoSnap(`전체 입고 전 (${rows.length}배치)`);
-  takeManyTell(await takeMany(rows,review));
+  const result=await takeMany(rows,review,!!sb&&chosen.length>1);
+  result.failed=fail.concat(result.failed||[]);
+  takeManyTell(result);
 }
 async function dropLine(id){
   if (!(await requireUser())) return;
@@ -29726,7 +29859,7 @@ async function pqcAddDlg(){
       const r = await mesAddPqcManual({ date:d, type:PQN_TYPE, product_id:pid, machine:o?.machine || null, qty, note, action:"", worker:CURRENT_USER || "", idem:`pqn-${uid()}` });
       if (!r || !r.ok) { fail.push(`${it.name} (${r?.message || "등록하지 못함"})`); continue; }
       ok++; if (r.pqc_id) ids.push(r.pqc_id); days.add(d); }
-    if (sb) { try { await Promise.all(ids.map(id=>pullWhere("pqc", "id", id))); if (!ids.length && ok) await pullPqcDay(null, [...days]); } catch(_){ errQuiet(_); } }
+    if (sb) { try { await pullRelatedRows("pqc","id",ids); if (!ids.length && ok) await pullPqcDay(null, [...days]); } catch(_){ errQuiet(_); } }
   } finally { busy(); }
   renderPqc(); try { renderDash(); renderCal(); } catch(_){ errQuiet(_); }
   toast(fail.length ? `${ok}건 등록 · ${fail.length}건 실패 — ${fail[0]}` : `부적합 ${ok}건을 등록했습니다`);
@@ -32527,18 +32660,23 @@ function mergeRows(t, rows){
   const has = new Set(DB[t].map(r=>r.id)); let n = 0;
   rows.forEach(r=>{ if (r && r.id != null && !has.has(r.id)) { DB[t].push(r); has.add(r.id); n++; } }); return n;
 }
-async function fetchQ(t, build, max){
+async function fetchQ(t, build, max, valid){
   const out = [], cap = max || 200000;
   for (let from = 0; from < cap; from += 1000) {
+    if(valid&&!valid())return [];
     const { data, error } = await build(sb.from(tb(t)).select("*")).order("id").range(from, from + 999);
     if (error) { if (OPTIONAL_TABLES.includes(t)) return out; throw error; }
     out.push(...(data || [])); if (!data || data.length < 1000) break;
   }
   return out;
 }
-async function fetchIn(t, col, ids){
+async function fetchIn(t, col, ids, valid){
   const list = [...new Set((ids || []).filter(x=>x != null && x !== ""))], out = [];
-  for (let i = 0; i < list.length; i += 120) { const part = list.slice(i, i + 120); out.push(...await fetchQ(t, q=>q.in(col, part))); }
+  for (let i = 0; i < list.length; i += 120) {
+    if(valid&&!valid())return [];
+    const part=list.slice(i,i+120);
+    out.push(...await fetchQ(t,q=>q.in(col,part),undefined,valid));
+  }
   return out;
 }
 const idsNotIn = (t, ids) => { const has = new Set((DB[t] || []).map(r=>r.id)); return [...new Set(ids.filter(x=>x && !has.has(x)))]; };
@@ -32696,7 +32834,36 @@ const bgScreens = cur => SCREENS.filter(x => x !== cur && !(x==="plan" && orderD
 const curScreen = () => (document.querySelector(".screen.on")?.id || "s-dash").replace(/^s-/, "");
 const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout:600 }) : setTimeout(f, 30));
 let RT_REST = null;
-function liveRender(){
+// 일괄 저장 중에도 수신·검증·알림은 즉시 처리한다. 같은 화면의 지정 표만 다시 그리기를 모은다.
+const bulkLiveGroups=new Set();
+function beginBulkLive(tables){
+  const names=new Set(tables),screen=curScreen(),client=sb,user=LOGIN_USER,worker=CURRENT_USER;
+  const current=()=>screen===curScreen()&&client===sb&&user===LOGIN_USER&&worker===CURRENT_USER;
+  let group=[...bulkLiveGroups].find(g=>g.current());
+  if(!group){
+    group={current,scopes:new Set(),timer:null};
+    bulkLiveGroups.add(group);
+  }
+  group.scopes.add(names);
+  // finally에서 해제한다. 이 화면을 직접 다시 그린 경우에만 true를 넘긴다.
+  return (drawn=false)=>{
+    if(!group.scopes.delete(names))return;
+    if(!group.scopes.size)bulkLiveGroups.delete(group);
+    const covered=drawn===true&&current();
+    if(group.timer===null||(!covered&&group.scopes.size))return;
+    clearTimeout(group.timer);group.timer=null;
+    if(!covered)liveRender();
+  };
+}
+function liveRender(table){
+  if(table&&bulkLiveGroups.size&&!liveRender.urgent&&!["workers","orders","app_users","perms","holds"].includes(table)){
+    for(const group of bulkLiveGroups){
+      if(!group.current()||![...group.scopes].some(names=>names.has(table)))continue;
+      // 통신이 지연돼도 다른 기기의 동일 표 변경을 무한정 가리지 않는다.
+      if(group.timer===null)group.timer=setTimeout(()=>{group.timer=null;liveRender();},1500);
+      return;
+    }
+  }
   clearTimeout(RT_TIMER);
   // 수신된 자료는 rtApply에서 이미 반영했다. 입력 중에는 정렬과 뒤 화면 갱신만 미룬다.
   if(pasteDrawingPaused()){ RT_TIMER=null; RT_PENDING=true; return; }
@@ -32835,8 +33002,8 @@ function startRealtime(){
         if (p.new && p.new.key) { const before = SETTINGS[p.new.key]; applySetting(p.new.key, p.new.value); try { notifySetting(p.new.key, before, p.new.value); } catch(e){} } liveRender(); return; }
       const t = byName[p.table]; if (!t) return;
       try { rtApply(t, p.eventType, p.new && Object.keys(p.new).length ? p.new : null, p.old); }
-      catch(e){ console.warn("실시간 반영 실패", e); }
-      liveRender();
+      catch(e){ console.warn("실시간 반영 실패", e);liveRender();return; }
+      liveRender(t);
     })
     .subscribe(st => {
       if (st === "SUBSCRIBED") {
@@ -35683,23 +35850,106 @@ async function makeOrders(){
     : `작업지시 ${draft.length}건 생성 — 현장 화면에 표시됩니다`);
 }
 async function addOrder(){
-  const d = $("woDate")?.value || today();
-  const got = await pickDlg({ title:`작업지시 추가 — ${d}`, ph:"품목명 · 코드 · 원두로 찾기", hint:"종료 원두 제외", fields:[{ k:"qty", ph:"계획 수량", req:true }],
-    items: pickProdItems(null, p=>{ const n = DB.orders.filter(o=>o.work_date === d && o.product_id === p.id && !/^\[반려 삭제/.test(String(o.note||""))).length; return n ? ` <span class="tag" style="font-size:10.5px">이 날 지시 ${n}건 있음</span>` : ""; }) });
-  if (!got) return;
-  { const warning=teamCheckProducts(got.map(x=>prodById(x.id))); if(warning)return toast(warning); }
-  const busy = setBusy(`추가 중… (${got.length}건)`); let ok = 0; const fail = [];
-  try {
-    for (const x of got) {
-      const r = await mesAddOrder({ date:d, product_id:x.id, idem:`oa-${d}-${uid()}` });
-      if (!r || !r.ok) { fail.push(`${x.item.name}${r?.message ? ` (${r.message})` : ""}`); continue; }
-      const er = await mesEditOrder({ order_id:r.order_id, patch:{ qty_plan:x.v.qty, ...machPatch(planMachineOf(x.id, d)) }, idem:`oaq-${r.order_id}-${uid()}` });
-      if (sb && r.order_id) { try { await pullOrder(r.order_id); } catch(_){ errQuiet(_); } }   // ★ 2026-11-18 실시간 연결이 끊겨 있어도 추가한 행이 바로 보이게
-      if (er && er.ok === false) fail.push(`${x.item.name} — 지시는 만들었지만 수량을 넣지 못했습니다 (${er.message||""})`); else ok++;
+  if(addOrder.busy)return toast("작업지시를 추가 중입니다.");
+  addOrder.busy=true;
+  try{
+    const d=$("woDate")?.value||today();
+    const client=sb,account=LOGIN_USER,worker=CURRENT_USER;
+    const current=()=>client===sb && account===LOGIN_USER && worker===CURRENT_USER &&
+      can("order_make") && d===($("woDate")?.value||today());
+    const got = await pickDlg({ title:`작업지시 추가 — ${d}`, ph:"품목명 · 코드 · 원두로 찾기", hint:"종료 원두 제외", fields:[{ k:"qty", ph:"계획 수량", req:true }],
+      items: pickProdItems(null, p=>{ const n = DB.orders.filter(o=>o.work_date === d && o.product_id === p.id && !/^\[반려 삭제/.test(String(o.note||""))).length; return n ? ` <span class="tag" style="font-size:10.5px">이 날 지시 ${n}건 있음</span>` : ""; }) });
+    if (!got) return;
+    if (!current()) return toast("작업자, 권한, 작업일 또는 연결이 변경됐습니다. 다시 확인하세요.");
+    if (client && got.length>1) return await addOrderBatch(d,got,current);
+    { const warning=teamCheckProducts(got.map(x=>prodById(x.id))); if(warning)return toast(warning); }
+    const busy = setBusy(`추가 중… (${got.length}건)`); let ok = 0; const fail = [];
+    try {
+      for (const x of got) {
+        const r = await mesAddOrder({ date:d, product_id:x.id, idem:`oa-${d}-${uid()}` });
+        if (!r || !r.ok) { fail.push(`${x.item.name}${r?.message ? ` (${r.message})` : ""}`); continue; }
+        const er = await mesEditOrder({ order_id:r.order_id, patch:{ qty_plan:x.v.qty, ...machPatch(planMachineOf(x.id, d)) }, idem:`oaq-${r.order_id}-${uid()}` });
+        if (sb && r.order_id) { try { await pullOrder(r.order_id); } catch(_){ errQuiet(_); } }   // ★ 2026-11-18 실시간 연결이 끊겨 있어도 추가한 행이 바로 보이게
+        if (er && er.ok === false) fail.push(`${x.item.name} — 지시는 만들었지만 수량을 넣지 못했습니다 (${er.message||""})`); else ok++;
+      }
+    } finally { busy(); }
+    renderWork(); renderOrder();
+    toast(fail.length ? `${ok}건 추가 · ${fail.length}건 확인 필요 — ${fail[0]}` : `작업지시 ${ok}건을 추가했습니다 — 설비 · 순서는 목록에서 변경할 수 있습니다`);
+  }finally{addOrder.busy=false;}
+}
+// 엑셀 작업지시와 같은 형식으로 신규 지시만 보낸다. 수동 입력은 기존 지시를 교체하지 않는다.
+async function addOrderBatch(day, picked, current){
+  const confirm=[], failed=[], skipped=[], created=new Set();
+  const name=x=>x.item.name+" "+fmt(x.v.qty)+"개";
+  let added=0, sent=0, stale=false;
+  const busy=setBusy(`작업지시 ${picked.length}건 추가 중…`);
+  try{
+    while(sent<picked.length && current()){
+      const slice=picked.slice(sent,sent+40);
+      sent+=slice.length;
+      const valid=slice.filter(x=>{
+        const p=prodById(x.id);
+        const error=!p||p.off||beanIsOff(p.bean)?"종료 또는 삭제된 품목":teamCheckProducts([p]);
+        if(error)failed.push(name(x)+" — "+error);
+        return !error;
+      });
+      if(!valid.length)continue;
+      const items=valid.map(x=>({product_id:x.id,patch:{qty_plan:x.v.qty,...machPatch(planMachineOf(x.id,day))}}));
+      let res;
+      try{
+        res=await rpc("add_orders_bulk",{p_date:day,p_items:items,p_idempotency:`opb-${day}-${uid()}`},
+          ()=>MES_ERR("local","연결 확인 필요"),{noRetry:true,quiet:true});
+      }catch(e){errQuiet(e);}
+      // 불명확한 응답은 이미 생성된 지시일 수 있다. 단건으로 재전송하지 않는다.
+      if(res?.ok!==true||!Array.isArray(res.rows)||res.rows.length!==valid.length){
+        const issue=res?.message||"서버 응답과 요청 건수가 다릅니다.";
+        confirm.push(...valid.map(x=>name(x)+" — "+issue));
+        break;
+      }
+      const ids=[];
+      let uncertain=false;
+      res.rows.forEach((r,i)=>{
+        const label=name(valid[i]);
+        if(r?.ok===false && !r.made && !r.order_id){
+          failed.push(label+" — "+(r.message||"등록 실패"));return;
+        }
+        if(typeof r?.order_id!=="string"||!r.order_id||created.has(r.order_id)||typeof r.ok!=="boolean"){
+          confirm.push(label+" — 생성 결과 미확인");uncertain=true;return;
+        }
+        ids.push(r.order_id);created.add(r.order_id);
+        if(r.ok)added++;
+        else confirm.push(label+" — 지시 생성됨. 목록에서 수량과 설비를 확인하세요. "+(r.message||""));
+      });
+      if(!current()){stale=true;break;}
+      if(ids.length){
+        // 요청 중에 도착한 실시간 행과 다른 세션의 자료는 덮어쓰지 않는다.
+        const touched=new Map(), before=DB.orders;
+        (rtApply.readers ||= new Set()).add(touched);
+        try{
+          const [orders,events]=await Promise.all([fetchIn("orders","id",ids,current),fetchIn("order_events","order_id",ids,current)]);
+          if(!current()||before!==DB.orders){stale=true;break;}
+          const found=new Set(orders.map(o=>o.id));
+          if(ids.some(id=>!found.has(id)))stale=true;
+          for(const [table,rows] of [["orders",orders],["order_events",events]]){
+            const index=new Map(DB[table].map(row=>[row.id,row]));
+            const newer=touched.get(table)?.ids;
+            for(const row of rows)if(!newer?.has(row.id))rtApply(table,"UPDATE",row,null,index);
+          }
+        }catch(e){errQuiet(e);stale=true;}
+        finally{rtApply.readers.delete(touched);}
+      }
+      if(uncertain)break;
     }
-  } finally { busy(); }
-  renderWork(); renderOrder();
-  toast(fail.length ? `${ok}건 추가 · ${fail.length}건 확인 필요 — ${fail[0]}` : `작업지시 ${ok}건을 추가했습니다 — 설비 · 순서는 목록에서 변경할 수 있습니다`);
+  }finally{busy();}
+  if(!current())return toast("작업자, 권한, 작업일 또는 연결 변경으로 중단했습니다. 재등록 전 작업지시를 확인하세요.");
+  if(created.size)liveRender();
+  if(sent<picked.length)skipped.push(...picked.slice(sent).map(name));
+  if(!failed.length&&!confirm.length&&!skipped.length&&!stale)return toast(`작업지시 ${added}건을 추가했습니다 — 설비 · 순서는 목록에서 변경할 수 있습니다`);
+  const lines=[`${added}건 추가 · ${failed.length}건 실패 · ${confirm.length}건 확인 필요 · ${skipped.length}건 미전송`];
+  if(confirm.length||stale)lines.push("새로고침 후 작업지시를 확인하세요. 생성된 지시는 다시 추가하지 마세요.");
+  if(stale)lines.push("추가한 지시 또는 이력의 목록 갱신을 확인하지 못했습니다.");
+  for(const [title,rows] of [["확인 필요",confirm],["등록 실패",failed],["미전송",skipped]])if(rows.length)lines.push(title+"\n"+rows.join("\n"));
+  return ask(lines.join("\n\n"),{title:"작업지시 추가 결과",yes:"확인",only:true});
 }
 /* 치는 중에는 화면에만 둡니다 */
 /* ★ 2026-11-17 오류 수정 — 작업지시 목록에서 고친 값(순서 · 출고처 · 설비 · 계획 수량)이 화면에서만 바뀌고 서버에 저장되지 않아
@@ -40837,7 +41087,7 @@ async function wkgStart(key, handAll){      // ★ 2026-12-07 수동 묶음도 �
 async function wkgLap(key){
   const ids = wkgMembers(key).filter(o=>o.status === "생산중").map(o=>o.id); if (!ids.length) return;
   try { const r = await rpc("work_lap", { p_order_ids:ids }, () => localTx(T=>{ ids.forEach(id=>{ const o = ordById(id); if (o) pushEvent(T, o, "생산중", "생산중", "lap", "수동 묶음 — 앞 중량 완료"); }); return { ok:true, rows:ids.length }; }));
-    if (r && r.ok && sb) { try { await Promise.all(ids.map(id=>pullWhere("order_events", "order_id", id))); } catch(_){ errQuiet(_); } } } catch(_){ errQuiet(_); }
+    if (r && r.ok && sb) { try { await pullRelatedRows("order_events","order_id",ids); } catch(_){ errQuiet(_); } } } catch(_){ errQuiet(_); }
 }
 /* 이 지시가 쓰는 배치 가운데, 뒤에 그 배치를 쓸 다른 지시(대기 · 생산중)가 없는 배치 = 마지막 사용. 그 배치의 전산 예상 잔량을 보여 주고 실물과 다르면 실물 잔량을 받는다
    돌려주는 값: null = 확인할 배치 없음 또는 [확인 후 완료] (계산값 그대로) · 숫자 = 이번 완료에서 배치에서 뺄 kg (앞선 작업에서 뺀 수량은 이미 재고에 반영되어 있으므로 차이만 반영된다) · false = 취소 */

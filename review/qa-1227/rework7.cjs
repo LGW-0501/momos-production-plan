@@ -24,7 +24,7 @@ function create({rows=[4],stock=10,output='Q',qty=3,kind=2,online=true,mode='ok'
   rework_in:haveInput?[{id:'A',rework_id:'R',product_id:'P',product_name:'원두 A',qty:4}]:[],
   material_moves:[{ref:'bl:rw:'+serial,material_id:'M',qty:-1,kind:'폐기',note:'봉투 로스 · 재작업'}]};
  let seq=0,asked=0;
- const calls=[],separate=[],tips=[],pulls=[],prompts=[],tables={};
+ const calls=[],separate=[],tips=[],pulls=[],groups=[],prompts=[],tables={};
  const noop=()=>{},bag={id:'M',name:'가상봉투',active:true};
  const rpc=async(name,p)=>{
    calls.push({name,p});
@@ -53,12 +53,17 @@ function create({rows=[4],stock=10,output='Q',qty=3,kind=2,online=true,mode='ok'
   CURRENT_USER:'QA',UNLOADING:false,BULK_FAST:false,PQC_RPC:[],RETRY_SAFE:[],setTimeout:fn=>fn(),
   quickRender:noop,renderAll:noop,toast:m=>tips.push(m),noteSaveFail:noop,isNetErr:m=>m==='network',
   pullWhere,errQuiet:noop,MES_ERR:(code,message)=>({ok:false,code,message}),
+  pullRelatedRows:async(t,col,values)=>{
+    const ids=[...new Set(values.filter(v=>v!=null&&v!==''))];
+    groups.push([t,col,ids]);
+    await Promise.all(ids.map(id=>pullWhere(t,col,id)));
+  },
   bagLossUndo:async ref=>{separate.push(ref);return 1}
  });
  script.runInContext(ctx);
  if(!online)ctx.mesUndoRework=async()=>({ok:true,qty:3});
  ctx.setRows(rows.map((n,i)=>typeof n==='number'?{product_id:'P',qty:n,id:String(i),log_id:''}:n));
- return {ctx,DB,w,calls,pulls,separate,prompts,tips,fields,tables,render(){ctx.renderRw();return fields.rwPrev.innerHTML},submit:()=>ctx.doRework(),undo:()=>ctx.undoRework('R')};
+ return {ctx,DB,w,calls,pulls,groups,separate,prompts,tips,fields,tables,render(){ctx.renderRw();return fields.rwPrev.innerHTML},submit:()=>ctx.doRework(),undo:()=>ctx.undoRework('R')};
 }
 const cases=[];
 const test=(name,run)=>cases.push([name,run]);
@@ -86,6 +91,13 @@ for(const kind of [1,2]){
 test('stale origin from another product',async()=>{const c=create({rows:[{product_id:'Q',qty:2,log_id:'L2'}]});await c.submit();assert.equal(c.calls.length,0)});
 test('stock conflict refreshes both products',async()=>{const c=create({mode:'short'});await c.submit();for(const p of ['P','Q'])assert(c.pulls.includes('products:id:'+p));assert.equal(c.fields.rwQty.value,'3')});
 test('task receipt refresh',async()=>{const c=create();await c.submit();for(const key of ['products:id:P','products:id:Q','logs:id:Z','rework:id:R','rework_in:rework_id:R'])assert(c.pulls.includes(key),key)});
+test('refresh grouped input, output and returned material IDs',async()=>{
+ const c=create({rows:[2,2]});await c.submit();
+ assert.deepEqual(c.groups,[['products','id',['P','Q']]]);
+ const u=create();await u.undo();
+ assert.deepEqual(u.groups,[['products','id',['Q','P']],['materials','id',['M']]]);
+ assert.equal(u.pulls.filter(x=>x==='materials:id:M').length,1);
+});
 test('cancelled replay clears registration key',async()=>{const c=create({mode:'stale'});await c.submit();await c.submit();assert.equal(c.ctx.waiting.size,0);await c.submit();assert.notEqual(c.calls[0].p.p_idempotency,c.calls.at(-1).p.p_idempotency)});
 for(const options of [{kind:1},{ica:true},{kind:0},{kind:2}]){
  test('request retry '+JSON.stringify(options),async()=>{const c=create({...options,mode:'lost'});await c.submit();c.DB.logs.push({serial:'20261228-001',work_date:'2026-12-28'});c.DB.products[0].cfe=0;await c.submit();assert.equal(c.calls.length,4);assert.equal(new Set(c.calls.map(x=>x.p.p_idempotency)).size,1);assert.equal(c.fields.rwQty.value,'0')});

@@ -17,7 +17,7 @@ const create=({mode='ok',offline=false,stock=100,bag=true,pack=1,inputs=[10,2,3]
  const task={id:'T1',product_id:'P',product_name:'가상원두',material_id:'L',material_name:'가상라벨',task_type:kind,
    status:start?'작업중':'대기',order_qty:10,pack_qty:pack,unit:'장',date:'2026-12-28',start_at:start?'10:00':null};
  const label={id:'L',stock,name:'가상라벨'},bagM=bag?{id:'B',name:'가상봉투',stock:50,active}:null;
- const requests=[],alerts=[],tips=[],prompts=[],refresh=[],split=[],applied=new Map();
+ const requests=[],alerts=[],tips=[],prompts=[],refresh=[],groups=[],split=[],applied=new Map();
  const db={material_tasks:[task],materials:[label,bagM].filter(Boolean),material_moves:[]};
  const no=()=>{}, bagTotal=()=>Array.from(applied.values()).reduce((a,x)=>a+(x.bag||0),0);
  let seq=0, left=inputs.slice();
@@ -49,6 +49,11 @@ const create=({mode='ok',offline=false,stock=100,bag=true,pack=1,inputs=[10,2,3]
    askNum:async(title)=>{prompts.push(title);assert(left.length,'unexpected extra quantity prompt');return left.shift();},
    ask:async (msg,opt={})=>{alerts.push(opt.title+' '+msg);return accept;},toast:s=>tips.push(s),
    pullWhere:async(...args)=>{refresh.push(args);if(mode==='refreshErr')throw Error('Read failed');return true;},
+   pullRelatedRows:async(t,col,values)=>{
+     const ids=[...new Set(values.filter(v=>v!=null&&v!==''))];
+     groups.push([t,col,ids]);
+     await Promise.all(ids.map(id=>context.pullWhere(t,col,id)));
+   },
    pullMatAfter:async id=>{refresh.push(['materials','id',id]);return true;},
    mesStartMt:async args=>{split.push(['start',args]);return {ok:true};},
    mesFinishMt:async args=>{split.push(['finish',args]);return {ok:true,short:Math.max(0,args.done+args.ng-stock),replayed:mode==='retry'};},
@@ -59,7 +64,7 @@ const create=({mode='ok',offline=false,stock=100,bag=true,pack=1,inputs=[10,2,3]
  script.runInNewContext(context,{timeout:1000,contextCodeGeneration:{strings:false,wasm:false}});
  const run=async(repeat=inputs)=>{left=repeat.slice();await context.mtDone(task.id);};
  const back=async(status='작업완료',when=end)=>{task.status=status;task.end_at=when;await context.mtBack(task.id);};
- return {requests,alerts,tips,prompts,refresh,split,applied,bagTotal,run,back,task,start:()=>context.mtStart(task.id),all:()=>[...alerts,...tips].join('\n')};
+ return {requests,alerts,tips,prompts,refresh,groups,split,applied,bagTotal,run,back,task,start:()=>context.mtStart(task.id),all:()=>[...alerts,...tips].join('\n')};
 };
 function atomic(c,count=1,done=10,ng=2,bag=3){
  assert.equal(c.split.length,0,'separate label/bag writes');
@@ -85,6 +90,7 @@ function reverted(c,count=1,when=end){
  assert.equal(new Set(c.requests.map(q=>q.args.p_idempotency)).size,1);
 }
 function refreshed(c,ids=['B']){
+ assert.deepEqual(c.groups,[['materials','id',['L',...ids]],['material_moves','ref',['T1','bl:mt:T1']]]);
  for(const r of [['materials','id','L'],['material_tasks','id','T1'],['material_moves','ref','T1'],['material_moves','ref','bl:mt:T1'],
     ...ids.map(id=>['materials','id',id])]) assert(c.refresh.some(x=>x.join(':')===r.join(':')), 'missing refresh '+r);
 }
