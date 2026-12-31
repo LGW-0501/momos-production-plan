@@ -151,6 +151,8 @@ def main():
             qc_races(*connections)
             from partial_race import partial_races
             partial_races(*connections)
+            from xray_race import xray_races
+            xray_races(*connections)
         finally:
             try:
                 for conn in connections:
