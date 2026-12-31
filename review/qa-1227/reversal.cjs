@@ -4,12 +4,13 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
 const functions=['finishWorkLocal','planCovered','localTx','putMove','pushEvent','idemHit','idemPut','consumeBeans','consumeMaterials','returnBeans','returnMaterials','addProductStock','mesRejectQcPartial','mesCloseRejected','mesVoidLog','mesCorrectLog','mesDeleteRejected','mesShipOrder','mesUnshipOrder'];
 if(html.includes('function reversalCheck('))functions.push('reversalCheck');
+functions.push("qtyFlag","qcPartialHold");
 const code=functions.map(fn=>{
   const m=html.match(new RegExp('^(?:async )?function '+fn+'\\([^\\n]*?\\{[\\s\\S]*?^\\}', 'm'));
   assert(m,fn);return m[0];
 }).join('\n');
 const section=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0 && j>i);return html.slice(i,j)};
-const script=new vm.Script([code,section('const planMadeValid =','const tallyLeft ='),
+const script=new vm.Script([code,section('const UNS_PFX =','const unsCanShow ='),section('const planMadeValid =','const tallyLeft ='),
   section('function qcWaitMap()', 'const qcWaitLine ='),
   'Object.assign(globalThis,{planMadeValid,madeQty,qcWaitQty})'].join('\n')),day='2026-12-27',created=day+'T05:00:00Z',at=day+'T06:00:00Z';
 function fixture(){
@@ -23,7 +24,7 @@ function fixture(){
       {id:'b',kind:'원두',mms_id:'lot',qty:-100,ref_type:'log',ref_id:'l'},
       {id:'m',kind:'부자재',material_id:'bag',qty:-100,ref_type:'log',ref_id:'l'}]};
   let id=0;const calls=[],noop=()=>{};
-  const c={DB,p,o,l,calls,sb:null,save:noop,logAudit:noop,errQuiet:noop,CURRENT_USER:'qa',nowISO:()=>at,today:()=>day,fmt:String,uid:()=>String(++id),
+  const c={DB,p,o,l,calls,SETTINGS:{},sb:null,save:noop,logAudit:noop,errQuiet:noop,CURRENT_USER:'qa',nowISO:()=>at,today:()=>day,fmt:String,uid:()=>String(++id),
     bagShortDirect:()=>[],ordLotCheck:()=>({ok:true}),makeSerial:()=>'QA',ordLabel:()=>null,inputKgFor:(_,qty)=>qty,
     orderWorkMinutes:()=>0,flushSaves:noop,logLive:l=>l.status!=='void'&&!l.voided_at&&!l.void_of,
     prodChan:()=> '일반',ordShipCh:o=>o.channel||'일반',swChOff:()=>false,tallyByCh:()=>({'일반':100}),
@@ -56,6 +57,15 @@ async function blocked(c,fn=cancel,a=args()){
   assert.equal(c.calls.length,n);assert.equal(JSON.stringify(c.DB),before);
 }
 (async()=>{
+  for (const state of ['uns','confirm','split']) await test('부분 반려 전 확인 '+state,async c=>{
+    if(state==='uns')c.SETTINGS['uns.o']={qty:1};
+    if(state==='confirm')c.DB.order_events.push({order_id:'o',event:'qc_qty_diff',note:'{"received":97}'});
+    if(state==='split')c.o.ship_split=[{ch:'네이버',qty:60},{ch:'컬리',qty:40}];
+    const before=JSON.stringify(c.DB);
+    const r=await c.mesRejectQcPartial({order_id:'o',qty:20,reason:'QA',idem:'ambiguous'});
+    assert.equal(r.ok,false);assert.equal(r.code,'split_limit');
+    assert.equal(JSON.stringify(c.DB),before);assert.equal(c.calls.length,0);
+  });
   for(const manual of [true,false])for(const fn of [cancel,correct]){
     await test((manual?'수기 ':'일반 ')+fn,async c=>{
       if(manual){c.DB.orders=[];c.l.order_id=null;c.l.source='manual';}
