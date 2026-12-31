@@ -86,9 +86,11 @@ function schedules(s) {
   vm.runInContext([range(s,'const REPORT_ON_OPEN =','function renderAll('),fn(s,'renderAll'),line(s,'function menuBadges('),
     range(s,'const SCREENS = [','function liveRender('),fn(s,'liveRender'),fn(s,'renderRestIdle')].join('\n'),c);
   const drain=()=>{let limit=150;while(queue.length){assert(--limit>0,'stuck');queue.shift()()}};
-  c.renderAll();drain();assert.equal(draws.length,21);assert.deepEqual(badges.sort(),['grind','mt','pqc','qc','work']);
-  draws.length=0;c.renderAll();drain();assert.equal(draws.length,17);
-  const blocked=['find','capa','trace','matuse','stock','cal','log'];
+  c.renderAll();drain();assert.equal(draws.length,20);assert(!draws.includes('base'));assert.deepEqual(badges.sort(),['grind','mt','pqc','qc','work']);
+  draws.length=0;c.renderAll();drain();assert.equal(draws.length,16);assert(!draws.includes('base'));
+  cur='base';draws.length=0;c.renderAll();assert.equal(draws.filter(s=>s==='base').length,1);
+  cur='work';draws.length=0;c.renderAll();drain();assert.equal(draws.length,16);
+  const blocked=['find','capa','trace','matuse','stock','cal','log','base'];
   for(const x of blocked) assert(!draws.includes(x));
   cur='stock';draws.length=0;c.renderAll();assert.equal(draws.filter(x=>x==='stock').length,1);
   for(const method of ['renderRestIdle','renderAll','liveRender']){

@@ -131,5 +131,34 @@ async function test(name,fn){checked++;try{await fn()}catch(e){failed++;console.
    f.DB.orders[0].value=99;const b=f.ctx.reloadDB({silent:true});gate.resolve();await Promise.all([a,b]);
    assert.equal(f.DB.orders[0].value,99);assert.equal(f.renders.length,1);
  });
+ for(const key of ['fixture','ack'])for(const mode of ['error','throw','race','ok','session','retry','malformed']){
+  await test('settings '+key+' '+mode,async()=>{
+   const f=fixture(1),c=f.ctx,gate=defer(),waiting=defer(),from=c.sb.from;
+   c.chgSrvKey=()=> 'ack';
+   c.applySetting=(k,v)=>{c.SETTINGS[k]=v};
+   c.SETTINGS[key]={revision:1};
+   let fail=mode;
+   c.sb.from=t=>t!=='settings'?from(t):{
+     select(){return this},eq(_,k){this.key=k;return this},
+     async limit(){
+       if(this.key!==key)return {data:[]};
+       waiting.resolve();await gate.promise;
+       if(fail==='throw')throw Error('test');
+       if(fail==='error'||fail==='retry')return {error:true};
+       if(fail==='malformed')return {data:null};
+       return {data:[{key,value:{revision:2}}]};
+     }
+   };
+   const done=c.manualRefresh();await waiting.promise;
+   if(mode==='race')c.applySetting(key,{revision:3});
+   if(mode==='session')c.LOGIN_USER={id:'other'};
+   gate.resolve();await done;
+   const pass=['ok','race'].includes(mode);
+   assert.equal(!!c.meta().at,pass,'freshness');
+   assert.equal(f.toasts.some(s=>s.includes('최신 데이터로 갱신')),pass,'success');
+   assert.equal(c.SETTINGS[key].revision,mode==='race'?3:mode==='ok'?2:1,'newest');
+   if(mode==='retry'){fail='ok';await c.manualRefresh();assert.equal(c.SETTINGS[key].revision,2);assert.match(f.toasts.at(-1),/최신/);}
+  });
+ }
  console.log({checked,failed});if(failed)process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -10741,7 +10741,7 @@ function stationRender(){
   document.querySelectorAll(".stWho").forEach(el=>{ el.innerHTML = ""; });      // 고르는 칸 없음 (2026-11-15)
 }
 /* 화면 위에 떠 있는 창(…Dlg — 그때그때 만들어 붙이는 것)을 닫는다. 취소 · 닫기 버튼이 있으면 그것을 눌러 정상적으로 끝내고(기다리던 처리도 취소로 끝남), 없으면 떼어 낸다 */
-function closeFloatDlgs(){ try { document.querySelectorAll('body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg)').forEach(el=>{ if (el.dataset.keep) return; const b = el.querySelector('button[id$="No"],button[id$="X"],button[id$="Cancel"],button[id$="Close"]') || [...el.querySelectorAll("button")].find(x=>/^(취소|닫기)$/.test((x.textContent || "").trim())); try { if (b) b.click(); } catch(e){ errQuiet(e); } if (el.isConnected) el.remove(); }); } catch(e){ errQuiet(e); } }
+function closeFloatDlgs(){ try { Array.from(document.body.children).filter(el=>el.matches(':is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#shStDlg,#shDlg,#miLotDlg,#miInDlg,#prepDlg,#olotDlg,#bhDlg,#yardDlg,#ecInDlg,#chOrdDlg,#unsReqDlg,#hoDlg)')).forEach(el=>{ if (el.dataset.keep) return; const b = el.querySelector('button[id$="No"],button[id$="X"],button[id$="Cancel"],button[id$="Close"]') || [...el.querySelectorAll("button")].find(x=>/^(취소|닫기)$/.test((x.textContent || "").trim())); try { if (b) b.click(); } catch(e){ errQuiet(e); } if (el.isConnected) el.remove(); }); } catch(e){ errQuiet(e); } }
 function go(s, planTarget){
   if (typeof basePendCount === "function" && basePendCount() && s !== "base" && document.querySelector(".screen.on")?.id === "s-base") {
     (async()=>{ const c = await ask(`기준정보의 미저장 변경 ${basePendCount()}건이 있습니다.`, { title:"저장하시겠습니까?", choices:[ { label:"저장", v:"save", cls:"primary" }, { label:"저장하지 않고 이동", v:"drop" }, { label:"계속 편집", v:null } ] });
@@ -10756,7 +10756,8 @@ function go(s, planTarget){
   document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("on", x.id==="s-"+s));
   if (STATION_SCREENS[s]) stationApply(s); else stationLeave();
   stationRender();
-  render(s);
+  render(s, prevScr!=="s-"+s);
+  if(prevScr!=="s-"+s && typeof scrollQueue==="function")scrollQueue();
   updateFavBtn();
   /* ★ 2026-11-18 메뉴가 고정되면서 화면을 내린 채로 다른 메뉴를 누를 수 있게 됐다 — 다른 화면으로 바뀌면 맨 위에서 시작한다 */
   if (prevScr && prevScr !== "s-" + s) { try { window.scrollTo(0, 0); } catch(_){ errQuiet(_); } }
@@ -12199,13 +12200,18 @@ function toggleNav(){
 function closeNav(){ document.body.classList.remove("navopen"); navLock(); }
 /* ★ 2026-11-22 휴대폰 — 메뉴를 연 채 화면을 밀면 메뉴는 그대로인데 뒤 화면(위쪽 띠 포함)이 끌려 내려오던 것 (Lee "모바일 오류 … 메뉴는 고정되고 다른게 내려감")
    메뉴가 열려 있는 동안에는 뒤 화면을 움직이지 못하게 잡는다 — 메뉴 목록 안에서만 스크롤 · 메뉴 끝에서 더 밀어도 뒤 화면으로 넘어가지 않는다 */
-function navLock(){ try { document.documentElement.classList.toggle("navlock", document.body.classList.contains("navopen")); } catch(_){ errQuiet(_); } }
-try { document.addEventListener("touchmove", e=>{
+function navLock(){ try {
+  const open=document.body.classList.contains("navopen");
+  document.documentElement.classList.toggle("navlock",open);
+  if(open)document.addEventListener("touchmove",navTouch,{passive:false});
+  else document.removeEventListener("touchmove",navTouch);
+} catch(_){ errQuiet(_); } }
+function navTouch(e){
   if (!document.body.classList.contains("navopen")) return;
   const g = e.target.closest && e.target.closest(".gnb");
   if (!g) { if (e.cancelable) e.preventDefault(); return; }                 // 메뉴 밖(어두운 부분)을 밀 때
   if (g.scrollHeight <= g.clientHeight + 1 && e.cancelable) e.preventDefault();   // 메뉴가 짧아 스크롤할 것이 없을 때
-}, { passive:false }); } catch(_){ errQuiet(_); }
+}
 $("menu").addEventListener("click", e=>{
   const b=e.target.closest("button"); if(b){ go(b.dataset.s); closeNav(); } });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeNav(); });
@@ -12224,7 +12230,11 @@ function setRoastTab(t){
   roastTab = t; try { localStorage.setItem("momos.roastTab", t); } catch(_){ errQuiet(_); }
   document.querySelectorAll("#roastTabs .subtab").forEach(x=>x.classList.toggle("on", x.dataset.p===t));
   document.querySelectorAll("#s-roast .subpane").forEach(x=>x.classList.toggle("on", x.id==="rp-"+t));
-  if(typeof uxSync==="function"&&$("s-roast")?.classList.contains("on"))uxSync();
+  if($("s-roast")?.classList.contains("on")){
+    // 기준·조정 중 건너뛴 일반 표를 다시 열 때 최신 자료로 그리고 권한을 재확인한다.
+    if(renderRoast.deferred&&!["batch","adjust"].includes(t))render("roast");
+    else if(typeof uxSync==="function")uxSync();
+  }
   if (typeof updateFavBtn === "function") updateFavBtn();
 }
 let planTab = "tally";
@@ -12308,26 +12318,41 @@ function keepScrollX(fn){
    화면은 새 내용을 받으면(몇 초마다 · 다른 기기의 변경) 표를 통째로 새로 만든다 → 표가 든 칸이 새것으로 바뀌면서 내려 둔 위치가 맨 위로 돌아갔다
    · 사람이 스크롤한 칸의 위치를 기억해 두고(칸의 자리 = 가까운 id + 몇 번째 칸), 칸이 새로 만들어지거나 내용이 바뀌어 위치가 밀리면 그 자리로 되돌린다
    · 사람이 직접 맨 위로 올린 것은 그대로 기억한다 · 창(대화상자) 안은 건드리지 않는다 */
-const SCROLL_KEEP = new Map(); let SCROLL_USER = 0, SCROLL_RAF = 0;
+const SCROLL_KEEP = new Map(); let SCROLL_USER = 0, SCROLL_RAF = 0, SCROLL_LAST = null;
 function scrollKeyOf(el){ if (!el || el.nodeType !== 1 || !el.closest || !el.closest(".screen")) return "";
   if (el.id) return "#" + el.id; const anc = el.closest("[id]"); if (!anc) return "";
   const sel = el.classList[0] ? "." + CSS.escape(el.classList[0]) : el.tagName.toLowerCase(), i = [...anc.querySelectorAll(sel)].indexOf(el);
   return i < 0 ? "" : `${anc.id}|${sel}|${i}`; }
 function scrollFind(key){ if (key[0] === "#") return document.getElementById(key.slice(1)); const [id, sel, i] = key.split("|"), anc = document.getElementById(id); return anc ? anc.querySelectorAll(sel)[Number(i)] || null : null; }
 ["wheel","touchmove","pointerdown","keydown"].forEach(ev=>document.addEventListener(ev, ()=>{ SCROLL_USER = Date.now(); }, { capture:true, passive:true }));
-document.addEventListener("scroll", e=>{ const el = e.target; if (el === document || !el || el.nodeType !== 1) return; const k = scrollKeyOf(el); if (!k) return;
-  if (el.scrollTop <= 0 && el.scrollLeft <= 0) SCROLL_KEEP.delete(k); else { SCROLL_KEEP.delete(k); SCROLL_KEEP.set(k, { el, top:el.scrollTop, left:el.scrollLeft });
+document.addEventListener("scroll", e=>{ const el = e.target; if (el === document || !el || el.nodeType !== 1) return;
+  const screen=el.closest?.(".screen.on"); if(!screen)return;
+  // 같은 칸을 계속 움직일 때 위치 키를 한 번만 찾고, 표가 바뀌면 다시 계산한다.
+  const k=SCROLL_LAST?.el===el && SCROLL_LAST.cls===el.className && SCROLL_LAST.id===el.id ? SCROLL_LAST.k : scrollKeyOf(el);
+  if(!k)return;
+  SCROLL_LAST={el,k,cls:el.className,id:el.id};
+  const top=el.scrollTop,left=el.scrollLeft;
+  SCROLL_KEEP.delete(k);
+  if(top>0 || left>0){ SCROLL_KEEP.set(k,{el,top,left,screen:screen.id});
     if (SCROLL_KEEP.size > 80) SCROLL_KEEP.delete(SCROLL_KEEP.keys().next().value); } }, true);
+function scrollQueue(){
+  if(SCROLL_KEEP.size && !SCROLL_RAF){SCROLL_RAF=1;queueMicrotask(scrollRestore);}
+}
 function scrollRestore(){ SCROLL_RAF = 0;
-  SCROLL_KEEP.forEach((s, k)=>{ const swapped = !s.el.isConnected, el = swapped ? scrollFind(k) : s.el; if (!el) return;
+  const active=document.querySelector(".screen.on");if(!active)return;
+  SCROLL_KEEP.forEach((s, k)=>{
+    if(s.screen!==active.id)return;
+    const swapped = !s.el.isConnected, el = swapped ? scrollFind(k) : s.el; if (!el || !active.contains(el)) return;
     if (!swapped && Date.now() - SCROLL_USER < 250) return;                        // 사람이 지금 그 항목을 움직이는 중이면 끼어들지 않는다
     if (swapped || el.scrollTop < s.top - 1 || el.scrollLeft < s.left - 1) { if (el.scrollTop !== s.top) el.scrollTop = s.top; if (el.scrollLeft !== s.left) el.scrollLeft = s.left; }
     s.el = el; }); }
 try { new MutationObserver(records=>{
+  SCROLL_LAST=null;
   if(!SCROLL_KEEP.size || SCROLL_RAF)return;
   const overlay=$("overlay");
   if(overlay?.style.display==="block" && records.every(r=>overlay.contains(r.target)))return;
-  SCROLL_RAF=1;queueMicrotask(scrollRestore);
+  // 메뉴 배지, 팝업이나 숨긴 화면을 갱신할 때 현재 표의 위치를 읽지 않는다.
+  if(records.some(r=>r.target.closest?.(".screen.on")))scrollQueue();
 }).observe(document.body, { childList:true, subtree:true }); } catch(e){ errQuiet(e); }
 /* ★ 2026-11-27 카드 화면은 바뀐 곳만 갈아 끼운다 (Lee "클릭시 사라지고 렉 걸리고 화면이 올라가는 현상이 발생 돼 잡아줘")
    현장 작업은 누를 때마다 · 몇 초마다 카드 전체를 지우고 새로 만들었다 → 카드가 잠깐 사라졌다 나타나고, 적던 칸의 커서가 풀리고, 화면 위치가 밀렸다
@@ -12391,8 +12416,10 @@ function patchReset(el){
   if (T && T.set && T.get) { try { Object.defineProperty(Node.prototype, "textContent", { configurable:true, enumerable:T.enumerable, get(){ return T.get.call(this); },
     set(v){ if (!OFF && this.nodeType === 1 && this.childNodes.length === 1 && this.firstChild.nodeType === 3 && this.firstChild.nodeValue === String(v == null ? "" : v)) return; T.set.call(this, v); } }); } catch(e){ try { errQuiet(e); } catch(_){} } }
 })();
-function render(s){ try { normUsages(); } catch(e){ errQuiet(e); }
-  keepScrollX(()=>renderOne(s));
+function render(s, entering=false){ try { normUsages(); } catch(e){ errQuiet(e); }
+  // 새 화면은 기존 스크롤 기록을 scrollQueue가 복원한다. 숨겨졌던 표를 그리기 전에 강제로 배치하지 않는다.
+  if(entering===true)renderOne(s);
+  else keepScrollX(()=>renderOne(s));
   if (typeof applyRoleLock === "function") applyRoleLock(s);
 }
 function renderOne(s){
@@ -12469,10 +12496,18 @@ function sortMasters(){
   if (Array.isArray(DB.mms)) DB.mms.sort((a,b)=>byBean(a.bean,b.bean) || natCmp(a.roast_date,b.roast_date) || (Number(a.batch)||0)-(Number(b.batch)||0));
 }
 /* 조회 표는 go()로 열 때 최신 자료로 다시 그린다. 초기 설정과 현재 화면은 유지한다. */
-const REPORT_ON_OPEN = new Set(["find","capa","trace","matuse","stock","cal","log"]);
+// 기준정보 표는 현재 화면이거나 직접 열 때만 만든다. 숨겨진 상태의 실시간 재구축은 편집 중인 초안도 방해한다.
+const REPORT_ON_OPEN = new Set(["find","capa","trace","matuse","stock","cal","log","base"]);
 let pasteResuming=false;
 const pasteDrawingPaused = () => $("overlay")?.style?.display==="block";
-const pauseHiddenDraw = () => Date.now() - LAST_TYPE_AT < 1200 || !!$("miLotDlg") || pasteDrawingPaused();
+// 휠·터치·관성 이동 중에는 숨긴 화면을 잠깐 미룬다. 수신과 현재 화면은 그대로 둔다.
+let lastScrollAt=0;
+try{
+  const moving=()=>{ lastScrollAt=Date.now(); };
+  for(const ev of ["scroll","wheel","touchmove"])document.addEventListener?.(ev,moving,{capture:true,passive:true});
+}catch(_){ errQuiet(_); }
+const movingTable = () => lastScrollAt>0 && Date.now()-lastScrollAt<180;
+const pauseHiddenDraw = () => movingTable() || Date.now() - LAST_TYPE_AT < 1200 || !!$("miLotDlg") || pasteDrawingPaused();
 let RALL_JOB = null, RALL_READY = false;
 // 저장·실시간·계획이 겹쳐도 대기 중인 동일 화면만 한 번 그린다. 각 작업의 완료 처리와 전용 화면은 유지한다.
 const pendingDraws=new Map();
@@ -12498,10 +12533,10 @@ function renderAll(options){
   const activeTab = document.querySelector(".screen.on")?.id?.replace(/^s-/, "");
   const RALL = ["dash","plan","roast","req","log","stock","pqc","cal","loss","base",
    "work","qc","ship","order","trace","rw","mt","close","count","help","home"]
-    .filter(x=>!RALL_READY || !activeTab || x===activeTab || !REPORT_ON_OPEN.has(x))
+    .filter(x=>!activeTab || x===activeTab || (!RALL_READY && x!=="base") || !REPORT_ON_OPEN.has(x))
     // 계획 화면에서 집계·계획을 등록했다면 바로 이어지는 go("plan")에서 한 번만 그린다.
     .filter(x=>!(x==="plan" && activeTab==="plan" && options?.deferPlanToGo===true));
-  if (SPEED.all && typeof curScreen === "function" && typeof idle === "function") {
+  if ((SPEED.all || (RALL_READY && movingTable())) && typeof curScreen === "function" && typeof idle === "function") {
     const cur = curScreen(); if (RALL_JOB) RALL_JOB.cancel = true;
     const job = RALL_JOB = { cancel:false }, rest = RALL.filter(x=>x !== cur && !(SPEED.bg && BG_SKIP.has(x)));
     mergeDraws("all",rest,RALL.includes(cur)?cur:null);
@@ -18017,8 +18052,17 @@ function uxRoFind(bean){
 
 function renderRoast(){return withReserve(()=>renderRoastInner());}
 function renderRoastInner(){
+  renderRoast.deferred=false;
   if (document.querySelector("#s-roast .subpane.on")?.id !== "rp-"+roastTab) setRoastTab(roastTab);
-  if(typeof uxBatchRefresh==="function"&&["batch","adjust"].includes(roastTab))uxBatchRefresh();
+  if(typeof uxBatchRefresh==="function"&&["batch","adjust"].includes(roastTab)){
+    uxBatchRefresh();
+    // 편집기만 보이는 동안 입고·상미·수불·실측을 다시 계산하지 않는다.
+    // 권한이 바뀌어 일반 탭으로 돌아간 경우는 같은 호출에서 즉시 그린다.
+    if(["batch","adjust"].includes(roastTab)&&$("s-roast")?.classList.contains("uxScreen")){
+      renderRoast.deferred=true;
+      return;
+    }
+  }
   const shelf = sortBatches(DB.mms.filter(m=>Number(m.stock_kg)>0 && shelfState(m.roast_date, m.bean)!=="ok"));
   /* ★ 2026-11-01 — 상미기한별로 따로 (초과 · 임박 · 여유) · 잔여일 짧은 순 → 원두 순서(블렌드 > 하바나 > 싱글) */
   { const liveAll = DB.mms.filter(m=>Number(m.stock_kg)>0);
@@ -25096,10 +25140,12 @@ async function saveSetting(k, v, {confirmFirst=false,lotCheck=null}={}){
   };
   if (!sb || !confirmFirst) remember();
   if (!sb) return { ok:true, local:true };
-  const writer=LOGIN_USER;
+  const writer=LOGIN_USER, client=sb, operator=CURRENT_USER;
+  const sameWriter=()=>writer===LOGIN_USER && client===sb && operator===CURRENT_USER;
   /* ★ 2026-11-16 — 같은 키는 보낸 순서대로 하나씩 저장한다 */
   const send = async () => {
-    if (!sharedLoginReady() || (confirmFirst && writer!==LOGIN_USER)) return { ok:false, message:"로그인 확인 필요" };
+    if (!sharedLoginReady() || !sameWriter())
+      return { ok:false, message:"로그인 또는 작업자가 변경됐습니다. 설정을 다시 확인하세요." };
     const before=SETTINGS[k];
     const args={p_key:k,p_value:v,p_user_name:CURRENT_USER || LOGIN_USER?.name || ""};
     if(lotCheck){
@@ -25110,6 +25156,8 @@ async function saveSetting(k, v, {confirmFirst=false,lotCheck=null}={}){
       Object.assign(args,{p_expected:expected,p_material_id:mid||null,p_expected_stock:stock??null,p_value:mid?v[mid]:v});
     }
     const r = await rpc(lotCheck?"set_lot_setting_checked":"set_setting",args,()=>({ok:true}),{quiet:true});
+    if (!sharedLoginReady() || !sameWriter())
+      return {ok:false,message:"저장 중 로그인 또는 작업자가 변경됐습니다. 새로고침 후 결과를 확인하세요."};
     if(lotCheck?.mid && r?.ok===true){
       if(settingSig(r.ledger?.[lotCheck.mid])!==settingSig(args.p_value))
         return {ok:false,message:"저장 결과를 확인할 수 없습니다. LOT를 다시 조회하세요."};
@@ -25144,7 +25192,9 @@ async function savePlanSetting(k, value, base){
     return r.ok ? "" : "이 기기의 설정을 확인하세요.";
   }
   if (arguments.length < 3) base = SETTINGS[k];
-  const user = LOGIN_USER, ready = () => sharedLoginReady() && sharedSettingsLoaded && LOGIN_USER === user;
+  const user = LOGIN_USER, client=sb, operator=CURRENT_USER;
+  const ready = () => sharedLoginReady() && sharedSettingsLoaded && LOGIN_USER === user && client===sb;
+  const changedActor = "작업자 또는 연결이 변경됐습니다. 설정을 다시 확인하세요.";
   const conflict = "다른 변경이 감지됐습니다. 최신 값을 확인하고 다시 입력하세요.";
   if (!ready()) return "로그인과 공용 설정 조회를 확인한 뒤 새로고침하세요.";
   if (planSaving.has(k)) return "먼저 요청한 저장이 끝난 뒤 다시 확인하세요.";
@@ -25158,7 +25208,7 @@ async function savePlanSetting(k, value, base){
   planSaving.add(k);
   try {
     const latest = await read();
-    if (!ready()) return conflict;
+    if (!ready() || operator!==CURRENT_USER) return changedActor;
     for (const key of keys) {
       if (settingSig(SETTINGS[key]) !== before.get(key)) return conflict;
       if (settingSig(latest.get(key)) !== before.get(key)) {
@@ -25256,11 +25306,23 @@ function planSettingPending(){
   return false;
 }
 function editBufDraft(){
-  if (!bufDraft) bufDraft = { base:SETTINGS[BUF_TODAY_KEY], all:JSON.parse(JSON.stringify(bufToday())) };
+  if (bufDraft && !bufDraft.sameActor()) {
+    if (!bufSending) { clearTimeout(bufTodayT); bufDraft=null; }
+    keepFocus(renderPlan);
+    toast("작업자 또는 연결이 변경됐습니다. 오늘 여유분을 확인하고 다시 입력하세요.");
+    return null;
+  }
+  if (!bufDraft) {
+    const client=sb, user=LOGIN_USER, worker=CURRENT_USER;
+    bufDraft = { base:SETTINGS[BUF_TODAY_KEY], all:JSON.parse(JSON.stringify(bufToday())),
+      sameActor:()=>client===sb && user===LOGIN_USER && worker===CURRENT_USER };
+  }
   return bufDraft;
 }
 function setBufToday(pid, v, day){
-  const d = day || tallyDay(), draft = editBufDraft(), all = draft.all;
+  const d = day || tallyDay(), draft = editBufDraft();
+  if (!draft) return;
+  const all = draft.all;
   Object.keys(all).forEach(k=>{ if (k < dayAfter(-7)) delete all[k]; });
   const t = String(v).trim(), cur = all[d] || (all[d] = {});
   if (t === "") delete cur[pid]; else cur[pid] = Math.max(0, Math.round(numOf(v)));
@@ -25273,6 +25335,7 @@ function resetBufToday(){
   const d = tallyDay();
   if (!(bufDraft ? bufDraft.all : bufToday())[d]) return toast("선택일에 수정한 여유분이 없습니다");
   const draft = editBufDraft();
+  if (!draft) return;
   delete draft.all[d]; draft.reset = true;
   clearTimeout(bufTodayT);
   return saveBufDraft();
@@ -25281,7 +25344,8 @@ async function saveBufDraft(){
   if (bufSending || !bufDraft) return;
   const draft = bufDraft, value = JSON.parse(JSON.stringify(draft.all));
   bufSending = true;
-  const error = await savePlanSetting(BUF_TODAY_KEY,value,draft.base);
+  const error = draft.sameActor() ? await savePlanSetting(BUF_TODAY_KEY,value,draft.base)
+    : "작업자 또는 연결이 변경됐습니다. 다시 입력하세요.";
   bufSending = false;
   if (!error && settingSig(value) !== settingSig(draft.all)) {
     draft.base = value;
@@ -32510,7 +32574,15 @@ function liveRender(){
   clearTimeout(RT_TIMER);
   // 수신된 자료는 rtApply에서 이미 반영했다. 입력 중에는 정렬과 뒤 화면 갱신만 미룬다.
   if(pasteDrawingPaused()){ RT_TIMER=null; RT_PENDING=true; return; }
-  RT_TIMER = setTimeout(()=>{
+  // 수신은 즉시 처리한다. 스크롤 중에는 표 재작성을 모으되 연속 알림에도 1.8초 이내에 한 번은 반영한다.
+  const start=liveRender.waitSince??Date.now();
+  liveRender.waitSince=start;
+  const refresh=()=>{
+    if(!liveRender.urgent && movingTable() && Date.now()-start<1800){
+      RT_TIMER=setTimeout(refresh,Math.min(180,1800-(Date.now()-start)));
+      return;
+    }
+    liveRender.waitSince=null;liveRender.urgent=false;
     // 입고 창은 화면 바깥에 열린다. 자료 수신은 유지하고 정렬·표 갱신만 닫을 때 모아서 실행한다.
     if(pasteDrawingPaused() || ($("miLotDlg") && curScreen()==="matin")){ RT_TIMER=null; RT_PENDING=true; return; }
     const cur = curScreen(), a = document.activeElement;
@@ -32521,7 +32593,16 @@ function liveRender(){
     RT_TIMER = null; RT_PENDING = false;
     const t0 = performance.now();
     sortMasters();
-    keepFocus(()=>{ fillBeanList(); render(cur); });
+    keepFocus(()=>{
+      if(cur!==curScreen())return;
+      const active=document.activeElement;
+      if(pasteDrawingPaused() || ($("miLotDlg") && cur==="matin") ||
+         (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && !active.dataset?.live &&
+           active.type!=="checkbox" && active.type!=="button" && active.closest("#s-"+cur))){
+        RT_PENDING=true;return;
+      }
+      fillBeanList();render(cur);
+    });
     try { menuBadges(); } catch(_){ errQuiet(_); }      // ★ 2026-12-01 다른 화면을 보고 있어도 메뉴의 빨간 숫자(반려 · 품질관리 · 검수)는 바로 변경된다
     if (RT_REST) RT_REST.cancel = true;                // 앞에 남은 뒷작업은 버린다 — 새 데이터로 다시
     const job = { cancel:false }, rest = cur==="matin" ? [] : bgScreens(cur); RT_REST = job;
@@ -32535,7 +32616,8 @@ function liveRender(){
     };
     idle(step);
     console.debug(`[MES] 실시간 반영 ${cur} ${Math.round(performance.now() - t0)}ms`);
-  }, 120);
+  };
+  RT_TIMER=setTimeout(refresh,liveRender.urgent?0:Math.max(0,Math.min(120,1800-(Date.now()-start))));
 }
 let RT_PENDING = false;
 document.addEventListener("focusout", ()=>{ if (RT_PENDING && !pasteDrawingPaused()) setTimeout(()=>{ if (RT_PENDING && !RT_TIMER) liveRender(); }, 60); });
@@ -32544,6 +32626,9 @@ function rtApply(t, ev, row, old, index){
   const key = (row && row.id != null) || (old && old.id != null) ? "id"
             : (row && row.key != null) || (old && old.key != null) ? "key" : null;
   if (!key) { reloadDB({ silent:true }); return; }   // 기본키가 id 가 아닌 표 — 통째로 다시
+  // 권한, 삭제, 취소·보류 및 지시 상태 변경은 스크롤 대기에서 제외한다.
+  if(typeof liveRender==="function" && (ev==="DELETE" || t==="workers" || t==="orders" ||
+      row?.cancelled_at || row?.canceled_at || row?.hold || row?.active===false))liveRender.urgent=true;
   if(rtApply.readers?.size){
     const id=ev==="DELETE"?old?.[key]:row?.[key];
     if(id!=null)for(const changes of rtApply.readers){
@@ -32708,13 +32793,24 @@ async function pullLive(){
   if(failed){if(changed)liveRender();return -1;}
   /* ★ 2026-11-18 변경 표시 확인 기록 — 실시간 연결이 끊겨 있어도 같은 아이디의 다른 기기에서 누른 [확인] 을 받는다 */
   /* ★ 2026-12-15 작업 순서(다음 예정)도 1분 자동 갱신에 포함 — 실시간 연결이 끊긴 기기도 다른 기기에서 변경한 순서를 1분 안에 받는다 (그전에는 10분마다의 전체 수신 때까지 예전 순서) */
-  try { const r = await sb.from(tb("settings")).select("key,value").eq("key", WKV_KEY).limit(1);
+  // 작업 순서와 변경 확인도 수신 결과에 포함한다. 조회 도중 수신·저장한 설정을 과거 응답으로 되돌리지 않는다.
+  for(const key of [WKV_KEY,chgSrvKey()]){
+    if(!key)continue;
     if(!current())return -1;
-    if (r && !r.error && r.data && r.data[0] && JSON.stringify(SETTINGS[WKV_KEY] || null) !== JSON.stringify(r.data[0].value)) { applySetting(WKV_KEY, r.data[0].value); changed++; } } catch(_){ errQuiet(_); }
-  try { const k = chgSrvKey(); if (k) { const r = await sb.from(tb("settings")).select("key,value").eq("key", k).limit(1);
-    if(!current())return -1;
-    if (r && !r.error && r.data && r.data[0] && JSON.stringify(SETTINGS[k] || null) !== JSON.stringify(r.data[0].value)) { applySetting(k, r.data[0].value); changed++; } } } catch(_){ errQuiet(_); }
+    try{
+      const before=SETTINGS[key], snapshot=JSON.stringify(before);
+      const r=await client.from(tb("settings")).select("key,value").eq("key",key).limit(1);
+      if(!current())return -1;
+      if(!r || r.error || !Array.isArray(r.data)){failed++;continue;}
+      if(!r.data.length)continue;
+      const row=r.data[0];
+      if(row?.key!==key || row.value===undefined){failed++;continue;}
+      if(SETTINGS[key]!==before || JSON.stringify(SETTINGS[key])!==snapshot)continue;
+      if(JSON.stringify(row.value)!==snapshot){applySetting(key,row.value);changed++;}
+    }catch(e){failed++;errQuiet(e);}
+  }
   if(!current())return -1;
+  if(failed){if(changed)liveRender();return -1;}
   AUTO_OK_AT = new Date();
   return changed;
 }
@@ -45741,20 +45837,36 @@ function guard(names, k){
 }
 /* 내 역할이 못 고치는 버튼·입력칸을 잠근다 */
 const ROLE_LOCK_MEMO = new Map();
+// 공통 버튼·팝업과 열린 화면을 검사한다. 닫힌 화면은 하위 요소를 검색하기 전에 건너뛴다.
+function screenControls(root,selector,visibleOnly){
+  if(!visibleOnly || root!==document || !document.body?.children)return root.querySelectorAll(selector);
+  const out=[];
+  const visit=el=>{
+    if(el.classList.contains("screen")&&!el.classList.contains("on"))return;
+    if(el.matches(selector))out.push(el);
+    if(el===document.body || el.classList.contains("shell") || el.classList.contains("main")){
+      for(const child of el.children)visit(child);
+    }else el.querySelectorAll(selector).forEach(e=>out.push(e));
+  };
+  visit(document.body);
+  return out;
+}
 function lockActionControls(root,visibleOnly=false){
   const selector=visibleOnly ? ":is([onclick],[oninput],[onchange]):not(.screen:not(.on) *)" : "[onclick],[oninput],[onchange]";
-  root.querySelectorAll(selector).forEach(el=>{
+  // 같은 권한 검사 안에서만 같은 버튼의 담당 권한을 재사용한다. 권한 적용 여부는 버튼마다 판정한다.
+  const passMemo=SPEED.lock?ROLE_LOCK_MEMO:new Map();
+  screenControls(root,selector,visibleOnly).forEach(el=>{
     const h = (el.getAttribute("onclick")||"") + (el.getAttribute("oninput")||"") + (el.getAttribute("onchange")||"");
     /* ★ 2026-11-19 같은 버튼 · 입력칸은 한 번만 판정한다 — 전에는 그릴 때마다 화면 전체의 버튼 수천 개를 권한 목록 전체와 하나씩 대조했다 (모든 화면에서 그리기 시간의 절반) */
-    let k = SPEED.lock ? ROLE_LOCK_MEMO.get(h) : undefined;
+    let k = passMemo.get(h);
     if (k === undefined) { k = null;
       // [엑셀 붙여넣기] 는 어떤 모드로 여는지에 따라 필요한 권한이 다르다
       const pm = h.match(/openPaste\(\s*['"]([a-z_]+)['"]\s*\)/);
       if (pm) k = PASTE_CAP[pm[1]] || null;
       else if (/openPaste\(\s*stockMode\(\)/.test(h)) k = "stock";
       if (k === null) for (const n in MUT) if (h.includes(n+"(")) { k = MUT[n]; break; }
-      if (ROLE_LOCK_MEMO.size > 30000) ROLE_LOCK_MEMO.clear();
-      ROLE_LOCK_MEMO.set(h, k); }
+      if (passMemo.size > 30000) passMemo.clear();
+      passMemo.set(h, k); }
     if (k === null) return;
     const ro = !can(k), dis = ro || el.dataset.dis === "1";
     if (el.disabled !== dis) el.disabled = dis; if (el.classList.contains("lock") !== ro) el.classList.toggle("lock", ro);
@@ -45783,7 +45895,7 @@ function applyRoleLock(screen){
   syncInboundAccess();
   // 기준정보 표의 입력칸
   const fields="[data-t][data-id][data-k]"+(checked.visibleOnly?":not(.screen:not(.on) *)":"");
-  document.querySelectorAll(fields).forEach(el=>{
+  screenControls(document,fields,checked.visibleOnly).forEach(el=>{
     const blocked=!can(el.dataset.t==="roasting"?"roast":"base");
     if(el.disabled!==blocked)el.disabled=blocked;
   });

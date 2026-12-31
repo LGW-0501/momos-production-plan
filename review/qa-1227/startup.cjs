@@ -128,5 +128,37 @@ async function test(name,f,opts={}){
    assert.equal(c.planSettingPending(),true);await c.runTimers();assert.equal(c.planSettingPending(),false);
    assert.equal(c.SETTINGS[buf][today].a,0);
  });
+ for(const change of ['worker','account','client']){
+   const swap=c=>{
+     if(change==='worker')c.CURRENT_USER='other';
+     if(change==='account')c.LOGIN_USER={id:'other'};
+     if(change==='client')c.sb={...c.sb};
+   };
+   await test('debounce actor '+change,async c=>{
+     c.setBufToday('a','8');swap(c);await c.runTimers();
+     assert.equal(c.calls.length,0);assert.equal(c.planSettingPending(),false);
+     assert.match(c.notes.at(-1),/작업자/);assert.deepEqual(c.db,start);
+     c.setBufToday('a','3');await c.runTimers();assert.equal(c.calls.length,1);assert.equal(c.db[buf][today].a,3);
+   });
+   await test('pre-read actor '+change,async c=>{
+     c.setBufToday('a','8');const p=c.saveBufDraft();swap(c);await p;await c.runTimers();
+     assert.equal(c.calls.length,0);assert.deepEqual(c.db,start);assert.match(c.notes.at(-1),/미확인/);
+   });
+   await test('shared setting queue '+change,async c=>{
+     const a=c.saveSetting('fixture',1),b=c.saveSetting('fixture.strict',2,{confirmFirst:true});
+     swap(c);assert.equal((await a).ok,false);assert.equal((await b).ok,false);
+     assert.equal(c.calls.length,0);assert.deepEqual(c.db,start);
+   });
+ }
+ for(const reset of [true,false])await test('switched worker cannot combine drafts '+reset,async c=>{
+   c.setBufToday('a','8');c.CURRENT_USER='other';
+   if(reset)await c.resetBufToday();else c.setBufToday('b','9');
+   await c.runTimers();assert.equal(c.calls.length,0);assert.deepEqual(c.db,start);
+   assert.match(c.notes.at(-1),/다시 입력/);
+ });
+ await test('switched worker after settings response',async c=>{
+   const reply=await c.saveSetting('fixture',1,{confirmFirst:true});
+   assert.equal(reply.ok,false);assert.equal(c.calls.length,1);assert.equal(c.cache.fixture,undefined);
+ },{rpc:async(k,v,c)=>{c.CURRENT_USER='other';return{ok:true}}});
  console.log('startup',ok,'passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
