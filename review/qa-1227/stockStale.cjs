@@ -36,7 +36,7 @@ const bag=c.DB.materials.find(x=>x.id==='m0');
  c.cntReasonDialog=async()=>({});
  c.ask=async()=>true;
  const pulled=[],sent=[];let mode='stale';
- Object.assign(c,{sb:{},pullMatAfter:async id=>{pulled.push(id);if(mode==='stale')bag.stock--;},
+ Object.assign(c,{sb:{},pullMatAfter:async id=>{pulled.push(id);if(mode==='stale')bag.stock--;return true;},
    rpc:async(n,p,local)=>{
      assert.equal(n,'count_material_stock_checked');assert.equal(local,null);
      assert.equal(p.p_material_id,'m0');assert.equal(p.p_expected,bag.stock);assert.equal(p.p_counted,0);
@@ -51,10 +51,17 @@ const bag=c.DB.materials.find(x=>x.id==='m0');
  await c.cntApplyOne('m0');assert.equal(sent.length,1);
  c.cntPut('mat','m0',0);
  for(mode of ['server','missing','wrong']){
+   const prior=sent.length;
    await c.cntApplyOne('m0');assert.equal(c.cntDraft().mat.m0,0);
+   assert.equal(c.cntBatchItems().m0.state,'hold');assert.equal(sent.length,prior+1);
+   await c.cntApplyOne('m0');assert.equal(sent.length,prior+1);
+   await c.cntBatchReview('m0');assert.equal(c.cntBatchItems().m0,undefined);
+   assert.equal(c.cntDraft().matExpected.m0,undefined);
+   await c.cntApplyOne('m0');assert.equal(sent.length,prior+1);
+   c.cntPut('mat','m0',0); // Fresh count after an explicit ledger review.
  }
  mode='ok';await c.cntApplyOne('m0');
- assert.equal(sent.length,5);assert.equal(pulled.length,4);
+ assert.equal(sent.length,5);assert.equal(pulled.length,7); // Four writes refreshed, three reviews.
  assert.equal(calls.length,1);assert.equal(c.cntDraft().mat.m0,undefined);assert.equal(c.cntDraft().done.mat.m0.act,0);
  console.log('PASS stale ledger, edited drafts, import race, checked online counts, no fallback, zero and missing response');
 })().catch(err=>{console.error(err.stack);process.exitCode=1});
