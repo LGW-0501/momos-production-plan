@@ -149,6 +149,8 @@ def main():
             material_edit_races(*connections)
             from qc_concurrent import qc_races
             qc_races(*connections)
+            from partial_race import partial_races
+            partial_races(*connections)
         finally:
             try:
                 for conn in connections:
