@@ -1271,7 +1271,6 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
     .panel-h .r > span, .panel-h .r > b{flex:1 1 100%; font-size:11.5px;}
     #updBar{padding:8px 12px; font-size:12px; gap:6px;}
     #updBar .btn{height:30px; font-size:11.5px; padding:0 8px;}
-    #userWarn{font-size:11.5px; padding:8px 12px;}
     .subtab{height:34px; padding:6px 11px; font-size:12.5px;}
     .cond .btn{height:38px;}
     th,td{height:40px; padding:0 8px;}
@@ -1373,7 +1372,6 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
     .kpi .top .v small{font-size:12px;}
     .kpi .sub div{padding:7px 9px;}
     .kpi .sub .k{font-size:9.5px;} .kpi .sub .v{font-size:13px; margin-top:1px;}
-    #userWarn{padding:9px 14px; font-size:12px; line-height:1.45;}
     .cards{grid-template-columns:1fr; gap:12px;}
     .statbox{grid-template-columns:1fr; padding:14px 14px 2px;}
 
@@ -1496,7 +1494,6 @@ window.addEventListener("unhandledrejection", function(ev){ errNote("오류", ev
     body.mobile .kpi .sub div{padding:7px 9px;}
     body.mobile .kpi .sub .k{font-size:9.5px;}
     body.mobile .kpi .sub .v{font-size:13px; margin-top:1px;}
-    body.mobile #userWarn{padding:9px 14px; font-size:12px; line-height:1.45;}
     body.mobile .cards{grid-template-columns:1fr; gap:12px;}
     body.mobile .statbox{grid-template-columns:1fr; padding:14px 14px 2px;}
     body.mobile .panel{border-radius:9px; margin-bottom:14px;}
@@ -2370,85 +2367,132 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 #s-stock[data-ux-stock]:not([data-ux-stock=legacy])>.body>:is(#stkTop,#stCards,h2.page,.panel:not(#uxStockHist)),
 #s-stock[data-ux-stock]:not([data-ux-stock=batch],[data-ux-stock=legacy])>.body>#uxStockHist,
 #s-stock:is([data-ux-stock=batch],[data-ux-stock=legacy]) #uxStockView{display:none!important}
-#uxStockNav,#uxStockView,#uxStockDlg{font-size:14px;color:var(--ux-ink);font-variant-numeric:tabular-nums}
-#uxStockNav{background:var(--ux-panel);border-bottom:1px solid var(--ux-line);display:flex;align-items:center;overflow-x:auto;gap:18px;padding:0 22px;flex-shrink:0}
-:is(#uxStockNav,#uxStockView,#uxStockDlg) button{font:inherit;height:auto;color:inherit;background:none;padding:0;text-align:inherit;cursor:pointer;border:0;display:inline-flex;align-items:center;gap:5px;line-height:1.4}
-:is(#uxStockNav,#uxStockView,#uxStockDlg) button:hover{color:var(--ux-blue)}
-#uxStockNav button{padding:13px 0;white-space:nowrap;font-weight:700;color:var(--ux-sub);border-bottom:3px solid transparent}
-#uxStockNav button[aria-pressed=true]{border-color:var(--ux-blue);color:var(--ux-blue)}
-#uxStockView{container-type:inline-size;line-height:1.45}
-:is(#uxStockView,#uxStockDlg) small{display:block;color:var(--ux-sub);font-size:12px;font-weight:500}
-.ux-st-head,.ux-st-row,.ux-st-tools,.ux-st-head>div,.ux-st-tools>div,.ux-st-tools label{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.ux-st-head{margin-bottom:16px}
-.ux-st-head strong,.ux-st-detail strong{font-size:20px;line-height:1.4}
-#uxStockView .ux-st-head button,.ux-st-detail>.ux-st-row:last-child button,#uxStockDlg .ux-st-close{border:1px solid var(--ux-line);background:var(--ux-panel);padding:8px 12px;border-radius:9px;justify-content:center;font-size:13px;font-weight:650}
-:is(#uxStockView,#uxStockDlg) button.ux-st-main{background:var(--ux-blue);color:white;border-color:transparent}
-#uxStockKpis,.ux-st-list,.ux-st-detail,.ux-st-board section,#uxStockDlg,.ux-st-empty{background:var(--ux-panel);border:1px solid var(--ux-line);border-radius:16px;overflow:hidden}
-#uxStockKpis{display:grid;grid-template-columns:repeat(4,1fr)}
-#uxStockKpis button{padding:16px 20px;display:grid;gap:4px;justify-content:stretch;font-weight:650;border-inline-start:1px solid var(--ux-line)}
-#uxStockKpis button:first-child{border:0}
-#uxStockKpis button:hover,#uxStockKpis button[aria-pressed=true]{background:var(--ux-tint)}
-#uxStockKpis button span{display:flex;align-items:center;justify-content:space-between}
-#uxStockKpis strong{font-size:clamp(24px,3cqi,32px);letter-spacing:-.04em}
-#uxStockKpis small{display:inline}
-.ux-st-tools{margin:16px 0 12px}
-.ux-st-tools>div{justify-content:flex-start}
-#uxStockView .ux-st-tools button,.ux-st-tools label{border-radius:20px;background:var(--ux-panel);border:1px solid var(--ux-line);padding:7px 12px;font-weight:600;font-size:13px}
-#uxStockView .ux-st-tools button[aria-pressed=true]{color:var(--ux-blue);border-color:currentColor;background:var(--ux-tint)}
-#uxStockView .ux-st-tools label{border-radius:10px;color:var(--ux-sub);padding:6px 10px;flex-wrap:nowrap;justify-content:flex-start}
-#uxStockView .ux-st-tools input{background:transparent;min-width:0;width:170px;height:22px;font:inherit;color:var(--ux-ink);border:0;padding:0}
-.ux-st-split{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,32%,440px);align-items:start;gap:15px}
-.ux-st-list>div{overflow:auto}
-.ux-st-list>small,.ux-st-empty{padding:14px}
-#uxStockView table{width:100%;border-collapse:collapse;min-width:565px}
-#uxStockView :is(td,th){border:0;border-bottom:1px solid var(--ux-line);padding:14px 10px;text-align:right;background:transparent;color:var(--ux-ink);font-size:14px}
-#uxStockView :is(td,th):first-child{text-align:left;padding-left:15px;white-space:normal;font-weight:700}
-#uxStockView th{font-size:13px;background:var(--ux-soft);white-space:nowrap;color:var(--ux-sub)}
-#uxStockView tbody tr{cursor:pointer}
-#uxStockView tbody tr:is(.ux-st-sel,:hover){background:var(--ux-tint)}
-#uxStockView .ux-st-sel td:first-child{box-shadow:inset 3px 0 var(--ux-blue)}
-#uxStockView td.ux-st-short,.ux-st-alert{color:var(--ux-red);font-weight:700}
-#uxStockView td.ux-st-extra{color:var(--ux-blue);font-weight:750}
-.ux-st-detail{padding:18px;display:grid;gap:13px;position:sticky;top:0}
-.ux-st-calc{border-radius:12px;background:var(--ux-soft);padding:14px;display:grid;gap:8px;font-size:13px}
-.ux-st-calc strong{color:var(--ux-red)}
-.ux-st-track{display:flex;height:8px;border-radius:5px;background:var(--ux-line);overflow:hidden}
-.ux-st-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
-:is(#uxStockView,#uxStockDlg) .ux-st-week button{display:grid;justify-items:center;background:var(--ux-soft);padding:8px 0;border-radius:6px;font-size:11px;color:var(--ux-sub)}
-:is(#uxStockView,#uxStockDlg) .ux-st-week .ux-st-fill{background:var(--ux-tint);color:var(--ux-blue)}
-.ux-st-week b{font-size:clamp(10px,1cqi,13px);overflow-wrap:anywhere}
-:is(#uxStockView,#uxStockDlg) .ux-st-lot{border-top:1px solid var(--ux-line);padding-top:10px;font-size:13px}
-.ux-st-detail>.ux-st-row:last-child button{flex:1;justify-content:center;padding:9px 5px;border:1px solid var(--ux-line);border-radius:9px}
-.ux-st-help{color:var(--ux-sub);font-size:13px;margin:16px 0}
-.ux-st-help summary{cursor:pointer;font-weight:700;margin-bottom:8px}
-.ux-st-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:15px;margin-top:10px}
-.ux-st-board section{padding:14px;background:var(--ux-soft)}
-.ux-st-board section>.ux-st-row,.ux-st-board strong{color:var(--ux-st-color)}
-#uxStockView .ux-st-board button{display:grid;padding:15px;margin-top:12px;width:100%;border:1px solid var(--ux-line);background:var(--ux-panel);border-radius:12px}
-#uxStockView .ux-st-board button:hover{border-color:var(--ux-st-color)}
-.ux-st-board strong{font-size:23px}
-#uxStockDlg{width:min(94vw,460px);padding:14px;max-height:88vh;overflow:auto;margin:auto}
-#uxStockDlg::backdrop{background:rgba(0,10,30,.48)}
-#uxStockPopup{border:0;position:static;padding:10px 0}
-#uxStockDlg .ux-st-close{display:flex;margin-left:auto}
-@container(max-width:959px){
- .ux-st-split{grid-template-columns:minmax(0,1fr)}
- .ux-st-split aside{display:none}
- #uxStockKpis button{padding:12px}
+#uxStockNav,#uxStockView{font-size:14px;color:var(--ux-ink);font-variant-numeric:tabular-nums}
+#uxStockNav button{cursor:pointer}
+#s-stock .uxTitle>div{flex-wrap:wrap;gap:6px 14px}
+#s-stock .uxTitle{padding-top:12px}
+#s-stock>.body{padding-top:14px;overflow-anchor:none}
+#s-stock #uxStockNav button{padding:11px 1px}
+#uxStockKpis,#stTabs,.stTools,.stName,.stListTitle,.stFoot{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#stockPane{container-type:inline-size;line-height:1.45;letter-spacing:-.25px;font-size:14px;color:var(--ux-ink);font-variant-numeric:tabular-nums}
+#stockPane button{display:inline-flex;align-items:center;justify-content:center;min-width:0;gap:5px;cursor:pointer;color:var(--ux-sub);font:inherit;font-size:13px;font-weight:630;background:transparent;padding:7px 10px;height:auto;line-height:1.4;border:0;white-space:nowrap;border-radius:6px;letter-spacing:-.2px}
+#stockPane button:hover{color:var(--ux-blue);background:var(--ux-soft)}
+#stockPane button[aria-pressed=true]{color:var(--ux-blue);background:var(--ux-tint)}
+#stockPane :is(button,input):focus-visible{outline:2px solid var(--ux-blue);outline-offset:-2px}
+#stockPane .stTools{justify-content:space-between;gap:10px;margin-bottom:14px}
+#stockPane .stTools label{display:flex;align-items:center;gap:6px;background:var(--ux-panel);border:1px solid var(--ux-rule);border-radius:8px;padding-inline:11px 3px;color:var(--ux-sub);width:clamp(206px,23cqw,310px)}
+#stockPane :is(#uxStockQ,#uxMaterialQ){width:100%;height:36px;padding:0 6px;border:0;border-radius:6px;min-width:0;background:transparent;font-size:14px;color:var(--ux-ink)}
+#stockPane #uxStockKpis button{height:47px;line-height:1.2;gap:3px;flex-direction:column;border:1px solid var(--ux-line);background:var(--ux-panel)}
+#stockPane #uxStockKpis button:is([aria-pressed=true],:hover){color:var(--ux-blue);background:var(--ux-tint);border-color:var(--ux-blue)}
+#stockPane #uxStockKpis b{font-size:12px}
+#stCols{display:grid;align-items:start;gap:16px;grid-template-columns:minmax(0,1.22fr) minmax(407px,1fr)}
+#stCols.stWide{grid-template-columns:minmax(275px,.6fr) minmax(0,1.4fr)}
+#stCols[data-layout=B]{display:block}
+#stList,#stDetails,#stMaterial{background:var(--ux-panel);border:1px solid var(--ux-line);border-radius:12px;min-width:0;overflow:auto}
+#stCols[data-layout=A]>:is(#stList,#stDetails){max-height:max(370px,calc(100dvh - 345px));scrollbar-width:thin;overscroll-behavior:contain}
+#stList .stListTitle,#stDetails .stName{min-height:57px;display:flex;padding:10px 15px;gap:9px}
+#stockPane :is(.stListTitle,.stName) strong{font-size:17px;font-weight:730;letter-spacing:-.4px}
+#stockPane .stListTitle em{color:var(--ux-blue);font-size:14px;font-style:normal;margin-left:3px}
+#stockPane .stListTitle span,#stockPane .stFoot span{font-size:12.5px;color:var(--ux-sub)}
+#stockPane :is(.stListTitle,.stName) button{margin-left:auto;border:1px solid var(--ux-rule);padding:5px 10px;font-size:12px}
+#stockPane .stGrid{display:grid;grid-template-columns:minmax(120px,2.35fr) repeat(3,minmax(44px,.72fr)) repeat(2,minmax(67px,1fr));align-items:center;width:100%;gap:0;white-space:normal;text-align:right}
+#stockPane .stGrid>*{padding-inline:6px;text-align:right;justify-content:end;min-width:0}
+#stockPane .stGrid .st-name{text-align:left;justify-content:start;word-break:keep-all;overflow-wrap:anywhere;padding-left:15px}
+#stockPane .stGrid .st-extra{padding-right:14px}
+#stockPane .stGrid.stHeader{position:sticky;top:0;background:var(--ux-soft);z-index:1}
+#stockPane .stGrid.stHeader button{font-size:12px;padding-block:10px;border:0}
+#stockPane .stGrid.stItem{padding:10px 0;min-height:63px;border-bottom:1px solid var(--ux-line);border-radius:0;color:var(--ux-ink);font-size:14px;font-weight:600}
+#stockPane .stItem[aria-pressed=true]{box-shadow:inset 3px 0 var(--ux-blue);background:var(--ux-tint)}
+#stockPane .stItem small{font-size:11.5px;display:block;font-weight:470;color:var(--ux-sub);margin-top:2px}
+#stockPane .stItem[aria-pressed=true] .st-name{color:var(--ux-blue)}
+#stockPane .stItem .st-avail,#stockPane .stFigures .st-avail{color:var(--ux-green)}
+#stockPane .stItem .st-short,#stockPane .stFigures .st-short{color:var(--ux-orange)}
+#stockPane .stItem .st-extra,#stockPane .stFigures .st-extra{color:var(--ux-blue)}
+#stockPane #stCols.stWide .stGrid{grid-template-columns:minmax(124px,2fr) 1fr 1fr}
+#stockPane #stCols.stWide .stGrid :is(.st-extra,.st-need,.st-pending){display:none}
+#stockPane #stCols.stWide .stGrid .st-short{padding-right:15px}
+.stFoot{padding:13px 15px;gap:15px;font-size:13px}
+#stockPane .stFoot b{margin-left:auto}
+#stDetails .stFigures,#stDetails .stDays{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow-x:auto;text-align:center;background:var(--ux-soft);margin:0 13px;padding:12px 1px;border-radius:8px}
+#stDetails .stFigures span{font-size:12px;color:var(--ux-sub)}
+#stDetails .stFigures b{display:block;font-size:clamp(14px,1.55cqw,18px);margin-top:3px;white-space:nowrap}
+#stDetails .stFigures small{font-size:11px;font-weight:550}
+#stDetails #stTabs{margin:9px 14px 0;gap:0 15px;border-bottom:1px solid var(--ux-line)}
+#stDetails #stTabs button{font-size:13px;border-radius:0;padding:10px 0;border-bottom:2px solid transparent}
+#stDetails #stTabs button[aria-pressed=true]{background:none;border-color:var(--ux-blue)}
+#stDetails .stData{padding:14px;min-height:218px}
+#stDetails .stDays{grid-template-columns:repeat(4,1fr);margin:0 0 13px;gap:5px;padding:0;background:none}
+#stDetails .stDays button{flex-direction:column;gap:1px;padding:7px 0;border:1px solid var(--ux-line);font-size:12px;font-weight:550}
+#stDetails .stDays b{font-size:14px}
+#stDetails .stDays button[aria-pressed=true]{border-color:var(--ux-blue)}
+#stockPane .stTable{overflow:auto}
+#stockPane .stTable table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto}
+#stockPane .stTable :is(th,td){border:none;border-bottom:1px solid var(--ux-line);font-size:13px;padding:10px 5px;text-align:center;white-space:normal;overflow-wrap:anywhere;background:none;color:var(--ux-ink);position:static;line-height:1.45}
+#stockPane .stTable th{color:var(--ux-sub);background:var(--ux-soft);font-size:12px}
+#stockPane .stData :is(td,p) button,#stockPane .stWarn button,#stockPane .stEmpty button{font-size:12px;padding:5px 8px;background:var(--ux-tint);color:var(--ux-blue)}
+#stockPane .stWarn{color:var(--ux-orange);padding:0 14px 12px;font-size:13px}
+#stockPane .stEmpty{padding:25px 14px}
+#stockPane :is(.stNote,p){color:var(--ux-sub);margin:13px 0 0;font-size:13px}
+#stockPane #stList #stDetails{border-radius:0;box-shadow:inset 3px 0 var(--ux-blue);border:0;border-bottom:1px solid var(--ux-rule);padding-inline:4px}
+#stMaterial{padding:18px}
+#stMaterial h3{margin:0 0 14px}
+#stockPane .stBoard .stItem{min-height:75px;font-size:16px}
+@container (max-width: 884px){
+ #stockPane .stTools label{width:100%}
+ #stockPane #uxStockKpis{gap:5px}
+ #stockPane #uxStockKpis button{padding:6px 8px}
 }
-@container(max-width:710px){
- #uxStockKpis{grid-template-columns:1fr 1fr}
- #uxStockKpis button{border:1px solid var(--ux-line)}
- .ux-st-board{grid-template-columns:1fr}
- #uxStockView .ux-st-tools :is(label,input){width:100%;flex:1}
- #uxStockView .ux-st-tools label{flex-basis:100%}
- #uxStockView table{min-width:0}
- #uxStockView :is(table,tbody){display:block}
- #uxStockView thead{display:none}
- #uxStockView tbody tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--ux-line)}
- #uxStockView tbody td{display:block;padding:7px 2px;text-align:center;font-size:12px;border:0;white-space:normal;overflow-wrap:anywhere}
- #uxStockView tbody td:first-child{grid-column:1/-1;padding:12px;font-size:15px;text-align:left}
- #uxStockView tbody td[data-label]::before{display:block;content:attr(data-label);font-size:10px;color:var(--ux-sub)}
+@container (max-width: 570px){
+ #stockPane .stGrid.stHeader{display:none}
+ #stockPane .stGrid.stItem{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:8px}
+ #stockPane .stGrid.stItem :is(.st-extra,.st-need){display:none}
+ #stockPane .stGrid.stItem>*{text-align:left;padding:0}
+ #stockPane .stGrid .st-name{grid-column:1/-1}
+ #stockPane .stGrid .st-name small{display:inline;margin-left:6px}
+ #stockPane .stGrid span[data-t]::before{content:attr(data-t) " ";font-size:12px;color:var(--ux-sub);font-weight:450}
+ #stDetails .stFigures span{font-size:11px}
+ #stDetails .stFigures b{font-size:15px}
+ #stDetails .stFigures b small{display:none}
+ #stDetails #stTabs{gap:0 12px}
+ #stDetails #stTabs button{font-size:12px}
+ #stDetails .stData{padding:10px}
+ #stockPane .stTable :is(th,td){padding:8px 4px;font-size:12px}
+ #stockPane .stFoot{gap:8px}
+}
+@media(max-width:760px){
+ #s-stock #uxStockNav{gap:0 12px}
+ #s-stock #uxStockNav button{font-size:12.5px}
+}
+#uxStockView .ux-st-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
+#uxStockView .ux-st-help{font-size:13px;color:var(--ux-sub);margin-top:8px}
+#uxStockView .ux-st-help summary{cursor:pointer}
+#uxStockView #stockPane .ux-st-alert{color:var(--ux-red);margin-bottom:10px}
+#uxStockView .stActions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#uxStockView .stActions button{border:1px solid var(--ux-rule);background:var(--ux-panel)}
+#stCols[data-layout=B] .stItem .st-name small::after{content:"　상세 ▾";color:var(--ux-blue)}
+#stCols[data-layout=B] .stItem[aria-expanded=true] .st-name small::after{content:"　접기 ▴"}
+#stockPane .stItem span{overflow-wrap:anywhere}
+#stockPane .stFigures b{overflow-wrap:anywhere;white-space:normal}
+#stockPane .stDays button{white-space:normal;overflow-wrap:anywhere}
+#stockPane [hidden]{display:none!important}
+#stockPane .stGrid.stHeader button{padding-inline:4px}
+#stockPane .stGrid.stHeader .st-name{padding-left:15px}
+#stockPane .stData .stTable :is(th,td):not(:nth-child(3)){white-space:nowrap}
+#stockPane .stData .stTable :is(th,td){padding-inline:4px}
+#stockPane .stTable :is(th,td){height:auto}
+#stockPane .stData .stTable th{white-space:nowrap}
+#stockPane .stTable tr:hover{background:var(--ux-soft)}
+#stockPane .stTools label{min-width:198px}
+#s-stock.uxScreen #uxStockNav{flex-wrap:wrap;row-gap:0;overflow:visible}
+#stockPane #uxStockKpis button span{font-size:12px}
+#stockPane #uxStockKpis small{font-size:11px}
+#stockPane #uxStockKpis button{min-width:80px}
+#stDetails .stData{max-width:100%}
+#stDetails .stDays{max-height:190px;overflow:auto;scrollbar-width:thin}
+@container(max-width:570px){
+ #stockPane #uxStockKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ #stockPane #uxStockKpis button{padding:4px}
+ #stockPane .stData .stTable :is(th,td){font-size:12px}
 }
 
 </style>
@@ -2632,6 +2676,22 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 }
 
 </style>
+<style>
+#s-find #fdTabs{display:flex;flex-wrap:wrap;gap:4px 10px;padding-block:8px;overflow:visible}
+#s-find #fdTabs button{white-space:nowrap;padding:7px 10px;border-radius:6px;border:0;color:var(--ux-sub);font-weight:600;font-size:14px}
+#s-find #fdTabs button:is(:hover,.on),#fdTbl .fdAction button{background:var(--ux-tint);color:var(--ux-blue)}
+#fdTbl .fdAction button{padding:0 9px;height:29px;font-size:13px;white-space:nowrap}
+#s-trace>.cond{flex-wrap:wrap}
+#s-trace #fdReturn[hidden]{display:none}
+#s-trace #trQ{max-width:100%}
+</style>
+<style>
+#uxStockView .ux-st-moves{overflow-wrap:anywhere;white-space:normal;text-align:left;font-size:13px;line-height:1.5}
+#uxStockView .ux-st-move{margin-top:8px;padding-top:8px;border-top:1px solid var(--ux-line)}
+#uxStockView .ux-st-move small{margin-block:2px}
+#uxStockView .ux-st-off{color:var(--ux-orange)}
+#uxStockView .ux-st-moves>button{width:100%;justify-content:center;margin-top:10px;background:var(--ux-tint);color:var(--ux-blue);font-weight:650;padding:7px;border-radius:7px}
+</style>
 </head>
 <body>
 
@@ -2699,9 +2759,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button data-s="home" data-r="admin,lead,floor,qc,ship" class="monly"><span class="ico">⌂</span><span class="lb">오늘 요약</span></button>
     <button data-s="atoday" data-r="admin"><span class="ico">⌂</span><span class="lb">오늘 요약 (관리자)</span></button>
     <div class="grp" data-r="admin,ship" data-t="현장"></div>
-    <button data-s="wboard" data-r="admin,lead,floor"><span class="ico">◧</span><span class="lb">현장 대시보드</span></button>
     <button data-s="work" data-r="admin,floor"><span class="ico">▶</span><span class="lb">현장 작업</span></button>
-    <button data-s="wseq" data-r="admin,lead,floor"><span class="ico">⇅</span><span class="lb">작업 순서</span></button>
     <button data-s="qc" data-r="admin,qc"><span class="ico">☑</span><span class="lb">검수</span></button>
     <button data-s="ship" data-r="admin,qc,ship"><span class="ico">▷</span><span class="lb">출고</span></button>
     <button data-s="count" data-r="admin,lead,floor,qc,ship"><span class="ico">⊞</span><span class="lb">재고 실사</span></button>
@@ -2715,7 +2773,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button data-s="rw" data-r="admin"><span class="ico">⟳</span><span class="lb">재작업</span></button>
     <button data-s="pqc" data-r="admin,qc,floor"><span class="ico">◉</span><span class="lb">품질관리</span></button>
     <div class="grp" data-r="admin" data-t="재고 · 이력"></div>
-    <button data-s="roast" data-r="admin"><span class="ico">◐</span><span class="lb">로스팅</span></button>
+    <button data-s="roast" data-r="admin"><span class="ico">◐</span><span class="lb">로스팅 입고</span></button>
     <button data-s="stock" data-r="admin"><span class="ico">▣</span><span class="lb">재고 현황</span></button>
     <button data-s="trace" data-r="admin,qc"><span class="ico">⌕</span><span class="lb">이력추적</span></button>
     <button data-s="find" data-r="admin,lead,qc"><span class="ico">☰</span><span class="lb">통합 조회</span></button>
@@ -2725,8 +2783,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button data-s="matuse" data-r="admin,lead"><span class="ico">▨</span><span class="lb">부자재 사용·로스</span></button>
     <button data-s="capa" data-r="admin,lead"><span class="ico">◔</span><span class="lb">생산분석</span></button>
     <button data-s="agg" data-r="admin,lead"><span class="ico">∑</span><span class="lb">생산·출고 집계</span></button>
-    <button data-s="rplan" data-r="admin,lead"><span class="ico">♨</span><span class="lb">로스팅 계획</span></button>
-    <button data-s="cal" data-r="admin"><span class="ico">▩</span><span class="lb">캘린더</span></button>
+    <button data-s="rplan" data-r="admin,lead"><span class="ico">♨</span><span class="lb">로스팅 요청·계획</span></button>
     <button data-s="base" data-r="admin"><span class="ico">◇</span><span class="lb">기준정보</span></button>
     <div class="grp" data-r="admin,qc,floor,lead,ship" data-t="기타"></div>
     <button data-s="ready" data-r="admin,lead"><span class="ico">✔</span><span class="lb">시작 전 점검</span></button>
@@ -2760,11 +2817,6 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <button class="btn primary" style="height:34px;padding:0 16px" onclick="baseSave()">저장</button>
   <button class="btn" style="height:34px;padding:0 12px" onclick="baseDiscard()">취소</button>
 </div>
-<div id="userWarn" style="display:none;background:var(--bad-soft);border-bottom:2px solid var(--bad);color:var(--bad);
-  padding:11px 24px;font-weight:800;font-size:13px;flex-shrink:0;cursor:pointer" onclick="pickUser()">
-  ⚠ 상단에서 작업자를 선택하십시오 — 선택 전에는 수령·검수·재고 반영이 처리되지 않습니다. (공용 태블릿은 교대 시마다 작업자를 변경하십시오)
-</div>
-
 <!-- ══════ 1. 대시보드 ══════ -->
 <section class="screen" id="s-atoday">
   <div class="body">
@@ -2797,7 +2849,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
         <div class="panel-b"><table id="dashChannel"></table></div>
       </div>
       <div class="panel">
-        <div class="panel-h">오늘 일정 · 다가오는 일정 <span class="r"><button class="btn" onclick="go('cal')">캘린더 →</button></span></div>
+        <div class="panel-h">오늘 일정 · 다가오는 일정</div>
         <div class="panel-b"><table id="dashEvents"></table></div>
       </div>
     </div>
@@ -3005,7 +3057,6 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <button class="btn mkeep" id="ordPasteBtn" onclick="openOrderPaste()" title="엑셀에서 [품목 · 수량 · 일련번호 · 설비 · 출고처]를 복사해 붙여넣어 작업지시를 한 번에 추가합니다">엑셀 붙여넣기</button>
     <span style="margin-left:auto"></span>
     <button class="btn" onclick="csvOrder()">엑셀 다운로드</button>
-    <button class="btn" onclick="go('wseq')" title="설비별 다음 작업 순서를 정하는 화면으로 이동합니다 — 생산 중인 작업은 순서를 바꿔도 그대로 유지됩니다">작업 순서 정하기 →</button>
     <button class="btn primary" onclick="printWorkOrder()">작업지시서 출력</button>
   </div>
   <div class="body">
@@ -3033,7 +3084,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <div class="cond">
     <label>품목</label><select id="trProd" onchange="renderTrace()" style="min-width:220px"><option value="">(전체)</option></select>
     <label>검색</label><input type="text" id="trQ" placeholder="일련번호 · 봉투/부자재 LOT · 지시번호 · 배치번호(2801 / 26102801 / 2026-10-28)" style="width:360px" oninput="renderTrace()" onkeydown="if(event.key==='Enter')traceSearch()">
-    <button class="btn primary" onclick="traceSearch()">조회</button> <span id="trOld"></span>
+    <button class="btn primary" onclick="traceSearch()">조회</button> <button type="button" class="btn" id="fdReturn" onclick="go('find')" hidden>← 조회 결과로</button> <span id="trOld"></span>
   </div>
   <div class="body">
     <h2 class="page">이력추적<small id="asof-trace"></small></h2>
@@ -3066,7 +3117,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <div class="body">
     <h2 class="page">통합 조회<small id="asof-find"></small></h2>
     <details class="uxReportGuide"><summary>검색 조건과 이력 조회</summary>
-    <div class="guide"><b>일자를 지정하지 않아도 검색됩니다.</b> 기간 + 검색어 + 아래 조건을 함께 지정하면 모든 조건을 충족하는 건만 표시됩니다 (빈 조건은 제외) · 위 탭으로 생산 · 검수/반려 · 출고 · 원두 배치 · 부자재 · 재고조정 · 로스 · 부적합 · 작업자 · 설비 조회로 전환합니다 · 행을 누르면 해당 건의 <b>이력추적</b>(계획→지시→시작→중단→완료→검수→반려→조치→출고)으로 이동합니다 · 조회 결과는 아래에 즉시 집계됩니다.</div>
+    <div class="guide"><b>일자를 지정하지 않아도 검색됩니다.</b> 기간 + 검색어 + 아래 조건을 함께 지정하면 모든 조건을 충족하는 건만 표시됩니다 (빈 조건은 제외) · 위 탭으로 생산 · 검수/반려 · 출고 · 원두 배치 · 부자재 · 재고조정 · 로스 · 부적합 · 작업자 · 설비 조회로 전환합니다 · <b>이력 보기</b>를 누르면 해당 건의 이력추적(계획→지시→시작→중단→완료→검수→반려→조치→출고)으로 이동합니다 · 조회 결과는 아래에 즉시 집계됩니다.</div>
     </details>
     <div class="cards" id="fdCards"></div>
     <div class="panel"><div class="panel-h" id="fdTitle">결과</div><div class="panel-b"><table id="fdTbl"></table></div></div>
@@ -3198,7 +3249,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <b style="font-size:16px">현장 대시보드</b><span class="hint" style="padding:0" id="wbDay"></span>
     <span id="wbKinds" style="display:flex;gap:6px;flex-wrap:wrap"></span>
     <span style="margin-left:auto"></span><b id="wbClock" style="font-size:18px;font-variant-numeric:tabular-nums"></b>
-    <button class="btn" id="wbSeqBtn" onclick="go('wseq')">작업 순서 정하기</button><button class="btn" onclick="go('work')">전체 카드 보기</button>
+    <button class="btn" onclick="go('work')">전체 카드 보기</button>
   </div>
   <div class="body"><div id="wbBody"></div>
     <div class="hint" style="padding:10px 2px">작업 순서를 변경하면 다른 기기의 대시보드에도 자동으로 반영됩니다 · 원두 색상은 기준정보 › 원두별 설정의 「패키지 색상」 에서 지정합니다</div></div>
@@ -3207,7 +3258,7 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
   <div class="cond" style="flex-wrap:wrap;gap:8px">
     <b style="font-size:16px">작업 순서 정하기</b><label>작업일</label><input type="date" id="wsDate" onchange="renderWseq()">
     <span id="wsKinds" style="display:flex;gap:6px;flex-wrap:wrap"></span>
-    <span style="margin-left:auto"></span><button class="btn" onclick="go('wboard')">현장 대시보드 보기</button>
+    <span style="margin-left:auto"></span>
   </div>
   <div class="body"><h2 class="page">작업 순서 정하기</h2>
     <div class="guide"><b>설비별로 다음에 생산할 작업의 순서를 정합니다.</b> ▲ ▼ 로 순서를 바꾸고, [맨 앞으로]로 우선순위를 올리고, 대기 목록의 [＋ 추가]로 넣습니다. 변경한 순서는 바로 저장되어 다른 기기의 현장 대시보드 · 현장 작업 화면에 자동으로 반영됩니다. 작업지시의 순서 번호는 바뀌지 않습니다.</div>
@@ -3948,16 +3999,12 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 <!-- ══════ 5. 재고확인 ══════ -->
 <section class="screen" id="s-stock">
 <nav id="uxStockNav" aria-label="재고 현황 보기">
-  <button data-view="manager" onclick="uxStockMode('manager')">관리자 · 원두</button>
-  <button data-view="batch" onclick="uxStockMode('batch')">일자별 배치표</button>
+  <button data-view="manager" onclick="uxStockMode('manager')">원두 재고</button>
   <button data-view="board" onclick="uxStockMode('board')">현장</button>
   <button data-view="legacy" onclick="uxStockMode('legacy')">완제품 · 재고 대조</button>
-  <button onclick="go('matin')">부자재 · 라벨</button>
-  <button onclick="uxStockGo('shelf')">상미기한</button>
-  <button onclick="uxStockGo('hold')">보류</button>
-  <button onclick="uxStockGo('flow')">수불 · 사용 이력</button>
+  <button data-view="materials" onclick="uxStockMode('materials')">부자재 · 라벨</button>
+  <button data-view="batch" onclick="uxStockMode('batch')">전체 일자별 보유량</button>
 </nav>
-<dialog id="uxStockDlg" aria-label="원두 상세"><button class="ux-st-close" onclick="this.closest('dialog').close()">닫기</button><div id="uxStockPopup" class="ux-st-detail"></div></dialog>
   <div class="cond">
     <label>확인 대상</label>
     <select id="stType"><option value="cfe">CFE 완제품 (EA)</option><option value="mms">MMS 원두 (kg)</option></select>
@@ -4007,7 +4054,6 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
     <span class="hint" style="padding:0">생산 지시를 고르고 종류 · 수량만 입력합니다 (품목 · 설비 · 일련번호 자동)</span>
     <span style="margin-left:auto"></span>
     <button class="btn" onclick="csvPqc()">엑셀 다운로드</button>
-    <span style="display:none"><input type="date" id="qDate"><select id="qType"></select><select id="qProd"></select><select id="qMach"></select><input type="number" id="qQty" value="1"><input type="text" id="qNote"><input type="text" id="qAct"><select id="qWorker"></select></span>
   </div>
   <div class="body">
     <h2 class="page">품질관리<small id="asof-pqc"></small></h2>
@@ -4699,11 +4745,22 @@ body > :is(#gsnDlg,#finDlg,#chInDlg,#carryDlg,#ordAddDlg,#rpReqDlg,#rpAliasDlg,#
 #finDlg #finBeanSec.last { border:2px solid var(--warn,#d98a00); } #finDlg #finBeanSec.last > summary b:first-child { font-size:15.5px; }
 #finDlg #finWarn:empty { display:none; }
 
-/* ★ UX4 (시안) 관리자 PC 넓은 메뉴 — body.uxw 일 때만 */
-body.uxw .gnb{width:202px; padding:14px 0 12px;}
-body.uxw .gnb #menu{gap:1px;}
+/* 전체 메뉴와 조회 화면 묶음 */
+body .gnb #menu button.uxMerged{display:none!important}
+body .gnb #menu button[data-s=find] .lb{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+body.uxw{--menu-width:clamp(170px,15.5vw,202px)}
+body.uxw .gnb{width:var(--menu-width);padding:4px 0 6px;scrollbar-width:thin}
+body.uxw .gnb::-webkit-scrollbar{display:block;width:5px}
+body.uxw .gnb::-webkit-scrollbar-thumb{background:var(--ux-rule);border-radius:4px}
+body.uxw .gnb #menu{gap:0;flex:none;padding:0 7px}
 body.uxw .gnb #menu > .grp{display:none !important;}
-body.uxw .gnb #menu button.gshut{display:flex !important;}
+body.uxw .gnb #menu button.gshut:not(.uxMerged,.uhide){display:flex !important;}
+body.uxw .gnb #menu button[data-s]{min-height:clamp(25px,calc(3.6dvh - 5px),38px);padding:2px 7px;margin:0;gap:7px}
+body.uxw .gnb #menu button[data-s] .lb{line-height:1.25;letter-spacing:-.23px}
+body.uxw .gnb #menu button[data-s].on .lb{font-weight:740}
+body.uxw .gnb #menu button[data-s] .ico svg{width:16px;height:16px}
+body.uxw .gnb #menu .uxh[data-g]{gap:9px;flex:none;height:clamp(18px,2.2dvh,26px);margin:0 8px}
+body.uxw .gnb #menu .uxh[data-g]::after{content:"";height:1px;flex:1;background:var(--ux-line)}
 body.uxw .gnb #menu button, body.uxw .gnb #menu button.gin, body.uxw .gnb .gnbOut button{flex-direction:row; justify-content:flex-start; align-items:center; gap:10px;
   padding:8px 14px 8px 16px; margin:0 8px; width:auto; border:none !important; border-radius:8px !important; background:transparent;}
 body.uxw .gnb #menu button .ico, body.uxw .gnb .gnbOut button .ico{font-size:14px; width:18px; text-align:center;}
@@ -4718,7 +4775,7 @@ body.uxw .gnb #menu .uxh[data-g="day"]{margin-top:2px;}
 
 body.uxw .gnb .gnbOut{margin-top:12px;}
 .gnb #menu .uxh{display:none;}
-body.uxw #tabBar{left:202px;}
+body.uxw #tabBar{left:var(--menu-width);}
 
 body.uxw .gnb #menu .uxh[data-g="day"]{order:100;}
 body.uxw .gnb #menu button[data-s="atoday"]{order:101;}
@@ -4729,8 +4786,6 @@ body.uxw .gnb #menu button[data-s="qc"]{order:105;}
 body.uxw .gnb #menu button[data-s="ship"]{order:106;}
 body.uxw .gnb #menu .uxh[data-g="floor"]{order:200;}
 body.uxw .gnb #menu button[data-s="work"]{order:201;}
-body.uxw .gnb #menu button[data-s="wboard"]{order:202;}
-body.uxw .gnb #menu button[data-s="wseq"]{order:203;}
 body.uxw .gnb #menu button[data-s="grind"]{order:204;}
 body.uxw .gnb #menu button[data-s="mt"]{order:205;}
 body.uxw .gnb #menu .uxh[data-g="roast"]{order:300;}
@@ -4752,7 +4807,6 @@ body.uxw .gnb #menu button[data-s="rw"]{order:602;}
 body.uxw .gnb #menu button[data-s="pqc"]{order:603;}
 body.uxw .gnb #menu button[data-s="loss"]{order:604;}
 body.uxw .gnb #menu button[data-s="matuse"]{order:605;}
-body.uxw .gnb #menu button[data-s="cal"]{order:606;}
 body.uxw .gnb #menu button[data-s="ready"]{order:607;}
 body.uxw .gnb #menu button[data-s="help"]{order:608;}
 body.uxw .gnb #menu button[data-s="approve"]{order:609;}
@@ -4948,7 +5002,6 @@ body.uxw .gnb #menu button[data-s]:not([data-ux]){order:9000;}
       <div>모드 <select id="pMode" onchange="onPasteModeChange()">
         <option value="tally">주문 집계 · 선택한 일자와 차수에 등록</option>
         <option value="log">생산실적 — 과거 일자 생산 일괄 등록 (일자 · CFE코드 · 수량)</option>
-        <option value="ship" disabled hidden>출고지시서 (사용 중지 — 집계로 등록됩니다)</option>
         <option value="plan">계획EA — 당일 필요수량</option>
         <option value="cfe">CFE 현재고 — 덮어쓰기</option>
         <option value="roast">로스팅 계획 — 원두별 필요 kg</option>
@@ -10764,6 +10817,7 @@ function go(s, planTarget){
   if (s==="stock" && ["manager","board","batch"].includes(planTarget?.stockMode)) uxStock.mode=planTarget.stockMode;
   if (s==="find" && ["prod","bean","mat","adj"].includes(planTarget?.findTab)) fdTab=planTarget.findTab;
   const prevScr = document.querySelector(".screen.on")?.id || "";
+  const findScroll = (s==="trace" || prevScr==="s-trace") ? fdVisit(s, prevScr, planTarget) : null;
   if (s==="plan" && typeof tp4Enter==="function") tp4Enter(prevScr,planTarget);
   if (prevScr && prevScr !== "s-" + s) closeFloatDlgs();      // ★ 2026-12-09 다른 화면으로 옮기면 떠 있던 창을 닫는다 — 창이 화면을 따라오던 것 (Lee "화면 이동할때 같이 움직이는게 있어")
   document.querySelectorAll("#menu button").forEach(b=>b.classList.toggle("on", b.dataset.s===s));
@@ -10774,7 +10828,13 @@ function go(s, planTarget){
   if(prevScr!=="s-"+s && typeof scrollQueue==="function")scrollQueue();
   updateFavBtn();
   /* ★ 2026-11-18 메뉴가 고정되면서 화면을 내린 채로 다른 메뉴를 누를 수 있게 됐다 — 다른 화면으로 바뀌면 맨 위에서 시작한다 */
-  if (prevScr && prevScr !== "s-" + s) { try { window.scrollTo(0, 0); } catch(_){ errQuiet(_); } }
+  if (findScroll) {
+    const body = $("s-find").querySelector(".body"), panel = $("fdTbl").closest(".panel-b");
+    body.scrollTop = findScroll.top;
+    panel.scrollLeft = findScroll.left;
+    panel.scrollTop = findScroll.panelTop;
+    window.scrollTo(findScroll.x,findScroll.y);
+  } else if (prevScr && prevScr !== "s-" + s) { try { window.scrollTo(0, 0); } catch(_){ errQuiet(_); } }
   try { accApply(); } catch(_){ errQuiet(_); }
   if (EMBED) { try { window.parent.postMessage({ momosPane:s }, "*"); } catch(_){ errQuiet(_); } }
   else { try { paneNote(s); } catch(_){ errQuiet(_); } }                // ★ 2026-11-18 탭 줄 — 연 화면을 탭에 올린다
@@ -11577,8 +11637,23 @@ let PANE = null, PANE_KEY = "", PANE_ADD = false;
 const paneKey = () => "momos.pane." + ((LOGIN_USER && (LOGIN_USER.login_id || LOGIN_USER.id)) || "device");
 const paneSave = () => { try { localStorage.setItem(paneKey(), JSON.stringify(PANE)); } catch(_){ errQuiet(_); } };
 const paneOk = () => !EMBED && window.innerWidth >= PANE_MIN_W && (!sb || !!LOGIN_USER);
-const paneScreens = () => [...document.querySelectorAll("#menu button[data-s]")].filter(menuShown)
+const paneScreens = () => {
+  const screens = [...document.querySelectorAll("#menu button[data-s]")].filter(menuShown)
   .map(b=>({ s:b.dataset.s, n:b.querySelector(".lb")?.textContent.trim().replace(/\s*\(.*$/, "") || b.dataset.s, ico:b.querySelector(".ico")?.textContent || "", bd:b.querySelector(".badge")?.textContent || "" }));
+  // 메인 화면과 보조 창에서 각각 선택한 세부 화면을 유지한다.
+  const current = PANE?.mode==="full" ? mainScr() : PANE?.cur;
+  for (const [first,second,name] of [["find","trace","통합 조회·이력추적"],["loss","matuse","로스관리"]]) {
+    const primary = screens.find(item=>item.s===first), other = screens.findIndex(item=>item.s===second);
+    if (!primary || other<0) continue;
+    const member = x=>x===first || x===second;
+    const chosen = member(current) ? current : (PANE?.tabs.find(member) || first);
+    primary.n = name;
+    primary.s = chosen;
+    primary.alias = chosen===first ? second : first;
+    screens.splice(other,1);
+  }
+  return screens;
+};
 function paneInit(){
   const k = paneKey(); if (PANE && PANE_KEY === k) return;
   PANE_KEY = k; let v = null; try { v = JSON.parse(localStorage.getItem(k) || "null"); } catch(_){ errQuiet(_); }
@@ -11601,7 +11676,10 @@ function paneToggle(){
 function paneAutoTab(s){ if (PANE.tabs.includes(s)) return; PANE.tabs.push(s); while (PANE.tabs.length > PANE_MAX_TABS) PANE.tabs.splice(PANE.tabs.findIndex(x=>x !== s), 1); }
 function paneTabsFix(screens=paneScreens()){
   const all = screens.map(x=>x.s), cur = mainScr(); if (!all.length) return;        // 메뉴가 아직 준비되지 않았으면 건드리지 않는다
-  PANE.tabs = PANE.tabs.filter(x=>all.includes(x));
+  // 이전에 각각 저장한 두 탭도 원래 위치 한 곳에서 복원한다.
+  const routes = new Map(screens.filter(item=>item.alias).map(item=>[item.alias,item.s]));
+  PANE.tabs = [...new Set(PANE.tabs.map(x=>routes.get(x)||x).filter(x=>all.includes(x)))];
+  PANE.cur = routes.get(PANE.cur)||PANE.cur;
   if (PANE.mode === "full") { if (all.includes(cur)) { paneAutoTab(cur); PANE.cur = cur; } return; }
   if (!PANE.tabs.length) PANE.tabs = ["qc","work","ship","order","mt","grind"].filter(x=>all.includes(x) && x !== cur).slice(0, 2);
   if (!PANE.tabs.length) PANE.tabs = [all.find(x=>x !== cur) || all[0]];
@@ -11710,7 +11788,7 @@ function paneApply(){
     el.querySelector(".prs").addEventListener("pointerdown", paneDragStart);
     el.querySelector(".ph").addEventListener("pointerdown", e=>{ if (PANE.mode === "float" && !e.target.closest("button")) paneDragStart(e, true); else if (PANE.mode === "split") paneSwapDrag(e); }); }
   el.className = PANE.mode === "float" ? "float" + (PANE.min ? " min" : "") : "split" + (PANE.side === "left" ? " left" : "");
-  const tb = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0, g = $("uxRail")?.offsetWidth ? $("uxRail") : document.querySelector(".gnb"), gr = g && getComputedStyle(g).display !== "none" && getComputedStyle(g).position !== "fixed" ? g.getBoundingClientRect().right : 0;
+  const tb = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0, g = document.querySelector(".gnb"), gr = g && getComputedStyle(g).display !== "none" && getComputedStyle(g).position !== "fixed" ? g.getBoundingClientRect().right : 0;
   /* 글자 크기 배율(body zoom)이 칸 안의 화면에 이중으로 걸리지 않게 — 칸(#pane)에는 배율의 역수를 걸어 1 로 되돌리고, 자리 · 크기는 실제 화면 px 로 잡는다 (탭 줄만 바깥 글자 크기에 맞춘다) */
   const Z = bodyZoom(); el.style.zoom = Z === 1 ? "" : String(1 / Z); st.setProperty("--pz", String(Z));
   st.setProperty("--ptb", Math.max(0, Math.round(tb)) + "px"); st.setProperty("--pgl", Math.max(0, Math.round(gr)) + "px");
@@ -11778,7 +11856,14 @@ function paneDragStart(e, move){
 }
 if (!EMBED) {
   window.addEventListener("message", e=>{ try { const x = e.data && e.data.momosPane; if (!x || !PANE || !PANE.on || e.source !== $("paneFrame")?.contentWindow) return;
-    if (PANE.mode !== "full" && PANE.tabs.includes(x) && PANE.cur !== x) { PANE.cur = x; paneSave(); paneApply(); } } catch(_){ errQuiet(_); } });
+    if (PANE.mode === "full" || PANE.cur === x) return;
+    if (!PANE.tabs.includes(x)) {
+      const group = paneScreens().find(item=>item.alias===x);
+      if (!group || !PANE.tabs.includes(group.s)) return;
+      PANE.tabs[PANE.tabs.indexOf(group.s)] = x;
+    }
+    PANE.cur = x; paneSave(); paneApply();
+  } catch(_){ errQuiet(_); } });
   window.addEventListener("resize", ()=>{ try { if (PANE) paneApply(); } catch(_){ errQuiet(_); } });
   document.addEventListener("click", e=>{ if (PANE_ADD && !e.target.closest("#pane .padd, #pane .pmenu")) { PANE_ADD = false; try { paneApply(); } catch(_){ errQuiet(_); } } }, true);   // 버튼이 다시 그려지기 전에(캡처 단계) 판단
 }
@@ -11829,7 +11914,7 @@ function applyMenuPref(){
 /* 설정 창 — 내 권한으로 보이는 메뉴를 지금 순서대로 (오늘 요약은 항상 맨 앞) */
 function menuCfgList(){
   return [...document.querySelectorAll("#menu button[data-s]")].filter(b=>b.dataset.s !== "home" && b.style.display !== "none")
-    .map(b=>({ s:b.dataset.s, n:b.querySelector(".lb")?.textContent.trim().replace(/\s*\(.*$/, "") || b.dataset.s, ico:b.querySelector(".ico")?.textContent || "" }));
+    .map(b=>({ s:b.dataset.s, n:b.dataset.s==="find"?"통합 조회":b.querySelector(".lb")?.textContent.trim().replace(/\s*\(.*$/, "") || b.dataset.s, ico:b.querySelector(".ico")?.textContent || "" }));
 }
 /* ══ ★ 2026-11-18 화면 켜 두기 (Lee "앱 화면 켜 두기 기능 넣어줘 모든 화면에 · 처음부터 켜주고 끌 수 있는 기능 · 일정 시간을 설정하게") ══
    휴대폰 · 태블릿은 화면이 꺼지면 기기가 브라우저를 멈춰 실시간 연결이 끊긴다 → 앱이 떠 있는 동안 화면이 꺼지지 않게 브라우저에 요청한다 (Screen Wake Lock)
@@ -12128,7 +12213,11 @@ function navTouch(e){
   if (g.scrollHeight <= g.clientHeight + 1 && e.cancelable) e.preventDefault();   // 메뉴가 짧아 스크롤할 것이 없을 때
 }
 $("menu").addEventListener("click", e=>{
-  const b=e.target.closest("button"); if(b){ go(b.dataset.s); closeNav(); } });
+  const b=e.target.closest("button");
+  if(!b)return;
+  if(b.dataset.s==="roast")uxRoastRoute("in");
+  else go(b.dataset.s);
+  closeNav(); });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeNav(); });
 $("planTabs").addEventListener("click", e=>{
   const b = e.target.closest(".subtab"); if(!b) return;
@@ -12538,8 +12627,6 @@ function syncUserUI(){
     try { viewAsBar(); } catch(_){ errQuiet(_); }
     cu.title = realAdmin() ? "시스템 관리자 계정 — 실제 작업자를 변경할 수 있습니다" : shared ? "공용 계정 — 본인 이름을 선택하십시오" : "일반 계정 — 본인 작업자로 고정됩니다";
   }
-  const warn = $("userWarn");
-  if (warn) warn.style.display = "none";   // ★ 2026-11-15 작업할 때마다 작업자를 묻기 때문에 "상단에서 이름 선택" 빨간 행은 띄우지 않는다
   const rs = $("roleSel");
   if (rs) {
     rs.value = loginRole();
@@ -18135,7 +18222,15 @@ function renderRoastInner(){
   const inDay = (RD && RD !== "all") ? RD : today();
   if ($("todayInT")) $("todayInT").textContent = inDay === today() ? "오늘 입고 배치" : `${inDay.slice(5).replace("-","/")} 입고 배치`;
   const todayIn = DB.mms.filter(m=>m.in_date===inDay && Number(m.stock_kg)>0);
-  const tBeans = [...new Set(todayIn.map(m=>m.bean))].sort(beanCmp);
+  const receiptName=receiptBeanResolver(), byReceiptName=new Map();
+  for(const m of todayIn){
+    const b=receiptName(m.bean);
+    if(!byReceiptName.has(b))byReceiptName.set(b,[]);
+    byReceiptName.get(b).push(m);
+  }
+  const tBeans=[...byReceiptName.keys()].sort(beanCmp);
+  RCV_BEAN=receiptName(RCV_BEAN);
+  RCV_OPEN=new Set([...RCV_OPEN].map(receiptName));
   if (RCV_BEAN && !tBeans.includes(RCV_BEAN)) RCV_BEAN = "";
   if(typeof uxRoInbound==="function")uxRoInbound(receiptReview,partialIds,checkIds,todayIn,inDay,today());
   // 한 번의 렌더에서만 계산한다. 저장 시에는 반드시 현재 DB의 batchUntouched를 다시 확인한다.
@@ -18160,35 +18255,42 @@ function renderRoastInner(){
     if(!perByMms.has(m.id))perByMms.set(m.id,planPerOfLine(receiptByMms.get(m.id)));
     return perByMms.get(m.id);
   };
-  const smallHere=m=>isSmallBatch(m.bean,m.in_kg??m.stock_kg,perHere(m));
+  const smallHere=m=>isSmallBatch(receiptName(m.bean),m.in_kg??m.stock_kg,perHere(m));
   const draftCount=todayIn.filter(rkDraft).length;
   if ($("unrcvAllBtn")) { const nU = DB.mms.filter(m=>m.in_date===inDay && untouchedHere(m)).length;
     $("unrcvAllBtn").innerHTML = `<button class="btn" style="height:30px;margin-left:8px;font-weight:800;border-color:var(--pri,#2b50d8);color:var(--pri,#2b50d8)" onclick="openEcIn('${inDay}')" title="이카운트 창고이동현황 표를 복사하여 붙여넣거나 캡처 사진을 등록하면 배치번호·kg 를 일괄 대조 · [+ 행 추가] 로 직접 입력 가능">📋 이카운트 표 일괄 입고</button><button class="btn" style="height:30px;margin-left:6px;font-weight:800" onclick="openEcIn('${inDay}','')" title="원두 배치 직접 입력 입고">+ 배치 추가</button><button class="btn primary" id="rkSaveAll" style="height:30px;margin-left:8px;background:var(--ok);border-color:var(--ok);${draftCount?"":"display:none"}" onclick="rkSaveAll()">변경 kg ${draftCount}개 일괄 저장</button>` + (nU ? `<button class="btn primary" style="height:30px;margin-left:8px" onclick="fixReceivedKgBean('${inDay}')">원두별 kg 일괄 입력</button>` : "") + (nU ? `<button class="btn" style="height:30px;color:var(--bad);font-weight:800;margin-left:6px" onclick="unreceiveAll('${inDay}')">전체 입고 취소 ${nU}</button>` : ""); }
   /* ★ 2026-11-02 원두별로 (Lee "원두별로 볼 수 있게") — 위 버튼으로 원두 하나만 · 원두마다 요약 줄(누르면 펼침) */
   const card = m=>`<div class="nb${isHeld(m)?" held":""}">
          <div class="no" style="display:flex;flex-direction:column;align-items:center;gap:4px">${batchShort(m)}${untouchedHere(m) ? `<button class="btn" style="height:24px;padding:0 6px;font-size:11px;font-weight:600" onclick="fixBatchNo('${m.id}')">번호 변경</button>` : ""}</div>
-         <div class="dt"><b>${m.bean}</b><br><span>${batchFull(m)} · ${greenByMms.has(m.id)?`생두 ${fmt(greenByMms.get(m.id))}kg → 배출 ${fmt(m.in_kg)}kg · `:""}${fmt(m.stock_kg)}kg 잔여${receivedBy(m) ? ` · 입고 ${xh(receivedBy(m))}` : ""}</span><br>
+         <div class="dt"><b>${xh(m.bean)}</b><br><span>${batchFull(m)} · ${greenByMms.has(m.id)?`생두 ${fmt(greenByMms.get(m.id))}kg → 배출 ${fmt(m.in_kg)}kg · `:""}${fmt(m.stock_kg)}kg 잔여${receivedBy(m) ? ` · 입고 ${xh(receivedBy(m))}` : ""}</span><br>
            <span style="display:inline-flex;gap:4px;align-items:center;margin:4px 0"><input type="text" inputmode="decimal" id="rk-${m.id}" value="${xh(rkDraft(m)?.value ?? (m.in_kg ?? m.stock_kg))}" oninput="rkDirty('${m.id}',this.value)" style="width:60px;${rkDraft(m)?"background:var(--d-warn-soft,#FFF4E5);":""}height:30px;text-align:right;font-weight:700;${smallHere(m)?"border-color:var(--bad);color:var(--bad)":""}" onkeydown="if(event.key==='Enter')fixReceivedKg('${m.id}')">kg <button class="btn primary" style="height:30px;padding:0 7px" onclick="fixReceivedKg('${m.id}')" title="입고 kg 수정">수정</button></span><br>
            ${isHeld(m)
              ? `<span class="tag bad">보류 — ${m.hold_why||""}</span> <button class="btn" onclick="freeBatch('${m.id}')">해제</button>`
              : `<button class="btn" onclick="holdBatch('${m.id}')">보류</button>`}${untouchedHere(m) ? ` <button class="btn" style="color:var(--bad)" onclick="unreceiveBatch('${m.id}')" title="오입고 시 — 입고 전 상태로 복원합니다">입고 취소</button>` : ""}</div></div>`;
   const tShown = RCV_BEAN ? [RCV_BEAN] : tBeans, tOne = tShown.length === 1;
-  const esc1 = b => String(b).replace(/'/g,"\\'");
+  const esc1 = b => xh(String(b).replace(/\\/g,"\\\\").replace(/'/g,"\\'"));
   if ($("todayIn")) $("todayIn").innerHTML = todayIn.length
     ? (tBeans.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">` + [`<button class="btn ${!RCV_BEAN?"primary":""}" style="height:32px" onclick="setRcvBean('')">전체 ${todayIn.length}</button>`,
-        ...tBeans.map(b=>{ const ms = todayIn.filter(m=>m.bean===b); return `<button class="btn ${RCV_BEAN===b?"primary":""}" style="height:32px" onclick="setRcvBean('${esc1(b)}')"><b>${b}</b> ${ms.length} <span style="opacity:.75;font-size:11.5px">· ${fmt(Math.round(ms.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}kg</span></button>`; })].join("") + `</div>` : "")
-      + tShown.map(b=>{ const ms = todayIn.filter(m=>m.bean===b), open = tOne || RCV_OPEN.has(b);
-          const kgs = ms.map(m=>Number(m.in_kg ?? m.stock_kg)), small = ms.filter(smallHere).length, typ = Math.max(...ms.map(m=>batchExpKg(m.bean, perHere(m)))) || 0;
+        ...tBeans.map(b=>{ const ms = byReceiptName.get(b); return `<button class="btn ${RCV_BEAN===b?"primary":""}" style="height:32px" onclick="setRcvBean('${esc1(b)}')"><b>${xh(b)}</b> ${ms.length} <span style="opacity:.75;font-size:11.5px">· ${fmt(Math.round(ms.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}kg</span></button>`; })].join("") + `</div>` : "")
+      + tShown.map(b=>{ const ms = byReceiptName.get(b), open = tOne || RCV_OPEN.has(b);
+          // 요약만 묶는다. 수정·취소는 기존 등록명별 버튼과 원래 배치 ID를 유지한다.
+          const originalNames=[...new Set(ms.map(m=>m.bean))], mixed=originalNames.length>1;
+          const small = ms.filter(smallHere).length, typ = Math.max(...ms.map(m=>batchExpKg(receiptName(m.bean), perHere(m)))) || 0;
           return `<div style="border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--d-tint,#EEF1F8);cursor:pointer" onclick="if(event.target.closest('button,input'))return;rcvFold('${esc1(b)}')">
-              <span style="width:14px">${open?"▾":"▸"}</span><b style="font-size:16px">${b}</b>
-              <span class="tag warn">${ms.length}배치</span><span>합 <b>${fmt(Math.round(ms.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}</b>kg</span>
+              <span style="width:14px">${open?"▾":"▸"}</span><b style="font-size:16px">${xh(b)}</b>
+              <span class="tag warn">${ms.length}배치</span><span>${mixed?"잔량":"합"} <b>${fmt(Math.round(ms.reduce((t,m)=>t+Number(m.stock_kg||0),0)*100)/100)}</b>kg</span>
               <span class="hint" style="padding:0">${ms.map(batchShort).slice(0,1)}${ms.length>1?` ~ ${batchShort(ms[ms.length-1])}`:""}</span>
               ${small ? `<span class="tag bad" title="이 원두의 통상 1배치 약 ${fmt(typ)}kg — 그 절반 미만인 배치">${small}배치 통상보다 작음 (통상 ${fmt(typ)}kg)</span>` : ""}
               <span style="flex:1"></span>
               <button class="btn" style="height:30px;font-weight:800" onclick="openEcIn('${inDay}','${esc1(b)}')" title="누락된 배치 직접 입력 입고">+ 배치 추가</button>
-              <button class="btn primary" style="height:30px" onclick="fixReceivedKgBean('${inDay}','${esc1(b)}')">이 원두 kg 일괄 입력</button>
-              ${ms.some(untouchedHere) ? `<button class="btn" style="height:30px;color:var(--bad)" onclick="unreceiveAll('${inDay}','${esc1(b)}')">이 원두 입고 취소</button>` : ""}</div>
+              ${originalNames.map(raw=>{
+                const rows=mixed?ms.filter(m=>m.bean===raw):ms;
+                const label=mixed?`<span class="hint" style="padding:0">${xh(raw)} · ${rows.length}배치</span>`:"";
+                const buttons=`${label}<button class="btn primary" style="height:30px" onclick="fixReceivedKgBean('${inDay}','${esc1(raw)}')">${mixed?"kg 일괄 입력":"이 원두 kg 일괄 입력"}</button>
+              ${rows.some(untouchedHere) ? `<button class="btn" style="height:30px;color:var(--bad)" onclick="unreceiveAll('${inDay}','${esc1(raw)}')">${mixed?"입고 취소":"이 원두 입고 취소"}</button>` : ""}`;
+                return mixed?`<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid var(--line);padding:4px 6px;border-radius:6px">${buttons}</span>`:buttons;
+              }).join("")}</div>
             ${open ? `<div class="newbatch" style="padding:8px">${ms.map(card).join("")}</div>` : ""}</div>`; }).join("")
     : `<div class="hint" style="padding:12px 2px">${inDay===today()?"오늘":inDay} 입고 배치가 없습니다.</div>`;
 
@@ -22472,21 +22574,37 @@ function fixMissingLines(){
     if (n) { renderIn(); renderRoast(); }
   }, 250);
 }
+// 같은 원두의 입고 표시·중복 검사에만 사용한다. 저장된 이름, 계획 ID, LOT는 바꾸지 않는다.
+function receiptBeanResolver(){
+  const norm=v=>String(v??"").normalize("NFC").replace(/\s+/g,"").toLowerCase();
+  const byName=new Map(),byCode=new Map();
+  for(const b of DB.beans||[]){
+    const name=norm(b.name),code=String(b.mms_code||"").trim().toUpperCase();
+    if(!name)continue;
+    // 두 기준이 같은 이름으로 줄어드는 경우 임의로 하나를 선택하지 않는다.
+    byName.set(name,byName.has(name)?null:b);
+    if(code)byCode.set(code,byCode.has(code)?null:b);
+  }
+  const winter=byCode.get("MMS0571"),alias=norm("시즈널 블렌드 겨울 스무 번째 겨울");
+  if(winter&&norm(winter.name)===norm("스무 번째 겨울 블렌드")&&
+     byName.get(norm(winter.name))===winter&&!byName.has(alias))byName.set(alias,winter);
+  return value=>byName.get(norm(value))?.name||value;
+}
 /* 아직 안 받은 줄들에 붙을 배치 회차 — 원두·날짜별로 이어서 센다 */
 function pendingNos(lines){
   // 먼저 지정된 순번을 모두 확보한다. 뒤에 있는 1번과 앞의 자동 1번이 겹치지 않게 한다.
-  const reserved=new Map();
+  const keyOf=receiptBeanResolver(),reserved=new Map();
   for(const l of lines)if(+l.batch_no>0){
-    const k=l.bean+"|"+l.roast_date;
+    const k=keyOf(l.bean)+"|"+l.roast_date;
     if(!reserved.has(k))reserved.set(k,new Set());
     reserved.get(k).add(+l.batch_no);
   }
   const used = {};
   const no = {};
   lines.forEach(l=>{
-    const key = `${l.bean}|${l.roast_date}`;
+    const key = `${keyOf(l.bean)}|${l.roast_date}`;
     if (used[key] == null)
-      used[key] = DB.mms.filter(m=>m.bean===l.bean && m.roast_date===l.roast_date)
+      used[key] = DB.mms.filter(m=>m.roast_date===l.roast_date && keyOf(m.bean)===keyOf(l.bean))
         .reduce((mx,m)=>Math.max(mx, Number(m.batch)||0), 0);
     if (Number(l.batch_no) > 0) { no[l.id] = Number(l.batch_no); used[key] = Math.max(used[key], Number(l.batch_no)); }
     else { do { ++used[key]; } while(reserved.get(key)?.has(used[key])); no[l.id]=used[key]; }
@@ -22499,10 +22617,45 @@ const openLines = () => DB.roasting.filter(r=>!r.done)
 
 /* ★ 2026-11-02 입고 확인 — 원두(품목)별로 묶어 보기 (Lee "너무 보기 어렵고 힘들어 품목별로") */
 var IN_BEAN = "", IN_OPEN = new Set();
-function setInBean(b){ IN_BEAN = b; if (b) IN_OPEN.add(b); renderIn(); }
-function inFold(b){ IN_OPEN.has(b) ? IN_OPEN.delete(b) : IN_OPEN.add(b); renderIn(); }
-function inSelBean(b, on){ openLines().filter(x=>x.l.bean===b).forEach(x=>on ? IN_SEL.add(x.l.id) : IN_SEL.delete(x.l.id)); renderIn(); }
-async function takeBean(b){ IN_SEL = new Set(openLines().filter(x=>x.l.bean===b).map(x=>x.l.id)); renderIn(); return takeSel(); }
+function setInBean(b){ IN_BEAN = receiptBeanResolver()(b); if (IN_BEAN) IN_OPEN.add(IN_BEAN); renderIn(); }
+function inFold(b){ b=receiptBeanResolver()(b); IN_OPEN.has(b) ? IN_OPEN.delete(b) : IN_OPEN.add(b); renderIn(); }
+function inGroups(all,resolve=receiptBeanResolver()){
+  const groups=new Map();
+  for(const x of all){
+    const b=resolve(x.l.bean);
+    if(!groups.has(b))groups.set(b,[]);
+    groups.get(b).push(x);
+  }
+  return groups;
+}
+function inBeanRows(b){
+  const resolve=receiptBeanResolver();
+  return inGroups(openLines(),resolve).get(resolve(b))||[];
+}
+function inSelBean(b, on){ inBeanRows(b).forEach(x=>on ? IN_SEL.add(x.l.id) : IN_SEL.delete(x.l.id)); renderIn(); }
+async function takeBean(b){
+  const ids=inBeanRows(b).map(x=>x.l.id);
+  if(!ids.length){ renderIn(); return toast("입고 대상이 변경되었습니다. 다시 확인하세요."); }
+  IN_SEL=new Set(ids); renderIn(); return takeSel();
+}
+// 진행 중인 동일 일자의 별칭 묶음은 이미 받은 양과 대기량을 따로 보여 준다.
+function receiptGroupInfo(all,resolve){
+  const dates=new Map();
+  for(const {l} of all){
+    if(!l.roast_date||l.mms_id)continue;
+    const name=resolve(l.bean), k=JSON.stringify([name,l.roast_date]);
+    if(!dates.has(k))dates.set(k,{name,day:l.roast_date,raw:new Set(),todo:[],got:[]});
+    const g=dates.get(k);g.raw.add(l.bean);g.todo.push(l);
+  }
+  for(const l of DB.roast_lines){
+    if(!l.done||!l.mms_id||!l.roast_date)continue;
+    const g=dates.get(JSON.stringify([resolve(l.bean),l.roast_date]));
+    if(g){g.raw.add(l.bean);g.got.push(l);}
+  }
+  const amount=ls=>fmt(Math.round(ls.reduce((s,l)=>s+Number(l.kg||0),0)*100)/100);
+  return [...dates.values()].filter(g=>g.raw.size>1&&g.got.length&&(!IN_BEAN||IN_BEAN===g.name))
+    .map(g=>`<div class="hint" style="padding:5px 0">${xh(g.day)} · ${xh(g.name)} · 총 ${g.got.length+g.todo.length}배치 · 입고 완료 ${g.got.length}배치 ${amount(g.got)}kg · 대기 ${g.todo.length}배치 ${amount(g.todo)}kg</div>`).join("");
+}
 function missingRoastPlans(){
   const ids=new Set(DB.roast_lines.map(l=>l.plan_id));
   return new Set(DB.roasting.filter(p=>!p.done&&!ids.has(p.id)).map(p=>p.id));
@@ -22520,27 +22673,30 @@ function renderIn(){
   if ($("inSelInfo")) $("inSelInfo").innerHTML = IN_SEL.size ? `<b>${IN_SEL.size}개 배치 선택</b> · ${fmt(Math.round(all.filter(x=>IN_SEL.has(x.l.id)).reduce((t,x)=>t+Number(x.l.kg||0),0)*100)/100)}kg` : "원두를 펼쳐 투입·배출 조정 · 체크박스로 선택하거나 원두별로 [이 원두 전체 입고]";
   if ($("inDayAll") && !$("inDayAll").value) $("inDayAll").value = today();
   /* 원두별로 */
-  const beans = [...new Set(all.map(x=>x.l.bean))].sort(beanCmp);
+  const resolve=receiptBeanResolver(),groups=inGroups(all,resolve);
+  const beans=[...groups.keys()].sort(beanCmp);
+  IN_BEAN=resolve(IN_BEAN);
+  IN_OPEN=new Set([...IN_OPEN].map(resolve));
   if (IN_BEAN && !beans.includes(IN_BEAN)) IN_BEAN = "";
   const kgOfRows = rs => Math.round(rs.reduce((t,x)=>t+Number(x.l.kg||0),0)*100)/100;
   const chips = beans.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)">` +
     [`<button class="btn ${!IN_BEAN?"primary":""}" style="height:32px" onclick="setInBean('')">전체 ${all.length}</button>`,
-     ...beans.map(b=>{ const rs = all.filter(x=>x.l.bean===b); return `<button class="btn ${IN_BEAN===b?"primary":""}" style="height:32px" onclick="setInBean('${b.replace(/'/g,"\\'")}')"><b>${b}</b> ${rs.length} <span style="opacity:.75;font-size:11.5px">· ${fmt(kgOfRows(rs))}kg</span></button>`; })].join("") + `</div>` : "";
+     ...beans.map(b=>{ const rs = groups.get(b); return `<button class="btn ${IN_BEAN===b?"primary":""}" style="height:32px" onclick="setInBean('${b.replace(/'/g,"\\'")}')"><b>${xh(b)}</b> ${rs.length} <span style="opacity:.75;font-size:11.5px">· ${fmt(kgOfRows(rs))}kg</span></button>`; })].join("") + `</div>` : "";
   let chipBox = $("inBeanChips");
   if (!chipBox) { chipBox = document.createElement("div"); chipBox.id = "inBeanChips"; $("inTbl").closest(".panel-b").before(chipBox); }
-  chipBox.innerHTML = chips;
+  chipBox.innerHTML = chips+receiptGroupInfo(all,resolve);
   const shown = IN_BEAN ? [IN_BEAN] : beans;
   const one = shown.length === 1;
   const body = [];
   shown.forEach(b=>{
-    const rs = all.filter(x=>x.l.bean===b), open = one || IN_OPEN.has(b);
+    const rs = groups.get(b), open = one || IN_OPEN.has(b);
     const selN = rs.filter(x=>IN_SEL.has(x.l.id)).length;
     const days = [...new Set(rs.map(x=>x.l.roast_date))].sort();
     const roasters = [...new Set(rs.map(x=>x.r.roaster).filter(Boolean))];
     body.push(`<tr style="background:var(--d-tint,#EEF1F8);cursor:pointer" onclick="if(event.target.closest('input,button'))return;inFold('${b.replace(/'/g,"\\'")}')">
       <td class="c"><input type="checkbox" ${selN && selN===rs.length?"checked":""} onclick="inSelBean('${b.replace(/'/g,"\\'")}',this.checked)" title="이 원두 전체 선택"></td>
-      <td colspan="3" class="l"><span style="display:inline-block;width:16px">${open?"▾":"▸"}</span><b style="font-size:16px">${b}</b> <span class="hint" style="padding:0;font-size:11px">${mmsCodeOf(b)||""}</span>
-        <span class="tag warn" style="margin-left:6px">${rs.length}배치</span>${selN?` <span class="tag">${selN}개 선택</span>`:""}</td>
+      <td colspan="3" class="l"><span style="display:inline-block;width:16px">${open?"▾":"▸"}</span><b style="font-size:16px">${xh(b)}</b> <span class="hint" style="padding:0;font-size:11px">${mmsCodeOf(b)||""}</span>
+        <span class="tag warn" style="margin-left:6px">${rs.length}배치</span>${rs.some(x=>x.l.bean!==b)?'<span class="hint" style="padding:0 5px">다른 표기 포함</span>':""}${selN?` <span class="tag">${selN}개 선택</span>`:""}</td>
       <td class="c">${roasters.map(rstTag).join(" ")||"—"}</td>
       <td class="c" style="font-size:12.5px">${days.map(d=>d.slice(5).replace("-","/")).join(" · ")}</td>
       <td></td><td><b style="font-size:15px">${fmt(kgOfRows(rs))}</b> kg</td>
@@ -22551,21 +22707,21 @@ function renderIn(){
       const ind = l.in_date || today();
       body.push(`<tr class="wait" ${IN_SEL.has(l.id)?'style="background:var(--d-blue-soft,#EAF0FF)"':""}>
         <td class="c"><input type="checkbox" ${IN_SEL.has(l.id)?"checked":""} onclick="inSel('${l.id}',this.checked)"></td>
-        <td class="c" title="${l.bean} · ${l.roast_date} ${nos[l.id]}번 배치"><b style="font-size:17px;letter-spacing:-.5px">${batchShort(m)}</b>
+        <td class="c" title="${xh(l.bean)} · ${l.roast_date} ${nos[l.id]}번 배치"><b style="font-size:17px;letter-spacing:-.5px">${batchShort(m)}</b>
           <div style="font-size:11px;margin-top:2px">번호 <input type="number" min="1" max="99" value="${nos[l.id]}" style="width:46px;height:24px;font-size:12px;text-align:center" title="당일 배치 순번 — 변경하면 배치번호가 함께 변경됨" onchange="setLineNo('${l.id}',this.value)"></div></td>
         <td class="c" style="font-size:12px">${batchFull(m)}</td>
-        <td class="l hint" style="padding-left:8px;font-size:11.5px">${l.bean}</td>
+        <td class="l hint" style="padding-left:8px;font-size:11.5px">${xh(l.bean)}</td>
         <td class="c">${r.roaster?rstTag(r.roaster):"—"}</td>
         <td class="c"><input type="date" data-f="ln-${l.id}-d" value="${l.roast_date}" style="height:32px" onchange="setLine('${l.id}','roast_date',this.value)"></td>
         <td class="c"><input type="date" data-f="ln-${l.id}-i" value="${ind}" min="${l.roast_date}" style="height:32px;${ind!==l.roast_date?"font-weight:800;color:var(--blue-600,#2348d8)":""}" onchange="setLine('${l.id}','in_date',this.value)"></td>
-        <td>${l.green_kg!=null?`<b>생두 ${fmt(l.green_kg)}kg</b><br>배출 ${fmt(l.kg)}kg`:`<input class="cntin" type="text" inputmode="decimal" data-f="ln-${l.id}-k" style="height:32px;${isSmallBatch(l.bean, l.kg, planPerOfLine(l),r.roaster) || isBigBatch(l.bean, l.kg,r.roaster)?"border-color:var(--bad);color:var(--bad);font-weight:800":""}" value="${l.kg ?? ""}" placeholder="입고 kg" oninput="setLine('${l.id}','kg',this.value)" title="${isSmallBatch(l.bean, l.kg, planPerOfLine(l),r.roaster)?`통상 1배치 약 ${fmt(batchExpKg(l.bean, planPerOfLine(l),r.roaster))}kg 보다 현저히 작습니다 — 계량값으로 수정하십시오`:isBigBatch(l.bean, l.kg,r.roaster)?`통상 1배치 약 ${fmt(beanTypKg(l.bean,r.roaster))}kg 보다 현저히 큽니다 — 전체 kg 가 입력된 것으로 추정 · 계량값으로 수정하십시오`:""}">`}
+        <td>${l.green_kg!=null?`<b>생두 ${fmt(l.green_kg)}kg</b><br>배출 ${fmt(l.kg)}kg`:`<input class="cntin" type="text" inputmode="decimal" data-f="ln-${l.id}-k" style="height:32px;${isSmallBatch(b, l.kg, planPerOfLine(l),r.roaster) || isBigBatch(b, l.kg,r.roaster)?"border-color:var(--bad);color:var(--bad);font-weight:800":""}" value="${l.kg ?? ""}" placeholder="입고 kg" oninput="setLine('${l.id}','kg',this.value)" title="${isSmallBatch(b, l.kg, planPerOfLine(l),r.roaster)?`통상 1배치 약 ${fmt(batchExpKg(b, planPerOfLine(l),r.roaster))}kg 보다 현저히 작습니다 — 계량값으로 수정하십시오`:isBigBatch(b, l.kg,r.roaster)?`통상 1배치 약 ${fmt(beanTypKg(b,r.roaster))}kg 보다 현저히 큽니다 — 전체 kg 가 입력된 것으로 추정 · 계량값으로 수정하십시오`:""}">`}
           ${can("roast")?`<br><button class="btn rwtOpen" data-pid="${xh(r.id)}" data-lid="${xh(l.id)}" onclick="rwOpen('edit',this.dataset.pid,this.dataset.lid)">투입·배출 조정</button>`:""}</td>
         <td class="c" style="white-space:nowrap"><button class="btn primary" style="height:32px" onclick="takeLine('${l.id}')">입고</button>
           <button class="btn" style="height:32px" onclick="takeHold('${l.id}')" title="입고 후 즉시 보류 — 검사 결과 대기 시">보류 입고</button></td>
         <td class="c"><button class="btn danger" style="height:32px" onclick="dropLine('${l.id}')" title="이 배치는 로스팅되지 않았습니다">취소</button></td></tr>`);
     });
   });
-  const vis = all.filter(x=>shown.includes(x.l.bean));
+  const vis = IN_BEAN ? groups.get(IN_BEAN) : all;
   tbl("inTbl", [`<input type="checkbox" ${vis.length && vis.every(x=>IN_SEL.has(x.l.id))?"checked":""} onclick="${IN_BEAN?`inSelBean('${IN_BEAN.replace(/'/g,"\\'")}',this.checked)`:"inSelAll(this.checked)"}" title="전체 선택">`,"현장번호","전체번호","원두","로스터기","로스팅일","입고 일자","투입 / 배출(입고 kg)","",''],
     body,
     vis.length ? `<td colspan="7" class="c">합 계 · ${shown.length>1?`${shown.length}개 원두 · `:""}${vis.length}배치 ${!one?`<button class="btn" style="height:26px;padding:0 8px;font-size:11.5px;margin-left:6px" onclick="IN_OPEN=new Set(${JSON.stringify(shown).replace(/"/g,"&quot;")});renderIn()">모두 펼치기</button> <button class="btn" style="height:26px;padding:0 8px;font-size:11.5px" onclick="IN_OPEN=new Set();renderIn()">모두 접기</button>`:""}</td>
@@ -22602,9 +22758,10 @@ async function inPaste(){ try { const w = $("woDate"); if (w && !w.value) w.valu
 async function setLineNo(id, v){
   if (!(await requireUser())) return;
   const l = DB.roast_lines.find(x=>x.id===id); if (!l) return;
+  const resolve=receiptBeanResolver(),name=resolve(l.bean);
   const no = Number(v); if (!/^\d{1,2}$/.test(String(v).trim()) || !Number.isInteger(no) || !(no > 0 && no < 100)) { renderIn(); return toast("1 ~ 99 사이의 숫자를 입력하십시오"); }
-  if (DB.mms.some(m=>m.bean===l.bean && m.roast_date===l.roast_date && Number(m.batch)===no)) { renderIn(); return toast(`${l.bean} ${l.roast_date} 의 ${no}번 배치는 이미 입고되었습니다`); }
-  if (DB.roast_lines.some(x=>x.id!==id && !x.done && x.bean===l.bean && x.roast_date===l.roast_date && Number(x.batch_no)===no)) { renderIn(); return toast(`입고 예정 배치 중 ${no}번이 이미 있습니다`); }
+  if (DB.mms.some(m=>m.roast_date===l.roast_date && resolve(m.bean)===name && Number(m.batch)===no)) { renderIn(); return toast(`${l.bean} ${l.roast_date} 의 ${no}번 배치는 이미 입고되었습니다`); }
+  if (DB.roast_lines.some(x=>x.id!==id && !x.done && x.roast_date===l.roast_date && resolve(x.bean)===name && Number(x.batch_no)===no)) { renderIn(); return toast(`입고 예정 배치 중 ${no}번이 이미 있습니다`); }
   const r = await mesEditRoastLine({ line_id:id, patch:{ batch_no:no }, idem:`rl-no-${id}-${uid()}` });
   if (!r || r.ok === false) { renderIn(); return toast(r?.message || "변경하지 못했습니다"); }
   l.batch_no = no; renderRoast(); toast(`${l.bean} → ${no}번 배치 (${batchShort({ roast_date:l.roast_date, batch:no })})`);
@@ -22668,7 +22825,8 @@ function rcvLineIssue(l,no){
   if(issue)return issue;
   if(l.done||l.mms_id||!DB.roasting.some(p=>p.id===l.plan_id&&!p.done&&p.bean===l.bean))
     return "계획이나 입고 상태가 변경됐습니다. 다시 확인하세요.";
-  const same=x=>x.bean===l.bean&&x.roast_date===l.roast_date;
+  const resolve=receiptBeanResolver(),name=resolve(l.bean);
+  const same=x=>x.roast_date===l.roast_date&&resolve(x.bean)===name;
   if(DB.mms.some(m=>same(m)&&+m.batch===+no))return "이미 입고된 번호입니다. 다시 확인하세요.";
   if(DB.roast_lines.some(x=>x.id!==l.id&&!x.done&&same(x)&&+x.batch_no===+no))return "입고 예정에 같은 번호가 있습니다. 배치 번호를 확인하세요.";
   return "";
@@ -22696,9 +22854,10 @@ async function takeLineCheck(l){
   if (kg <= 0) { toast("입고 kg 을 먼저 입력하십시오"); return false; }
   const inD = l.in_date || today();
   if (l.roast_date && inD < l.roast_date) { toast(`입고 일자(${inD})가 로스팅일(${l.roast_date})보다 앞설 수 없습니다`); return false; }
+  const bean=receiptBeanResolver()(l.bean);
   const roaster=DB.roasting?.find(p=>p.id===l.plan_id)?.roaster;
-  if (isSmallBatch(l.bean, kg, planPerOfLine(l),roaster) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(batchExpKg(l.bean, planPerOfLine(l),roaster))}kg 입니다. 로스팅 계획의 "계획(kg)" 에 배치 수 등 다른 값을 입력한 것으로 보이면 [취소] 후 입고 kg 을 수정하십시오.\n(그대로 입고하면 작업지시가 이 kg 기준으로 과도하게 분할됩니다)`, { title:"배치 kg 확인", yes:"그대로 입고", no:"취소" }))) return false;
-  if (isBigBatch(l.bean, kg,roaster) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(beanTypKg(l.bean,roaster))}kg 입니다. 당일 전체 kg 가 한 배치에 입력된 것으로 보이면 [취소] 후 로스팅 계획의 1배치(kg)·배치 수를 수정하십시오.\n`, { title:"배치 kg 가 과대합니다", yes:"그대로 입고", no:"취소", danger:true }))) return false;
+  if (isSmallBatch(bean, kg, planPerOfLine(l),roaster) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(batchExpKg(bean, planPerOfLine(l),roaster))}kg 입니다. 로스팅 계획의 "계획(kg)" 에 배치 수 등 다른 값을 입력한 것으로 보이면 [취소] 후 입고 kg 을 수정하십시오.\n(그대로 입고하면 작업지시가 이 kg 기준으로 과도하게 분할됩니다)`, { title:"배치 kg 확인", yes:"그대로 입고", no:"취소" }))) return false;
+  if (isBigBatch(bean, kg,roaster) && !(await ask(`${l.bean} 1배치가 ${fmt(kg)}kg 입니다.\n\n이 원두의 통상 1배치는 약 ${fmt(beanTypKg(bean,roaster))}kg 입니다. 당일 전체 kg 가 한 배치에 입력된 것으로 보이면 [취소] 후 로스팅 계획의 1배치(kg)·배치 수를 수정하십시오.\n`, { title:"배치 kg 가 과대합니다", yes:"그대로 입고", no:"취소", danger:true }))) return false;
   return true;
 }
 // 직접 입력하는 기존 배치도 서버에서 본 값과 실측값을 구분한다.
@@ -23011,7 +23170,7 @@ function rkSnapshot(m){
 }
 function rkVisible(m){
   return m.in_date===(ROAST_DAY && ROAST_DAY!=="all"?ROAST_DAY:today()) && Number(m.stock_kg)>0 &&
-    (!RCV_BEAN || RCV_BEAN===m.bean);
+    (!RCV_BEAN || RCV_BEAN===receiptBeanResolver()(m.bean));
 }
 function rkDraft(m){
   const draft=RK_DIRTY[m.id];
@@ -29085,7 +29244,9 @@ function stockTopHTML(){ const D = stockTopData(), f1 = stockBeanKgText, box = "
 function stockTopDraw(){ try { const sec = $("s-stock"); if (!sec) return; const open = new Set([...sec.querySelectorAll("#stkTop details[open]")].map(d=>d.closest("#stkBean") ? "b:" + d.dataset.b : "f:" + d.dataset.b)); const old = $("stkTop"); if (old) old.remove(); const body = sec.querySelector(".body"); const w = document.createElement("div"); w.innerHTML = stockTopHTML(); const el = w.firstElementChild; if (body) body.insertBefore(el, body.firstChild); else sec.appendChild(el);      /* 화면 본문 안 맨 위 — 본문과 같은 스크롤 하나로 */
     el.querySelectorAll("details").forEach(d=>{ if (open.has((d.closest("#stkBean") ? "b:" : "f:") + d.dataset.b)) d.open = true; }); } catch(e){ errQuiet(e); } }
 /* ux stock start */
-const uxStock={mode:"manager",filter:"all",q:"",sort:"extra",direction:-1,selected:null,rows:[]};
+const uxStock={mode:"manager",filter:"all",q:"",sort:"extra",direction:-1,selected:null,rows:[],
+  tab:"batch",date:"",lot:null,limit:10,collapsed:false,wide:false,layout:"",materialQ:"",
+  offsets:{},listTop:0,detailTop:0};
 function uxStockData(){
   const d=tallyDay(),now=today(),next=addDaysStr(now,1),map=new Map(),incoming=incomingNow();
   const row=name=>{
@@ -29120,38 +29281,105 @@ function uxStockData(){
     b.lookup=[b.name,b.code,...b.lots.flatMap(({m})=>[batchShort(m),batchFull(m)])].join(" ").toLowerCase();
     for(const k of ["total","avail","hold","pending","tomorrow"])b[k]=r3(b[k]);
   }
-  return {rows,d,now,issues,warning:incoming.warnings.some(w=>!w.date||w.date<=next)};
+  return {rows,d,now,issues,incoming:incoming.pending,warning:incoming.warnings.some(w=>!w.date||w.date<=next)};
 }
 function uxStockMode(mode,idx){
-  uxStock.mode=mode;
+  if(!["manager","board","batch","legacy","materials"].includes(mode))return;
+  const s=uxStock,body=$("s-stock").querySelector(".body");
+  if(mode===s.mode && idx==null)return;
+  s.offsets[s.mode]=body.scrollTop;s.mode=mode;
   if(mode==="batch"&&idx!=null){
     $("hsType").value="mms";$("hsFind").value="";HS_PIVOT=true;
-    const name=uxStock.rows[idx]?.name;
+    const name=s.rows[idx]?.name;
     if(name && ![...$("hsBean").options].some(o=>o.value===name))$("hsBean").add(new Option(name,name));
     $("hsBean").value=name||"";
   }
   renderStock();
-  if(typeof applyRoleLock==="function")applyRoleLock();
-  $("s-stock").querySelector(".body").scrollTop=0;
+  if(typeof applyRoleLock==="function")applyRoleLock("stock");
+  body.scrollTop=s.offsets[mode]??body.scrollTop;
 }
-function uxStockFilter(k){uxStock.filter=k;uxStock.q="";$("uxStockQ").value="";uxStockDraw();}
+function uxStockFilter(k){
+  uxStock.filter=k;
+  uxStockDraw();
+}
+function uxStockReset(){
+  uxStock.q="";$("uxStockQ").value="";uxStockFilter("all");
+}
 function uxStockSort(k){
   const s=uxStock;s.direction=s.sort===k?-s.direction:k==="name"?1:-1;s.sort=k;uxStockDraw();
 }
 function uxStockPick(i){
-  const b=uxStock.rows[i]; if(!b)return;
-  uxStock.selected=b.name;
-  if(uxStock.mode==="board"||$("uxStockView").clientWidth<960){
-    const dlg=$("uxStockDlg");
-    $("uxStockPopup").innerHTML=uxStockDetail(b);dlg.showModal();dlg.scrollTop=0;
-  }else uxStockDraw();
+  const s=uxStock,b=s.rows[i];if(!b)return;
+  const collapse=s.selected===b.name && s.layout==="inline" && !s.collapsed;
+  if(s.selected!==b.name){s.lot=null;s.limit=10;s.detailTop=0;}
+  s.selected=b.name;s.collapsed=collapse;
+  uxStockUpdate(i);
 }
 function uxStockHistory(i,j){
-  const m=uxStock.rows[i]?.lots[j]?.m;
-  if(!m)return;
-  if($("uxStockDlg").open)$("uxStockDlg").close();
-  openBatchHist(m.id);
+  const b=uxStock.rows[i],lot=b?.lots[j];if(!lot)return;
+  uxStock.selected=b.name;uxStockDetailTab("flow",lot.m.id);
 }
+function uxStockDetailTab(tab,id=null){
+  const s=uxStock;
+  s.tab=tab;s.lot=id;s.limit=10;s.collapsed=false;
+  uxStockUpdate();
+}
+function uxStockMore(){uxStock.limit+=10;uxStockUpdate();}
+function uxStockDay(date){uxStock.date=date;uxStockUpdate();}
+function uxStockWide(){uxStock.wide=!uxStock.wide;uxStockDraw();}
+function uxStockLayout(){
+  const width=$("uxStockView").clientWidth;
+  return width>=960?"split":"inline";
+}
+function uxStockSize(){
+  const s=uxStock;
+  if(!["manager","board"].includes(s.mode)||!$("uxStockView").clientWidth||!s.now)return;
+  if(s.layout!==uxStockLayout())uxStockDraw();
+}
+function uxStockCapture(){
+  const list=$("stList"),details=$("stDetails"),body=$("s-stock").querySelector(".body");
+  if(list?.clientHeight)uxStock.listTop=list.scrollTop;
+  if(details?.clientHeight)uxStock.detailTop=details.scrollTop;
+  return body?.scrollTop;
+}
+function uxStockRestore(top){
+  const s=uxStock,body=$("s-stock").querySelector(".body");
+  if(s.layout==="split"){
+    if($("stList"))$("stList").scrollTop=s.listTop;
+    if($("stDetails"))$("stDetails").scrollTop=s.detailTop;
+  }
+  if(body&&top!=null)body.scrollTop=top;
+}
+// 날짜와 수불 탭은 상세만 변경한다. 원두가 바뀌어도 기존 행과 검색 입력은 교체하지 않는다.
+function uxStockUpdate(pick){
+  const s=uxStock,panel=$("stDetails"),list=$("stList"),b=s.rows.find(x=>x.name===s.selected);
+  if(!panel||!list||!b)return uxStockDraw();
+  const inline=s.layout==="inline",item=list.querySelector('[data-bean="'+b.idx+'"]'),body=$("s-stock").querySelector(".body");
+  const anchor=pick!=null&&inline&&item?item.getBoundingClientRect().top:null;
+  const top=uxStockCapture(),scroll=pick!=null?0:s.detailTop;
+  if(pick!=null){
+    for(const row of list.querySelectorAll("[data-bean]")){
+      const active=item===row&&!(inline&&s.collapsed);
+      row.setAttribute("aria-pressed",active);
+      if(inline)row.setAttribute("aria-expanded",active);
+    }
+    if(inline&&item)item.after(panel);
+  }
+  panel.hidden=inline&&s.collapsed;
+  uxStockFillDetail(panel,b,!!item);
+  if(anchor!=null)body.scrollTop+=item.getBoundingClientRect().top-anchor;
+  else uxStockRestore(top);
+  panel.scrollTop=scroll;
+}
+function uxStockFillDetail(panel,b,inFilter){
+  const focus=document.activeElement,action=focus&&panel.contains(focus)?focus.getAttribute("onclick"):null;
+  panel.innerHTML=uxStockDetail(b,inFilter);
+  if(action){
+    const same=[...panel.querySelectorAll("button")].find(el=>el.getAttribute("onclick")===action&&el.dataset.date===focus.dataset.date);
+    if(same)same.focus({preventScroll:true});
+  }
+}
+
 function uxStockList(){
   const s=uxStock,q=s.q.trim().toLowerCase();
   return s.rows.filter(b=>(s.filter==="all"||b[s.filter]>0)&&b.lookup.includes(q)).sort((a,b)=>
@@ -29165,86 +29393,155 @@ function uxStockCSV(){
 function uxStockRender(){
   const sec=$("s-stock"),root=$("uxStockView"),s=uxStock;
   if(!root)return false;
+  const top=uxStockCapture();
   sec.dataset.uxStock=s.mode;
-  if(typeof uxModeMark==="function")uxModeMark(s.mode);
   $("uxStockNav").querySelectorAll("[data-view]").forEach(el=>el.setAttribute("aria-pressed",el.dataset.view===s.mode));
-  if($("uxStockDlg").open)$("uxStockDlg").close();
   if(s.mode==="legacy")return false;
   if(s.mode==="batch"){renderHoldHist();return true;}
   try{
-    Object.assign(s,withReserve(uxStockData));
-    const focused=document.activeElement?.id==="uxStockQ",pos=focused?$("uxStockQ").selectionStart:0;
-    const filters=[["all","전체 "+s.rows.length],["extra","추가 요청"],["short","지금 부족"],["pending","입고 예정"],["tomorrow","내일 입고"],["hold","보류"]];
-    root.innerHTML=`<div class="ux-st-head"><div><strong>${s.mode==="board"?"오늘의 재고 업무":"원두별 재고"}</strong> <small>${xh(s.now)} · 생산계획 ${xh(s.d)}</small></div>
-      <div><button onclick="uxStockCSV()">${uxIcon("Download")} CSV</button>
-      ${can("roast")&&!(typeof VIEW_AS!=="undefined"&&VIEW_AS)?`<button onclick="addBatchQuick()">${uxIcon("Plus")} 배치 등록</button>`:""}
-      <button class="ux-st-main" onclick="go('req')">${uxIcon("Plus")} 로스팅 요청</button></div></div>
-      ${s.issues.length?`<p class="ux-st-alert">${xh(roastWeightMessage(s.issues))}</p>`:""}
-      ${s.warning?'<p class="ux-st-alert">입고 확인이 필요한 건은 예정량에서 제외했습니다. 로스팅 화면에서 일정을 확인하세요.</p>':""}
-      <div id="uxStockKpis"></div>
-      <div class="ux-st-tools"><div>${filters.filter(([key])=>!s.issues.length||!["short","extra"].includes(key)).map(([k,t])=>`<button data-filter="${k}" onclick="uxStockFilter('${k}')">${t}</button>`).join("")}</div>
-      <label>${uxIcon("Search")}<input id="uxStockQ" type="search" value="${xh(s.q)}" aria-label="원두명 · 배치 검색" placeholder="원두명 · 배치 검색" oninput="uxStock.q=this.value;uxStockDraw()"></label></div>
-      <div id="uxStockResults"></div>
-      <details class="ux-st-help"><summary>수량 계산 기준</summary>가용은 오늘 사용할 수 있는 원두입니다. 보류, 상미기한 초과, 날짜·중복 확인 대상은 제외합니다. 필요량과 부족량은 선택한 생산계획일의 배치별 포장 가능량을 기준으로 계산합니다. 추가 요청량은 부족분에서 해당 계획에 쓸 수 있는 예정량만 뺀 값입니다. 오늘 입고 예정은 아직 입고하지 않은 오늘 배치 전체입니다.</details>`;
-    if(s.issues.length&&["short","extra"].includes(s.filter))s.filter="all";
-    uxStockDraw();
-    if(focused){$("uxStockQ").focus({preventScroll:true});$("uxStockQ").setSelectionRange(pos,pos);}
+    const field=s.mode==="materials"?"uxMaterialQ":"uxStockQ";
+    const focused=document.activeElement?.id===field,pos=focused?$(field).selectionStart:0;
+    if(s.mode==="materials"){
+      s.materials=uxStockMaterialRows();
+      root.innerHTML=`<div id="stockPane"><div class="stTools">
+        <label>${uxIcon("Search",16)}<input type="search" id="uxMaterialQ" value="${xh(s.materialQ)}" placeholder="부자재명 · 코드 검색" aria-label="부자재명 또는 코드" oninput="uxStock.materialQ=this.value;uxStockMaterials()"></label>
+        <span>부자재 · 라벨 보유 현황</span></div><div id="stMaterial"></div></div>`;
+      uxStockMaterials();
+    }else{
+      s.movements=null;s.materials=null;
+      Object.assign(s,withReserve(uxStockData));
+      if(s.issues.length&&["short","extra"].includes(s.filter))s.filter="all";
+      root.innerHTML=`<div id="stockPane">
+        ${s.issues.length?`<p class="ux-st-alert">${xh(roastWeightMessage(s.issues))}</p>`:""}
+        ${s.warning?'<p class="ux-st-alert">입고 확인이 필요한 건은 예정량에서 제외했습니다. 로스팅 입고에서 일정을 확인하세요.</p>':""}
+        <div class="stTools">
+          <label>${uxIcon("Search",16)}<input id="uxStockQ" type="search" value="${xh(s.q)}" placeholder="원두명 · 코드 · 배치 검색" aria-label="원두명 · 배치 검색" oninput="uxStock.q=this.value;uxStockDraw()"></label>
+          <div id="uxStockKpis"></div>
+        </div><div id="uxStockResults"></div>
+        <div class="stNote">보류·상미기한 초과·날짜 또는 중복 확인 대상은 가용량에서 제외합니다. 입고 예정은 실입고 전까지 가용량에 포함되지 않습니다.</div>
+        <details class="ux-st-help"><summary>수량 계산 기준</summary>필요량과 부족량은 선택한 생산계획일의 배치별 포장 가능량을 기준으로 계산합니다. 추가 요청량은 부족분에서 해당 계획에 쓸 수 있는 예정량만 뺀 값입니다. 오늘 입고 예정은 아직 입고하지 않은 오늘 배치 전체입니다.</details></div>`;
+      uxStockDraw(top);
+      if(!s.observer&&typeof ResizeObserver!=="undefined"){
+        s.observer=new ResizeObserver(uxStockSize);s.observer.observe(root);
+      }
+    }
+    if(focused){$(field).focus({preventScroll:true});$(field).setSelectionRange(pos,pos);}
   }catch(e){
-    errQuiet(e);root.innerHTML=`<p>원두 요약을 불러오지 못했습니다. <button onclick="uxStockMode('legacy')">기존 재고 현황 열기</button></p>`;
+    errQuiet(e);root.innerHTML=`<p>재고를 불러오지 못했습니다. <button onclick="uxStockMode('legacy')">기존 재고 현황 열기</button></p>`;
   }
   return true;
 }
-function uxStockDraw(){
+function uxStockDraw(top=uxStockCapture()){
   const s=uxStock,rows=s.rows,list=uxStockList(),n=stockBeanKgText,valid=!s.issues.length;
   const sum=(key,ls=rows)=>n(ls.reduce((a,b)=>a+b[key],0)),count=k=>rows.filter(b=>b[k]>0).length;
-  $("uxStockView").querySelectorAll("[data-filter]").forEach(el=>el.setAttribute("aria-pressed",el.dataset.filter===s.filter));
-  $("uxStockKpis").innerHTML=[
-    ["extra","추가 요청",valid?count("extra")+"종 · 예정 반영 후":"기준정보 확인","red"],
-    ["pending","오늘 입고 예정",count("pending")+"종 · 미입고분","orange"],
-    ["all","가용 원두","총 보유 "+sum("total")+" kg","green"],
-    ["hold","보류",rows.reduce((a,b)=>a+b.lots.filter(x=>x.st==="hold").length,0)+"배치 · 가용 제외","blue"]
-  ].map(([k,t,h,c])=>`<button type="button" ${k==="extra"&&!valid?"disabled":""} aria-pressed="${s.filter===k}" onclick="uxStockFilter('${k}')"><span>${t} ${uxIcon("ChevronRight",14)}</span><strong style="color:var(--ux-${c})">${k==="extra"&&!valid?"—":sum(k==="all"?"avail":k)}<small> kg</small></strong><small>${h}</small></button>`).join("");
-  const target=$("uxStockResults");
-  if(!list.length){target.innerHTML=`<div class="ux-st-empty">조건에 맞는 원두가 없습니다. <button onclick="uxStockFilter('all')">필터 초기화</button></div>`;return;}
-  if(s.mode==="board"){
-    const sections=valid?[["extra","추가 요청 필요","red",b=>b.extra>0],["pending","입고 대기","orange",b=>b.pending>0||b.tomorrow>0],["avail","현재 가용","green",b=>!b.short]]:[["avail","원두 현황","blue",()=>true]];
-    target.innerHTML=`<small>입고 후에도 부족한 원두는 추가 요청과 입고 대기에 함께 표시됩니다. 입고 합계는 오늘 기준입니다.</small><div class="ux-st-board">${sections.map(([k,t,c,pred])=>{
-      const items=list.filter(pred);
-      return `<section style="--ux-st-color:var(--ux-${c})"><div class="ux-st-row"><b>${t} · ${items.length}종</b><b>${sum(k,items)} kg</b></div>
-        ${items.map(b=>`<button onclick="uxStockPick(${b.idx})"><span class="ux-st-row"><b>${xh(b.name)}</b>${uxIcon("ChevronRight")}</span>
-        <strong>${n(b[k])} kg</strong><small>가용 ${n(b.avail)}${valid?" · 필요 "+n(b.need):""}${b.hold?" · 보류 "+n(b.hold):""}${b.tomorrow?" · 내일 +"+n(b.tomorrow):""} kg</small></button>`).join("")||"<small>해당 원두 없음</small>"}</section>`;
-    }).join("")}</div>`;
-    return;
+  s.layout=uxStockLayout();
+  const inline=s.layout==="inline",board=s.mode==="board";
+  const filter=$("uxStockKpis"),target=$("uxStockResults"),focus=document.activeElement;
+  const action=focus?.tagName==="BUTTON"&&$("uxStockView").contains(focus)?focus.getAttribute("onclick"):null;
+  const filters=[["all","전체"],["short","지금 부족"],["pending","오늘 예정"],["tomorrow","내일 입고"],["extra","추가 요청"],["hold","보류"]];
+  const buttons=filters.filter(([k])=>valid||!["short","extra"].includes(k)).map(([k,t])=>{
+    const value=sum(k==="all"?"avail":k);
+    return `<button type="button" data-filter="${k}" aria-pressed="${s.filter===k}" onclick="uxStockFilter('${k}')">
+      <span>${t} ${k==="all"?rows.length:count(k)}종</span><b>${value}<small> kg</small></b></button>`;
+  }).join("");
+  if(filter.dataset?.model!==buttons){filter.innerHTML=buttons;if(filter.dataset)filter.dataset.model=buttons;}
+  const b=rows.find(x=>x.name===s.selected)||list[0]||rows[0];
+  if(b?.name!==s.selected){s.selected=b?.name||null;s.lot=null;s.collapsed=false;s.limit=10;}
+  const header=[["name","원두명"],["avail","가용"],["need",s.d===s.now?"오늘 필요":"계획 필요"],["short","부족"],["pending","오늘 예정"],["extra","추가 요청"]];
+  const item=r=>{
+    const active=r===b&&(!inline||!s.collapsed);
+    const hint=board?(valid&&r.extra?"추가 요청 필요":r.pending||r.tomorrow?"입고 대기":"현재 가용"):(r.code||r.lots.length+"배치");
+    return `<button type="button" class="stGrid stItem" data-bean="${r.idx}" aria-pressed="${active}" ${inline?'aria-expanded="'+active+'"':""} aria-controls="stDetails" onclick="uxStockPick(${r.idx})">
+      <span class="st-name">${xh(r.name)}<small>${xh(hint)}${r.hold?" · 보류 "+n(r.hold)+" kg":""}${r.tomorrow?" · 내일 +"+n(r.tomorrow)+" kg":""}</small></span>
+      ${header.slice(1).map(([k,t])=>`<span class="st-${k}" data-t="${t}">${!valid&&["need","short","extra"].includes(k)?"—":n(r[k])}</span>`).join("")}</button>`;
+  };
+  const inFilter=list.includes(b);
+  const detail=b?`<aside id="stDetails" aria-label="선택 원두 상세" ${inline&&s.collapsed?"hidden":""}>${uxStockDetail(b,inFilter)}</aside>`:"";
+  target.innerHTML=`<div id="stCols" data-layout="${inline?"B":"A"}" class="${!inline&&s.wide?"stWide":""} ${board?"stBoard":""}"><div id="stList">
+    <div class="stListTitle"><strong>${board?"현장 재고":"원두별 재고"} <em>${list.length}종</em></strong><span>계획 ${xh(s.d)} · kg</span>
+      <button type="button" onclick="uxStockCSV()">${uxIcon("Download",14)} CSV</button></div>
+    <div class="stGrid stHeader">${header.map(([k,t])=>`<button type="button" class="st-${k}" onclick="uxStockSort('${k}')">${t}${s.sort===k?(s.direction===1?" ↑":" ↓"):""}</button>`).join("")}</div>
+    ${list.map(r=>item(r)+(inline&&r===b?detail:"")).join("")}
+    ${list.length?"":'<div class="stEmpty">조건에 맞는 원두가 없습니다. <button onclick="uxStockReset()">검색·필터 초기화</button></div>'}
+    <div class="stFoot"><span>조회 합계</span><b>가용 ${sum("avail",list)} kg</b><span>보류 ${sum("hold",list)} kg</span></div>
+    ${inline&&!inFilter?detail:""}</div>${inline?"":detail}</div>
+    <div class="stActions">${can("roast")&&!(typeof VIEW_AS!=="undefined"&&VIEW_AS)?`<button onclick="addBatchQuick()">${uxIcon("Plus")} 배치 등록</button>`:""}
+    <button onclick="go('req')">로스팅 요청 ↗</button><button onclick="openBatchHist()">소진 포함 전체 배치 이력 ↗</button></div>`;
+  if(action){
+    const same=[...$("uxStockView").querySelectorAll("button")].find(el=>el.getAttribute("onclick")===action);
+    if(same)same.focus({preventScroll:true});
   }
-  const heads=[["name","원두명 (kg)"],["avail","가용"],["need",s.d===s.now?"오늘 필요":"계획 필요"],["short","부족"],["pending","오늘 예정"],["extra","추가 요청"]];
-  const first=list.find(b=>b.name===s.selected)||list[0];s.selected=first.name;
-  target.innerHTML=`<div class="ux-st-split"><div class="ux-st-list"><div><table><thead><tr>${heads.map(([k,t])=>`<th><button onclick="uxStockSort('${k}')">${t}${s.sort===k?uxIcon(s.direction===1?"ArrowUp":"ArrowDown",13):""}</button></th>`).join("")}</tr></thead>
-    <tbody>${list.map(b=>`<tr class="${b===first?"ux-st-sel":""}" onclick="uxStockPick(${b.idx})"><td><button>${xh(b.name)}</button><small>${xh(b.code)||b.lots.length+"배치"}${b.hold?" · 보류 "+n(b.hold):""}</small></td>
-    ${heads.slice(1).map(([k,t])=>`<td data-label="${t}" class="ux-st-${k}">${b[k]?n(b[k]):k==="extra"&&valid?"0":"—"}${k==="pending"&&b.tomorrow?`<small>내일 +${n(b.tomorrow)}</small>`:""}</td>`).join("")}</tr>`).join("")}</tbody></table></div><small>${list.length}종 · 단위 kg</small></div>
-    <aside class="ux-st-detail">${uxStockDetail(first)}</aside></div>`;
+  uxStockRestore(top);
 }
-function uxStockDetail(b){
-  const n=stockBeanKgText,s=uxStock,valid=!s.issues.length;
-  const use=Math.max(0,b.need-b.short),scale=use+b.credit+b.extra;
-  const stat=!valid?"검토 필요":b.extra?"추가 필요":b.short?"입고 대기":b.need?"충분":"계획 없음";
-  return `<div class="ux-st-row"><strong>${xh(b.name)}</strong><small>${stat}</small></div>
-    <div class="ux-st-calc">${valid?`<div class="ux-st-row"><b>추가 요청량</b><strong>${n(b.extra)} kg</strong></div>
-    <div class="ux-st-track">${[use,b.credit,b.extra].map((x,i)=>`<i style="width:${scale?100*x/scale:0}%;background:var(--ux-${["green","orange","red"][i]})"></i>`).join("")}</div>
-    <small>생산계획 필요 ${n(b.need)} kg · 부족 ${n(b.short)} kg</small>`:"기준정보 확인 필요"}
-    ${[["현재 가용",b.avail],["오늘 입고 예정",b.pending],...(valid?[["부족분에 반영된 예정량",b.credit]]:[])].map(([t,v])=>`<div class="ux-st-row"><span>${t}</span><b>${n(v)} kg</b></div>`).join("")}</div>
-    <div class="ux-st-row"><b>배치별 잔량</b><button onclick="uxStockMode('batch',${b.idx})">날짜별 보기 ${uxIcon("ChevronRight",14)}</button></div>
-    <div class="ux-st-week">${Array.from({length:7},(_,i)=>{
-      const d=addDaysStr(s.now,i-6),set=b.lots.filter(x=>x.m.roast_date===d),qty=set.reduce((a,l)=>a+l.kg,0);
-      return `<button title="${d} · ${n(qty)} kg" class="${qty?"ux-st-fill":""}" onclick="uxStockMode('batch',${b.idx})">${d.slice(-2)}일<b>${qty?n(qty):"–"}</b></button>`;
-    }).join("")}</div>
-    <small>총 ${n(b.total)} kg · 보류 ${n(b.hold)} kg · 가용 ${n(b.avail)} kg</small>
-    ${b.lots.map(({m,kg,st},j)=>`<button class="ux-st-row ux-st-lot" onclick="uxStockHistory(${b.idx},${j})"><span><b>${xh(batchShort(m))}</b> · ${xh(m.roast_date||"미상")}<small>${xh(st==="hold"?"보류 "+(m.hold_why||""):st==="dateCheck"?"날짜·중복 확인":st==="old"?"상미 초과":shelfLabel(m.roast_date,m.bean))}</small></span><b>${n(kg)} kg</b></button>`).join("")||"<p>잔여 배치 없음</p>"}
-    <div class="ux-st-row"><button class="ux-st-main" onclick="uxStockGo('${b.extra?"req":"flow"}')">${b.extra?"요청량 검토":"수불 이력"}</button><button onclick="uxStockGo('${b.pending||b.tomorrow?"in":"stock"}')">${b.pending||b.tomorrow?"입고 확인":"배치 재고"}</button></div>`;
+function uxStockTable(head,rows){
+  return `<div class="stTable"><table><thead><tr>${head.map(t=>"<th>"+t+"</th>").join("")}</tr></thead>
+    <tbody>${rows.map(row=>"<tr>"+row.map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("")}</tbody></table></div>`;
 }
-function uxStockGo(key){
-  if($("uxStockDlg").open)$("uxStockDlg").close();
-  if(key==="req")go("req");else{setRoastTab(key);go("roast");}
+function uxStockDetail(b,inFilter=true){
+  const s=uxStock,n=stockBeanKgText,valid=!s.issues.length;
+  const nums=[["avail","가용"],["need",s.d===s.now?"오늘 필요":"계획 필요"],["short","부족"],["pending","오늘 예정"],["extra","추가 요청"]];
+  return `<div class="stName"><strong>${xh(b.name)}</strong>
+      ${s.layout==="split"?`<button onclick="uxStockWide()">${s.wide?"목록 넓게":"상세 넓게"}</button>`:`<button onclick="uxStockPick(${b.idx})">접기</button>`}</div>
+    ${inFilter?"":'<div class="stWarn">현재 조회 조건에 없는 원두입니다. <button onclick="uxStockReset()">조건 초기화</button></div>'}
+    <div class="stFigures">${nums.map(([k,t])=>`<div><span>${t}</span><b class="st-${k}">${!valid&&["need","short","extra"].includes(k)?"—":n(b[k])+'<small> kg</small>'}</b></div>`).join("")}</div>
+    <div id="stTabs">${[["batch","일자별 배치표"],["flow","수불 · 사용 이력"],["pending","입고 예정"],["shelf","상미기한"]].map(([k,t])=>`<button type="button" aria-pressed="${s.tab===k}" onclick="uxStockDetailTab('${k}')">${t}</button>`).join("")}</div>
+    <div class="stData">${uxStockBody(b)}
+      <p>총 ${n(b.total)} kg · 보류 ${n(b.hold)} kg · 가용 ${n(b.avail)} kg</p>
+      ${valid?`<p>생산계획 필요 ${n(b.need)} kg · 부족 ${n(b.short)} kg · 예정 반영 ${n(b.credit)} kg</p>`:""}</div>`;
 }
+function uxStockBody(b){
+  const s=uxStock,n=stockBeanKgText;
+  if(s.tab==="flow"){
+    // 검색·정렬 중 같은 수불을 반복 계산하지 않고, 재고를 다시 읽으면 폐기한다.
+    const key=JSON.stringify([b.idx,s.lot,s.limit]);
+    if(s.movements?.key!==key)s.movements={key,html:uxStockMovements(b,s.lot,s.limit)};
+    return (s.lot!=null?`<p><button onclick="uxStockDetailTab('flow')">전체 배치 보기</button></p>`:"")+s.movements.html;
+  }
+  if(s.tab==="pending"){
+    const items=s.incoming.filter(p=>p.bean===b.name&&p.plan_date>=s.now);
+    if(!items.length)return "<p>예정된 입고가 없습니다.</p>";
+    return uxStockTable(["입고 예정일","순번","예정량"],items.map(p=>[xh(p.plan_date),xh(p.batch_no??"—"),n(p.kg)+" kg"]));
+  }
+  const state=({m,st})=>st==="hold"?"보류 "+(m.hold_why||""):st==="dateCheck"?"날짜·중복 확인":st==="old"?"상미 초과":shelfLabel(m.roast_date,m.bean);
+  if(s.tab==="shelf"){
+    return b.lots.length?uxStockTable(["배치","로스팅일","상미기한","잔량"],b.lots.map(l=>[xh(batchShort(l.m)),xh(l.m.roast_date||"미상"),xh(state(l)),n(l.kg)+" kg"])):"<p>잔여 배치가 없습니다.</p>";
+  }
+  const dates=new Map();
+  for(let i=0;i<7;i++)dates.set(addDaysStr(s.now,-i),0);
+  const key=l=>l.m.roast_date||"미상";
+  for(const l of b.lots)dates.set(key(l),(dates.get(key(l))||0)+l.kg);
+  if(s.date&&!dates.has(s.date))dates.set(s.date,0);
+  const days=["",...[...dates.keys()].sort().reverse()];
+  const tableRows=[];
+  b.lots.forEach((lot,j)=>{
+    if(s.date&&key(lot)!==s.date)return;
+    tableRows.push([xh(batchShort(lot.m)),xh(key(lot)),xh(state(lot)),n(lot.kg)+" kg",`<button type="button" onclick="uxStockHistory(${b.idx},${j})">수불 보기</button>`]);
+  });
+  return `<div class="stDays">${days.map(d=>`<button type="button" data-date="${xh(d)}" title="${xh(d||"전체")}" onclick="uxStockDay(this.dataset.date)" aria-pressed="${s.date===d}">${d?xh(d.slice(5).replace("-","/")||d):"전체"}<b>${n(d?dates.get(d):b.total)} kg</b></button>`).join("")}</div>
+    ${tableRows.length?uxStockTable(["배치","로스팅일","상태","잔량","이력"],tableRows):"<p>해당 날짜에 잔량이 있는 배치가 없습니다.</p>"}`;
+}
+function uxStockMaterialRows(){
+  const groups=miGroups(DB.materials.filter(stockVisible)).sort((a,b)=>stockPackOrder(a[0],b[0]));
+  const orders=new Map();
+  for(const o of DB.orders){
+    const id=ordLotRec(o)?.mid;
+    if(!id)continue;
+    if(!orders.has(id))orders.set(id,[]);
+    orders.get(id).push(o);
+  }
+  return groups.map(g=>{
+    const m=g[0],unit=xh(stockUnit(m)),qty=r3(g.reduce((a,x)=>a+(Number(x.stock)||0),0));
+    const lots=matHasLot(m)?g.flatMap(x=>lotLedgerRows(x,orders.get(x.id)||[],false)).filter(l=>l.left>0):[];
+    return {group:g,values:[xh(m.kind),xh(stockCodes(g)),xh(stockName(m)),miFmt(m,qty)+unit,
+      lots.map(l=>xh(l.lot)+" · "+miFmt(m,l.left)+unit+" "+xh(l.st)).join("<br>")||(matHasLot(m)?"LOT 없음":"—")]};
+  });
+}
+function uxStockMaterials(){
+  const q=uxStock.materialQ.trim().toLowerCase();
+  const rows=uxStock.materials.filter(r=>!q||r.group.some(m=>stockSearch(m,q))).map(r=>r.values);
+  $("stMaterial").innerHTML=rows.length?uxStockTable(["종류","코드","품목명","보유량","LOT 잔량"],rows):"<p>조건에 맞는 부자재가 없습니다.</p>";
+}
+
 /* ux stock end */
 
 function renderStock(){ if(uxStockRender())return;
@@ -29399,21 +29696,6 @@ function csvStock(){
    ══════════════════════════════════════════════════════════════ */
 const weekKey = d => { const t=new Date(d); const o=(t.getDay()+6)%7;
   t.setDate(t.getDate()-o); return t.toISOString().slice(0,10); };   // 월요일 시작
-/* 생산완료·검수 밖에서 나중에 확인한 부적합을 적는 자리입니다.
-   ★ 새 사유코드를 만들지 않습니다 — 지금 쓰는 유형 그대로입니다. */
-async function addPqc(){
-  if (!(await requireUser())) return;
-  const r = await mesAddPqcManual({ date:$("qDate").value||today(), type:$("qType").value,
-    product_id:$("qProd").value || null, machine:$("qMach").value || null,
-    qty:Number($("qQty").value)||1, note:$("qNote").value.trim(),
-    action:$("qAct").value.trim(), worker:$("qWorker").value,
-    idem:`pq-${uid()}` });
-  if (!r || !r.ok) return toast(r?.message || "등록하지 못했습니다");
-  if (sb) { try { await (r.pqc_id ? pullWhere("pqc", "id", r.pqc_id) : pullPqcDay(null, [$("qDate").value])); } catch(_){ errQuiet(_); } }   // ★ 2026-11-22 등록한 행이 바로 보이게
-  $("qNote").value=""; $("qAct").value=""; $("qQty").value=1;
-  renderPqc(); renderDash(); renderCal(); toast("품질기록 등록 완료");
-}
-
 /* ══ ★ 2026-11-30 품질관리에서 이물 · 부적합 적기 — 칸 여덟 개 대신 [+ 부적합 등록] 창 (Lee "이물에 관해 추가하는 방식도 이게 문제가 되는거 같아 불편해" → 품목 찾기가 힘듦 · 칸이 너무 많음 · 어느 생산분인지 연결이 안 됨)
    · 최근 7일의 생산 지시를 찾아 고른다 (품목 · 일련번호 · 설비 · 날짜로 검색) → 품목 · 설비 · 일련번호 · 날짜는 지시에서 · 종류는 위에서 한 번 · 수량만 적는다 · 여러 지시를 한 번에도 된다
    · 지시가 없는 것은 맨 아래 「지시 없이」 품목을 고른다
@@ -29545,15 +29827,6 @@ function renderPqcInner(){
     const rb = $("qRepackBtn"); if (rb) rb.style.display = canPqcRepack() ? "" : "none";
     ["qStatFold","qStatBody"].forEach(id=>{ const e = $(id); if (e) e.style.display = f ? "none" : (id === "qStatBody" ? (PQC_STAT_OPEN ? "" : "none") : ""); });
     const cards = $("qCards"); if (cards) cards.style.display = f ? "none" : ""; })();
-  if (!$("qDate").value) $("qDate").value = today();
-  if (!$("qType").options.length) $("qType").innerHTML = PQC_TYPES.map(t=>`<option>${t}</option>`).join("");
-  $("qProd").innerHTML = `<option value="">(품목 미지정)</option>` +
-    PRODS().map(p=>`<option value="${p.id}">${p.name}</option>`).join("");
-  $("qMach").innerHTML = `<option value="">(공정 미지정)</option>` +
-    DB.machines.map(m=>`<option>${m.name}</option>`).join("");
-  const w = $("qWorker").value;
-  $("qWorker").innerHTML = workersABC().map(x=>`<option ${x.name===w?"selected":""}>${x.name}</option>`).join("");
-
   const tD = PQCS().filter(q=>q.date===today());
   const thisWeek = PQCS().filter(q=>weekKey(q.date)===weekKey(today()));
   const thisMon = PQCS().filter(q=>monthKey(q.date)===monthKey(today()));
@@ -30690,17 +30963,6 @@ function setPackMode(id, v){
   if (oldFull && Number(oldFull.stock||0) === 0 && matHistN(oldFull) === 0 && !(matLots()[oldFull.id]||[]).length) { DB.materials = DB.materials.filter(x=>x.id!==oldFull.id); delMany("materials", [oldFull.id]); }
   renderAll();
   toast(`${p.name} — ${v==="full" ? `${PACK_FULL} (파우치 · 라벨 없음)` : `${bagSpecName(p)} + 라벨`}`);
-}
-function setFullPack(id, on){
-  const p = prodById(id); if(!p) return;
-  p.pack_type = on ? PACK_FULL : PACK_LABEL;
-  if (on) p.label_id = null;
-  save("products", p);
-  if (p.id in planLabel) delete planLabel[p.id];
-  syncProdPack(p);
-  renderAll();
-  toast(on ? `${p.name} — ${PACK_FULL} (라벨 미부착)`
-           : `${p.name} — 라벨 부착. 라벨이 없으면 작업지시 발행 시 자동으로 생성하여 지정합니다`);
 }
 async function toggleProdOff(id){
   const p = prodById(id); if(!p) return;
@@ -36151,8 +36413,8 @@ function cuAdmin(){
 }
 const cuKg = v=>(Number(v)||0).toLocaleString("ko-KR",{maximumFractionDigits:3});
 const cuID = id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(id||""));
-function cuCorrection(a){
-  return DB.adjust.find(z=>z.ref_id===a.ref_id && (
+function cuCorrection(a, rows=DB.adjust){
+  return rows.find(z=>z.ref_id===a.ref_id && (
     (z.kind==="합치기 취소" && z.undo_of_carry===a.id) ||
     (z.kind==="합치기 실측 정정" && String(z.note||"").endsWith(" · 원이월 "+a.id))));
 }
@@ -36293,22 +36555,66 @@ function cuOpen(id){
   show();
 }
 
-function batchHistRows(m){
+function batchHistRows(m, index){
   const E = [], T = v => { const t = Date.parse(v || ""); return isNaN(t) ? 0 : t; }, r3_ = v => Math.round(Number(v || 0) * 1000) / 1000;
   if (Number(m.in_kg) > 0) E.push({ t:T(m.created_at) || T(m.roast_date), at:m.created_at || m.roast_date, kind:"입고", cls:"ok", text:`로스팅 입고 (로스팅 ${m.roast_date} · ${Number(m.batch)}번)`, kg:r3_(m.in_kg), who:m.user || m.entered_by || "" });
-  (DB.consumptions||[]).filter(c=>c.mms_id === m.id).forEach(c=>{ const l = DB.logs.find(x=>x.id === c.log_id), live = !!l && logLive(l), o = l && l.order_id ? ordById(l.order_id) : null;
+  (index ? index.consumptions : (DB.consumptions||[]).filter(c=>c.mms_id === m.id)).forEach(c=>{ const l = index ? index.logs.get(c.log_id) : DB.logs.find(x=>x.id === c.log_id);
+    const live = !!l && (index ? !l.void_of && statusOf(l)!=="void" && !index.voided.has(l.id) : logLive(l));
+    const o = l && l.order_id ? (index ? index.orders.get(l.order_id) : ordById(l.order_id)) : null;
     const lo = l && l.leftover_to ? ` · 남은 원두 ${cuKg(l.leftover_kg)}kg → ${({ next:"다음 생산에 합산", loss:"이 건의 로스", keep:"배치에 남김" })[l.leftover_to] || ""}` : "";
     E.push({ t:T(l && l.created_at) || T(c.work_date), at:(l && l.created_at) || c.work_date, kind:"생산 사용", cls:"", text:`${(l && l.product_name) || c.product_name || ""}${l ? ` ${cuKg(l.qty_ea)}개` : ""}${(l && l.machine) || (o && o.machine) ? ` · ${(l && l.machine) || o.machine}` : ""}${l && l.serial ? ` · 일련번호 ${l.serial}` : ""}${lo}`,
       kg:-r3_(c.used_kg), who:(l && (l.worker || l.entered_by)) || "", off: !live ? "생산실적이 취소되어 재고로 돌아감" : "" }); });
-  (DB.adjust||[]).filter(a=>a.ref_id === m.id).forEach(a=>{ const out = a.kind === "잔량 이월(출)", inn = a.kind === "잔량 이월(입)";
-    const fixed = (out || inn) && cuCorrection(a);
+  (index ? index.adjust : (DB.adjust||[]).filter(a=>a.ref_id === m.id)).forEach(a=>{ const out = a.kind === "잔량 이월(출)", inn = a.kind === "잔량 이월(입)";
+    const fixed = (out || inn) && cuCorrection(a, index?.adjust);
     const hk = a.kind === "잔량 인수" || a.kind === "잔량 보관";
     E.push({ t:T(a.at) || T(a.adj_date), at:a.at || a.adj_date, kind: out ? "합치기 (나감)" : inn ? "합치기 (들어옴)" : (a.kind || "조정"), cls: out ? "warn" : inn ? "ok" : a.kind === "잔량 인수" ? "ok" : "",
       text: (out || inn) ? String(a.note || "").replace(/배치로 이월/, "배치로 합침").replace(/배치에서 이월/, "배치에서 합침") : hk ? `${a.kind === "잔량 인수" ? "다음 작업에서 인수 (별도 사용)" : "다음 작업 시작 시 보관"} — ${a.note || ""}` : `${a.kind || "조정"} — ${cuKg(a.before)} → ${cuKg(a.after)}kg${a.note ? ` · ${String(a.note).replace(/ · 원이월 [a-f0-9-]{36}$/i,"")}` : ""}`, carry: (out || inn) ? a.id : null, off: fixed ? `${fixed.kind} 완료 · ${dtFull(fixed.at)}` : "", kg:r3_(a.delta), who:a.user || "" }); });
-  (DB.usages||[]).filter(u=>u.mms_id === m.id).forEach(u=>{ const loss = /로스/.test(u.reason || "");
+  (index ? index.usages : (DB.usages||[]).filter(u=>u.mms_id === m.id)).forEach(u=>{ const loss = /로스/.test(u.reason || "");
     E.push({ t:T(u.at) || T(u.use_date), at:u.at || u.use_date, kind: loss ? "로스" : (u.reason || "생산 외 사용"), cls: u.reason === "재고 확인 필요" ? "warn" : "bad", check: u.reason === "재고 확인 필요", text:`${u.reason || ""}${u.note ? ` — ${u.note}` : ""}`, kg:-r3_(u.kg), who:u.user || "",
       usage:u.id, off: u.cancelled_at ? `취소됨 — ${u.cancelled_by_name || ""} ${dtFull(u.cancelled_at)} · 사유: ${u.cancel_reason || "(안 적음)"} · ${cuKg(u.kg)}kg 복구` : "" }); });
   return E.sort((a, b)=>a.t - b.t);
+}
+/* 재고 현황의 읽기 전용 수불. 현재 조회 대상만 한 번씩 모으고, 배치 이력과 동일한 분류 및 취소 사유를 사용한다. */
+function uxStockMovements(b,lotId,limit=10){
+  const selected=lotId!=null && lotId!=="";
+  const groups=new Map(), logs=new Map(), orders=new Map(), voided=new Set();
+  for(const {m} of b.lots){
+    if(m.id==null || (selected && String(m.id)!==String(lotId)))continue;
+    groups.set(m.id,{m,consumptions:[],adjust:[],usages:[],logs,orders,voided});
+  }
+  if(!groups.size)return '<p class="ux-st-moves">'+(selected?'선택한 배치에 현재 잔량이 없습니다.':'잔량이 있는 배치가 없습니다.')+'</p>';
+  for(const c of DB.consumptions||[]){
+    const g=groups.get(c.mms_id); if(!g)continue;
+    g.consumptions.push(c); logs.set(c.log_id,null);
+  }
+  for(const a of DB.adjust||[])groups.get(a.ref_id)?.adjust.push(a);
+  for(const u of DB.usages||[])groups.get(u.mms_id)?.usages.push(u);
+  if(logs.size)for(const l of DB.logs||[]){
+    if(l.void_of && logs.has(l.void_of))voided.add(l.void_of);
+    if(logs.get(l.id)!==null)continue;
+    logs.set(l.id,l);
+    if(l.order_id)orders.set(l.order_id,null);
+  }
+  if(orders.size)for(const o of DB.orders||[])if(orders.get(o.id)===null)orders.set(o.id,o);
+  const history=[];
+  for(const g of groups.values()){
+    for(const e of batchHistRows(g.m,g))history.push({m:g.m,e});
+  }
+  history.sort((a,b)=>b.e.t-a.e.t);
+  const shown=history.slice(0,Number.isSafeInteger(limit)&&limit>0?limit:10);
+  const scope=selected?'선택한 배치':'현재 잔량이 있는 '+groups.size+'개 배치';
+  if(!history.length)return '<p class="ux-st-moves">'+scope+'의 수불 기록이 없습니다.</p>';
+  return `<div class="ux-st-moves"><small>${scope} · 최근 ${shown.length}건 / 전체 ${history.length}건</small>
+    ${shown.map(({m,e})=>{
+      const value=(e.kg>0?"+":"")+cuKg(e.kg)+" kg";
+      return `<div class="ux-st-move">
+        <div class="ux-st-row"><b>${xh(e.kind)} · ${xh(batchShort(m))}</b><b>${e.off?'<s>'+xh(value)+'</s>':xh(value)}</b></div>
+        <small>${xh(dtFull(e.at))}${e.who?' · '+xh(e.who):''}</small>
+        <div>${xh(e.text)}</div>${e.off?'<b class="ux-st-off">'+xh(e.off)+'</b>':''}
+      </div>`;
+    }).join("")}
+    ${shown.length<history.length?'<button type="button" onclick="uxStockMore()">더 보기</button>':''}
+    </div>`;
 }
 function batchHistHTML(m){
   const E = batchHistRows(m), sum = f => Math.round(E.filter(f).reduce((t, e)=>t + e.kg, 0) * 1000) / 1000, live = e => !e.off;
@@ -40355,7 +40661,7 @@ function wbKindBar(el, D){ if (!el) return; const kinds = [...new Set(D.groups.m
 const wbElapsed = t => { if (!t) return ""; const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000)); return m < 60 ? `${m}분 경과` : `${Math.floor(m / 60)}시간 ${m % 60}분 경과`; };
 function renderWboard(){ const box = $("wbBody"); if (!box) return; const D = wbData(today()), now = new Date();
   if ($("wbDay")) $("wbDay").textContent = `${D.d} · 완료 ${D.doneN} / 전체 ${D.total}건`; if ($("wbClock")) $("wbClock").textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  if ($("wbSeqBtn")) $("wbSeqBtn").style.display = wkvCan() ? "" : "none"; wbKindBar($("wbKinds"), D);
+  wbKindBar($("wbKinds"), D);
   const gs = D.groups.filter(g=>!WB_KIND || g.kind === WB_KIND), nums = (plan, done, left) => `<div class="wbNums"><div><span>목표</span><b>${fmt(plan)}</b></div><div><span>완료</span><b>${fmt(done)}</b></div><div class="left"><span>남은 수량</span><b>${fmt(left)}</b></div></div>`;
   const runCard = o => { const p = prodById(o.product_id), plan = ordPlan(o), done = Number(o.qty_done) || 0, pct = plan > 0 ? Math.min(100, Math.round(done / plan * 100)) : 0, c = pkgColorOf(p?.bean);
     return `<div class="wbNow run" data-oid="${o.id}" style="${pkgVars(c)}"><div class="wbTag run">지금 작업 · 생산 중</div>
@@ -42059,7 +42365,8 @@ function traceLogCard(l, inDlg){
    모든 기록을 같은 모양으로 펴서(날짜·품목·규격·배치·LOT·설비·작업자·상태·검수자·사유·처리·자재…) 한 조건으로 거른다
    ══════════════════════════════════════════════════════════════ */
 const FD_TABS = [["prod","생산"],["qc","검수·반려"],["ship","출고"],["bean","원두 배치"],["mat","부자재"],["adj","재고조정"],["loss","로스"],["ng","부적합"],["worker","작업자"],["mach","설비"]];
-let fdTab = "prod"; const FD = { product:"", spec:"", batch:"", lot:"", machine:"", worker:"", status:"", qcby:"", reason:"", handling:"", matkind:"", movekind:"", hour:"", bean:"" };
+let fdTab = "prod"; const FD = { product:"", spec:"", batch:"", lot:"", machine:"", worker:"", status:"", qcby:"", reason:"", handling:"", matkind:"", hour:"", bean:"" };
+let fdFilterTab = fdTab, fdReturnScroll = null;
 function fdQuickSet(k){
   /* ★ 2026-11-10 주는 월요일 시작 (Lee "월요일 시작이 좋을거 같은데") · 날짜는 한국 시간(ymd) — 전에는 UTC 라 "이번 달"이 전달 말일부터 잡혔다 */
   const d = new Date(), iso = ymd; let f, t = iso(d);
@@ -42203,15 +42510,19 @@ function fdFilter(rows){
     if (FD.reason && !has(r.reason, FD.reason)) return false;
     if (FD.handling && !has(r.handling, FD.handling)) return false;
     if (FD.matkind && r.matkind !== FD.matkind) return false;
-    if (FD.movekind && r.movekind !== FD.movekind) return false;
     if (FD.hour !== "" && FD.hour != null && fdHourOf(r) !== Number(FD.hour)) return false;
     return true;
   });
 }
-function fdSel(k, label, opts){ return `<label style="font-size:12.5px">${label} <select onchange="FD.${k}=this.value;renderFind()" style="max-width:150px"><option value="">전체</option>${opts.map(o=>`<option ${FD[k]===o?"selected":""}>${o}</option>`).join("")}</select></label>`; }
-function fdTxt(k, label, ph){ return `<label style="font-size:12.5px">${label} <input type="text" value="${FD[k]||""}" placeholder="${ph||""}" style="width:110px" onchange="FD.${k}=this.value;renderFind()" onkeydown="if(event.key==='Enter'){FD.${k}=this.value;renderFind()}"></label>`; }
+function fdSel(k, label, opts){ return `<label style="font-size:12.5px">${label} <select onchange="FD.${k}=this.value;renderFind()" style="max-width:150px"><option value="">전체</option>${opts.map(o=>`<option ${FD[k]===o?"selected":""}>${xh(o)}</option>`).join("")}</select></label>`; }
+function fdTxt(k, label, ph){ return `<label style="font-size:12.5px">${label} <input type="text" value="${xh(FD[k])}" placeholder="${ph||""}" style="width:110px" onchange="FD.${k}=this.value;renderFind()" onkeydown="if(event.key==='Enter'){FD.${k}=this.value;renderFind()}"></label>`; }
 function renderFind(){
   if (!$("fdTbl")) return;
+  // 탭마다 다른 세부 조건이 숨은 채로 이전 탭의 결과를 거르지 않게 한다.
+  if (fdFilterTab !== fdTab) {
+    fdFilterTab = fdTab;
+    for (const k of Object.keys(FD)) if (k !== "product") FD[k] = "";
+  }
   { const ff = $("fdFrom")?.value; if (ff) wantFrom("find", ff, renderFind); }      // 기간을 적었을 때만 자동으로 — 기간이 비어 있으면(전체) 아래 [그 전 자료도 받기]로
   $("fdTabs").innerHTML = FD_TABS.map(([v,t])=>`<button class="subtab ${fdTab===v?"on":""}" onclick="setFdTab('${v}')">${t}</button>`).join("");
   $("fdQuick").innerHTML = [["today","오늘"],["yday","어제"],["7d","최근 7일"],["week","이번 주"],["lweek","지난주"],["month","이번 달"],["lmonth","지난달"],["year","올해"],["all","전체"]].map(([k,t])=>`<button class="btn" style="height:28px;padding:0 8px;font-size:12px" onclick="fdQuickSet('${k}')">${t}</button>`).join(" ");
@@ -42226,11 +42537,10 @@ function renderFind(){
   if (["prod","qc","ship","mat","loss"].includes(fdTab)) F.push(fdTxt("lot", "LOT", ""));
   if (!["mat","adj","bean"].includes(fdTab)) F.push(fdSel("machine", "설비", DB.machines.map(m=>m.name)));
   F.push(fdSel("worker", "작업자", [...new Set([...DB.workers.map(w=>w.name), ...uniq("worker").flatMap(x=>String(x).split(", "))])].filter(Boolean).sort(natCmp)));
-  F.push(fdSel("status", fdTab==="prod"?"생산상태":fdTab==="qc"?"정상/반려":fdTab==="ship"?"출고상태":"구분", uniq("status")));
+  F.push(fdSel("status", fdTab==="prod"?"생산상태":fdTab==="qc"?"정상/반려":fdTab==="ship"?"출고상태":fdTab==="mat"?"입고/사용/조정":"구분", uniq("status")));
   if (fdTab === "qc") { F.push(fdSel("qcby", "검수자", uniq("qcby"))); F.push(fdTxt("reason", "반려 사유", "")); F.push(fdSel("handling", "처리상태", uniq("handling"))); }
   if (fdTab === "loss") { F.push(fdSel("handling", "판정", ["정상","이상 (초과)","이상 (미달)","미확정 (다음 생산에 합산)"])); F.push(fdTxt("reason", "로스 사유", "")); }
-  if (fdTab === "mat") { F.push(fdSel("matkind", "자재 종류", MAT_KINDS)); F.push(fdSel("movekind", "입고/사용/조정", uniq("movekind"))); }
-  if (fdTab === "bean" || fdTab === "adj") F.push(fdSel("movekind", "구분", uniq("movekind")));
+  if (fdTab === "mat") F.push(fdSel("matkind", "자재 종류", MAT_KINDS));
   if (["prod","worker","mach"].includes(fdTab)) F.push(`<label style="font-size:12.5px">시간대 <select onchange="FD.hour=this.value;renderFind()"><option value="">전체</option>${Array.from({length:24},(_,i)=>`<option value="${i}" ${String(FD.hour)===String(i)?"selected":""}>${String(i).padStart(2,"0")}시</option>`).join("")}</select></label>`);
   $("fdFilters").innerHTML = F.join(" ");
   let rows = fdFilter(all);
@@ -42248,35 +42558,58 @@ function renderFind(){
   else if (["mat","adj","bean"].includes(fdTab)) cards = null;
   else cards = [["건수",fmt(n),""],[fdTab==="ship"?"조회 수량 (대기 포함)":"부적합 수량",fmt(rows.reduce((s,r)=>s+r.qty,0)),"EA"]];
   $("fdCards").innerHTML = cards===null ? fdMoveSummary(rows) : cards.map(([a,b,c])=>`<div class="card"><div class="lb">${a}</div><div class="vl">${b} <small>${c}</small></div></div>`).join("");
-  $("fdTitle").innerHTML = `${FD_TABS.find(x=>x[0]===fdTab)[1]} ${fmt(n)}건 <span class="r hint">행을 누르면 이력추적</span>`;
-  /* ★ 2026-12-10 원두 이력의 줄은 그 배치의 이력 창을 연다 — 일련번호(0801)로 이력추적을 열면 같은 번호를 쓰는 다른 원두까지 나왔다 (Lee "특정 원두를 선택한 뒤 0801 배치를 눌렀을 때도 다른 원두의 0801 이력이 함께 뜨는지") */
-  const click = r => r.tab === "bean" && r.mid ? `style="cursor:pointer" title="이 배치의 입고 → 생산 사용 → 이월 · 로스 · 폐기 → 잔량" onclick="openBatchHist('${r.mid}')"` : r.q ? `style="cursor:pointer" onclick="openTraceQ('${String(r.q).replace(/'/g,"")}')"` : "";
+  const canTrace = typeof uxMenuAllowed==="function" && uxMenuAllowed("trace");
+  const canBatch = fdTab==="bean" && rows.some(r=>r.mid);
+  const traceKey = r => canTrace && (r.q || (r.tab==="mat" && r.lot));
+  const hasDetail = canBatch || (!["worker","mach"].includes(fdTab) && rows.some(traceKey));
+  const historyHead = hasDetail ? ['<span class="fdAction">이력</span>'] : [];
+  $("fdTitle").innerHTML = `${FD_TABS.find(x=>x[0]===fdTab)[1]} ${fmt(n)}건`;
+  // 같은 현장번호가 여러 원두에 있어도 선택한 배치 ID로만 연다.
+  const line = r => {
+    if (!hasDetail) return "<tr>";
+    const mid = r.tab==="bean" && r.mid, key = mid || traceKey(r);
+    if (!key) return '<tr><td class="fdAction c">—</td>';
+    const label = mid ? "배치 이력" : "이력 보기";
+    return `<tr style="cursor:pointer" data-ref="${xh(key)}" onclick="${mid?"openBatchHist":"openTraceQ"}(this.dataset.ref)"><td class="fdAction c"><button type="button" class="btn" aria-label="${xh(mid ? [r.mat,r.batch].join(" ") : key)} ${label}">${label}</button></td>`;
+  };
   const td = (v, cls="") => `<td class="${cls}">${v==null||v===""?"—":v}</td>`;
   if (["prod","worker","mach"].includes(fdTab)) {
-    if (fdTab === "prod") tbl("fdTbl", ["일자","완료 일시","일련번호","품목","규격","배치","LOT","설비","작업자","상태","수량","중량(kg)","생산시간","EA/h","로스","부적합","반려"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.date,"c")}${td(dtFull(r.done),"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.product,"l")}${td(r.spec,"c")}${td(r.batch,"l")}${td(r.lot,"c")}${td(r.machine,"c")}${td(r.worker,"l")}<td class="c">${r.status}</td>${td(fmt(r.qty))}${td(fmt(r.kg))}${td(r.t?fmtDur(r.t.active):"",'c')}${td(r.t&&r.t.active>0?fmt(Math.round(r.qty/(r.t.active/3600))):"")}<td class="${r.lossFlag==="high"||r.lossFlag==="low"?"bad":""}">${r.lossFlag?`${fmt(Math.round(r.loss*100)/100)} ${LOSS_FLAG_T[r.lossFlag]||""}`:"—"}</td>${td(r.ng||"")}${td(r.rej||"")}</tr>`));
+    if (fdTab === "prod") tbl("fdTbl", [...historyHead,"일자","완료 일시","일련번호","품목","규격","배치","LOT","설비","작업자","상태","수량","중량(kg)","생산시간","EA/h","로스","부적합","반려"],
+      rows.map(r=>`${line(r)}${td(r.date,"c")}${td(dtFull(r.done),"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.product,"l")}${td(r.spec,"c")}${td(r.batch,"l")}${td(r.lot,"c")}${td(r.machine,"c")}${td(r.worker,"l")}<td class="c">${r.status}</td>${td(fmt(r.qty))}${td(fmt(r.kg))}${td(r.t?fmtDur(r.t.active):"",'c')}${td(r.t&&r.t.active>0?fmt(Math.round(r.qty/(r.t.active/3600))):"")}<td class="${r.lossFlag==="high"||r.lossFlag==="low"?"bad":""}">${r.lossFlag?`${fmt(Math.round(r.loss*100)/100)} ${LOSS_FLAG_T[r.lossFlag]||""}`:"—"}</td>${td(r.ng||"")}${td(r.rej||"")}</tr>`));
     else { const key = fdTab === "worker" ? "worker" : "machine"; const g = {}; rows.forEach(r=>{ (fdTab==="worker" ? (r.workers.length ? r.workers.map(w=>w.name) : [r.worker||"—"]) : [r.machine||"미기록"]).forEach(k=>{ (g[k] = g[k]||[]).push(r); }); });
       tbl("fdTbl", [fdTab==="worker"?"작업자":"설비","생산 건수","수량","중량(kg)","생산시간","EA/h","kg/h","투입 인시","로스","부적합","반려","최근 생산"], Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,v])=>{ const S = capaSum(v.map(r=>({ qty:r.qty, kg:r.kg, t:r.t, manSec: fdTab==="worker" ? (r.workers.find(w=>w.name===k)?.sec||0) : r.manSec, workers:r.workers })));
         return `<tr><td class="l"><b>${k}</b></td><td>${v.length}</td><td>${fmt(S.qty)}</td><td>${fmt(S.kg)}</td><td>${fmtDur(S.active)}</td><td>${S.qph!=null?fmt(S.qph):"—"}</td><td>${S.kgph!=null?fmt(S.kgph):"—"}</td><td>${fmtDur(S.man)}</td><td>${fmt(Math.round(v.reduce((s,r)=>s+(r.lossFlag&&r.lossFlag!=="open"?r.loss:0),0)*100)/100)}</td><td>${fmt(v.reduce((s,r)=>s+r.ng,0))}</td><td>${fmt(v.reduce((s,r)=>s+r.rej,0))}</td><td class="c">${v[0].date}</td></tr>`; })); }
-  } else if (fdTab === "qc") tbl("fdTbl", ["일시","품목","규격","일련번호","배치","LOT","검수자","정상/반려","수량","반려 사유","처리상태","조치 내용","재검수"],
-      rows.map(r=>`<tr ${click(r)}>${td(dtFull(r.at),"c")}${td(r.product,"l")}${td(r.spec,"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.batch,"l")}${td(r.lot,"c")}${td(r.qcby,"c")}<td class="c"><span class="tag ${r.status==="정상"?"ok":"bad"}">${r.status}</span></td>${td(fmt(r.qty))}${td(r.reason,"l")}<td class="c">${r.handling?`<span class="tag ${r.handling==="조치 필요"?"bad":"warn"}">${r.handling}</span>`:"—"}</td>${td(r.note,"l")}${td(r.extra,"c")}</tr>`));
-  else if (fdTab === "ship") tbl("fdTbl", ["출고 일시","품목","규격","일련번호","배치","LOT","출고처","출고상태","수량","검수자","출고자","출고 반려"],
-      rows.map(r=>`<tr ${click(r)}>${td(dtFull(r.at),"c")}${td(r.product,"l")}${td(r.spec,"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.batch,"l")}${td(r.lot,"c")}${td(r.note,"c")}<td class="c"><span class="tag ${r.status==="출고완료"?"ok":"warn"}">${r.status}</span></td>${td(fmt(r.qty))}${td(r.qcby,"c")}${td(r.worker,"c")}${td(r.extra,"c")}</tr>`));
-  else if (fdTab === "bean") tbl("fdTbl", ["일시","원두","배치","구분","kg","관련 생산 (일련번호 · 품목)","설비","작업자","비고"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}<td class="l"><b>${r.batch||"—"}</b></td><td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${r.qty>0?"+":""}${fdMoveNum(r.qty)}</td>${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.machine,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
-  else if (fdTab === "mat") tbl("fdTbl", ["일시","자재","종류","규격","구분","수량","LOT","관련 생산 (일련번호 · 품목)","작업자","비고"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}${td(r.matkind,"c")}${td(r.spec,"c")}<td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${fdMoveQty(r)}</td>${td(r.lot,"c")}${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
-  else if (fdTab === "adj") tbl("fdTbl", ["일시","대상","종류","배치","구분","변동","작업자","비고"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product||r.mat,"l")}${td(r.matkind,"c")}${td(r.batch,"l")}<td class="c"><span class="tag">${r.movekind}</span></td><td class="${r.qty<0?"bad":"ok"}">${fdMoveQty(r)}</td>${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
-  else if (fdTab === "loss") tbl("fdTbl", ["완료 일시","일련번호","품목","규격","설비","작업자","배치 차감(kg)","양품 생산(kg)","로스(kg)","로스율","판정","사유"],
-      rows.map(r=>`<tr ${click(r)}>${td(dtFull(r.done),"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.product,"l")}${td(r.spec,"c")}${td(r.machine,"c")}${td(r.worker,"l")}${td(fmt(r.inKg))}${td(fmt(r.kg))}<td class="${r.loss>.005?"bad":"ok"}">${fmt(Math.round(r.loss*100)/100)}</td>${td(r.inKg?pct(r.loss, r.inKg):"")}<td class="c">${r.lossFlag?`<span class="tag ${LOSS_FLAG_C[r.lossFlag]||""}">${LOSS_FLAG_T[r.lossFlag]}</span>`:"—"}</td>${td(r.lossReason,"l")}</tr>`));
-  else if (fdTab === "ng") tbl("fdTbl", ["일시","품목","규격","설비","유형","수량","조치","작업자","내용"],
-      rows.map(r=>`<tr ${click(r)}>${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product,"l")}${td(r.spec,"c")}${td(r.machine,"c")}<td class="c"><span class="tag bad">${r.status}</span></td>${td(fmt(r.qty))}${td(r.handling,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+  } else if (fdTab === "qc") tbl("fdTbl", [...historyHead,"일시","품목","규격","일련번호","배치","LOT","검수자","정상/반려","수량","반려 사유","처리상태","조치 내용","재검수"],
+      rows.map(r=>`${line(r)}${td(dtFull(r.at),"c")}${td(r.product,"l")}${td(r.spec,"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.batch,"l")}${td(r.lot,"c")}${td(r.qcby,"c")}<td class="c"><span class="tag ${r.status==="정상"?"ok":"bad"}">${r.status}</span></td>${td(fmt(r.qty))}${td(r.reason,"l")}<td class="c">${r.handling?`<span class="tag ${r.handling==="조치 필요"?"bad":"warn"}">${r.handling}</span>`:"—"}</td>${td(r.note,"l")}${td(r.extra,"c")}</tr>`));
+  else if (fdTab === "ship") tbl("fdTbl", [...historyHead,"출고 일시","품목","규격","일련번호","배치","LOT","출고처","출고상태","수량","검수자","출고자","출고 반려"],
+      rows.map(r=>`${line(r)}${td(dtFull(r.at),"c")}${td(r.product,"l")}${td(r.spec,"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.batch,"l")}${td(r.lot,"c")}${td(r.note,"c")}<td class="c"><span class="tag ${r.status==="출고완료"?"ok":"warn"}">${r.status}</span></td>${td(fmt(r.qty))}${td(r.qcby,"c")}${td(r.worker,"c")}${td(r.extra,"c")}</tr>`));
+  else if (fdTab === "bean") tbl("fdTbl", [...historyHead,"일시","원두","배치","구분","kg","관련 생산 (일련번호 · 품목)","설비","작업자","비고"],
+      rows.map(r=>`${line(r)}${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}<td class="l"><b>${r.batch||"—"}</b></td><td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${r.qty>0?"+":""}${fdMoveNum(r.qty)}</td>${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.machine,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+  else if (fdTab === "mat") tbl("fdTbl", [...historyHead,"일시","자재","종류","규격","구분","수량","LOT","관련 생산 (일련번호 · 품목)","작업자","비고"],
+      rows.map(r=>`${line(r)}${td(r.at?dtFull(r.at):r.date,"c")}${td(r.mat,"l")}${td(r.matkind,"c")}${td(r.spec,"c")}<td class="c"><span class="tag ${r.qty>0?"ok":"warn"}">${r.movekind}</span></td><td class="${r.qty<0?"bad":""}">${fdMoveQty(r)}</td>${td(r.lot,"c")}${td(r.serial?`<b>${r.serial}</b> · ${r.product}`:"","l")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+  else if (fdTab === "adj") tbl("fdTbl", [...historyHead,"일시","대상","종류","배치","구분","변동","작업자","비고"],
+      rows.map(r=>`${line(r)}${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product||r.mat,"l")}${td(r.matkind,"c")}${td(r.batch,"l")}<td class="c"><span class="tag">${r.movekind}</span></td><td class="${r.qty<0?"bad":"ok"}">${fdMoveQty(r)}</td>${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
+  else if (fdTab === "loss") tbl("fdTbl", [...historyHead,"완료 일시","일련번호","품목","규격","설비","작업자","배치 차감(kg)","양품 생산(kg)","로스(kg)","로스율","판정","사유"],
+      rows.map(r=>`${line(r)}${td(dtFull(r.done),"c")}<td class="l"><b>${r.serial||"—"}</b></td>${td(r.product,"l")}${td(r.spec,"c")}${td(r.machine,"c")}${td(r.worker,"l")}${td(fmt(r.inKg))}${td(fmt(r.kg))}<td class="${r.loss>.005?"bad":"ok"}">${fmt(Math.round(r.loss*100)/100)}</td>${td(r.inKg?pct(r.loss, r.inKg):"")}<td class="c">${r.lossFlag?`<span class="tag ${LOSS_FLAG_C[r.lossFlag]||""}">${LOSS_FLAG_T[r.lossFlag]}</span>`:"—"}</td>${td(r.lossReason,"l")}</tr>`));
+  else if (fdTab === "ng") tbl("fdTbl", [...historyHead,"일시","품목","규격","설비","유형","수량","조치","작업자","내용"],
+      rows.map(r=>`${line(r)}${td(r.at?dtFull(r.at):r.date,"c")}${td(r.product,"l")}${td(r.spec,"c")}${td(r.machine,"c")}<td class="c"><span class="tag bad">${r.status}</span></td>${td(fmt(r.qty))}${td(r.handling,"c")}${td(r.worker,"c")}${td(r.note,"l")}</tr>`));
 }
-function openTraceQ(q){ $("trQ").value = q; go("trace"); }
+// 조회 조건과 탭은 기존 화면에 유지한다. 화면을 떠날 때만 스크롤을 기억한다.
+function fdVisit(next, prev, target){
+  if (next==="trace" && prev==="s-trace") return null;
+  const back = $("fdReturn"), saved = fdReturnScroll;
+  fdReturnScroll = null;
+  if (next==="trace" && prev==="s-find" && uxMenuAllowed("find")) {
+    const body = $("s-find").querySelector(".body"), panel = $("fdTbl").closest(".panel-b");
+    fdReturnScroll = {top:body.scrollTop, left:panel.scrollLeft, panelTop:panel.scrollTop, x:window.scrollX, y:window.scrollY};
+  }
+  back.hidden = !fdReturnScroll;
+  return next==="find" && prev==="s-trace" && !target?.findTab ? saved : null;
+}
+function openTraceQ(q){ if (!uxMenuAllowed("trace")) return; $("trProd").value = ""; $("trQ").value = q; go("trace"); }
 function csvFind(){
-  const rows = $("fdTbl") ? [...document.querySelectorAll("#fdTbl thead th")].map(th=>th.innerText) : [];
-  const body = [...document.querySelectorAll("#fdTbl tbody tr")].map(tr=>[...tr.children].map(td=>td.innerText));
+  const rows = $("fdTbl") ? [...document.querySelectorAll("#fdTbl thead th")].filter(th=>!th.querySelector?.(".fdAction")).map(th=>th.innerText) : [];
+  const body = [...document.querySelectorAll("#fdTbl tbody tr")].map(tr=>[...tr.children].filter(td=>!td.classList?.contains("fdAction")).map(td=>td.innerText));
   csv(`조회_${FD_TABS.find(x=>x[0]===fdTab)[1]}`, rows, body);
 }
 
@@ -46244,7 +46577,7 @@ Object.assign(window, {
   addLabel, addMaterial, scrapMat, setMatKind, matById, matsOf, LABELS, unitOf, syncMatFromProducts,
   MAT_FULL, MAT_HINT, isFullBag, isLabelMat, bomWarn,
   addBomLine, addBomSet, delBomSet, setBomMat, bomOf, bomSets, bomNeed, bomShort, altSuggest,
-  seedBeanMaster, csvBeans, beanInfo, kInfoHTML, mfgDateOf, seedDemo, setFullPack, setPackQty,
+  seedBeanMaster, csvBeans, beanInfo, kInfoHTML, mfgDateOf, seedDemo, setPackQty,
   setBeanView, toggleBeanOff, beanOff, BEANS_LIVE, resetCols, sizeCols,
   setInfo, setSetInfo,
   setPlanSet, setOfProd, bomMax, applyAlt, clearAlt, needOf, mixOf, mixText,
@@ -46263,7 +46596,7 @@ Object.assign(window, {
   addLog, delLog, gotoDay, csvLog, csvSerial, applyStock, applyAllStock, csvStock, stockMode, renderLoss, csvLoss,
   delRow, addProduct, addBean, addBom, addMms, addMachine, addWorker, fillCodes, csvProducts,
   openPaste, closePaste, preview, applyPaste,
-  addPqc, delPqc, csvPqc, moveMonth, addEvent, delEvent,
+  delPqc, csvPqc, moveMonth, addEvent, delEvent,
   toggleNav, closeNav,
   setUser, pickUser, sign, unsign, receiveCheck, fixLog,
   openEdit, closeEdit, saveEdit, editPreview, revertLog, applyLog, renderAudit, csvAudit, backupAll, wipe, reloadDB, printLabel, printWorkOrder,
@@ -46288,10 +46621,10 @@ guard(["startWork","countWork","finishWork","stopWork",
 guard(["moveOrd"], "plan");
 guard(["toggleQC","qcAll","qcDone","qcReject"], "qc");
 guard(["shipDone","shipBack"], "ship");
-guard(["ngWork","addPqc","delPqc"], "pqc");
+guard(["ngWork","delPqc"], "pqc");
 guard(["toggleProdOff","addLabel","addMaterial","scrapMat","autoLabels","inLabel","fixLabel",
        "addBomLine","addBomSet","delBomSet","setBomMat","setSetInfo","seedBeanMaster",
-       "toggleBeanOff","setFullPack","setPackQty"], "base");
+       "toggleBeanOff","setPackQty"], "base");
 guard(["setPlanSet","applyAlt","clearAlt"], "order_make");
 guard(["addProduct","addBean","addBom","addMms","addMachine","addWorker","addRoaster",
        "fillCodes","setBeanRoaster","setBeanAllow","resetBeanRule","delRow","offSelected","syncMatFromProducts"], "base");
@@ -46389,46 +46722,25 @@ function uxIcon(name,size=16){
 // 기존 화면과 권한을 사용한다. 모드 선택은 재고를 보는 방식만 변경한다.
 const uxSections={
   stock:["재고 현황","Boxes",["stock"]],
-  inbound:["입고 관리","Truck",["roast","matin"]],
-  week:["주간 로스팅 계획","CalendarDays",["rplan","req"]],
+  inbound:["로스팅 입고","Truck",["roast"]],
+  material:["부자재 입고","PackageOpen",["matin"]],
+  week:["로스팅 요청·계획","CalendarDays",["rplan","req"]],
   count:["재고 실사","ClipboardCheck",["count"]],
   report:["생산·출고 현황","ChartNoAxesCombined",["dash","agg","log"]],
-  lookup:["통합 조회·이력","ScanLine",["find","trace"]],
-  loss:["생산성·로스","Gauge",["capa","loss","matuse"]]
+  lookup:["통합 조회·이력추적","ScanLine",["find","trace"]],
+  loss:["로스관리","Gauge",["loss","matuse"]],
+  productivity:["생산분석","ChartNoAxesCombined",["capa"]]
 };
 function uxMenuAllowed(s){
   const b=document.querySelector(`#menu button[data-s="${s}"]`);
   return !!b&&b.style.display!=="none"&&!b.classList.contains("uhide");
 }
-function uxModeMark(mode){
-  document.querySelectorAll("#uxChooser [data-mode]").forEach(el=>el.setAttribute("aria-pressed",String(mode===el.dataset.mode)));
-}
 function uxShowStock(mode){
   if(!uxMenuAllowed("stock"))return;
   const stock=$("s-stock");
-  if(stock.classList.contains("on"))uxStockMode(mode);
-  else {
-    go("stock",{stockMode:mode});
-    if(!stock.classList.contains("on"))return;
-    stock.querySelector(".body").scrollTop=0;
-  }
-  window.scrollTo(0,0);
-}
-function uxNavigate(s){
-  if(s==="roast")return uxRoastRoute("in");
-  if(s==="capa")capaPick=null;
-  if(s==="stock")return uxShowStock("manager");
-  go(s);
-}
-function uxMenuToggle(){
-  document.body.classList.toggle("uxAll");
-  const full=document.body.classList.contains("uxAll");
-  window.scrollTo(0,0);
-  if(full){const side=document.querySelector(".gnb");if(side)side.scrollTop=0;}
-  $("uxMenuSwitch").setAttribute("aria-expanded",String(full));
-  const target=$(full?"uxMenuBack":"uxMenuSwitch");
-  if(target)target.focus({preventScroll:true});
-  if(typeof paneApply==="function")paneApply();
+  if(stock.classList.contains("on"))return uxStockMode(mode);
+  go("stock",{stockMode:mode});
+  if(stock.classList.contains("on"))stock.querySelector(".body").scrollTop=0;
 }
 function uxFocus(id){
   const panel=$(id)?.closest(".panel")||$(id);
@@ -46450,13 +46762,7 @@ function uxNavItems(k,s){
     ["배치 조정","adjust","uxRoastRoute('adjust')",weekly&&can("roast")],
     ["로스팅 기준","batch","uxRoastRoute('batch')",weekly]
   ];
-  case "inbound":return [
-    ["로스팅 입고","roast","uxRoastRoute('in')",allow("roast")],
-    ["부자재 입고","matin",goScreen("matin"),allow("matin")],
-    ["금일 입고 내역","history","uxFocus('miLog')",s==="matin"],
-    ["주간 로스팅 계획","rplan",goScreen("rplan"),allow("rplan")],
-    ["로스팅 기준","batch","uxRoastRoute('batch')",weekly]
-  ];
+  case "material":return [["금일 입고 내역","history","uxFocus('miLog')"]];
   case "count":return [
     ["부자재·라벨","mat","setCntType('mat');uxSync()",ROLE!=="ship"],
     ["원두 배치","bean","uxRoastRoute('stock')",allow("roast")],
@@ -46470,15 +46776,15 @@ function uxNavItems(k,s){
     ["재고 확인","stock","uxShowStock('manager')",stock]
   ];
   case "lookup":return [
-    ["통합 조회","find","go('find',{findTab:'prod'})",allow("find")],
-    ["원두 배치","bean","go('find',{findTab:'bean'})",allow("find")],
-    ["부자재 수불","mat","go('find',{findTab:'mat'})",allow("find")],
-    ["LOT 역추적","trace",goScreen("trace"),allow("trace")]
+    ["통합 조회","find",goScreen("find"),allow("find")],
+    ["이력추적","trace",goScreen("trace"),allow("trace")]
   ];
   case "loss":return [
-    ["설비별 생산성","capa","capaPick=null;go('capa')",allow("capa")],
     ["원두 로스","loss",goScreen("loss"),allow("loss")],
-    ["부자재 사용·로스","matuse",goScreen("matuse"),allow("matuse")],
+    ["부자재 사용·로스","matuse",goScreen("matuse"),allow("matuse")]
+  ];
+  case "productivity":return [
+    ["설비별 생산성","capa","capaPick=null;go('capa')",allow("capa")],
     ["월간 회고","retro","capaPick=8;go('capa')",allow("capa")]
   ];
   default:return [];
@@ -46492,28 +46798,32 @@ function uxBasis(){
   if(help){help.classList.toggle("uxShowBasis");if(help.classList.contains("uxShowBasis"))help.scrollIntoView({block:"start"});}
 }
 function uxSync(){
-  if(!$("uxRail"))return;
+  if(!$("uxBatchLink"))return;
   uxWide();
   const section=document.querySelector(".screen.on"),s=section?.id.slice(2);
   const batch=s==="roast"&&["adjust","batch"].includes(roastTab);
   const k=batch?"week":Object.keys(uxSections).find(key=>uxSections[key][2].includes(s));
-  const active=batch?roastTab:s==="count"?cntType:s==="find"&&["bean","mat"].includes(fdTab)?fdTab:s==="capa"&&capaPick===8?"retro":s;
-  // 현재 업무는 활성 표시만 바꾼다. 메뉴 종류는 사용자가 전환할 때만 바꾼다.
-  const studio=["admin","lead"].includes(ROLE)&&!EMBED;
-  document.body.classList.toggle("uxStudio",studio);
-  if(!studio)document.body.classList.remove("uxAll");
-  $("uxMenuSwitch").setAttribute("aria-expanded",String(document.body.classList.contains("uxAll")));
-  $("uxChooser").hidden=EMBED||!["admin","lead"].includes(ROLE)||!uxMenuAllowed("stock");
-  uxModeMark(s==="stock"?$("s-stock").dataset.uxStock:"");
-  for(const b of $("uxRail").querySelectorAll("[data-section]")){
-    const key=b.dataset.section,first=uxSections[key][2].find(uxMenuAllowed);
-    b.hidden=!first;b.dataset.target=first||"";
-    b.setAttribute("aria-current",key===k?"page":"false");
-  }
+  const active=batch?roastTab:s==="count"?cntType:s==="capa"&&capaPick===8?"retro":s;
+  // 두 화면의 개별 권한, 개인 숨김 설정과 저장된 탭 주소는 유지한다.
+  const together=uxMenuAllowed("find")&&uxMenuAllowed("trace");
+  const find=menuBtn("find"),trace=menuBtn("trace");
+  const name=together?uxSections.lookup[0]:"통합 조회";
+  const label=find.querySelector(".lb");
+  if(label.textContent!==name)label.textContent=name;
+  trace.classList.toggle("uxMerged",together);
+  find.classList.toggle("on",s==="find"||together&&s==="trace");
+  trace.classList.toggle("on",s==="trace"&&!together);
+  const joinedLoss=uxMenuAllowed("loss")&&uxMenuAllowed("matuse");
+  menuBtn("matuse").classList.toggle("uxMerged",joinedLoss);
+  menuBtn("matuse").classList.toggle("on",s==="matuse"&&!joinedLoss);
+  menuBtn("loss").classList.toggle("on",s==="loss"||joinedLoss&&s==="matuse");
+  menuBtn("rplan").classList.toggle("on",k==="week");
+  menuBtn("roast").classList.toggle("on",s==="roast"&&!batch);
   if(k){
     const head=section.querySelector(".uxTitle");
     if(head){
-      const title=uxSections[k][0],label=head.querySelector("h1"),meta=head.querySelector("small");
+      const title=k==="lookup"&&!together?(s==="trace"?"이력추적":"통합 조회"):uxSections[k][0];
+      const label=head.querySelector("h1"),meta=head.querySelector("small");
       if(label.textContent!==title)label.textContent=title;
       const stamp=today().replaceAll("-",". ")+"." ;
       if(meta.textContent!==stamp)meta.textContent=stamp;
@@ -46531,14 +46841,7 @@ function uxSync(){
   uxBatchRefresh();
 }
 function uxBuildShell(){
-  const chooser=document.createElement("nav");
-  chooser.id="uxChooser";chooser.hidden=true;chooser.setAttribute("aria-label","재고 보기 방식");
-  chooser.innerHTML=[["manager","관리자","LayoutList"],["board","현장","Columns3"],["batch","배치표","CalendarRange"]].map(([mode,label,ic])=>
-    `<button type="button" data-mode="${mode}" title="재고 현황 · ${label} 보기" onclick="uxShowStock('${mode}')">${uxIcon(ic)}${label}</button>`).join("");
-  document.querySelector(".topbar .brand").after(chooser);
-  const rail=document.createElement("nav");
-  rail.id="uxRail";rail.className="noprint";rail.setAttribute("aria-label","재고·로스팅과 조회·분석");
-  rail.innerHTML=Object.entries(uxSections).map(([key,[name,ic,screens]])=>{
+  for(const [name,,screens] of Object.values(uxSections)){
     for(const s of screens){
       const sec=$("s-"+s);
       const h=document.createElement("header");
@@ -46546,19 +46849,12 @@ function uxBuildShell(){
       h.innerHTML=`<div><h1>${name}</h1><small></small></div><nav aria-label="${name} 세부 메뉴"></nav>`;
       sec.prepend(h);sec.classList.add("uxScreen");
     }
-    return `<button type="button" data-section="${key}" onclick="uxNavigate(this.dataset.target)">${uxIcon(ic,19)}<span>${name}</span></button>`;
-  }).join("")+`<button type="button" id="uxMenuSwitch" onclick="uxMenuToggle()" aria-expanded="false">${uxIcon("ListChecks",19)}<span>전체 메뉴</span></button>`;
-  document.querySelector(".shell").prepend(rail);
-  // 일반 작업 화면에도 돌아가기 버튼이 있어야 한다. 화면 헤더와 무관하게 왼쪽에 둔다.
-  const back=document.createElement("button");
-  back.type="button";back.id="uxMenuBack";back.onclick=uxMenuToggle;
-  back.innerHTML=uxIcon("PanelLeft",19)+"<span>통합 메뉴</span>";
-  document.querySelector(".gnb").prepend(back);
+  }
   const shortcut=document.createElement("button");
   shortcut.type="button";shortcut.id="uxBatchLink";shortcut.className="noprint";shortcut.dataset.rwt="master";shortcut.hidden=true;
   shortcut.innerHTML=uxIcon("Settings2")+"로스팅 기준";
   shortcut.onclick=()=>uxRoastRoute("batch");
-  chooser.after(shortcut);
+  document.querySelector(".topbar .brand").after(shortcut);
   const names={atoday:"LayoutGrid",plan:"CalendarDays",order:"ListChecks",log:"PackageCheck",qc:"BadgeCheck",ship:"Truck",work:"Coffee",wboard:"PanelsTopLeft",wseq:"ListFilter",grind:"Gauge",mt:"Barcode",matin:"PackageOpen",base:"Settings2",pqc:"ClipboardCheck",ready:"CircleCheck",help:"CircleHelp",cal:"CalendarRange",approve:"ClipboardCheck",rw:"RotateCcw"};
   for(const [,ic,keys] of Object.values(uxSections))for(const key of keys)names[key]??=ic;
   for(const b of document.querySelectorAll("#menu button[data-s]")){
@@ -46571,7 +46867,7 @@ function uxBuildShell(){
 uxBuildShell();
 
 const UX4_MAP = {"atoday": "day", "plan": "day", "order": "day", "log": "day", "qc": "day", "ship": "day", "work": "floor", "wboard": "floor", "wseq": "floor", "grind": "floor", "mt": "floor", "roast": "roast", "rplan": "roast", "stock": "roast", "count": "roast", "dash": "look", "agg": "look", "find": "look", "trace": "look", "capa": "look", "base": "mng", "matin": "more", "rw": "more", "pqc": "more", "loss": "more", "matuse": "more", "cal": "more", "ready": "more", "help": "more", "approve": "more"};
-function uxWide(){ try { const on = (typeof ROLE !== "undefined" && ["admin","lead"].includes(ROLE)) && !document.body.classList.contains("mobile") && window.innerWidth >= 1281;
+function uxWide(){ try { const on = (typeof ROLE !== "undefined" && ["admin","lead"].includes(ROLE)) && !EMBED && !document.body.classList.contains("mobile") && window.innerWidth >= 761;
   document.body.classList.toggle("uxw", on); } catch(e){} }
 (function(){ const m = document.getElementById("menu"); if (!m) return;
   m.querySelectorAll("button[data-s]").forEach(b=>{ const g = UX4_MAP[b.dataset.s]; if (g) b.dataset.ux = g; });
@@ -48408,16 +48704,12 @@ decVisibility();
 /* 재고 · 로스팅 / 조회 · 분석 — 표와 버튼은 기존 업무 화면에 연결 */
 :root{--ux-bg:#f3f5f9;--ux-panel:#fff;--ux-soft:#f6f8fb;--ux-line:#dce3ee;--ux-rule:#ccd4e2;--ux-ink:#17213a;--ux-sub:#586781;--ux-blue:#2b5acf;--ux-action:#2b55cc;--ux-red:#bc3745;--ux-orange:#985405;--ux-green:#107558;--ux-tint:#edf3ff;--ux-pad:clamp(16px,1.8vw,32px)}
 html[data-theme="dark"]{--ux-bg:#0f1421;--ux-panel:#192134;--ux-soft:#202a40;--ux-line:#2b3851;--ux-rule:#404f69;--ux-ink:#f2f5fe;--ux-sub:#b0bdd4;--ux-blue:#96b6ff;--ux-action:#3865d2;--ux-red:#ff9d9c;--ux-orange:#ffcc7a;--ux-green:#86e3bb;--ux-tint:#243659}
-#uxRail,#uxChooser,#uxBatchLink,.uxTitle{display:none}
+#uxBatchLink,.uxTitle{display:none}
 @media screen{
 body .topbar{background:#131c32;border-bottom:1px solid #25314a;gap:12px;padding-inline:16px}
 body .topbar .right{gap:8px;min-width:0}
-body .topbar .brand:has(+#uxChooser:not([hidden])) :is(.sysname,.divider){display:none}
 body .topbar .wordmark{height:31px}
-body:not(.mobile) #uxChooser:not([hidden]){display:flex;flex:none;align-items:center;gap:3px;border:1px solid #303b53;border-radius:9px;padding:4px;background:#0c1426}
-#uxChooser button,#uxBatchLink,#uxRail button,.uxTitle nav button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;white-space:nowrap;font-weight:600;border:0;background:none;cursor:pointer;line-height:1.35;letter-spacing:-.24px;color:inherit;border-radius:6px;padding:8px 11px}
-#uxChooser button{color:#c6d0e2}
-#uxChooser button[aria-pressed=true],#uxChooser button:hover{background:#f8faff;color:#17213a}
+#uxBatchLink,.uxTitle nav button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;white-space:nowrap;font-weight:600;border:0;background:none;cursor:pointer;line-height:1.35;letter-spacing:-.24px;color:inherit;border-radius:6px;padding:8px 11px}
 #uxBatchLink{display:none;color:#c9daff;border:1px solid #405477}
 #uxBatchLink:hover{background:#29416e}
 body .gnb #menu .ico svg{display:block;margin:auto}
@@ -48428,14 +48720,13 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
 .uxTitle>div,.uxUnder{display:flex;align-items:center;gap:14px}
 .uxTitle h1{font-size:23px;letter-spacing:-.8px;line-height:1.5;margin:0;font-weight:760}
 .uxTitle small,.uxUnder{font-size:13px;color:var(--ux-sub);font-weight:450}
- #uxMenuBack{display:none}
 .uxTitle nav,.uxScreen #uxStockNav,.uxScreen #roastTabs{display:flex;align-items:stretch;gap:22px;position:relative;border:0;border-bottom:1px solid var(--ux-rule);padding:0;background:transparent;flex:none;overflow-x:auto;scrollbar-width:thin}
 .uxTitle nav:empty{display:none}
 .uxScreen #uxStockNav,.uxScreen #roastTabs{margin-inline:var(--ux-pad)}
 .uxTitle nav button,.uxScreen #uxStockNav button,.uxScreen #roastTabs button.subtab{color:var(--ux-sub);background:none;border:0;border-radius:0;border-bottom:3px solid transparent;font-weight:600;padding:14px 1px 12px;height:auto;white-space:nowrap;flex:none;font-size:14px}
 :is(.uxTitle nav,.uxScreen #uxStockNav) button:is([aria-pressed=true],:hover),.uxScreen #roastTabs button.subtab:is(.on,:hover){border-bottom-color:var(--ux-blue);color:var(--ux-blue);background:none}
 .uxScreen>.body{padding:18px var(--ux-pad) 40px;min-width:0}
-.uxScreen>.body>h2.page,.uxScreen #cntTypeBtn,.uxScreen.uxWeekEdit>:is(.cond,#roastTabs),.uxScreen [data-rwt][hidden],#uxRail button[hidden],#uxRwm [hidden]{display:none!important}
+.uxScreen>.body>h2.page,.uxScreen #cntTypeBtn,.uxScreen.uxWeekEdit>:is(.cond,#roastTabs),.uxScreen [data-rwt][hidden],#uxRwm [hidden]{display:none!important}
 .uxScreen>.cond{background:var(--ux-bg);border-bottom:1px solid var(--ux-line);padding:12px var(--ux-pad);gap:8px;flex-wrap:wrap}
 .uxScreen .panel,.uxScreen>.body>.cards>.card{border-color:var(--ux-line);border-radius:12px;background:var(--ux-panel);box-shadow:none}
 .uxScreen .panel-h{background:var(--ux-panel);border-color:var(--ux-line);font-weight:700;min-height:48px;padding:13px 17px;gap:9px;flex-wrap:wrap}
@@ -48448,7 +48739,7 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
 .uxScreen .panel table thead th{background-color:var(--ux-soft);color:var(--ux-sub);border-color:var(--ux-line);font-weight:600}
 .uxScreen .panel table td{border-color:var(--ux-line)}
 .uxScreen .panel table tbody tr:hover>td:not([style]){background-color:var(--ux-tint)}
-.uxScreen :is(.btn,button,select,input):focus-visible,#uxChooser button:focus-visible,#uxRail button:focus-visible{outline:2px solid var(--ux-blue);outline-offset:-2px}
+.uxScreen :is(.btn,button,select,input):focus-visible,body .gnb #menu button[data-s]:focus-visible{outline:2px solid var(--ux-blue);outline-offset:-2px}
 .uxScreen .uxTarget{outline:2px solid var(--ux-blue);outline-offset:-2px}
 .uxScreen .uxShowBasis{display:block!important;padding:16px;background:var(--ux-tint);color:var(--ux-ink);border-radius:10px;margin-bottom:16px}
 .uxScreen .uxUnder{justify-content:space-between;flex-wrap:wrap;margin:12px auto;max-width:1180px}
@@ -48504,34 +48795,13 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
 }
 @media screen and (min-width:761px){
  body:not(.mobile) #uxBatchLink:not([hidden]){display:inline-flex;flex:none}
- body.uxStudio:not(.mobile,.uxAll,.navhide) #uxRail{display:flex;flex-direction:column;width:202px;padding:16px 10px;gap:5px;border-right:1px solid var(--ux-line);flex-shrink:0;background:var(--ux-bg);overflow:auto;scrollbar-width:thin}
- body.uxStudio:not(.mobile,.uxAll,.navhide) .gnb{display:none!important}
- body.uxStudio:not(.mobile,.uxAll,.navhide) #tabBar{left:202px}
- body.uxStudio.uxAll:not(.mobile,.navhide) #uxMenuBack{display:flex;flex:none;align-items:center;gap:12px;margin:0 10px 12px;padding:12px;border:0;border-radius:9px;background:var(--ux-tint);color:var(--ux-blue);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
- body.uxStudio.uxAll:not(.mobile,.navhide) #uxMenuBack:focus-visible{outline:2px solid var(--ux-blue)}
- body.uxStudio:not(.mobile,.navhide) .gnb,body.uxStudio:not(.mobile,.navhide) #uxRail{flex-shrink:0}
- body.uxStudio.uxAll:not(.mobile,.navhide) .gnb{width:202px}
- body.uxStudio.uxAll:not(.mobile,.navhide) #tabBar{left:202px}
- body.uxStudio.navhide:not(.mobile) #tabBar{left:0}
- #uxRail button{width:100%;justify-content:flex-start;gap:12px;padding:12px;font-size:14px;color:var(--ux-sub);border-radius:9px;flex-shrink:0}
- #uxRail button:is(:hover,[aria-current=page]){background:var(--ux-tint);color:var(--ux-blue)}
- #uxRail #uxMenuSwitch{margin-top:15px;border-top:1px solid var(--ux-line);border-radius:0;padding-block:19px}
- #uxRail button:nth-child(5){margin-top:18px}
+ body.uxw.navhide #tabBar{left:0}
  .uxScreen>.cond{max-height:25vh;overflow:auto}
  .uxScreen>.cond:has(details[open]){overflow:visible}
-}
-@media screen and (min-width:761px) and (max-width:1280px){
- body.uxStudio.uxAll:not(.mobile,.navhide) .gnb{width:94px}
- body.uxStudio.uxAll:not(.mobile,.navhide) #tabBar{left:94px}
- body.uxStudio.uxAll:not(.mobile,.navhide) #uxMenuBack{flex-direction:column;gap:6px;font-size:12px;padding:11px 3px;margin:6px 7px 10px}
- body.uxStudio:not(.mobile,.uxAll,.navhide) #uxRail{width:94px;padding:14px 7px}
- body.uxStudio:not(.mobile,.uxAll,.navhide) #tabBar{left:94px}
- #uxRail button{flex-direction:column;text-align:center;gap:6px;font-size:12px;white-space:normal;word-break:keep-all;padding:10px 3px}
 }
 @media screen and (max-width:1440px){
  body .topbar .right{gap:5px;font-size:12px}
  body .topbar .right .st{max-width:105px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
- #uxChooser button{padding:7px 8px;font-size:12px}
 }
 @media screen and (max-width:1240px){
  body:not(.mobile) .topbar{padding-inline:10px;gap:8px}
@@ -48540,7 +48810,6 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
  body:not(.mobile) .topbar .right>*{flex-shrink:0}
 }
 @media screen and (max-width:1000px){
- body.mobile #uxChooser{display:none}
  .uxScreen .uxTitle{padding-top:10px}
  .uxTitle h1{font-size:20px}
  .uxScreen>.body{padding:12px 12px 72px}
@@ -48578,12 +48847,10 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
 }
 @media screen and (max-width:690px){#uxMatStats{grid-template-columns:1fr 1fr}#uxMatStats>div{padding:12px 14px}}
 @media screen {
- #uxRail{position:sticky;top:64px;height:calc(var(--vhz,100dvh) - 64px);align-self:flex-start}
  body .gnb #menu button[data-s]::before{content:none}
  body .gnb #menu button[data-s]:hover{background:var(--ux-tint)!important;color:var(--ux-blue)!important}
  body .gnb #menu button[data-s].on{background:var(--ux-tint)!important;color:var(--ux-blue)!important}
  body .gnb #menu .uxh[data-g=more]{cursor:default}
- body .gnb #menu .uxh[data-g=more]::after{display:none}
  body .gnb #menu button[data-s].uhide{display:none!important}
  body #menu .grp{background:transparent;border:0;cursor:default}
  body .topbar .right{overflow-x:auto;scrollbar-width:thin}
@@ -48598,11 +48865,7 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
  body:not(.mobile) .topbar .right>*{flex-shrink:0}
 }
 @media screen and (max-width:760px){
- body:not(.mobile) #uxChooser:not([hidden]),#uxBatchLink{display:none}
- body.uxStudio:not(.embed) #uxRail{display:flex;position:static;align-items:center;height:auto;padding:6px 10px;gap:2px;overflow-x:auto;scrollbar-width:thin;background:var(--ux-bg);border-bottom:1px solid var(--ux-line)}
- #uxRail button{font-size:12px;flex:none;padding:9px 10px}
- #uxRail button[aria-current=page]{color:var(--ux-blue);background:var(--ux-tint)}
- #uxMenuSwitch{display:none!important}
+ #uxBatchLink{display:none}
  body .gnb #menu .grp{font-size:12px;color:var(--ux-sub);border-bottom:1px solid var(--ux-line);padding-bottom:6px}
 }
 @media screen{
@@ -48610,7 +48873,6 @@ body .gnb{background:var(--ux-bg);border-right-color:var(--ux-line)}
  #uxRwm .rwtCtrl label{white-space:nowrap}
  #uxRwm .rwtCtrl label select{flex:1;max-width:360px;min-width:0}
  .uxScreen .panel,.uxScreen #rpBar,.uxScreen .guide{scroll-margin-top:calc(75px + var(--tabh,0px))}
- #uxRail button{scroll-margin-block:16px}
  #uxRwm [data-msg]:empty{display:none}
  .uxScreen #roastTabs [data-rwt=master]{display:none}
  .uxScreen #roastTabs button.subtab:not([hidden]){font-size:13px}

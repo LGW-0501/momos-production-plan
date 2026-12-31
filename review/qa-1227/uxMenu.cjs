@@ -32,51 +32,82 @@ for (const mode of ["split", "float"]) {
   assert.equal(c.PANE.mode,"full");
   assert.equal(c.PANE.on,true);
 }
-const classes = new Set();
-const classList = {
-  contains:k=>classes.has(k), remove:k=>classes.delete(k),
-  toggle(k,on=!classes.has(k)){ if(on) classes.add(k); else classes.delete(k); }
-};
-const report = {dataset:{section:"report"}, setAttribute(k,v){this[k]=v;}};
-const element = {classList, dataset:{}, focus(){}, setAttribute(){}, querySelectorAll:()=>[report]};
+function classes(){
+  const list=new Set();
+  return {contains:k=>list.has(k),toggle(k,on=!list.has(k)){ if(on)list.add(k);else list.delete(k) }};
+}
+const classList=classes();
+const element = {classList:classes(), style:{}, dataset:{}};
 const menu = {addEventListener(type,cb){this[type]=cb;}};
-const screen = {id:"s-dash",querySelector:()=>null};
+const title={},stamp={},tabs={dataset:{},getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},querySelector(){return null}};
+const head={querySelector:k=>({h1:title,small:stamp,nav:tabs})[k]};
+const screen = {id:"s-dash",querySelector:k=>k===".uxTitle"?head:null};
+const items=Object.fromEntries(["find","trace","loss","matuse","rplan","roast"].map(s=>{
+  const label={textContent:s};
+  return [s,{classList:classes(),style:{},dataset:{s},label,querySelector:()=>label}];
+}));
 const ctx = {
-  document:{body:{classList}, querySelector:s=>s===".screen.on"?screen:element},
+  document:{body:{classList}, querySelector:s=>s===".screen.on"?screen:items[s.match(/data-s="(\w+)"/)?.[1]]||element},
   window:{scrollTo(){}}, $:id=>id==="menu"?menu:element,
-  EMBED:false, ROLE:"admin", uxMenuAllowed:()=>true, uxModeMark(){}, uxCanBatch:()=>true,
+  EMBED:false, ROLE:"admin", uxCanBatch:()=>true,can:()=>true, today:()=>"2026-12-31",menuBtn:s=>items[s],fdTab:"bean",
   uxBatchRefresh(){}, roastTab:"in", closeNav(){}, go(s){screen.id="s-"+s;ctx.uxSync();}
 };
 vm.runInNewContext(part("const uxSections=", "function uxMenuAllowed") +
-  fn("uxSync")+fn("uxMenuToggle")+part("function uxWide(", "(function(){ const m =")+
+  fn("uxSync")+fn("uxMenuAllowed")+fn("uxNavItems")+part("function uxWide(", "(function(){ const m =")+
   part('$("menu").addEventListener("click",', 'document.addEventListener("keydown"'), ctx);
+assert.doesNotMatch(html,/uxMenuToggle|uxMenuBack|uxMenuSwitch|uxRail|uxChooser/);
+assert.match(html,/button\.uxMerged\{display:none!important/);
 for(const role of ["admin","lead"]){
   ctx.ROLE=role;
-  for (const w of [1099,1180,1280,1281,1460]){
+  for (const w of [360,760,761,1099,1180,1280,1281,1460]){
     ctx.window.innerWidth=w;
     ctx.uxWide();
-    assert.equal(classes.has("uxw"), w>=1281);
+    assert.equal(classList.contains("uxw"), w>=761);
   }
-  ctx.go("dash");
-  ctx.go("log");
-  assert.equal(report["aria-current"],"page");
-  ctx.go("plan");
-  assert.ok(classes.has("uxStudio"));
-  assert.ok(!classes.has("uxAll"));
-  ctx.uxMenuToggle();
-  for(const s of ["plan","stock","rplan","log"]){
+  ctx.go("dash");ctx.go("log");
+  assert.match(tabs.innerHTML,/aria-pressed="true" onclick="go\('log'\)"/);
+  for(const s of ["plan","stock","rplan","log","find","trace"]){
     menu.click({target:{closest:()=>({dataset:{s}})}});
     assert.equal(screen.id,"s-"+s);
-    assert.ok(classes.has("uxStudio") && classes.has("uxAll"),s);
+    assert.ok(classList.contains("uxw"),s);
+    assert.equal(items.find.classList.contains("on"),s==="find"||s==="trace");
+    if(s!=="find"&&s!=="trace")continue;
+    assert.equal(title.textContent,"통합 조회·이력추적");
+    assert.equal(items.find.label.textContent,title.textContent);
+    assert.ok(items.trace.classList.contains("uxMerged"));
+    assert.ok(!items.trace.classList.contains("on"));
+    assert.equal(tabs.innerHTML.split("<button").length-1,2);
+    assert.ok(tabs.innerHTML.includes('aria-pressed="true" onclick="go(\''+s+'\')"'));
   }
-  ctx.uxMenuToggle();
-  assert.ok(!classes.has("uxAll"));
+  ctx.go("matuse");
+  assert.equal(title.textContent,"로스관리");
+  assert.ok(items.loss.classList.contains("on")&&items.matuse.classList.contains("uxMerged"));
+  assert.match(tabs.innerHTML,/원두 로스.*부자재 사용·로스/);
+  assert.doesNotMatch(html,/<button data-s="(?:wboard|wseq|cal)"/);
+  ctx.go("roast");assert.equal(title.textContent,"로스팅 입고");assert.doesNotMatch(tabs.innerHTML,/부자재/);
+  classList.toggle("mobile",true);ctx.uxWide();assert.ok(!classList.contains("uxw"));
+  classList.toggle("mobile",false);
 }
-ctx.uxMenuToggle();
 for(const role of ["floor","qc","ship","admin"]){
   ctx.ROLE=role;
   ctx.EMBED=role==="admin";
   ctx.go("stock");
-  assert.ok(!classes.has("uxStudio")&&!classes.has("uxAll"));
+  assert.ok(!classList.contains("uxw"));
 }
-console.log("PASS navigation, tabs, explicit split/float, full menu, breakpoints and roles");
+ctx.EMBED=false;
+for(const blocked of ["trace","find"]){
+  const allowed=blocked==="find"?"trace":"find";
+  for(const via of ["style","uhide"]){
+    if(via==="style")items[blocked].style.display="none";else items[blocked].classList.toggle("uhide",true);
+    ctx.go(allowed);
+    assert.ok(!items.trace.classList.contains("uxMerged"));
+    assert.equal(items.find.label.textContent,"통합 조회");
+    assert.ok(items[allowed].classList.contains("on"));
+    assert.ok(!tabs.innerHTML.includes("go('"+blocked+"')"));
+    assert.ok(tabs.innerHTML.includes("go('"+allowed+"')"));
+    items[blocked].style.display="";items[blocked].classList.toggle("uhide",false);
+    ctx.uxSync();
+    assert.ok(items.trace.classList.contains("uxMerged"));
+  }
+}
+console.log("PASS navigation, tabs, explicit split/float, full menu, merged lookup and trace, breakpoints and role/personal visibility");

@@ -16,7 +16,7 @@ const program=new vm.Script([
   part('const needKg = (p,ea)','const planNoSpec ='),part('const batchNo = m =>','const autoSpecsFor ='),
   part('const isHeld   = m =>','const heldAll '),
   fn('roastDateValid'),fn('virtBatchKg'),fn('localTx'),fn('putMove'),'async '+fn('mesReceiveLine'),
-  fn('ensureLines'),fn('rcvInputIssue'),fn('rcvLineIssue'),fn('ndLedger'),fn('rpInbound'),line('const rpPendOfRow ='),fn('rpReqCap'),
+  fn('ensureLines'),fn('receiptBeanResolver'),fn('rcvInputIssue'),fn('rcvLineIssue'),fn('ndLedger'),fn('rpInbound'),line('const rpPendOfRow ='),fn('rpReqCap'),
   part('function incomingLedger(','function pendingReviewText('),fn('roastPendKg'),
   part('let reserveFrame=null;','const reserveNext='),fn('roastRows'),fn('pendingForGoal'),
   part('function beanPlanKg(','\nfunction beanNeedDetail('),

@@ -6,7 +6,7 @@ const script=new vm.Script(
  block('function stockCountNumber(', 'async function mesCountStockPlain(')+
  block('var RK_DIRTY = {};','/* ★ 2026-11-02 배치번호 바꾸기')+
  block('function roastDayGo(){','function roastDaySet(')+
- ['roastDateValid','rcvInputIssue','reReceive','mesReceiveLine','fixReceivedKgBean','fixReceivedKg','fixBatchNo','ecPlan','ecApply'].map(get).join('\n'));
+ ['receiptBeanResolver','roastDateValid','rcvInputIssue','reReceive','mesReceiveLine','fixReceivedKgBean','fixReceivedKg','fixBatchNo','ecPlan','ecApply'].map(get).join('\n'));
 const before='2026-12-30',now='2026-12-31',bean='대조원두';
 function setup(){
  const m=[before,now,now].map((day,i)=>({id:'m'+i,bean,in_date:day,roast_date:day,batch:i+1,in_kg:54,stock_kg:54,hold:false}));

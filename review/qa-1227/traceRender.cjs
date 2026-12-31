@@ -35,15 +35,24 @@ function renderTraceTest(h,n,fixed){
 function nav(h,fixed){
  let cur='home',locks=0,draws=[],reads=0,blocked=false;
  const body={scrollTop:99},screens=['home','base','stock','find','trace','capa','log'].map(s=>({id:'s-'+s,classList:{contains:k=>k==='on'&&cur===s,toggle:(k,v)=>{if(v)cur=s;}},querySelector:()=>body}));
- const data={trQ:{value:'q'},capaFrom:{value:'2020-01-01'},capaTo:{value:'2020-01-03'},fdFrom:{},fdTo:{},fdQ:{value:'abc'},tabBar:{querySelector:()=>ph,offsetHeight:35},'s-stock':screens[2]};
+ const data={'s-find':screens[3],fdReturn:{},trProd:{value:'old'},fdTbl:{closest:()=>body},trQ:{value:'q'},capaFrom:{value:'2020-01-01'},capaTo:{value:'2020-01-03'},fdFrom:{},fdTo:{},fdQ:{value:'abc'},tabBar:{querySelector:()=>ph,offsetHeight:35},'s-stock':screens[2]};
  const ph={dataset:{}};const menu=['find','stock','trace','log'].map(s=>({s,n:s}));const b={classList:{contains:()=>false},style:{}};
  const c=vm.createContext({$:s=>data[s],document:{body:{classList:{toggle:noop}},documentElement:{style:{setProperty:noop}},querySelector:q=>q==='.screen.on'?screens.find(e=>e.id==='s-'+cur):null,querySelectorAll:q=>q==='.screen'?screens:[]},window:{scrollTo:noop},STATION_SCREENS:{},EMBED:false,uxStock:{mode:'manager'},fdTab:'prod',uxMenuAllowed:()=>!blocked,uxCanBatch:()=>true,ROLE:'admin',closeFloatDlgs:noop,stationLeave:noop,stationRender:noop,accApply:noop,updateFavBtn:noop,errQuiet:e=>{throw e},render:s=>{({stock:c.renderStock,trace:c.renderTrace,find:c.renderFind})[s]();c.applyRoleLock();},renderStock:()=>draws.push(c.uxStock.mode),renderTrace:()=>draws.push(data.trQ.value),renderFind:()=>draws.push(c.fdTab),applyRoleLock:()=>{locks++;c.paneApply();},uxSync:noop,basePendCount:()=>0,mainScr:()=>cur,menuBtn:()=>b,menuShown:()=>true,paneScreens:()=>{reads++;return menu},PANE:{on:true,mode:'full',cur:'home',tabs:['home']},PANE_ADD:false,PANE_MAX_TABS:8,paneInit:noop,paneOk:()=>true,paneSave:noop});
+ if (fixed) vm.runInContext('let fdReturnScroll=null;'+func(h,'fdVisit'),c);
  vm.runInContext(['go','uxStockMode','uxShowStock','uxNavItems','paneTabsFix','paneNote','paneHeadHTML','paneApply'].map(k=>func(h,k)).concat(['openTraceQ','logToFind','setFdTab','paneAutoTab'].map(k=>one(h,k)),grab(h,'function capaToFind(','function logToFind(')).join('\n'),c);
  const calls=[];
  const test=(fn,want)=>{draws=[];locks=0;reads=0;fn();assert.equal(draws.at(-1),want);assert.ok(locks>0);if(fixed){assert.equal(draws.length,1);assert.equal(locks,1);assert.equal(reads,1);}calls.push([want,draws.length,locks,reads]);};
  for(const mode of ['manager','board','batch']){cur='home';body.scrollTop=55;test(()=>c.uxShowStock(mode),mode);assert.equal(body.scrollTop,0);}
  blocked=true;cur='home';draws=[];c.uxShowStock('board');assert.equal(draws.length,0);assert.equal(cur,'home');blocked=false;
- for(const [k,i,x] of [['lookup',0,'prod'],['lookup',1,'bean'],['lookup',2,'mat'],['count',3,'adj']]){test(()=>vm.runInContext(c.uxNavItems(k,'find')[i][2],c),x);}
+ if(fixed){
+   const tabs=c.uxNavItems('lookup','find');
+   assert.deepEqual(Array.from(tabs,t=>t[1]),['find','trace']);
+   test(()=>vm.runInContext(tabs[0][2],c),'prod');
+   for (const tab of ['bean','mat']) test(()=>c.go('find',{findTab:tab}),tab);
+   test(()=>vm.runInContext(tabs[1][2],c),'q');
+   test(()=>vm.runInContext(tabs[0][2],c),'mat');
+   test(()=>vm.runInContext(c.uxNavItems('count','find')[3][2],c),'adj');
+ }else{ for(const [k,i,x] of [['lookup',0,'prod'],['lookup',1,'bean'],['lookup',2,'mat'],['count',3,'adj']]){test(()=>vm.runInContext(c.uxNavItems(k,'find')[i][2],c),x);}}
  test(()=>c.logToFind(),'prod');test(()=>c.capaToFind(),'prod');assert.equal(data.fdFrom.value,data.capaFrom.value);assert.equal(data.fdTo.value,data.capaTo.value);assert.equal(data.fdQ.value,'');
  test(()=>c.openTraceQ('q-new'),'q-new');
  let summary=[calls.length,...[1,2,3].map(i=>calls.reduce((t,r)=>t+r[i],0))];
@@ -54,7 +63,7 @@ const n=1200;
 if(prev){
  const x=renderTraceTest(prev,n,false),y=renderTraceTest(html,n,true);assert.deepEqual(y.checks,x.checks);
  console.log('PASS 12 trace results exactly equal and cancellation reload. Synthetic',n,'logs',n*2,'consumptions, medians ms',x.ms,'->',y.ms,'active consumption scans',x.scans,'->',y.scans);
- console.log('10 menu events [routes, renders, lock checks, tab menu reads]',nav(prev,false),'->',nav(html,true));
+ console.log('menu events [routes, renders, lock checks, tab menu reads]',nav(prev,false),'->',nav(html,true));
 }else{console.log('PASS',renderTraceTest(html,n,true).scans,nav(html,true))}
 // Production lookup never displays pause reasons. Both analysis rows still need them.
 function checkEvents(h,small){
@@ -83,3 +92,24 @@ if(prev){
  assert.equal(f.out,p.out);assert.equal(f.lookups,0);
  console.log('PASS production lookup 1100 rows, pause event scans',p.lookups,'->',f.lookups,'ms',p.ms.toFixed(2),'->',f.ms.toFixed(2));
 }
+
+// The tab header reflects the actual selected route, also on a secondary screen.
+for(const mode of ['full','split','float']){
+ const keys=['stock','trace','find','loss','matuse','capa','log'];
+ const c={PANE:{mode,cur:'trace',tabs:['stock','find','trace','matuse','loss','capa']},PANE_MAX_TABS:8,PANE_ADD:true,
+   current:mode==='full'?'trace':'find',mainScr:()=>c.current,show:keys,menuShown:b=>c.show.includes(b.dataset.s),
+   document:{querySelectorAll:()=>keys.map(s=>({dataset:{s},querySelector:()=>({textContent:s})}))}};
+ vm.runInNewContext(grab(html,'const paneScreens =','function paneInit(')+one(html,'paneAutoTab')+'\n'+func(html,'paneTabsFix')+'\n'+func(html,'paneHeadHTML'),c);
+ c.paneTabsFix();
+ assert.deepEqual([...c.PANE.tabs],['stock','trace','matuse','capa']);
+ assert.equal(c.PANE.cur,'trace');
+ assert.equal(c.paneHeadHTML().split('통합 조회·이력추적').length-1,2); // Title and label of one tab.
+ if(mode==='full')c.current='find';else c.PANE.cur='find';
+ c.paneTabsFix();
+ assert.deepEqual([...c.PANE.tabs],['stock','find','matuse','capa']);
+ c.show=['stock','trace','capa'];c.PANE.tabs=['stock','trace','capa'];c.current='trace';c.PANE.cur='trace';
+ c.paneTabsFix();
+ assert.deepEqual([...c.PANE.tabs],['stock','trace','capa']);
+ assert.doesNotMatch(c.paneHeadHTML(),/통합 조회/);
+}
+console.log('PASS merged primary and secondary tabs, saved order and trace-only view');

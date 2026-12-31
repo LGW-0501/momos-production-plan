@@ -13,7 +13,7 @@ const scripts=[part("/* ux stock start */","/* ux stock end */"),part("function 
 (async()=>{
   for(const [id,spec,ea,k1,k2] of [["a",1000,112,54.7,54.3],["b",100,630,29.28,30.61]]){
     const {c,DB,adjust,receive}=run.fixture(id),day=c.today();
-    const dom={},$=k=>dom[k]??={querySelectorAll:()=>[],dataset:{}};
+    const dom={},$=k=>dom[k]??={querySelectorAll:()=>[],querySelector:()=>({scrollTop:0}),clientWidth:1100,dataset:{}};
     Object.assign(c,{document:{},$,daysLeft:()=>1,shelfLabel:()=>"D-1",uxIcon:()=>"",addDaysStr:(d,n)=>new Date(+new Date(d)+n*86400000).toISOString().slice(0,10)});
     c.planEA.prod=ea;DB.products[0].spec_g=DB.products[0].std_g=spec;
     adjust(0,id==="a"?61:34,k1);adjust(1,id==="a"?61:36,k2);
@@ -31,7 +31,7 @@ const scripts=[part("/* ux stock start */","/* ux stock end */"),part("function 
       for(const val of [b.avail,b.pending,b.extra,b.hold])a(kpi.includes(">"+val+"<small>"),"KPI "+val);
       a(ui.includes("총 "+b.total+" kg · 보류 "+b.hold+" kg · 가용 "+b.avail+" kg"),"detail");
       a(ui.includes("생산계획 필요 "+b.need+" kg · 부족 "+b.short+" kg"),"shortage");
-      a(ui.includes('class="ux-st-extra">'+b.extra+"</td>"),"extra");
+      a(ui.includes('class="st-extra" data-t="추가 요청">'+b.extra+"</span>"),"extra");
       a.equal(JSON.stringify(DB),snapshot);
       console.log("PASS",id,stage,"total",b.total,"usable",b.avail,"pending",b.pending,"need",b.need,"short",b.short,"extra",b.extra);
       if(stage<2) await receive(stage);

@@ -5,7 +5,7 @@ const text=fs.readFileSync(process.argv[2]||'index.html','utf8');
 const get=name=>{
   const m=text.match(new RegExp('^(?:async )?function '+name+'\\([^\\n]*?\\{[\\s\\S]*?^\\}', 'm'));a(m,name);return m[0];
 };
-const script=new vm.Script(text.slice(text.indexOf('const receiptEdits='),text.indexOf('async function takeLineSend('))+('roastDateValid pendingNos rcvInputIssue rcvLineIssue rcvReview takeLineCheck takeLineSend takeLine takeMany takeAll rcvWholeIssue ecPlan reReceive mesAddMms setLine').split(' ').map(get).join('\n'));
+const script=new vm.Script(text.slice(text.indexOf('const receiptEdits='),text.indexOf('async function takeLineSend('))+('roastDateValid receiptBeanResolver pendingNos rcvInputIssue rcvLineIssue rcvReview takeLineCheck takeLineSend takeLine takeMany takeAll rcvWholeIssue ecPlan reReceive mesAddMms setLine').split(' ').map(get).join('\n'));
 const date='2026-12-30',future='2026-12-31',bean='가상 원두';
 function fixture(){
   const p={id:'p',bean,plan_date:date,roaster:'S70',plan_kg:100,batch_kg:50,batches:2};

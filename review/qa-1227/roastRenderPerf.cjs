@@ -7,6 +7,7 @@ function setup(path,N,H){
  function take(a,b){let i=s.indexOf(a),j=s.indexOf(b,i+1);assert(i>=0&&j>i,a);return s.slice(i,j)}
  const part=take('  // 오늘 받은 배치 — 바로 사용할 수 있는 것','  // ── 날짜 기준 수불·잔량');
  const code=[
+ s.includes('function receiptBeanResolver(')?take('function receiptBeanResolver(','function pendingNos('):'',
  take('const mmsInBy =','async function unreceiveBatch('),
  take('var BEAN_TYP =','function mmsSmall('),take('function mmsSmall(','\n'),
  take('var RK_DIRTY = {};','async function rkSaveAll('),take('const xh = s =>','\n'),
@@ -78,3 +79,25 @@ for(const [n,h] of [[91,33],[450,5500]]){
  }
 }
 console.log('PASS roast render: active, retired, returned, held, cancelled use, duplicate links, worker fallback, drafts, updates');
+
+// Two labels share the summary and filter but retain distinct weight and cancellation controls.
+if(fs.readFileSync(candidate,'utf8').includes('function receiptBeanResolver(')){
+ const {draw,c,DB,nodes}=setup(candidate,0,0);
+ const name='스무 번째 겨울 블렌드',alias='시즈널 블렌드 겨울 스무 번째 겨울';
+ DB.beans=[{name,mms_code:'MMS0571'}];
+ DB.mms=[name,name,name,name,alias,'다른원두'].map((bean,i)=>({id:'x'+i,bean,batch:i+1,roast_date:date,in_date:date,stock_kg:i===4?2:26,in_kg:i===4?2:26}));
+ c.RCV_BEAN=alias;draw();
+ let t=nodes.todayIn.innerHTML;
+ assert.equal(c.RCV_BEAN,name);
+ assert.equal(t.split('rcvFold(').length-1,1);
+ assert.match(t,/5배치<\/span><span>잔량 <b>106<\/b>kg/);
+ assert.match(t,/통상보다 작음/);
+ for(const raw of [name,alias]){
+   for(const fn of ['fixReceivedKgBean','unreceiveAll'])assert.ok(t.includes(fn+"('"+date+"','"+raw+"')"));
+ }
+ assert.ok(c.rkVisible(DB.mms[4]));
+ assert.ok(!c.rkVisible(DB.mms[5]));
+ assert.ok(!t.includes('id="rk-x5"'));
+ assert.ok(t.includes('id="rk-x4"'));
+ console.log('PASS combined receipt history, raw edit and cancellation scopes, low weight alert, draft visibility');
+}
