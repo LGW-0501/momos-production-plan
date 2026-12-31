@@ -76,3 +76,14 @@ for(const tab of ['list','grid','order']){
   assert.ok(queue.bg('work').includes('plan'));
 }
 console.log('PASS plan tabs, simple/detail, order tables, frame cleanup and one upload control');
+// Legacy favorites must use the same target and permission checks as current order favorites.
+for(const page of ['plan','order'])for(const tab of ['grid','order'])for(const hidden of [false,true])for(const allowed of [false,true]){
+  const saved=Object.freeze({s:page,k:page+':'+tab,tab}),seen=[];
+  const dest={style:{display:allowed?'':'none'},classList:{contains:key=>hidden&&key==='uhide'}};
+  const b=vm.createContext({favList:()=>[saved],closeNav:noop,toast:()=>seen.push('blocked'),
+    go:(s,t)=>seen.push(s+':'+t),document:{querySelector:k=>k==='#menu button[data-s="order"]'?dest:null}});
+  vm.runInContext(fn('goFav'),b);
+  b.goFav(saved.k);
+  assert.deepEqual(seen,[allowed?'order:'+tab:'blocked']);
+}
+console.log('PASS 16 favorite redirects, personal settings and destination roles');

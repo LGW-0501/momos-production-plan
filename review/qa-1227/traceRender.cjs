@@ -56,3 +56,30 @@ if(prev){
  console.log('PASS 12 trace results exactly equal and cancellation reload. Synthetic',n,'logs',n*2,'consumptions, medians ms',x.ms,'->',y.ms,'active consumption scans',x.scans,'->',y.scans);
  console.log('10 menu events [routes, renders, lock checks, tab menu reads]',nav(prev,false),'->',nav(html,true));
 }else{console.log('PASS',renderTraceTest(html,n,true).scans,nav(html,true))}
+// Production lookup never displays pause reasons. Both analysis rows still need them.
+function checkEvents(h,small){
+ const n=small?3:1100,ids=Array.from({length:n},(_,i)=>'o'+i),d='2026-12-30';
+ const DB={orders:ids.map((id,i)=>({id,log_id:'l'+i,status:'생산완료',pause_sec:180})),
+   logs:ids.map((id,i)=>({id:'l'+i,product_id:'p',work_date:d,worker:'B',qty_ea:2})),order_workers:[],qc_rejections:[]};
+ let reads=0;
+ const events=ids.flatMap(order_id=>['resume','qc_pass','start','done'].map(event=>({order_id,event,note:'점검 · 중단 3분'})));
+ Object.defineProperty(DB,'order_events',{get:()=>{reads++;return events;}});
+ const c=vm.createContext({DB,fdTab:'prod',logLive:()=>true,prodById:()=>({id:'p',name:'원두',spec_g:500}),specLabel:String,
+   workTime:o=>({pause:o.pause_sec,elapsed:780,active:600}),lossOf:()=>0,fdBatchOf:()=>''});
+ vm.runInContext(grab(h,'const CAPA_IX =','const CAPA_MIN_SEC =')+'\n'+func(h,'fdRows'),c);
+ const start=performance.now(),out=c.fdRows(),ms=performance.now()-start,lookups=reads;
+ assert.equal(out.length,n);assert.equal(out[0].t.pause,180);
+ if(small){
+  assert.equal(lookups,0);
+  const rows=c.capaRows(d,d);
+  for(const row of rows){assert.equal(row.pauses[0].reason,'점검');assert.equal(row.pauses[0].sec,180);}
+  assert.equal(rows.length,n);
+ }
+ return {out:JSON.stringify(out),ms,lookups};
+}
+checkEvents(html,true);
+if(prev){
+ const p=checkEvents(prev,false),f=checkEvents(html,false);
+ assert.equal(f.out,p.out);assert.equal(f.lookups,0);
+ console.log('PASS production lookup 1100 rows, pause event scans',p.lookups,'->',f.lookups,'ms',p.ms.toFixed(2),'->',f.ms.toFixed(2));
+}

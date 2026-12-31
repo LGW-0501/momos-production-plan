@@ -10848,13 +10848,11 @@ function renderFavs(){
   box.innerHTML = a.map(f=>`<button onclick="goFav('${f.k}')" title="${f.label}"><span class="ico">★</span><span class="lb">${f.tabName||f.label.split("·").pop()}</span></button>`).join("");
 }
 function goFav(k){
-  const f = favList().find(x=>x.k===k); if (!f) return;
+  const saved = favList().find(x=>x.k===k); if (!saved) return;
+  // 이동한 탭의 옛 즐겨찾기도 현재 작업지시와 같은 권한으로 판단한다. 개인 메뉴 숨김은 별개다.
+  const f = saved.s==="plan" && ["grid","order"].includes(saved.tab) ? {...saved,s:"order"} : saved;
   const mb = document.querySelector(`#menu button[data-s="${f.s}"]`);
-  if (mb && mb.style.display === "none") return toast("이 계정으로는 조회할 수 없는 화면입니다");
-  if (f.s === "plan" && ["grid","order"].includes(f.tab)) {
-    if(!uxMenuAllowed("order"))return toast("이 계정으로는 조회할 수 없는 화면입니다");
-    go("order",f.tab); closeNav(); return;
-  }
+  if ((f.s==="order" && !mb) || mb?.style.display === "none") return toast("이 계정으로는 조회할 수 없는 화면입니다");
   if (f.s === "plan" && f.tab) setPlanTab(f.tab,true);
   if (f.s === "roast" && f.tab) setRoastTab(f.tab);
   if (f.s === "base"  && f.tab) document.querySelector(`#baseTabs [data-p="${f.tab}"]`)?.click();
@@ -42140,7 +42138,7 @@ function fdRows(){
   }
   const push = r => { r.text = [r.date, r.product, r.spec, r.batch, r.lot, r.machine, r.worker, r.status, r.qcby, r.reason, r.handling, r.mat, r.matkind, r.movekind, r.serial, r.note, r.extra].filter(Boolean).join(" ").toLowerCase(); out.push(r); };
   if (fdTab === "prod" || fdTab === "worker" || fdTab === "mach" || fdTab === "loss") {
-    DB.logs.filter(l=>logLive(l)).forEach(l=>{ const c = capaRow(l); if (!c) return; const o = c.o;
+    DB.logs.filter(l=>logLive(l)).forEach(l=>{ const c = capaRow(l, false); if (!c) return; const o = c.o;
       const rj = (o && rejections.get(o.id)) || [];
       push({ tab:"prod", date:l.work_date, at:o?.done_at||l.created_at, product:c.p.name, spec:c.specT, specN:c.spec, batch:l.batch_codes||fdBatchOf(o), lot:l.lot||o?.lot||"", machine:c.machine, worker:[l.worker, ...(c.workers.map(w=>w.name))].filter(Boolean).join(", "),
         status:o?.status||"실적", serial:l.serial, qty:c.qty, kg:c.kg, t:c.t, workers:c.workers, manSec:c.manSec, loss:c.loss, lossFlag:l.loss_flag, lossReason:l.loss_reason, inKg:Number(l.input_kg||0), ng:Number(o?.qty_ng||0), rej:rj.reduce((s,x)=>s+Number(x.qty_affected||0),0),
@@ -42311,7 +42309,8 @@ function capaIx(){ const X = CAPA_IX, now = Date.now(), key = DB.orders.length +
   if (X.o && X.key === key && now - X.at <= 300) return X; X.at = now; X.key = key; X.o = new Map(); X.w = new Map();
   DB.orders.forEach(x=>{ if (!x.log_id) return; const cur = X.o.get(x.log_id); if (!cur || (cur.split_from && !x.split_from)) X.o.set(x.log_id, x); });      // 나뉜 지시보다 원래 지시를 먼저 (전과 같은 순서)
   DB.order_workers.forEach(w=>{ let a = X.w.get(w.order_id); if (!a) X.w.set(w.order_id, a = []); a.push(w); }); return X; }
-function capaRow(l){
+// 통합 조회는 작업시간만 쓴다. 중단 사유 상세는 생산분석에서만 읽는다.
+function capaRow(l, includePauses=true){
   const IX = capaIx(), o = IX.o.get(l.id) || null;
   const p = prodById(l.product_id); const t = o ? workTime(o) : null;
   if (!p) return null;
@@ -42324,11 +42323,11 @@ function capaRow(l){
     if (ws.length) workers = ws.map(w=>({ name:w.worker_name, sec: secOf(w.in_at, w.out_at || o.done_at || nowISO()) }));
     else if (t && !t.running) workers = [{ name: o.started_by || l.worker || "—", sec: t.active }]; }
   const manSec = workers.reduce((s,w)=>s+w.sec, 0);
-  const pauses = o ? DB.order_events.filter(e=>e.order_id===o.id && e.event==="resume").map(e=>{ const m = String(e.note||"").match(/^(.*?) · 중단 (\d+)분/); return { reason: m ? m[1] : (e.note||"기타"), sec: m ? Number(m[2])*60 : 0 }; }) : [];
+  const pauses = o && includePauses ? DB.order_events.filter(e=>e.order_id===o.id && e.event==="resume").map(e=>{ const m = String(e.note||"").match(/^(.*?) · 중단 (\d+)분/); return { reason: m ? m[1] : (e.note||"기타"), sec: m ? Number(m[2])*60 : 0 }; }) : [];
   return { l, o, p, qty, kg, spec, specT, machine, date:l.work_date, t: (t && !t.running) ? t : null, workers, manSec, pauses, serial:l.serial, worker:l.worker, loss: lossOf(l), lossFlag:l.loss_flag };
 }
 function capaRows(from, to){
-  return DB.logs.filter(l=>logLive(l) && l.work_date >= from && l.work_date <= to && !l.rework).map(capaRow).filter(Boolean)
+  return DB.logs.filter(l=>logLive(l) && l.work_date >= from && l.work_date <= to && !l.rework).map(l=>capaRow(l)).filter(Boolean)
     .sort((a,b)=>String(a.o?.done_at||a.l.created_at).localeCompare(String(b.o?.done_at||b.l.created_at)));
 }
 /* ★ 2026-11-17 생산속도(EA/h · kg/h · EA/인시)는 실제 생산시간이 1분 이상인 건으로만 계산한다
